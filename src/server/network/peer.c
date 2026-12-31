@@ -36,7 +36,12 @@ int bc_unfinished_from_addr(const bc_peer_mgr_t *mgr, u32 ip)
 
 void bc_peers_init(bc_peer_mgr_t *mgr)
 {
-    memset(mgr, 0, sizeof(*mgr));
+    /* A slot takes 300 KB: those not in use are left alone, so that they stay free. */
+    const int ships = mgr->more_ships;
+    memset(mgr->peers, 0, (size_t)(BC_BASE_SLOT + 1 + ships) * sizeof(mgr->peers[0]));
+    memset(mgr->vacated, 0, sizeof(mgr->vacated));
+    memset(mgr->vacated_ms, 0, sizeof(mgr->vacated_ms));
+    mgr->arrivals = 0;
     for (int i = 0; i < BC_MAX_PLAYERS; i++) {
         mgr->peers[i].state = PEER_EMPTY;
         mgr->peers[i].object_id = -1;

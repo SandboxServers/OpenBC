@@ -35,7 +35,7 @@ from scrape_maps import Anything
 import mission_script
 import nif
 from mission_script import dotted
-from script_reader import Files, Reader, Unreadable
+from script_reader import Files, Reader, Ship, Unreadable
 
 MOST_NUMBER = 255           # a ship's number is one byte on the wire
 MOST_BODIES = 1000          # in one map
@@ -88,10 +88,32 @@ class Counted:
             files.listed.clear()                # what it makes unasked is replaced
             reader.ask(*module, call=name)
         self.ships, self.ship_rule, names = self.table(reader, "SpeciesToShip", 0)
+        self.types = names              # what the ships' own files call their species
         self.most_flown = names.get("MAX_FLYABLE_SHIPS")
+        self.kept_off = self.exclusions(reader)
         self.projectiles, self.projectile_rule, self.kinds = self.table(
             reader, "SpeciesToTorp", 1)
         self.maps, self.map_rule, _ = self.table(reader, "SpeciesToSystem", 1)
+
+    def exclusions(self, reader):
+        """The ships the mod's own menu passes over, by name; None if it has a list of them
+        that cannot be read."""
+        script = ("Custom", "Bedrock", "MultiplayerExclusions")
+        if not self.files.script(*script):
+            return set()
+        try:
+            names = reader.ask(*script).names.get("ExcludedShips")
+        except Unreadable:
+            return None
+        if not isinstance(names, (list, tuple)) or not all(isinstance(n, str) for n in names):
+            return None
+        return {n.lower() for n in names}
+
+    def on_menu(self, number, name):
+        """The menu goes up to the number before MAX_FLYABLE_SHIPS, as the original's."""
+        most = self.most_flown
+        return ((not isinstance(most, int) or number < most)
+                and name.lower() not in (self.kept_off or ()))
 
     def table(self, reader, script, at):
         """kSpeciesTuple as {number: entry}, how it is made, and the script's names. `at`
@@ -216,7 +238,9 @@ class ShipFile:
     takes of it. Anything but plain settings makes it Unreadable."""
     def __init__(self, tree):
         self.made, self.now, self.points, self.loads = [], {}, {}, []
-        self.elsewhere = set()          # names for what other scripts hold
+        self.elsewhere = {}             # names for what other scripts hold
+        self.species = None             # what the game's scripts ask a ship for: a number,
+                                        # or its name in SpeciesToShip
         for node in tree.body:
             if isinstance(node, ast.FunctionDef):
                 if node.name == "LoadPropertySet":
@@ -227,6 +251,11 @@ class ShipFile:
                 self.setting(node.value, node)
             elif not isinstance(node, ast.Import) and not self.is_remark(node):
                 self.unknown(node)
+        # Of two of a kind with one name the game keeps the later.
+        last = {(thing["kind"], thing["name"]): thing for thing in self.made}
+        self.twice = [name for (_, name), many in collections.Counter(
+            (t["kind"], t["name"]) for t in self.made).items() if many > 1]
+        self.made = [t for t in self.made if last[t["kind"], t["name"]] is t]
         if not self.loads:
             raise Unreadable("it loads no systems")
         if len(self.made) + len(self.loads) > 2 * MOST_PARTS:
@@ -260,7 +289,7 @@ class ShipFile:
         elif len(called) == 2 and called[0] == "App":
             self.points[name] = None            # a direction or a colour, given next
         elif called == ["__import__"] or isinstance(value, ast.Attribute):
-            self.elsewhere.add(name)
+            self.elsewhere[name] = value.attr if isinstance(value, ast.Attribute) else None
         elif not isinstance(value, ast.Constant):
             self.unknown(node)
 
@@ -277,7 +306,11 @@ class ShipFile:
             return
         if name not in self.now:
             self.unknown(node)
-        if method == "SetSpecies":              # the list has it, and holds
+        if method == "SetSpecies":
+            given = call.args[0] if len(call.args) == 1 else None
+            self.species = (self.elsewhere.get(given.id) if isinstance(given, ast.Name)
+                            else given.attr if isinstance(given, ast.Attribute)
+                            else plain_number(given) if given else None)
             return
         values = []
         for a in call.args:
@@ -350,6 +383,10 @@ class ShipFile:
                         isinstance(values[-1], int) and 0 <= values[-1] <= MOST_CARRIED):
                     raise Unreadable(f"{thing['name']} holds {values[-1]} torpedoes")
 
+    def stationary(self):
+        return any(thing["set"].get("SetStationary", (0, [0]))[1] == [1] for thing in self.made
+                   if thing["kind"] == "ShipProperty")
+
     def ammunition(self):
         """Slot -> projectile script."""
         return {values[0]: json.loads(values[1]).split(".")[-1]
@@ -386,6 +423,7 @@ def ship_figures(files, script):
     warned = io.StringIO()
     with contextlib.redirect_stderr(warned):
         data = scrape_bc.read_hardpoint(ship.text())
+    data["species"], data["stationary"] = ship.species, ship.stationary()
     parts = ship.parts()
     scrape_bc.number_parts(data["subsystems"], parts)
     scrape_bc.number_parts(data["serialization_list"], parts)
@@ -394,6 +432,7 @@ def ship_figures(files, script):
            for name in re.findall(r"no parent for child '(.*)' \(", warned.getvalue())]
     odd += [f"{name!r} is loaded {count} times"
             for name, count in collections.Counter(ship.loads).items() if count > 1]
+    odd += [f"{name!r} is in its file more than once; the game keeps the last" for name in ship.twice]
     if not data["hull_hp"]:
         odd.append("no part is called Hull, so the server has no strength for its hull")
     return data, ship.ammunition(), odd
@@ -419,10 +458,10 @@ def figures_of(job):
     return found
 
 
-def model_of(folder, script):
+def model_of(folder, script, level="FilenameHigh"):
     """The model a ship's script names. Only what is in a listing of the game's folder is
     found, so nothing outside of it."""
-    named = set(re.findall(r"""["']FilenameHigh["'](?:\s*:|\]\s*=)\s*["']([^"'\n]+)["']""",
+    named = set(re.findall(rf"""["']{level}["'](?:\s*:|\]\s*=)\s*["']([^"'\n]+)["']""",
                            Files(folder).text("ships", script)))
     if len(named) != 1:
         raise Unreadable("its script names no model" if not named else
@@ -432,6 +471,14 @@ def model_of(folder, script):
     if not path or not os.path.isfile(path):
         raise Unreadable(f"{name} is not there")
     return path
+
+
+def models_of(folder, script):
+    """All the models a ship is drawn with, from near to far, as its script adds them."""
+    levels = re.findall(r"""^[^#\n]*\.AddLOD\s*\(\s*\w+\s*\[\s*["'](Filename\w{1,20})["']\s*\]""",
+                        Files(folder).text("ships", script), re.M)
+    return [model_of(folder, script, level) for level in dict.fromkeys(levels or
+                                                                      ["FilenameHigh"])]
 
 
 def outdated(folder, out):
@@ -455,19 +502,25 @@ def outdated(folder, out):
 
 
 def shape_of(job):
-    """The hull of one ship from its model, in a process of its own, or why there is none."""
+    """(hull, size) of one ship from its models, in a process of its own. What cannot be
+    had is a line that says why."""
     folder, script = job
-    try:
-        return nif.hull(model_of(folder, script))
-    except (Unreadable, nif.NotAModel) as e:
-        return f"its model was not read: {e}"
-    except Exception as e:          # pylint: disable=broad-except
-        return f"its model was not read: {type(e).__name__} {e}"[:200]
+
+    def tried(work):
+        try:
+            return work()
+        except (Unreadable, nif.NotAModel) as e:
+            return f"its model was not read: {e}"
+        except Exception as e:      # pylint: disable=broad-except
+            return f"its model was not read: {type(e).__name__} {e}"[:200]
+    return (tried(lambda: nif.hull(model_of(folder, script))),
+            tried(lambda: nif.size(models_of(folder, script))))
 
 
 def read_shapes(folder, ships, jobs, tell):
-    """{a ship's folder: its hull}. A ship gets its size from it too: half the diagonal of
-    the box around it, which for the stock ships is at most 14 % off what the game says."""
+    """{a ship's folder: its hull}. A ship gets its size from its models too. Where one for
+    a distance cannot be read it is half the diagonal of the box around the hull, which for
+    the stock ships is at most 14 % off what the game says."""
     work = [(folder, ship["name"]) for ship in ships]
     if jobs == 1:
         found = [shape_of(job) for job in work]
@@ -475,13 +528,16 @@ def read_shapes(folder, ships, jobs, tell):
         with concurrent.futures.ProcessPoolExecutor(jobs) as pool:
             found = list(pool.map(shape_of, work))
     shapes = {}
-    for ship, shape in zip(ships, found):
+    for ship, (shape, size) in zip(ships, found):
         if isinstance(shape, str):
             tell.odd(f"{ship['species_id']} {ship['name']}", f"{shape}; the server takes a box "
                      "around its systems for its hull")
             continue
         shapes[ship["folder"]] = shape
-        ship["radius"] = round(math.dist(shape["low"], shape["high"]) / 2, 4)
+        if isinstance(size, str):
+            tell.odd(f"{ship['species_id']} {ship['name']}", f"its size is a guess: {size}")
+            size = math.dist(shape["low"], shape["high"]) / 2
+        ship["radius"] = round(size, 4)
     return shapes
 
 
@@ -521,7 +577,16 @@ def read_ships(folder, counted, projectiles, jobs, tell):
         most = counted.most_flown
         ship = scrape_bc.ship_entry(
             name, number, row[2] if len(row) > 2 and isinstance(row[2], str) else "", data,
-            flyable=not isinstance(most, int) or number <= most)
+            flyable=not isinstance(most, int) or number <= most,
+            in_menu=counted.on_menu(number, name))
+        species = counted.types.get(data["species"], data["species"])
+        if isinstance(species, int):
+            ship["species"] = species
+        else:
+            odd.append("its hardpoint file gives no species that could be read: weapons whose "
+                       "script asks for it do plain damage only")
+        if data["stationary"]:
+            ship["stationary"] = True
         slots = [numbers.get(ammunition.get(slot, "").lower())
                  for slot in range(max(ammunition, default=-1) + 1)]
         ship.pop("torpedo_scripts")
@@ -640,6 +705,8 @@ class Hosting(Anything):
 
 class Game(scrape_maps.Game):
     """The module App of a map script, and what else it asks for."""
+    PI, TWO_PI, HALF_PI = math.pi, 2 * math.pi, math.pi / 2
+
     def __init__(self, asteroid):
         super().__init__(asteroid)
         self.generator = self.g_kSystemWrapper = Numbers()
@@ -653,10 +720,10 @@ class Game(scrape_maps.Game):
 
     def CreateShip(self, kind="?", *_):
         self.ships.append(str(kind))
-        return Anything()
+        return Ship()
 
-    def CreateSystemMenu(self, name, start, *_):
-        return start
+    def CreateSystemMenu(self, name, *regions):
+        return regions
 
 
 def sound(value):
@@ -668,16 +735,25 @@ def sound(value):
     return isinstance(value, str) or isinstance(value, (int, float)) and math.isfinite(value)
 
 
-def read_map(files, script, asteroid):
-    """(name, map, what the game would add) for the region the players start in."""
+def reader_of(files, asteroid):
     game = Game(asteroid)
-    reader = Reader(files, {"App": game, "loadspacehelper": game, "Systems.Utils": game},
-                    ("Systems",))
-    game._reader = reader
-    start = reader.ask("Systems", script, script, call="CreateMenus")
-    if not isinstance(start, str):
+    game._reader = Reader(files, {"App": game, "loadspacehelper": game, "Systems.Utils": game},
+                          ("Systems",))
+    return game, game._reader
+
+
+def regions_of(files, script):
+    """The scripts of a map's places: the one players start in, then those one warps to."""
+    regions = reader_of(files, None)[1].ask("Systems", script, script, call="CreateMenus")
+    if not isinstance(regions, tuple) or not regions or not isinstance(regions[0], str):
         raise Unreadable("its menu names no region to start in")
-    region = start.split(".")
+    return [r for r in dict.fromkeys(regions) if isinstance(r, str)]
+
+
+def read_map(files, region, asteroid):
+    """(name, map, what the game would add) for one place of a map."""
+    game, reader = reader_of(files, asteroid)
+    region = region.split(".")
     reader.ask(*region, call="Initialize")
     name = reader.ask(*region, call="GetSetName")
     found = game.maps.get(name) if isinstance(name, str) else None
@@ -686,15 +762,6 @@ def read_map(files, script, asteroid):
     # Every player's game is sent the name as it is.
     if not re.fullmatch(f"[ -~]{{1,{(server_room('world.h', 'BC_MAP_NAME') or 64) - 1}}}", name):
         raise Unreadable("its name is too long, or has more than plain letters in it")
-    nebulae = [o.data() for o in found.objects if o.kind == "nebula"]
-    for what, count, most in (
-            ("planets, suns and asteroids", len(found.objects) - len(nebulae), "BC_MAX_BODIES"),
-            ("nebulae", len(nebulae), "BC_MAX_NEBULAE"),
-            ("parts in a nebula", max((len(n["spheres"]) for n in nebulae), default=0),
-             "BC_MAX_NEBULA_SPHERES")):
-        room = server_room("world.h", most)
-        if room and count > room:
-            raise Unreadable(f"it has {count} {what}, and the server takes {room}")
     # The numbers a map file holds may come from anywhere in the script.
     if not all(sound(o.data()) for o in found.objects):
         raise Unreadable("it places something at no number")
@@ -704,6 +771,52 @@ def read_map(files, script, asteroid):
 
 def contents(found):
     return [o.data() for o in found.objects]
+
+
+def fits(maps):
+    """Whether the server has room for these places of one map together."""
+    if len(maps) > (server_room("world.h", "BC_MAX_PLACES") or len(maps)):
+        raise Unreadable(f"it is place {len(maps)} of its map, more than the server takes")
+    things = [o for found in maps for o in found.objects]
+    nebulae = [o.data() for o in things if o.kind == "nebula"]
+    for what, count, most in (
+            ("planets, suns and asteroids", len(things) - len(nebulae), "BC_MAX_BODIES"),
+            ("nebulae", len(nebulae), "BC_MAX_NEBULAE"),
+            ("parts in a nebula", max((len(n["spheres"]) for n in nebulae), default=0),
+             "BC_MAX_NEBULA_SPHERES")):
+        room = server_room("world.h", most)
+        if room and count > room:
+            raise Unreadable(f"it has {count} {what}, and the server takes {room}")
+
+
+def read_places(files, title, regions, asteroid, tell):
+    """[(name, map)] of a map's places that can be read. Without the first there are none."""
+    found, others = [], None
+    for region in regions:
+        place = title if region == regions[0] else f"{title}, {region.split('.')[-1]}"
+        try:
+            name, made, ships, fields, chance = read_map(files, region, asteroid)
+            if name in [n for n, _ in found]:
+                raise Unreadable("another place of the map has its name")
+            fits([m for _, m in found] + [made])
+        except Exception as e:      # pylint: disable=broad-except
+            tell.left_out("map" if place == title else "place", place, str(e) if isinstance(
+                e, Unreadable) else f"{type(e).__name__} {e}"[:200])
+            if place == title:
+                return []
+            continue
+        with contextlib.suppress(Exception):
+            others = others or Files(files.folder, "pyc")
+            if contents(read_map(others, region, asteroid)[1]) != contents(made):
+                tell.odd(place, "its source and its compiled file differ; the source was taken")
+        if ships:
+            tell.odd(place, f"left out what the host puts there as ships: {', '.join(ships)}")
+        for field in fields:
+            tell.odd(place, f"left out {field}: the game fills it, not the script")
+        if chance:
+            tell.odd(place, "places things at random, so it may be another on each machine")
+        found.append((name, made))
+    return found
 
 
 def read_maps(files, counted, game_dir, out, tell):
@@ -716,25 +829,19 @@ def read_maps(files, counted, game_dir, out, tell):
     for number, row in counted.maps.items():
         title = f"{number} {row[1]}"
         try:
-            name, found, ships, fields, chance = read_map(files, row[1], asteroid)
+            regions = regions_of(files, row[1])
         except Unreadable as e:
             tell.left_out("map", title, str(e))
             continue
         except Exception as e:      # pylint: disable=broad-except
             tell.left_out("map", title, f"{type(e).__name__} {e}"[:200])
             continue
-        with contextlib.suppress(Exception):
-            other = Files(files.folder, "pyc")
-            if contents(read_map(other, row[1], asteroid)[1]) != contents(found):
-                tell.odd(title, "its source and its compiled file differ; the source was taken")
-        if ships:
-            tell.odd(title, f"left out what the host puts there as ships: {', '.join(ships)}")
-        for field in fields:
-            tell.odd(title, f"left out {field}: the game fills it, not the script")
-        if chance:
-            tell.odd(title, "places things at random, so it may be another on each machine")
-        scrape_maps.write_map(os.path.join(out, "maps", f"system-{number}.json"), name, found)
-        done.append(number)
+        places = read_places(files, title, regions, asteroid, tell)
+        for at, (name, found) in enumerate(places):
+            scrape_maps.write_map(os.path.join(out, "maps", f"system-{number}-{at}.json" if at
+                                               else f"system-{number}.json"), name, found)
+        if places:
+            done.append(number)
     return done
 
 
@@ -867,6 +974,9 @@ def make(game_dir, out, mode="Mission1", jobs=1):
         if again.plain() != counted.plain():
             tell.odd("the lists", "source and compiled files differ; the source was taken")
 
+    if counted.kept_off is None:
+        tell.odd("the menu", "its list of ships that are not offered cannot be read: the "
+                 "computer's captains may take one of them")
     projectiles = read_projectiles(files, counted, tell)
     ships = read_ships(folder, counted, projectiles, jobs, tell)
     modes = {m.lower(): mode_data(files, m, teams, counted.ships, tell)
@@ -911,7 +1021,8 @@ def make(game_dir, out, mode="Mission1", jobs=1):
         tell.say(f"The server refuses hashes.json today: it has {max(most, inside)} files in "
                  "one folder. Without --manifest it starts, and checks nobody's files.")
     tell.say(f"Ships with the shape of their hull, from their models: {len(shapes)} of "
-             f"{len(ships)}. Their size is taken from it and can be off by some percent.")
+             f"{len(ships)}. Their size is worked out as the game does it. Where that is a "
+             "guess it says so below.")
     tell.say("The shapes belong to the models they were read from. After an update of the mod "
              "make all of this again, in a new folder.")
     text = tell.finish()

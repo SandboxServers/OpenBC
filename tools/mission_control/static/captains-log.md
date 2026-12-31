@@ -1167,3 +1167,22 @@ If you'd like to host a match yourself, there's now a ready-made folder for runn
 > There's one way to get a stopped clock after all. If the owner of a one-map server lines up a different map, the old clock stays on your screen until you leave and join again. The time comes in the chat from then on.
 
 > Our test pilots misjudged how fast a moving ship was when they first saw it. If they bumped into it straight away, their own ship could end up nowhere at all, and the server had to take it back. They read it right now. Your game always did.
+
+## pr 273 | merged | 2026-12-31T05:08Z | Strange new torpedoes
+= Experimental, for people who play with mods: our server can now run the special weapons of BC Remastered and Orion Delta. There's no modded server to join yet, and we're still comparing these weapons with the original's server.
+
+In a mod, a torpedo often comes with instructions of its own: go through the shields, upset the reactor, stop the engines. Those instructions are a small script, and until now our server didn't read it. The torpedo hit, it hurt, and the clever part was lost.
+
+Now the server can run the script itself, from the owner's own copy of the mod. It's off unless the owner turns it on, and it's picky. It runs only the scripts it knows, from BC Remastered 1.2.3 and Orion Delta RC4.1. If it finds another one, it names the file and doesn't start, unless the owner insists. A script that takes too long is stopped, and what it had half done is undone.
+
+The ships of both mods have been to the yard too. They're the right size now. And they draw power as they should, which they didn't: if a modded ship had its shields down, or was under cloak, the shields didn't charge up again on our server. The ships of the original game never had that trouble.
+
+Something for everybody, mods or not. The original game stops working after a very large number of torpedoes, so an owner can have our server send some distant shots without their sound. For that it counts what your game has heard. An owner with several servers on one computer can now let them share that count, so it comes along when you move from one to the next. It holds no names and no readable addresses, and it's forgotten after eight hours.
+
+> Which of these weapons do the same on both servers? We don't know yet. Those flights are going on now. One difference is already known, and we're keeping it: a mod's bolts that steer always hit on our server, while the original's loses some of them.
+
+> If you've set up a server with one of these mods, run the setup tool again. The data it made before has the shield fault in it.
+
+> The shared count can be fooled. About one restarted game in 17 is taken for the one before it, and then hears fewer distant shots than it could, until you restart it again.
+
+> Nothing of any mod is in our project. The scripts stay on the owner's computer, and ours only knows how to recognize them.

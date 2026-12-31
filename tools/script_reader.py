@@ -207,6 +207,17 @@ LIST_METHODS = {"append", "sort", "reverse", "insert"}
 DICT_METHODS = {"keys", "values", "items", "has_key", "get"}
 
 
+class Ship(Anything):
+    """A ship a map's script makes, and all its figures, with which the script may reckon.
+    Nothing is known of them, so a body that is placed by one leaves its map out."""
+    def __getattr__(self, name):
+        super().__getattr__(name)
+        return Ship()
+
+    def __call__(self, *args):
+        return Ship()
+
+
 class Reader:
     """Goes through scripts. `known` are the stand-ins by module name; scripts are read
     in the packages named in `within`, every other module stands for nothing."""
@@ -529,6 +540,9 @@ class Reader:
             return a % many
         if isinstance(a, Anything) and op is ast.Mod:
             return a
+        if isinstance(a, Ship) and isinstance(b, (int, float, Ship)) or isinstance(
+                b, Ship) and isinstance(a, (int, float)):
+            return Ship()
         raise TypeError("reckons with what is no number")
 
     def number(self, op, a, b):

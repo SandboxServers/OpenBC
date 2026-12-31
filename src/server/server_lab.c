@@ -31,7 +31,7 @@ void bc_lab_orders_start(const char *path)
 /* The player or starbase of this name who has a ship that lives, or -1. */
 static int slot_of(const char *name)
 {
-    for (int i = 0; i <= BC_BASE_SLOT; i++) {         /* the starbase sits past the players */
+    for (int i = 0; i < bc_ship_slots(); i++) {         /* the starbase sits past the players */
         const bc_peer_t *p = &g_peers.peers[i];
         if (p->has_ship && p->ship.alive && strcmp(p->name, name) == 0) return i;
     }

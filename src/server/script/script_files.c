@@ -7,7 +7,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#ifndef _WIN32
+#ifdef _WIN32
+#  include <windows.h>
+#  ifndef IO_REPARSE_TAG_SYMLINK
+#    define IO_REPARSE_TAG_SYMLINK 0xA000000Cu
+#  endif
+#else
 #  include <dirent.h>
 #endif
 
@@ -17,7 +22,11 @@
 #define MOST_LIST  (4 * 1024 * 1024)
 #define MOST_LOOKS 40000                        /* files asked for, there or not */
 #define MODS       32                           /* on the list */
+#define MOST_NAMES 4000                         /* in a folder a script looks into */
+#define MOST_FOLDERS 40
 #define NAME_ROOM  224
+#define PUT_BACK   "Put the mod's own files back, or start with --allow-unknown-scripts to "
+#define IS_LINK    "The script %s is a link, or lies behind one. Put the file itself into the mod's folder"
 #define WAY        "sha256 without the time stamp"      /* how the list hashes, said in it */
 
 typedef struct {
@@ -36,10 +45,14 @@ struct script_files {
     size_t bytes;
     char *list;                                 /* the text of it */
     const char *mod[MODS], *end[MODS];          /* where each mod's lines are in it */
-    int mods;
-    bool any;
-    char *why;
+    int mods, best;                             /* the one it is, or -1 */
+    struct { char path[NAME_ROOM], *names; } seen[MOST_FOLDERS];
+    int folders;
+    bool any, fixed;
+    bool link;                                  /* what was asked for last lies behind one */
+    char *why, late[500];                       /* late: what is said after the start's check */
     size_t room;
+    bool wrong;                                 /* late says why it must not start */
 };
 
 static bool stop(script_files *f, const char *fmt, ...)
@@ -76,7 +89,7 @@ static bool read_list(script_files *f, const char *path)
     if (!f->list || len > MOST_LIST)
         return stop(f, "There is no list of known scripts at %s. This version of the server comes "
                     "without one: start it without --scripts and without scripts in server.toml. "
-                    "Nothing is lost by that, as no script is run yet", path);
+                    "The mod's special weapons then do plain damage only", path);
     char *to = f->list;                         /* a checkout may have made the line ends longer */
     for (const char *p = f->list; p < f->list + len; p++) if (*p != '\r') *to++ = *p;
     *to = '\0';
@@ -129,20 +142,67 @@ static one *held(script_files *f, const char *path)
     return NULL;
 }
 
+/* Whether full, or a folder of it below the scripts' own, is a link. One could lead
+ * anywhere on the machine. The scripts' folder itself may be one: its owner named it. */
+static bool is_link(const script_files *f, char *full)
+{
+    for (char *p = full + strlen(f->folder) + 1; *p; ) {
+        p += strcspn(p, "/");
+        const char had = *p;
+        bool link;
+        *p = '\0';
+#ifdef _WIN32
+        WIN32_FIND_DATAA e;
+        HANDLE it = FindFirstFileA(full, &e);
+        link = it != INVALID_HANDLE_VALUE && (e.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+               (e.dwReserved0 == IO_REPARSE_TAG_SYMLINK || e.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT);
+        if (it != INVALID_HANDLE_VALUE) FindClose(it);
+#else
+        struct stat st;
+        link = lstat(full, &st) == 0 && S_ISLNK(st.st_mode);
+#endif
+        *p = had;
+        if (link) return true;
+        if (had) p++;
+    }
+    return false;
+}
+
+/* A name that Windows gives to a device whatever folder and ending it has: no script there
+ * can have it, so none has it here. */
+static bool is_device(const char *path)
+{
+    static const char *const NAME[] = { "con", "prn", "aux", "nul", "com", "lpt" };
+    for (const char *p = path; ; p++) {
+        size_t n = strcspn(p, "./");
+        for (int i = 0; i < 6; i++)
+            if (n == (i < 4 ? 3u : 4u) && same_name(p, NAME[i], 3) &&
+                (n == 3 || isdigit((unsigned char)p[3]))) return true;
+        p += strcspn(p, "/");
+        if (!*p) return false;
+    }
+}
+
+static char *read_own(script_files *f, char *full, size_t *len, u32 *when)
+{
+    if (is_link(f, full)) { f->link = true; return NULL; }
+    return read_all(full, MOST_ONE, len, when);
+}
+
 /* Reads a file whose name may be written otherwise on the disk. at: where the part of full
  * begins that is looked for. The very name first, then the others in the order of their
  * letters, so that it is the same file each time. */
-static char *read_as_named(char *full, size_t at, size_t *len, u32 *when)
+static char *read_as_named(script_files *f, char *full, size_t at, size_t *len, u32 *when)
 {
-    char *text = read_all(full, MOST_ONE, len, when);
+    char *text = read_own(f, full, len, when);
 #ifndef _WIN32                                          /* there the system does it */
     size_t n = strcspn(full + at, "/");
     const bool last = !full[at + n];
     char part[NAME_ROOM], tried[NAME_ROOM] = "", best[NAME_ROOM];
-    if (text || !n || n >= sizeof(part)) return text;
+    if (text || f->link || !n || n >= sizeof(part)) return text;
     memcpy(part, full + at, n);
     part[n] = '\0';
-    while (!text) {
+    while (!text && !f->link) {
         full[at - 1] = '\0';
         DIR *folder = opendir(full);
         full[at - 1] = '/';
@@ -156,8 +216,8 @@ static char *read_as_named(char *full, size_t at, size_t *len, u32 *when)
         if (!best[0]) break;
         memcpy(tried, best, n + 1);
         memcpy(full + at, best, n);
-        text = last ? read_all(full, MOST_ONE, len, when)
-                    : read_as_named(full, at + n + 1, len, when);
+        text = last ? read_own(f, full, len, when)
+                    : read_as_named(f, full, at + n + 1, len, when);
     }
     memcpy(full + at, part, n);
 #else
@@ -170,14 +230,16 @@ static char *read_as_named(char *full, size_t at, size_t *len, u32 *when)
 static bool take(script_files *f, const char *path)
 {
     char full[600];
-    if (held(f, path) || strlen(path) >= NAME_ROOM) return true;
+    if (held(f, path) || strlen(path) >= NAME_ROOM || is_device(path)) return true;
     if (++f->looks > MOST_LOOKS) return stop(f, "The scripts ask for too many files, at %s", path);
     if (f->count == MOST_FILES) return stop(f, "The scripts use more than %d files", MOST_FILES);
     one *o = &f->file[f->count];
     memset(o, 0, sizeof(*o));
     memcpy(o->path, path, strlen(path) + 1);
     snprintf(full, sizeof(full), "%s/%s", f->folder, path);
-    o->text = read_as_named(full, strlen(f->folder) + 1, &o->len, &o->when);
+    f->link = false;
+    o->text = read_as_named(f, full, strlen(f->folder) + 1, &o->len, &o->when);
+    if (f->link) return stop(f, IS_LINK, path);
     if (!o->text) return true;
     f->count++;
     f->bytes += o->len;
@@ -239,58 +301,66 @@ static bool has_module(script_files *f, const char *name)
     return false;
 }
 
-/* All that a piece of code can import by name. */
-static bool take_imports(script_files *f, const py_code *c, const char *package)
+/* Every name in a folder. full: the folder; at: where the part of it begins whose names may
+ * be written otherwise */
+typedef bool (*name_fn)(void *ctx, const char *name);
+static bool each_name(char *full, size_t at, name_fn tell, void *ctx)
 {
-    enum { WITH_ARG = 90, IMPORT_NAME = 107, IMPORT_FROM = 108 };
-    const u8 *b = (const u8 *)c->code->s;
-    const char *from = "";
-    for (u32 i = 0; i < c->code->len; i += b[i] >= WITH_ARG ? 3 : 1) {
-        if ((b[i] != IMPORT_NAME && b[i] != IMPORT_FROM) || i + 2 >= c->code->len) continue;
-        int which = b[i + 1] | b[i + 2] << 8;
-        if (which >= c->names->n) continue;
-        const char *name = py_text(c->names->v[which]);
-        char whole[NAME_ROOM];
-        if (b[i] == IMPORT_NAME) from = name;
-        snprintf(whole, sizeof(whole), "%.100s%s%.100s", b[i] == IMPORT_NAME ? "" : from,
-                 b[i] == IMPORT_NAME ? "" : ".", name);
-        if (!take_module(f, "", whole) || (package[0] && !take_module(f, package, whole))) return false;
+    bool good = true;
+#ifdef _WIN32
+    char all[620];
+    WIN32_FIND_DATAA e;
+    (void)at;
+    snprintf(all, sizeof(all), "%s/*", full);
+    HANDLE folder = FindFirstFileA(all, &e);
+    if (folder == INVALID_HANDLE_VALUE) return true;
+    do if (strcmp(e.cFileName, ".") && strcmp(e.cFileName, "..")) good = tell(ctx, e.cFileName);
+    while (good && FindNextFileA(folder, &e));
+    FindClose(folder);
+#else
+    const size_t n = strcspn(full + at, "/");
+    if (n) {                                            /* all folders of that name */
+        const char had = full[at - 1];
+        char part[NAME_ROOM];
+        if (n >= sizeof(part)) return true;
+        memcpy(part, full + at, n);
+        full[at - 1] = '\0';
+        DIR *folder = opendir(full);
+        full[at - 1] = had;
+        if (!folder) return true;
+        for (const struct dirent *e; good && (e = readdir(folder)) != NULL;) {
+            if (strlen(e->d_name) != n || !same_name(e->d_name, part, n)) continue;
+            memcpy(full + at, e->d_name, n);
+            good = each_name(full, at + n + (full[at + n] == '/'), tell, ctx);
+        }
+        memcpy(full + at, part, n);
+        closedir(folder);
+        return good;
     }
-    for (int i = 0; i < c->consts->n; i++)
-        if (c->consts->v[i].kind == PY_CODE &&
-            !take_imports(f, (const py_code *)c->consts->v[i].u.o, package)) return false;
-    return true;
+    DIR *folder = opendir(full);
+    if (!folder) return true;
+    for (const struct dirent *e; good && (e = readdir(folder)) != NULL;)
+        if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) good = tell(ctx, e->d_name);
+    closedir(folder);
+#endif
+    return good;
 }
 
-/* Read what a compiled file imports. It is not run, and one that cannot be read has none.
- * One that is on no list is not even read, unless unknown ones are wanted: the start fails
- * for it later, when it can be said how many there are. */
-static bool follow(script_files *f, int i)
+/* The part of "scripts/Weapons/Extra" below the scripts' folder, as "Weapons/Extra", or "". */
+static const char *below_scripts(const char *path, char out[NAME_ROOM])
 {
-    const char *path = f->file[i].path;
     size_t n = strlen(path);
-    bool known = f->any;
-    if (n < 4 || strcmp(path + n - 4, ".pyc")) return true;
-    for (int m = 0; !known && m < f->mods; m++) known = in_mod(f, m, &f->file[i]) == 1;
-    if (!known) return true;
-    char package[NAME_ROOM];
-    snprintf(package, sizeof(package), "%s", path);
-    char *cut = strrchr(package, '/');
-    if (cut) *cut = '\0'; else package[0] = '\0';
-    for (char *p = package; *p; p++) if (*p == '/') *p = '.';
-
-    py_host none = { .memory = 32 * 1024 * 1024 };
-    py_vm *vm = py_new(&none);
-    if (!vm) return stop(f, "There is not enough memory for the scripts");
-    volatile bool good = true;
-    if (!setjmp(vm->out)) {
-        vm->inside = true;
-        const py_code *c = pyi_unmarshal(vm, f->file[i].text, f->file[i].len);
-        vm->inside = false;
-        if (c) good = take_imports(f, c, package);
+    out[0] = '\0';
+    if (n < 9 || n >= NAME_ROOM || !same_name(path, "scripts", 7) || !strchr("/\\", path[7])) return out;
+    memcpy(out, path + 8, n - 7);
+    n -= 8;
+    for (char *p = out; *p; p++) {
+        if (*p == '\\') *p = '/';
+        if (*p == '.' || *p == ':') out[0] = '\0';     /* no way out of it, and none has a dot */
     }
-    py_free(vm);
-    return good;
+    while (n && out[n - 1] == '/') out[--n] = '\0';
+    if (out[0] == '/' || strstr(out, "//")) out[0] = '\0';
+    return out;
 }
 
 /* --- what is known of them --- */
@@ -301,15 +371,33 @@ static bool ends(const char *s, const char *with)
     return n >= k && !strcmp(s + n - k, with);
 }
 
+/* A compiled file that was not made from the source beside it as it is: the game has not used
+ * the script since the mod came in, and makes a new one when it does. */
+static bool left_over(script_files *f, const one *o)
+{
+    char source[NAME_ROOM];
+    size_t n = strlen(o->path);
+    if (!ends(o->path, ".pyc") || o->len < 8) return false;
+    snprintf(source, sizeof(source), "%.*s", (int)(n - 1), o->path);
+    const one *s = held(f, source);
+    const u8 *b = (const u8 *)o->text + 4;
+    return s && f->best >= 0 && in_mod(f, f->best, s) == 1 &&
+           s->when != ((u32)b[0] | (u32)b[1] << 8 | (u32)b[2] << 16 | (u32)b[3] << 24);
+}
+#define PLAY_ONCE "The script %s has no compiled file yet made from it as it is: the game makes it when " \
+                  "it uses the script. Play once with the mod in this folder"
+
 static bool judge(script_files *f)
 {
-    int best = -1, most = 0;
+    int best = -1, most = 0;                    /* best: the mod with the most of them */
     for (int m = 0; m < f->mods; m++) {
         int n = 0;
         for (int i = 0; i < f->count; i++) n += in_mod(f, m, &f->file[i]) == 1;
         if (n > most) { most = n; best = m; }
     }
     if (best >= 0) snprintf(f->name, sizeof(f->name), "%.*s", (int)strcspn(f->mod[best] + 4, "\t\n"), f->mod[best] + 4);
+
+    f->best = best;
 
     const one *first = NULL;
     for (int i = 0; i < f->count; i++) {
@@ -319,10 +407,10 @@ static bool judge(script_files *f)
         f->unknown++;
         if (!first) first = o;
     }
+    if (first && !f->any && left_over(f, first)) return stop(f, PLAY_ONCE, first->path);
     if (first && !f->any)
         return stop(f, "The script %s is %s (%d of %d files are not known; the others are those of %s). "
-                    "Put the mod's own files back, or start with --allow-unknown-scripts to run "
-                    "files nobody has looked at", first->path,
+                    PUT_BACK "run files nobody has looked at", first->path,
                     best >= 0 && in_mod(f, best, first) == 0 ? "changed" : "not a known one",
                     f->unknown, f->count, f->name[0] ? f->name : "no mod on the list");
     /* A source alone: the game makes the compiled file when it first uses it. */
@@ -331,8 +419,7 @@ static bool judge(script_files *f)
         if (!ends(f->file[i].path, ".py")) continue;
         snprintf(made, sizeof(made), "%.*sc", NAME_ROOM - 1, f->file[i].path);
         if (!held(f, made))
-            return stop(f, "The script %s has no compiled file yet: the game makes it when it uses "
-                        "the script. Play once with the mod in this folder", f->file[i].path);
+            return stop(f, PLAY_ONCE, f->file[i].path);
     }
     return true;
 }
@@ -353,8 +440,11 @@ script_files *script_files_open(const char *folder, const char *list, const char
         good = take_module(f, "", modules[i]);
         if (good && !has_module(f, modules[i])) good = stop(f, "There is no script %s in %s", modules[i], folder);
     }
-    for (int i = 0; good && i < f->count; i++) good = follow(f, i);
-    if (good && judge(f)) return f;
+    if (good && judge(f)) {
+        f->why = f->late;
+        f->room = sizeof(f->late);
+        return f;
+    }
     script_files_close(f);
     return NULL;
 }
@@ -364,6 +454,7 @@ void script_files_close(script_files *f)
     if (!f) return;
     for (int i = 0; f->file && i < f->count; i++) free(f->file[i].text);
     free(f->file);
+    for (int i = 0; i < f->folders; i++) free(f->seen[i].names);
     free(f->list);
     free(f);
 }
@@ -379,11 +470,41 @@ const char *script_unknown(const script_files *f, int i)
     return "";
 }
 
+/* Why the server must not start: the first thing counts. */
+static void wrong(script_files *f, const char *fmt, ...)
+{
+    if (f->wrong || f->any) return;
+    f->wrong = true;
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(f->late, sizeof(f->late), fmt, ap);
+    va_end(ap);
+}
+
+/* A file a script asks for as it is imported or first called. Until the server has started it
+ * is read then, and held against the list like the others. */
+static const one *asked_for(script_files *f, const char *path)
+{
+    const int had = f->count;
+    if (f->fixed || f->wrong) return NULL;
+    if (!take(f, path)) { f->wrong = true; return NULL; }
+    if (f->count == had) return NULL;
+    one *o = &f->file[had];
+    o->known = f->best >= 0 && in_mod(f, f->best, o) == 1;
+    if (o->known) return o;
+    f->unknown++;
+    if (left_over(f, o)) wrong(f, PLAY_ONCE, path);
+    wrong(f, "The script %s is %s (the others are those of %s). " PUT_BACK "run files nobody has looked at",
+          path, f->best >= 0 && in_mod(f, f->best, o) == 0 ? "changed" : "not a known one", f->name);
+    return f->any ? o : NULL;
+}
+
 /* What was read at the start, and no more. */
 static char *give(void *ctx, const char *path, size_t *len, u32 *when)
 {
     script_files *f = ctx;
     const one *o = held(f, path);
+    if (!o) o = asked_for(f, path);
     if (!o) return NULL;
     if (ends(path, ".py")) {
         /* Beside a known compiled file it has nothing to say: that one is what the game
@@ -391,6 +512,8 @@ static char *give(void *ctx, const char *path, size_t *len, u32 *when)
         char made[NAME_ROOM + 1];
         snprintf(made, sizeof(made), "%.*sc", NAME_ROOM - 1, path);
         const one *c = held(f, made);
+        if (!c) c = asked_for(f, made);
+        if (!c) wrong(f, PLAY_ONCE, path);
         if (c && c->known && o->known) return NULL;
     }
     char *text = malloc(o->len + 1);
@@ -402,9 +525,106 @@ static char *give(void *ctx, const char *path, size_t *len, u32 *when)
     return text;
 }
 
+static int by_name(const void *a, const void *b)
+{
+    const char *x = *(const char *const *)a, *y = *(const char *const *)b;
+    while (*x && toupper((unsigned char)*x) == toupper((unsigned char)*y)) x++, y++;
+    return toupper((unsigned char)*x) - toupper((unsigned char)*y);
+}
+
+typedef struct { char **name; int count; size_t bytes; bool full; } names;
+
+static bool add_name(void *ctx, const char *name)
+{
+    names *all = ctx;
+    size_t n = strlen(name);
+    if (all->count == MOST_NAMES || (all->name[all->count] = malloc(n + 1)) == NULL) return !(all->full = true);
+    memcpy(all->name[all->count++], name, n + 1);
+    all->bytes += n + 1;
+    return true;
+}
+
+static bool has_name(const names *all, const char *name, size_t n)
+{
+    for (int i = 0; i < all->count; i++)
+        if (strlen(all->name[i]) == n && same_name(all->name[i], name, n)) return true;
+    return false;
+}
+
+/* Are those the names the mod has there? A compiled file beside its source is none of the
+ * mod's: the game writes it. */
+static bool known_names(const script_files *f, const char *folder, const names *all)
+{
+    char *text = malloc(all->bytes + 1), *to = text, hash[65];
+    if (!text || f->best < 0) { free(text); return false; }
+    for (int i = 0; i < all->count; i++) {
+        const char *s = all->name[i];
+        size_t n = strlen(s);
+        if (n > 4 && same_name(s + n - 4, ".pyc", 4) && has_name(all, s, n - 1)) continue;
+        while (*s) *to++ = (char)tolower((unsigned char)*s++);
+        *to++ = '\n';
+    }
+    script_sha256(text, (size_t)(to - text), hash);
+    free(text);
+    size_t n = strlen(folder);
+    for (const char *p = strstr(f->mod[f->best], "\nfolder\t"); p && p < f->end[f->best];
+         p = strstr(p + 1, "\nfolder\t"))
+        if (!memcmp(p + 8, hash, 64) && p[72] == '\t' && same_name(p + 73, folder, n) && p[73 + n] == '\n')
+            return true;
+    return false;
+}
+
+/* What lies in a folder, in the order a Windows disk has. Names only, as they were when a
+ * script first asked, and no more of them once the server has started. */
+static char *names_in(void *ctx, const char *path)
+{
+    script_files *f = ctx;
+    char folder[NAME_ROOM], full[600];
+    if (!below_scripts(path, folder)[0] || is_device(folder)) return NULL;
+    int at = 0;
+    while (at < f->folders && (strlen(f->seen[at].path) != strlen(folder) ||
+                               !same_name(f->seen[at].path, folder, strlen(folder)))) at++;
+    if (at == f->folders) {
+        if (f->fixed || f->folders == MOST_FOLDERS) return NULL;
+        snprintf(full, sizeof(full), "%s/%s", f->folder, folder);
+        if (is_link(f, full)) {
+            if (!f->wrong) stop(f, IS_LINK, folder);
+            f->wrong = true;
+            return NULL;
+        }
+        names all = { .name = calloc(MOST_NAMES, sizeof(char *)) };
+        if (!all.name) return NULL;
+        each_name(full, strlen(f->folder) + 1, add_name, &all);
+        qsort(all.name, (size_t)all.count, sizeof(char *), by_name);
+        if (!all.count) { free(all.name); return NULL; }
+        char *text = !all.full ? malloc(all.bytes + 1) : NULL, *to = text;
+        const bool known = known_names(f, folder, &all);
+        if (!known) wrong(f, "The folder scripts/%s has other files in it than the mod. " PUT_BACK
+                             "take what is there", folder);
+        for (int i = 0; i < all.count; i++) {
+            if (text) to += snprintf(to, all.bytes + 1 - (size_t)(to - text), "%s\n", all.name[i]);
+            free(all.name[i]);
+        }
+        free(all.name);
+        if (!text) return NULL;
+        memcpy(f->seen[at].path, folder, sizeof(folder));
+        f->seen[at].names = text;
+        f->folders++;
+    }
+    if (f->wrong) return NULL;
+    char *copy = malloc(strlen(f->seen[at].names) + 1);
+    return copy ? strcpy(copy, f->seen[at].names) : NULL;
+}
+
+const char *script_files_fix(script_files *f)
+{
+    f->fixed = true;
+    return f->wrong ? f->late : NULL;
+}
+
 void script_files_host(script_files *f, py_host *host)
 {
     host->read = give;
-    host->list = NULL;
+    host->list = names_in;
     host->ctx = f;
 }

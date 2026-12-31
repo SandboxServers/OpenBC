@@ -1,6 +1,7 @@
 """The hull of a ship as the game draws it, out of its model file (NetImmerse 3.1).
 
   hull(path) -> what a ship's hull.json holds
+  size(paths) -> how large the game takes a ship to be, from the models it is drawn with
 
 A model file comes with a mod, so nothing in it is believed: every count is held against
 what is left of the file before anything is read by it. A file that is not in order
@@ -9,9 +10,14 @@ raises NotAModel, which says in one line what is wrong, and gives nothing at all
 The shape is a grid of cells over the box around the hull, in the ship's own frame (right,
 forward, up), and which of them a triangle of the hull passes through; hull_shapes.py
 writes the same from measurements on the running original.
+
+The game does not draw a file as it stands. It takes the first thing in it and goes down
+to the node called "Scene Root", or the first with several parts, and what the nodes above
+say of place and size is lost. A part without a picture is left out.
 """
 import base64
 import collections
+import functools
 import hashlib
 import math
 import os
@@ -35,7 +41,9 @@ MOST_WORK = 10_000_000          # pieces of triangles looked at, to fill the cel
 KIND = re.compile(rb"Ni[A-Za-z]{1,60}")
 MARK = re.compile(rb"Ni|End Of File|Top Level Object")      # what a block can begin with
 
-Part = collections.namedtuple("Part", "place turn scale inside mesh")
+Part = collections.namedtuple("Part", "name place turn scale properties inside mesh")
+Model = collections.namedtuple("Model", "parts meshes tops pictures")
+Drawn = collections.namedtuple("Drawn", "picture points corners")
 
 
 class NotAModel(Exception):
@@ -98,16 +106,16 @@ class _File:
 
 
 def _placed(f):
-    """What nodes and meshes have in common: (place, turn, scale)."""
-    f.text()
+    """What nodes and meshes have in common, as the first fields of a Part."""
+    name = f.text()
     f.take(2, 4)                                    # its extra data and controller
     f.number("<H")
     place, turn, scale = f.reals(3), f.reals(9), f.reals(1)[0]
     f.reals(3)                                      # a speed
-    f.links()                                       # its properties
+    properties = f.links()
     if f.number():                                  # a box of its own
         f.take(16, 4)
-    return place, turn, scale
+    return name, place, turn, scale, properties
 
 
 def _mesh(f):
@@ -142,13 +150,21 @@ def _mesh(f):
     return points, list(zip(corners[::3], corners[1::3], corners[2::3]))
 
 
+def _picture(f):
+    """What a NiImage draws: the name of a file, in small letters, or nothing."""
+    return f.text().lower() if f.data[f.take(1)] else None
+
+
 def _blocks(f):
-    """(parts by number, meshes by number, the numbers of those at the top)"""
+    """The blocks of a file that are of use here, each kind by number. Two pictures of one
+    name are one to the game; one that is in the file itself is its own."""
     parts, meshes, tops, top = {}, {}, [], False
+    images, pictures = {}, {}
     for _ in range(MOST_BLOCKS):
         kind = f.text()
         if kind == b"End Of File":
-            return parts, meshes, tops
+            return Model(parts, meshes, tops,
+                         {n: images.get(image, image) for n, image in pictures.items()})
         if kind == b"Top Level Object":
             top = True
             continue
@@ -168,13 +184,33 @@ def _blocks(f):
             parts[number] = Part(*_placed(f), (), f.number())
         elif kind == b"NiTriShapeData":
             meshes[number] = _mesh(f)
+        elif kind == b"NiTextureProperty":
+            f.text()
+            f.take(2, 4)
+            f.take(2)
+            pictures[number] = f.number()
+        elif kind == b"NiImage":
+            images[number] = _picture(f) or number
+            f.next_block()
         else:
             f.next_block()
     raise NotAModel(f"it has more than {MOST_BLOCKS} blocks")
 
 
-def triangles_of(data):
-    """The triangles of a model, each three points in the ship's own frame."""
+def _scene(model):
+    """The part of a model the game takes for the whole of it, or None."""
+    number = model.tops[0] if model.tops else None
+    for _ in range(MOST_DEEP):
+        part = model.parts.get(number)
+        if (part is None or part.name == b"Scene Root" or part.mesh is not None
+                or len(part.inside) > 1):
+            return number
+        number = part.inside[0] if part.inside else None
+    raise NotAModel("its parts hold each other")
+
+
+def drawn(data):
+    """The meshes of a model the game draws, with their points in the ship's own frame."""
     if not data.startswith(HEADER):
         raise NotAModel("it is no NetImmerse 3.1 file")
     f = _File(data)
@@ -182,9 +218,10 @@ def triangles_of(data):
         f.at = data.find(b"\n", f.at) + 1
         if not f.at:
             raise NotAModel("it ends in its first lines")
-    parts, meshes, tops = _blocks(f)
-    found, todo, visits, placed = [], [(n, (0, 0, 0), (1, 0, 0, 0, 1, 0, 0, 0, 1), 1.0, 0)
-                                       for n in tops], 0, 0
+    model = _blocks(f)
+    parts, meshes = model.parts, model.meshes
+    found, visits, placed, count = [], 0, 0, 0
+    todo = [(_scene(model), (0, 0, 0), (1, 0, 0, 0, 1, 0, 0, 0, 1), 1.0, 0)]
     while todo:
         number, place, turn, scale, deep = todo.pop()
         visits += 1
@@ -202,14 +239,16 @@ def triangles_of(data):
         turn = tuple(sum(turn[3 * a + c] * part.turn[3 * c + b] for c in range(3))
                      for a in range(3) for b in range(3))
         scale *= part.scale
-        todo += [(n, place, turn, scale, deep + 1) for n in part.inside]
-        if part.mesh is None:
+        todo += [(n, place, turn, scale, deep + 1) for n in reversed(part.inside)]
+        picture = next((n for n in part.properties if n in model.pictures), None)
+        if part.mesh is None or picture is None:
             continue
         if part.mesh not in meshes:
             raise NotAModel("a part has no mesh")
         points, corners = meshes[part.mesh]
         placed += len(points)                       # one mesh can be in it many times
-        if len(found) + len(corners) > MOST_TRIANGLES:
+        count += len(corners)
+        if count > MOST_TRIANGLES:
             raise NotAModel(f"it has more than {MOST_TRIANGLES} triangles")
         if placed > MOST_POINTS:
             raise NotAModel(f"it has more than {MOST_POINTS} points")
@@ -218,8 +257,47 @@ def triangles_of(data):
                        for a in range(3)) for p in points]
         if not all(abs(x) <= MOST_FAR for p in there for x in p):
             raise NotAModel("it is larger than any ship")
-        found += [(there[i], there[j], there[k]) for i, j, k in corners]
+        found.append(Drawn(model.pictures[picture], there, corners))
     return found
+
+
+def triangles_of(meshes):
+    """The triangles of the meshes drawn() gives, each as three points."""
+    return [(m.points[i], m.points[j], m.points[k]) for m in meshes for i, j, k in m.corners]
+
+
+def _ball(points):
+    """(middle, radius) of the ball the game puts around points: about the middle of the
+    box around them, as large as the farthest needs."""
+    middle = [(min(p[a] for p in points) + max(p[a] for p in points)) / 2 for a in range(3)]
+    return middle, max(math.dist(middle, p) for p in points)
+
+
+def _both(one, other):
+    """The smallest ball around two."""
+    apart = math.dist(one[0], other[0])
+    if apart <= abs(one[1] - other[1]):
+        return max(one, other, key=lambda ball: ball[1])
+    radius = (one[1] + other[1] + apart) / 2
+    part = (radius - other[1]) / apart
+    return [b + part * (a - b) for a, b in zip(one[0], other[0])], radius
+
+
+def size(paths):
+    """How large the game takes a ship to be that is drawn with these models, one for each
+    distance. All of a model that has one picture gets a ball around it. These are joined
+    one by one to the model's, and then the models', so the order counts."""
+    models = []
+    for path in paths:
+        groups = {}
+        for mesh in drawn(_read(path)):
+            groups.setdefault(mesh.picture, []).extend(mesh.points)
+        balls = [_ball(points) for points in groups.values() if points]
+        if balls:
+            models.append(functools.reduce(_both, balls))
+    if not models:
+        raise NotAModel("there is nothing to see in it")
+    return functools.reduce(_both, models)[1]
 
 
 def _cut(shape, axis, low, high):
@@ -302,13 +380,17 @@ def digest(path):
         return hashlib.sha256(f.read()).hexdigest()     # older Pythons have no file_digest
 
 
-def hull(path, cells=CELLS):
-    """hull.json of the ship whose model this is."""
+def _read(path):
     if os.path.getsize(path) > MOST_BYTES:
         raise NotAModel("it is larger than any model")
     with open(path, "rb") as f:
-        data = f.read(MOST_BYTES + 1)
-    triangles = triangles_of(data)
+        return f.read(MOST_BYTES + 1)
+
+
+def hull(path, cells=CELLS):
+    """hull.json of the ship whose model this is."""
+    data = _read(path)
+    triangles = triangles_of(drawn(data))
     if not triangles:
         raise NotAModel("there is nothing to see in it")
     points = [p for t in triangles for p in t]

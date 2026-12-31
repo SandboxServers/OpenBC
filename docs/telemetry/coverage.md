@@ -43,9 +43,11 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_lab.c | todo | | the lab's orders, and whether each was done |
 | src/server/server_mode.c | none | what the mission is; the round's own events name it | |
 | src/server/server_random.c | none | random bytes for secrets, which are never told | |
+| src/server/shot_record.c | none | what a game has counted, kept by a hash of the address, which is never told; its folder's troubles go to the log | |
 | src/server/server_rcon.c | todo | | who connected, wrong secrets, orders |
 | src/server/server_rotation.c | todo | | which map came next |
-| src/server/server_scripts.c | told | which scripts were checked | each call of one: none is made yet |
+| src/server/server_scripts.c | told | which scripts were checked | |
+| src/server/server_script_game.c | told | each call of one, and what it changed on a ship | |
 | src/server/script/pyeval.c | none | runs a script; who calls it tells | |
 | src/server/script/pylib.c | none | runs a script; who calls it tells | |
 | src/server/script/pyobj.c | none | runs a script; who calls it tells | |
