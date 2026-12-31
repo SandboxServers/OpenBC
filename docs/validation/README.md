@@ -202,6 +202,12 @@ What `stock_controls.py --compare` holds a pair to, and what it says:
   where a step of a scene names its points as falling in groups (the original scores one
   and the same kill in one of two ways, END-13), being like a run of any group will do
   once every group was seen in two runs of the original. The last line counts them.
+- A ship's hull, shields and systems count at a step only when no game reads somebody
+  firing phasers at it: under fire the value says when it was read. A shooter that names no
+  target counts as firing at every other ship. They are held only against runs of the
+  original that show the same life of the ship, dead or alive alike. A ship that was never
+  read with nobody firing at it makes the run `INCONCLUSIVE`. Pulse weapons are not in what
+  a screen tells of a ship, so their fire is not seen by this.
 - `DIFFERENT`: besides events and numbers, a ship that is not where the original had it
   (3 units at rest, about 7 under way). Two screens agreeing with each other is not enough.
 - The last line says `assisted` when the pilot had the original's host step over errors
