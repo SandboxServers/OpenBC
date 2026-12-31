@@ -70,6 +70,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/game/combat.c | told | cloak states, shield absorption | charges, cooldowns, systems reached by a hit |
 | src/shared/game/hull.c | todo | | where a shot met the hull, or missed it |
 | src/shared/game/movement.c | todo | | the follow copy's turns |
+| src/shared/game/script_order.c | none | the order the scores are sent in; the messages are told where they are sent | |
 | src/shared/game/ship_data.c | todo | | each class loaded, with its full health values |
 | src/shared/game/ship_power.c | todo | | each entry's draw and efficiency (engineering's change first) |
 | src/shared/game/ship_state.c | todo | | spawn, dying steps |

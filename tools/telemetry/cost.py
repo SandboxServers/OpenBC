@@ -31,6 +31,8 @@ import urllib.parse
 import urllib.request
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+# The lab keeps its flights whole; a server otherwise stops its telemetry file at 4 GB.
+os.environ.setdefault("OPENBC_TELEMETRY_MAX_MB", "0")
 QUIET, OWN_GROUP = 0x08000000, 0x200
 
 

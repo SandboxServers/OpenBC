@@ -1,5 +1,6 @@
 #include "test_util.h"
 #include "event_message.h"
+#include "openbc/script_order.h"
 #include "openbc/tick.h"
 #include "openbc/opcodes.h"
 #include "openbc/hull.h"
@@ -3629,7 +3630,7 @@ static void a_watcher_and_a_leaver(void)
         p->state = PEER_IN_GAME;
         p->has_ship = true;
         p->spawn_len = 0;
-        bc_updates_player_ready(i, false);
+        bc_updates_player_ready(i);
     }
     bc_handle_peer_disconnect(1, false);
 }
@@ -4593,7 +4594,63 @@ TEST(without_every_map_only_the_originals_two_seconds_hold)
     memset(&g_world, 0, sizeof(g_world));
 }
 
+/* The players' numbers in the score messages seat 2 is sent, in their order. */
+static int scores_sent(i32 *numbers, int most)
+{
+    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
+    bc_reliable_clear(q);
+    bc_send_late_join_state(2, true);
+    int n = 0;
+    for (const bc_reliable_entry_t *e = q->first; e && n < most; e = e->next) {
+        const u8 *msg = e->data + 5;
+        if (msg[0] != BC_MSG_SCORE) continue;
+        numbers[n++] = (i32)(msg[1] | msg[2] << 8 | msg[3] << 16 | (u32)msg[4] << 24);
+    }
+    bc_reliable_clear(q);
+    return n;
+}
+
+/* The order the original's script walks its dictionary in (JOIN-08): not the order of
+ * joining, and for players who left and came with higher numbers not simply backwards. */
+TEST(the_scores_go_in_the_order_of_the_originals_script)
+{
+    one_ship();
+    memset(&g_player_ids, 0, sizeof(g_player_ids));
+    memset(g_gone_scores, 0, sizeof(g_gone_scores));
+    for (int i = 1; i <= 4; i++) {
+        bc_player_id_take(&g_player_ids, i, 0);             /* 2, 3, 4, 5 */
+        g_peers.peers[i].state = PEER_IN_GAME;
+    }
+    i32 got[8];
+    ASSERT_EQ(scores_sent(got, 8), 4);
+    ASSERT(got[0] == 5 && got[1] == 4 && got[2] == 3 && got[3] == 2);
+
+    g_peers.peers[3].state = g_peers.peers[4].state = PEER_EMPTY;
+    g_player_ids.of_slot[3] = g_player_ids.of_slot[4] = 0;
+    g_gone_scores[9].listed = true;                         /* one who has left */
+    ASSERT_EQ(scores_sent(got, 8), 3);
+    ASSERT(got[0] == 3 && got[1] == 2 && got[2] == 9);
+    memset(g_gone_scores, 0, sizeof(g_gone_scores));
+
+    /* Sent so by original servers in recorded games. */
+    i32 two[] = { 2, 4 };
+    bc_script_score_order(two, 2);
+    ASSERT(two[0] == 2 && two[1] == 4);
+    i32 eight[] = { 2, 3, 4, 5, 6, 7, 8, 9 };
+    bc_script_score_order(eight, 8);
+    for (int i = 0; i < 8; i++) ASSERT_EQ(eight[i], 9 - i);
+    i32 seven[] = { 0, 2, 3, 4, 5, 6, 8 };
+    static const i32 walked[] = { 8, 6, 5, 4, 3, 2, 0 };
+    bc_script_score_order(seven, 7);
+    ASSERT(memcmp(seven, walked, sizeof(walked)) == 0);
+
+    i32 teams[2] = { 0, 1 };
+    bc_script_score_order(teams, 2);
+    ASSERT(teams[0] == 1 && teams[1] == 0);
+}
+
 TEST_MAIN_BEGIN()
+    RUN(the_scores_go_in_the_order_of_the_originals_script);
     RUN(a_new_round_waits_for_a_ship_in_warp);
     RUN(a_captain_in_warp_holds_up_no_round);
     RUN(who_is_in_warp_hears_of_the_end_afterwards);

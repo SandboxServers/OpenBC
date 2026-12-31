@@ -159,6 +159,13 @@ bool bc_peer_join_overdue(const bc_peer_t *p, u32 now_ms);
  * returns false and is left to the longer bc_peer_join_overdue limit. */
 bool bc_peer_first_answer_overdue(const bc_peer_t *p, u32 now_ms);
 
+/* How long that is: BC_FIRST_ANSWER_MS, or BC_FIRST_ANSWER_MODDED_MS with a mod. */
+extern u32 bc_first_answer_ms;
+
+/* How long a peer may send nothing before it is taken for gone: BC_SILENCE_LIMIT_MS,
+ * and not less than the above while the first answer is still waited for. */
+u32 bc_peer_silence_limit_ms(const bc_peer_t *p);
+
 /* How many seats the given address (network order) holds that are connected but not yet in
  * the game -- the connecting, waiting and checksumming states, captains aside. */
 int bc_unfinished_from_addr(const bc_peer_mgr_t *mgr, u32 ip);

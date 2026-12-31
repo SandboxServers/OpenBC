@@ -37,6 +37,10 @@
  * this long without answering has it taken back. */
 #define BC_FIRST_ANSWER_MS        30000
 
+/* The same where a mod is played: a game then reads all the mod's scripts as it joins
+ * (5 to 7 s measured with Orion on our machines), and may send nothing while it does. */
+#define BC_FIRST_ANSWER_MODDED_MS 60000
+
 /* A longer game message is cut into parts of this size, header included. */
 #define BC_RELIABLE_PART_SIZE     412
 
