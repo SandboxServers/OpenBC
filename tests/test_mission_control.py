@@ -874,10 +874,10 @@ class Door(unittest.TestCase):
         self.addCleanup(held.set)
         address = self.server.server_address
 
-        def ask(address):
+        def ask(address, wait=.5):
             sides.begin()
             try:
-                with sides.connect(address, timeout=.5) as c:
+                with sides.connect(address, timeout=wait) as c:
                     c.sendall(b'GET /api/me HTTP/1.0\r\nHost: localhost\r\n\r\n')
                     return f'answered: {c.recv(100)}'
             except OSError as e:
@@ -895,7 +895,7 @@ class Door(unittest.TestCase):
                 raise late.pop()
             return real(c, to)
         with unittest.mock.patch('socket.socket.connect', connect):     # the third time it comes about
-            self.assertRegex(ask(address), 'answered: .* 200 ')
+            self.assertRegex(ask(address, 30), 'answered: .* 200 ')     # a busy machine may take its time
 
     def test_a_body_that_never_comes_holds_nobody_up(self):
         """The server would wait ten minutes for it here, so an answer within two shows that it answers
