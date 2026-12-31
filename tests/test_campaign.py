@@ -467,7 +467,7 @@ def widest_ship():
     for name in os.listdir(SHIPS):
         with open(os.path.join(SHIPS, name, "ship.json"), encoding="utf-8") as f:
             ship = json.load(f)
-        if name != "fedstarbase":
+        if ship.get("flyable", True):        # not the starbase and the stations
             widest = max(widest, ship.get("radius", 0.0))
     return widest
 

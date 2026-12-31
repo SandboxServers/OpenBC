@@ -421,12 +421,13 @@ class ShipFile:
 
     def stationary(self):
         return any(thing["set"].get("SetStationary", (0, [0]))[1] == [1] for thing in self.made
-                   if thing["kind"] == "ShipProperty")
+                   if thing["kind"] == "ShipProperty" and thing["name"] in self.loads)
 
     def ammunition(self):
         """Slot -> projectile script."""
         return {values[0]: json.loads(values[1]).split(".")[-1]
-                for thing in self.made for method, values in thing["set"].values()
+                for thing in self.made if thing["name"] in self.loads
+                for method, values in thing["set"].values()
                 if method == "SetTorpedoScript" and len(values) == 2
                 and str(values[1]).startswith('"')}
 

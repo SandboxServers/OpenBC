@@ -29,6 +29,17 @@ happens to a missing file, is in [Profile metadata and schema](profile-format.md
 | `shuttle` | Shuttle | 15 | Federation | yes |
 | `cardfreighter` | CardFreighter | 16 | Cardassian | yes |
 | `fedstarbase` | FedStarbase | 30 | Federation | no |
+| `fedoutpost` | FedOutpost | 29 | Federation | no |
+| `cardstation` | CardStation | 28 | Cardassian | no |
+| `cardstarbase` | CardStarbase | 27 | Cardassian | no |
+| `cardoutpost` | CardOutpost | 26 | Cardassian | no |
+| `drydock` | DryDock | 22 | Federation | no |
+| `commlight` | CommLight | 21 | Cardassian | no |
+| `commarray` | CommArray | 20 | Federation | no |
+| `spacefacility` | SpaceFacility | 19 | Federation | no |
+| `biranustation` | BiranuStation | 36 | Neutral | no |
+
+The ones players may not fly are Mission5's starbase and the stations and outposts of the single-player systems. Each was surveyed on the running game: a station that was not is left out of the data, as the data tool says when it runs, because wrong part numbers get a joining player's ship refused.
 
 ## Projectiles
 

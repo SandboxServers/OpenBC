@@ -31,6 +31,10 @@ MEASURED_RADIUS = {
     "Marauder": 2.5753, "Galor": 1.8502, "Keldon": 2.4849, "CardHybrid": 4.5970,
     "KessokHeavy": 6.1742, "KessokLight": 2.6195, "Shuttle": 0.1506,
     "FedStarbase": 181.0623,
+    # The stations and outposts of the single-player systems
+    "FedOutpost": 11.8952, "CardStation": 17.8134, "CardStarbase": 20.8469,
+    "CardOutpost": 9.6333, "DryDock": 8.9701, "CommLight": 1.6357, "CommArray": 14.6011,
+    "SpaceFacility": 12.4835, "BiranuStation": 12.4835,
 }
 
 SHIP_FOLDER = {
@@ -93,9 +97,22 @@ DATA_CHECKSUMS = {
     15: 0x49da,
 }
 
-# Ships no player may choose: the server flies them (Mission5's starbase).
+# Ships no player may choose: the server flies them (Mission5's starbase, and the
+# stations and outposts of the single-player systems). Each has to be surveyed on the
+# running game first (MEASURED_RADIUS; see system_numbers() for the part numbers):
+# one that was not is left out of the data, as wrong part numbers get a joining
+# player's ship refused.
 SERVER_SHIPS = [
     (30, "FedStarbase", "fedstarbase", "Federation"),
+    (29, "FedOutpost", "fedoutpost", "Federation"),
+    (28, "CardStation", "cardstation", "Cardassian"),
+    (27, "CardStarbase", "cardstarbase", "Cardassian"),
+    (26, "CardOutpost", "cardoutpost", "Cardassian"),
+    (22, "DryDock", "drydock", "Federation"),
+    (21, "CommLight", "commlight", "Cardassian"),
+    (20, "CommArray", "commarray", "Federation"),
+    (19, "SpaceFacility", "spacefacility", "Federation"),
+    (36, "BiranuStation", "biranustation", "Neutral"),
 ]
 
 # Property type -> subsystem category
@@ -219,6 +236,7 @@ def build_serialization_list(text, name_to_prop):
         r'FindByName\s*\(\s*"([^"]+)"\s*,\s*App\.TGModelPropertyManager\.LOCAL_TEMPLATES',
         lps_text,
     )
+    ordered_names = list(dict.fromkeys(ordered_names))   # a child loads some again
 
     # Separate top-level from children (preserving order within each group)
     top_level = []   # [(name, prop)]
@@ -301,6 +319,27 @@ def parse_int(s):
         return 0
 
 
+def names_without_number(entries):
+    """The names among these of what is no system to the game: the ship's own name
+    and the places it launches from."""
+    out = set()
+    for entry in entries:
+        if entry.get("type") in ("ship", "emitter"):
+            out.add(entry.get("name"))
+        out |= names_without_number(entry.get("children", []))
+    return out
+
+
+def system_numbers(data, loaded):
+    """The part number of each name, from the names in the order the ship loads them.
+    The game numbers only what makes a system, so a name entry among the systems takes
+    no number (surveyed: without this a CardStation's parts were one too high from its
+    docking rings on)."""
+    skip = names_without_number(data["subsystems"])
+    named = [name for name in dict.fromkeys(loaded) if name not in skip]
+    return {name: number for number, name in enumerate(named, 1)}
+
+
 def number_parts(entries, parts):
     """Give every system its part number, which is its object id within the ship."""
     for entry in entries:
@@ -322,10 +361,46 @@ def registered_only(text):
     return text
 
 
+def hardpoint_text(filepath):
+    """A hardpoint file's text, after that of the file it builds on: BiranuStation's
+    loads SpaceFacility's systems first and then replaces some with its own."""
+    with open(filepath, "r", encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    parent = re.search(r'^\s*ParentPropertyScript\s*=\s*"ships\.Hardpoints\.(\w+)"', text, re.M)
+    if not parent:
+        return text
+    folder = os.path.dirname(filepath)
+    wanted = parent.group(1).lower() + ".py"
+    found = [name for name in os.listdir(folder) if name.lower() == wanted]
+    if not found:
+        raise FileNotFoundError(f"{filepath} builds on {wanted}, which is not there")
+    return built_on(hardpoint_text(os.path.join(folder, found[0])), text)
+
+
+LOADS = re.compile(r"^def LoadPropertySet\b[^\n]*\n(?:(?!def ).*\n?)*", re.M)
+
+
+def built_on(parent, child):
+    """One text of both: what the child sets replaces what its parent set under that
+    name, and one LoadPropertySet has what the game loads, the parent's first where
+    the child's calls it."""
+    for var in re.findall(r"^(\w+)\s*=", child, re.M):
+        # A replaced property takes none of the old one's directions.
+        made = re.search(rf"^{var}\s*=\s*App\.\w+_Create\s*\(", child, re.M)
+        helpers = "(?:Forward|Up|Right)?" if made else ""
+        parent = re.sub(rf"^{var}{helpers}\b.*$", "", parent, flags=re.M)
+    above, below = LOADS.search(parent), LOADS.search(child)
+    if not above or not below:
+        return parent + "\n" + child
+    header, body = below.group(0).split("\n", 1)
+    if "ParentModule.LoadPropertySet(" in body:
+        body = above.group(0).split("\n", 1)[1].rstrip() + "\n" + body
+    return "\n".join((LOADS.sub("", parent), LOADS.sub("", child), header, body))
+
+
 def scrape_hardpoint(filepath):
     """Parse a single hardpoint .py file and extract all subsystems."""
-    with open(filepath, "r", encoding="utf-8", errors="replace") as f:
-        return read_hardpoint(f.read())
+    return read_hardpoint(hardpoint_text(filepath))
 
 
 def read_hardpoint(text):
@@ -724,13 +799,14 @@ def scrape_ships(scripts_dir, stock=False):
             print(f"  WARNING: {hp_path} not found, skipping {name}", file=sys.stderr)
             continue
 
+        if species_id > 16 and name not in MEASURED_RADIUS:
+            print(f"  WARNING: {name} was not surveyed on the running game, left out",
+                  file=sys.stderr)
+            continue
         data = scrape_hardpoint(hp_path)
-        with open(hp_path, "r", encoding="utf-8", errors="replace") as f:
-            loads = f.read().partition("def LoadPropertySet")[2]
-        parts = {found: number for number, found in
-                 enumerate(re.findall(r'FindByName\("([^"]+)"', loads), 1)}
-        # Right only while no property that makes no system comes before the last
-        # system, which holds for the freighter and those above it and not for every ship.
+        loads = hardpoint_text(hp_path).partition("def LoadPropertySet")[2]
+        parts = system_numbers(data, re.findall(r'FindByName\("([^"]+)"', loads))
+        # The ships a player may choose keep the numbers the data already has.
         if species_id >= 16:
             number_parts(data["subsystems"], parts)
             number_parts(data["serialization_list"], parts)

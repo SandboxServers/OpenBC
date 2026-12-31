@@ -867,7 +867,8 @@ TEST(introductions_and_game_messages_are_acknowledged_separately)
     CHECK(test_client_connect(&second, JF_PORT + 5, "Nova2", 1, GAME_DIR));
     second_ok = true;
     test_client_drain(&first, 300);
-    CHECK(first.introductions[3] == 1);
+    /* On a busy machine it may have been repeated already: nobody acknowledged it. */
+    CHECK(first.introductions[3] >= 1);
     /* The announcement waits for the introduction's acknowledgement; a line of chat
      * is a game message that does not */
     {
@@ -883,8 +884,9 @@ TEST(introductions_and_game_messages_are_acknowledged_separately)
     for (int i = seen; i < first.seen_count; i++)
         tc_send_low_ack(&first, first.seen_seq[i % TC_SEEN_WINDOW]);
     dups = first.dup_count;
+    const int told = first.introductions[3];
     test_client_drain(&first, 3500);
-    CHECK(first.introductions[3] > 1);
+    CHECK(first.introductions[3] > told);
     CHECK(first.dup_count > dups);
 
     /* Acknowledged properly, both stop */

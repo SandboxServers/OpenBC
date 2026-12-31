@@ -1148,3 +1148,81 @@ And we need to talk about the captains. In the long flight with every map open, 
 > Do the captains really go around now? We counted, with twelve of our own test pilots on all nine maps, three hours of game time before the change and three after. Before, 33 of 306 ships ended in a planet, a moon or a sun. After, none of 279 did. Then we corrected one more thing and flew only one of the maps again, for an hour and a half: none of 161.
 
 > Those were test pilots, on our server, at eight times the speed, with no original game and no picture. The captains that live on the server itself haven't been counted since. So we won't promise that nobody ever hits a moon again.
+
+## pr 272 | merged | 2026-12-31T04:58Z | Time, on screen
+= The time left in the round now stands in the corner of your screen, in the game's own clock. And a server checks its data against the data's own list. If a file is missing, it names it instead of starting anyway.
+
+"How long have we got?" is a fair question on any bridge. The game you already have can answer it: there's a clock for it in the top right corner, and in a match hosted by the original, it runs. Ours never started it. We told you the time in the chat, where it scrolled away between two insults.
+
+Now it's up there, where you'd look for it. It works on a server that stays on one map, and on one that has the whole chart open.
+
+On a server that changes maps, you still get the time in the chat. That's on purpose. After a change of map, the original leaves its old clock on the screen, stopped. A wrong clock is worse than no clock, so there we don't start one.
+
+Next, engineering. A server's data comes with a list of what should be aboard: the ships, the weapons, the maps. If one of those files had gone missing, the server could start anyway, sometimes without a word. Now it checks the list first. If something on it isn't there, it stays in dock and tells you what's missing. And on Windows, a server could start on a port that another program was already partly using. Everything looked fine, except that some players never got through. Now it only starts if it has the port to itself.
+
+If you'd like to host a match yourself, there's now a ready-made folder for running a server in a container on Linux. It covers starting it, updating it, going back to the version before and seeing how it's doing. The hosting guide says when it's worth using.
+
+> The clock was flown with original games, and we looked at it on the screen, on a server with every map open. For a server that changes maps, the games' own records show that no clock starts. We have no picture of that one.
+
+> The server can only miss what's on the list. If you use data whose list leaves out one of the original's maps, the server still starts on that map, with a warning in its log. Ships and shots then fly straight through whatever is on it. The data in our download lists all of them.
+
+> There's one way to get a stopped clock after all. If the owner of a one-map server lines up a different map, the old clock stays on your screen until you leave and join again. The time comes in the chat from then on.
+
+> Our test pilots misjudged how fast a moving ship was when they first saw it. If they bumped into it straight away, their own ship could end up nowhere at all, and the server had to take it back. They read it right now. Your game always did.
+
+## pr 273 | merged | 2026-12-31T05:08Z | Strange new torpedoes
+= Experimental, for people who play with mods: our server can now run the special weapons of BC Remastered and Orion Delta. There's no modded server to join yet, and we're still comparing these weapons with the original's server.
+
+In a mod, a torpedo often comes with instructions of its own: go through the shields, upset the reactor, stop the engines. Those instructions are a small script, and until now our server didn't read it. The torpedo hit, it hurt, and the clever part was lost.
+
+Now the server can run the script itself, from the owner's own copy of the mod. It's off unless the owner turns it on, and it's picky. It runs only the scripts it knows, from BC Remastered 1.2.3 and Orion Delta RC4.1. If it finds another one, it names the file and doesn't start, unless the owner insists. A script that takes too long is stopped, and what it had half done is undone.
+
+The ships of both mods have been to the yard too. They're the right size now. And they draw power as they should, which they didn't: if a modded ship had its shields down, or was under cloak, the shields didn't charge up again on our server. The ships of the original game never had that trouble.
+
+Something for everybody, mods or not. The original game stops working after a very large number of torpedoes, so an owner can have our server send some distant shots without their sound. For that it counts what your game has heard. An owner with several servers on one computer can now let them share that count, so it comes along when you move from one to the next. It holds no names and no readable addresses, and it's forgotten after eight hours.
+
+> Which of these weapons do the same on both servers? We don't know yet. Those flights are going on now. One difference is already known, and we're keeping it: a mod's bolts that steer always hit on our server, while the original's loses some of them.
+
+> If you've set up a server with one of these mods, run the setup tool again. The data it made before has the shield fault in it.
+
+> The shared count can be fooled. About one restarted game in 17 is taken for the one before it, and then hears fewer distant shots than it could, until you restart it again.
+
+> Nothing of any mod is in our project. The scripts stay on the owner's computer, and ours only knows how to recognize them.
+
+## pr 274 | merged | 2026-12-31T05:18Z | Somebody's in my chair, part two
+= If your game crashes, you now get back in even when every seat on the server is taken, computer captains included. And a map can have stations that everybody sees alike.
+
+We've told you about the chair before. Your game crashes, you hurry back, and the server is keeping your seat for somebody who has gone quiet. That somebody is you. We mended that yesterday morning, and we thought we were done.
+
+We weren't. To find out who was knocking, the server had to offer them a seat first. With eight people and eight computer captains aboard there isn't one left to offer. So on the fullest servers, you still stood outside for 45 seconds.
+
+Now it asks your name at the door. If it's yours, and it's your old seat that has gone quiet, in you come. Spell your name the same as before, and give it a moment: a seat has to be quiet for 15 seconds before the server believes that you're gone. Most games take longer than that to start anyway. Anybody else who knocks meanwhile hears that the server is full, as before.
+
+Next, something for later. A map can now have ships of its own, such as an outpost. The server looks after them, so everybody sees the same one, with the same damage. You can shoot at it and destroy it, but you can't fly off with it. No map uses this yet. The starbase in the original's own mission works as it always has.
+
+If you run a server and have it record its battles, a recording now stops at 4 GB and says so. Until now it went on until the disk was nearly full. You can set another size.
+
+> We tried the door with eight players and eight captains aboard. The crashed game was back after 22, 36 and 44 seconds, on the first try each time.
+
+> Then we had two games crash at the same moment, eight times. Seven times both got back in. Once, one of the two was turned away, and we don't know why yet.
+
+> For the people who play with mods: some mods put a station into every player's game separately. Our server now tells each game to drop its own copy, so that only the shared one is left. We haven't shown that with an original game yet. And a mod's map that comes out different on every computer is now left out, because you'd each be flying around different planets.
+
+## pr 275 | merged | 2026-12-31T05:32Z | Make an entrance
+= When a ship warps in, you now see it fly in to where it arrives. Before, it stood in the middle of the map for three or four seconds first.
+
+Coming out of warp ought to look like something. A flash, a streak, and there she is. On our server there she was, all right: parked in the exact middle of the map, not moving, for three or four seconds. Then she was suddenly somewhere else.
+
+It wasn't the pilot's fault. While your game flies you in, it doesn't yet say where you are. It sends three zeros, and three zeros happen to be the middle of the map. The original's server knows better. It doesn't pass that on, and flies the ship in by itself until your game has caught up. Ours believed every word, and told everybody.
+
+Now ours does as the original does. Your game says where you're headed as you go to warp, so the server knows where to bring you in. Two seconds of flight, and you're there. As soon as your game says where you really are, it has the helm again.
+
+This was more than an ugly entrance. If somebody's game lost sight of your ship and asked for it in just those seconds, it could be handed your ship right on top of its own. In our test, that cost a ship three times out of three. Now it's three out of three without a scratch.
+
+You'll see it wherever you can warp: with all nine maps open, and between the places of Albirea and Poseidon.
+
+> We flew two warp scenes with original games, three times each. No ship stood in the middle after it arrived, and none collided. These flights came just before the change was joined with the two before it. The joined version has been through all our tests, but hasn't flown them again.
+
+> Two things no flight has shown yet: what somebody sees who joins in the very seconds a ship arrives, and what happens if you shoot at a ship as it comes in. For the first we only have a test of our own.
+
+> And one older fault is still open. If you join while a ship is still in warp, your game is told that it's in the middle of the map.
