@@ -14,7 +14,8 @@ It drops the message if the weapon isn't yours. Otherwise it passes the shot to 
 their games draw it. Damage comes only from the server's own copy, and only if the shots aren't coming too fast: one
 every 0.3 seconds on average, with up to eight at once allowed for messages that arrive in a bunch (a mod's ship that
 loads faster is allowed its own rate). An over-fast shot
-is still shown to the others but does no damage.
+is still shown to the others but does no damage. A flood far beyond what any ship can fire isn't passed on at all, and a
+player who keeps it up is put out.
 
 ## 3. The server flies it
 
@@ -28,6 +29,8 @@ It meets a shield side first, or the hull if that side is down. How much the shi
 side was at the last charge step. For example, take a side that holds 100 when full, now holds 70, and a 100-point
 hit (made-up figures, worked out from the code): the shield stops 70, and 30 goes on. A torpedo that gets through
 a shield carries on to the hull with what is left, and hurts a smaller area.
+
+With a mod whose weapon has a script of its own, and `--scripts`, that script can change the shields and systems too.
 
 The hull and every system within reach take that amount. If the ship is now lost, everyone is told of the explosion
 and the score.
