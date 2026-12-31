@@ -383,6 +383,7 @@ TEST(a_stations_cannons_fire_in_bursts)
         cannons += !strcmp(cls->subsystems[i].type, "pulse_weapon");
     ASSERT_EQ_INT(6, cannons);
     forget();
+    g_named_shots_after = 1000;                             /* shots are counted */
 
     bc_gunnery_t guns = {0};
     bc_gunnery_add(&guns, FIRST, target->ship.object_id);
@@ -398,6 +399,27 @@ TEST(a_stations_cannons_fire_in_bursts)
     for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) station->ship.phaser_charge[i] = 1.0f;
     for (int i = 0; i < 4; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
     ASSERT_EQ_INT(4 * bear, waits(2, BC_OP_PULSE_FIRE, 0, NULL));
+
+    /* They count as a player's shots do: past the mark, who isn't concerned gets them
+     * by name. Who joins now is told of every pulse on its way. */
+    g_named_shots_after = 1;
+    bc_ship_place(&g_peers.peers[2].ship, 0.0f, -400.0f, 0.0f);
+    for (int i = 0; i < cannons; i++) guns.cool[i] = 0.0f;
+    for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) station->ship.phaser_charge[i] = 1.0f;
+    for (int i = 0; i < 4; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
+    g_named_shots_after = -1;
+    ASSERT_EQ_INT(4 * bear, waits(2, BC_OP_PULSE_FIRE, 0, NULL));
+    ASSERT_EQ_INT(bear, waits(2, BC_OP_OBJ_CREATE, 0, NULL));
+    ASSERT_EQ_INT(5 * bear, waits(1, BC_OP_PULSE_FIRE, 0, NULL));   /* aimed at this one */
+    forget();
+    bc_send_late_join_state(3, false);
+    int flying = 0;
+    for (const bc_reliable_entry_t *e = g_peers.peers[3].reliable_out.first; e; e = e->next) {
+        i32 class_id;
+        memcpy(&class_id, e->data + 7, 4);
+        flying += e->data[5] == BC_OP_OBJ_CREATE && class_id == 0x8009;
+    }
+    ASSERT_EQ_INT(5 * bear, flying);
 }
 
 /* Far off, still within a disruptor pulse's ten seconds; and no cannon of a system that

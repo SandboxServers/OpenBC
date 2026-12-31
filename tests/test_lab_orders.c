@@ -186,7 +186,8 @@ TEST(the_starbase_takes_orders_too)
         memset(orders, 'x', 300);
         memcpy(orders, "1 ", 2);
         strcpy(orders + 300, "\n2 condition Starbase 0 Sensor_Array\n3 hull Starbase 6000\n"
-                             "4 condition Starbase 0 system_of_Dorsal_Phaser_1\n");
+                             "4 condition Starbase 0 system_of_Dorsal_Phaser_1\n"
+                             "5 condition Starbase 0 Dorsal_Phaser_1\n");
         write_orders(orders);
         watch(&cli, 3000);
         test_client_disconnect(&cli);
@@ -200,7 +201,8 @@ TEST(the_starbase_takes_orders_too)
     remove(TRACK);
     ASSERT(in);
     ASSERT(hull > 2.0f && hull < 3.5f);     /* 6000 of 220000 */
-    ASSERT_EQ(g_listed, 3);     /* the sensors, destroyed, the hull and the phaser system */
+    /* The sensors, the hull, the phaser system, and then the bank, whole until then. */
+    ASSERT_EQ(g_listed, 4);
 }
 
 TEST(an_order_ends_the_round_as_a_limit_does)

@@ -1352,9 +1352,9 @@ Now only a hit in the last 30 seconds counts. If you were in a fight, it's still
 
 > We counted how often it happens: in 6 of 171 warps, in three runs of 70 minutes with original games on our server. Under the old rule, all six were deaths. Under the new one, three would be. The new rule has a test, but it hasn't been flown yet.
 
-> We still don't know why it happens as often as that. One suspect was a server that has been running for too long, so we flew warps with its clock set to ten minutes, five hours and a whole day. The ship got lost once in 104 warps, never in 104, and never in 184. So it isn't that. We're still looking.
+> We still don't know why it happens as often as that. One suspect was the clock of a server that has been running for too long, so we flew warps with it set to ten minutes, five hours and a whole day. The ship got lost once in 104 warps, never in 104, and never in 184. So a high clock alone doesn't do it. What else changes on a server that really has run for a day, these flights can't say. We're still looking.
 
-## pr 285 | merged | 2026-12-31T11:21Z | They've found the engines
+## pr 285 286 | merged | 2026-12-31T11:21Z | They've found the engines
 = The attackers in Wave Defense, from the Remastered mod, now fly on our server as they do on the original's. They still don't fire, so it still isn't ready to play. Experimental, and off unless the owner turns scripts on.
 
 This morning's log told of the politest invasion in the history of the quadrant: ships that came to attack our starbase, and then sat there. Well. They've moved.
