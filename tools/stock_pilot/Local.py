@@ -1827,7 +1827,8 @@ def Act(pShip, sWhat, lArgs):
         return "done"
     if sWhat == "nearlist":             # whom the music's check holds to be near
         pCheck = NearCheck(pShip)
-        Log("nearlist", pCheck.pCodeCondition.GetStatus(), string.join(pCheck.lsInsideObjects, ","))
+        Log("nearlist", pCheck.pCodeCondition.GetStatus(), string.join(pCheck.lsInsideObjects, ","),
+            pCheck.iNumInside, g_lNear.index(pCheck), len(g_lNear))
         return "done"
     if sWhat == "musicstate":           # whether the combat music hears an enemy near
         import DynamicMusic
