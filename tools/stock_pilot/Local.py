@@ -1665,6 +1665,9 @@ def Act(pShip, sWhat, lArgs):
         import Multiplayer.MissionShared
         Multiplayer.MissionShared.EndGame(Multiplayer.MissionShared.END_TIME_UP)
         return "done"
+    if sWhat == "collisions":           # 0 or 1, the host only: as its options menu does
+        App.ProximityManager_SetMultiplayerPlayerCollisionsEnabled(string.atoi(lArgs[0]))
+        return "done"
     if sWhat == "condition":            # ship, value, system name: for the host
         for pOther in Ships(None):
             if pOther.GetName() == lArgs[0]:
@@ -1676,6 +1679,12 @@ def Act(pShip, sWhat, lArgs):
         return "no ship"
     if pShip is None or App.IsNull(pShip):
         return "no ship"
+    if sWhat == "forget":               # this copy alone loses another ship, as if never told
+        for pOther in Ships(pShip):
+            if pOther.GetName() == lArgs[0]:
+                pOther.GetContainingSet().DeleteObjectFromSet(pOther.GetName())
+                return "done"
+        return "no such ship"
     if sWhat == "fire":
         import TacticalInterfaceHandlers
         eGroup = {"primary": App.ShipClass.WG_PRIMARY,
