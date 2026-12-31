@@ -42,6 +42,7 @@ import native_server                                        # noqa: E402
 from mods import STOCK_MARKS, known, modded                  # noqa: E402,F401
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
+import stock_hang
 import stock_lab                                            # noqa: E402
 import world_check                                            # noqa: E402
 
@@ -1148,6 +1149,8 @@ def run(a):
                 answer = "done"
             else:
                 answer = alpha.act(what)
+                if answer == "no answer" and not os.path.exists(path("hang.txt")):
+                    stock_hang.report(alpha.exe, a.out)     # where the stopped game is
             step["watched"] = game_clock.now()
             # The count to the next action is part of this one's time, so that each
             # action lasts as long as it does when nobody has to be asked.
