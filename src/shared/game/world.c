@@ -198,6 +198,7 @@ const char *const bc_single_systems[] = {
     "Itari", "Nepenthe", "OmegaDraconis", "Ona", "Prendel", "Riha", "Savoy", "Serris",
     "Tevron", "Tezle", "Voltair", "XiEntrades", "Yiles", NULL
 };
+const char *const bc_station_systems[] = { "Starbase12", "Vesuvi", NULL };
 
 /* <stem>.json is where players start, <stem>-K.json each place besides. */
 static bool add_places(bc_world_t *world, const char *data_dir, const char *stem,
@@ -244,12 +245,14 @@ static bool add_places(bc_world_t *world, const char *data_dir, const char *stem
 bool bc_world_add(bc_world_t *world, const char *data_dir, int system, bool *damaged)
 {
     char stem[48];
-    if (system != BC_SINGLE_SYSTEMS) {
+    if (system != BC_SINGLE_SYSTEMS && system != BC_STATION_SYSTEMS) {
         snprintf(stem, sizeof(stem), "system-%d", system);
         return add_places(world, data_dir, stem, damaged);
     }
-    for (int i = 0; bc_single_systems[i]; i++) {
-        snprintf(stem, sizeof(stem), "single-%s", bc_single_systems[i]);
+    const bool stations = system == BC_STATION_SYSTEMS;
+    const char *const *names = stations ? bc_station_systems : bc_single_systems;
+    for (int i = 0; names[i]; i++) {
+        snprintf(stem, sizeof(stem), "%s-%s", stations ? "stations" : "single", names[i]);
         if (!add_places(world, data_dir, stem, damaged)) return false;
     }
     return true;
