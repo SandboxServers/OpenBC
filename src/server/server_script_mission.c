@@ -31,6 +31,7 @@
  * and choices of a team. See server_script_game.c for what that is in time. A new game walks
  * its starbase out of the middle step by step, and is no tick's. */
 #define CALL_STEPS   100000u
+#define CLOCK_STEPS  500000u                        /* what its own clocks start: a wave with all its orders */
 #define HITS_STEPS   200000u
 #define ORDERS_STEPS 100000u                        /* no further ship's orders are asked after these */
 #define BEGIN_STEPS  4000000u
@@ -679,6 +680,7 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
         { "STTargetMenu_GetTargetMenu", no_answer }, { "SubtitleAction_CreateC", a_thing },
         { "Game_GetDifficulty", yes },              /* medium, as nobody can set it in this game */
         { "Game_GetCurrentPlayer", no_answer }, { "TGProfilingInfo", a_thing }, { "TGProfilingInfo_SetTimingData", a_thing },
+        { "TGProfilingInfo_StartTiming", a_thing }, { "TGProfilingInfo_StopTiming", a_thing },
     };
     static const struct { const char *name; i32 value; } NUMBERS[] = {
         { "NULL_ID", 0 }, { "MAX_MESSAGE_TYPES", BC_MAX_MESSAGE_TYPES }, { "CT_SHIP", 1 },
@@ -1077,7 +1079,14 @@ void bc_script_mission_tick(void)
 {
     if (!g_m.begun) return;
     g_m.tick_steps = 0;
-    if (!g_game_ended) ring_timers(false);          /* the round is over: nothing more comes */
+    if (!g_game_ended) {                            /* the round is over: nothing more comes */
+        /* No player can hurry these, and they come once in a while: a budget of their own, that
+         * takes nothing from what the hits of this tick have. */
+        py_budget(g_m.vm, CLOCK_STEPS);
+        ring_timers(false);
+        py_budget(g_m.vm, CALL_STEPS);
+        g_m.tick_steps = g_m.tick_steps > CLOCK_STEPS ? g_m.tick_steps - CLOCK_STEPS : 0;
+    }
     for (int i = 0; i < MANY_SHIPS; i++) {
         bc_script_ship_t *s = &g_script_ships[i];
         if (s->state != BURNING || s->burnt > g_game_time) continue;

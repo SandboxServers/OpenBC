@@ -271,7 +271,9 @@ static const char BEFORE[] =
     "\t\tself.pTargetGroup = group\n"
     "\t\tself.sCurrentTarget = None\n"
     "class AvoidObstacles:\n"
-    "\tdef __init__(self): pass\n";
+    "\tdef __init__(self): pass\n"
+    "class ManagePower:\n"
+    "\tdef __init__(self, saves): self.bConservePower = saves\n";
 static const char FLY[] =
     "import App\n"
     "import AI.Preprocessors\n"
@@ -325,6 +327,9 @@ static const char FLY[] =
     "def Avoids():\n"
     "\ts = ship('Raider 1')\n"
     "\ts.SetAI(before(s, AI.Preprocessors.AvoidObstacles(), plain(s, 'Go', 'Depot')))\n"
+    "def Shares():\n"
+    "\ts = ship('Raider 1')\n"
+    "\ts.SetAI(before(s, AI.Preprocessors.ManagePower(0), plain(s, 'Go', 'Depot')))\n"
     "def Jumps():\n"
     "\ts = ship('Raider 1')\n"
     "\ts.SetAI(plain(s, 'Jump'))\n"
@@ -1439,6 +1444,43 @@ TEST(a_ship_keeps_clear_of_what_is_in_its_way)
     ASSERT(nearest[0] < 10.0f && nearest[1] > 25.0f);
 }
 
+/* What a ship's systems are given together, and one kind of them */
+static f32 given(const bc_ship_state_t *ship, const char *type)
+{
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, ship->class_index);
+    f32 sum = 0.0f, most;
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+        const bc_subsystem_def_t *def = bc_ship_part(cls, e->hp_index, &most);
+        if (e->normal_power <= 0.0f || e->power_mode == BC_POWER_MODE_BACKUP_ONLY) continue;
+        if (!type || (def && !strcmp(def->type, type))) sum += e->normal_power * (f32)ship->power_pct[i] / 100.0f;
+    }
+    return sum;
+}
+
+/* With empty batteries the systems get a tenth of what the reactor makes, the sensors a quarter
+ * of an engine's share; with full ones each gets all it takes. Its order goes on meanwhile. */
+TEST(a_ship_shares_out_its_power)
+{
+    bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, ship->class_index);
+    ASSERT(cls->power_output > 0.0f && cls->main_battery_limit > 0.0f);
+    ship->main_battery = 0.0f;
+    ASSERT(runs("Fly", "Shares"));
+    time_goes(1.0f);
+    LOGS("Raider 1 to Depot, active");
+    const f32 low = given(ship, NULL), engine = given(ship, "impulse_engine");
+    ASSERT(low > 0.0f && low < 0.13f * cls->power_output);
+    ASSERT(engine > 0.0f && fabsf(given(ship, "sensor") / engine - 0.25f) < 0.05f);
+    ship->main_battery = cls->main_battery_limit;
+    ship->backup_battery = cls->backup_battery_limit;
+    time_goes(1.0f);
+    ASSERT(fabsf(given(ship, NULL) - low) < 0.001f);            /* it looks every three seconds */
+    time_goes(3.0f);
+    ASSERT(given(ship, "impulse_engine") > engine * 2.0f && given(ship, NULL) > cls->power_output);
+}
+
 TEST(a_ship_jumps_within_its_place)
 {
     bc_ship_state_t *ship = raider();
@@ -1539,6 +1581,7 @@ TEST_MAIN_BEGIN()
     RUN(an_order_is_built_of_its_blocks);
     RUN(a_ship_picks_its_target);
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
+    RUN(a_ship_shares_out_its_power);
     RUN(a_ship_jumps_within_its_place);
     RUN(an_order_that_fails_does_no_harm);
     RUN(no_such_mission);
