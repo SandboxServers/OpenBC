@@ -21756,5 +21756,67 @@
     "Alpha"
    ]
   }
+ ],
+ "modnebula": [
+  {
+   "version": 1,
+   "about": "For games with BC Remastered only. Not graded. Alpha warps into the nebula at Vesuvi4, which hurts, and stays; Beta stays behind.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 16,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 2",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "course Systems.Vesuvi.Vesuvi4",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "warpbutton",
+     "watch": 30,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 90,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha",
+    "Beta"
+   ]
+  }
  ]
 }
