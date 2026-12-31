@@ -1,3 +1,4 @@
+/* ports: 29910-29917 */
 /* The real server program, started on data that is whole, broken or ambiguous (OPS-02)
  * and with the file check on, off and on again (OPS-03). Run from the repository. */
 #include "test_util.h"
@@ -21,6 +22,7 @@
 #endif
 
 #define STOCK "data/vanilla-1.1"
+#define FIRST_PORT 29910    /* a case that starts a server takes this one */
 
 static char g_server[1024];     /* the program under test, its whole path */
 static char g_scratch[1024];    /* a folder of this run's own */
@@ -455,7 +457,7 @@ static void find_server(const char *self)
     snprintf(here, sizeof(here), "%.999s", full);
     snprintf(g_server, sizeof(g_server), "%s/../openbc-server%s", here, ext);
     snprintf(g_scratch, sizeof(g_scratch), "%s/start-%d", here, pid);
-    g_port = (u16)(31000 + pid % 3000);
+    g_port = FIRST_PORT;
     make_dir(g_scratch);
 }
 
