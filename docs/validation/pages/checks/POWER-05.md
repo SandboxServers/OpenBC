@@ -1,4 +1,4 @@
-# POWER-05: Shields switched off, changed and switched on again behave alike, also for somebody who joins, and the regular power reports tell the same. The power demanded and the values in a newcomer's ship message are not compared.
+# POWER-05: Shields switched off, changed and on again behave and report alike, also for a newcomer. Power demanded and the newcomer's ship message are not yet compared.
 
 [All checks](../README.md) > [Engineering and resource accounting](../categories/engineering-and-resource-accounting.md) > POWER-05
 
