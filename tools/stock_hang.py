@@ -51,12 +51,16 @@ def read_console(pid):
     return "\n".join(lines).strip()
 
 
-def same_file(one, other):
-    """Is it the same file? A drive of a folder's own gives it a second path."""
+def same_place(one, other):
+    """Is it the same program in the same folder? A drive of a folder's own gives it a second
+    path; and one file can stand in the folders of several games at once."""
+    folders = [os.path.split(os.path.abspath(path)) for path in (one, other)]
+    if folders[0][1].lower() != folders[1][1].lower():
+        return False
     try:
-        return os.path.samefile(one, other)
+        return os.path.samefile(folders[0][0], folders[1][0])
     except OSError:
-        return os.path.normcase(one) == os.path.normcase(os.path.abspath(other))
+        return os.path.normcase(folders[0][0]) == os.path.normcase(folders[1][0])
 
 
 def report(exe, folder):
@@ -80,7 +84,7 @@ def report(exe, folder):
                 continue
             name, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
             if k.QueryFullProcessImageNameW(wintypes.HANDLE(h), 0, name, ctypes.byref(size)) \
-                    and same_file(name.value, exe):
+                    and same_place(name.value, exe):
                 yield pid
             k.CloseHandle(h)
 
