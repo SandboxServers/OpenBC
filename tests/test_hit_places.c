@@ -769,6 +769,11 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
     folder("build");
     folder("build/hulls");
     folder("build/hulls/ships");
+    /* The second ship's blast is one; the rest are none a ship could have. */
+    static const char *const BLASTS[HULL_COUNT] = { "",
+        ",\"blast_damage\":70.5,\"blast_reach\":30", ",\"blast_damage\":1e999,\"blast_reach\":30",
+        ",\"blast_damage\":70,\"blast_reach\":1e999", ",\"blast_damage\":-1,\"blast_reach\":30",
+        ",\"blast_damage\":\"70\",\"blast_reach\":30", ",\"blast_damage\":70" };
     char path[128], text[512], names[256] = "";
     for (int i = 0; i < HULL_COUNT; i++) {
         snprintf(names + strlen(names), sizeof(names) - strlen(names), "%s\"h%d\"",
@@ -777,7 +782,7 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
         folder(path);
         snprintf(path, sizeof(path), "build/hulls/ships/h%d/ship.json", i);
         snprintf(text, sizeof(text), "{\"name\":\"h%d\",\"species_id\":%d%s}", i, i + 1,
-                 i == 1 ? ",\"blast_damage\":70.5,\"blast_reach\":30" : "");
+                 BLASTS[i] ? BLASTS[i] : "");
         put(path, text);
         ship_without_systems(i);
         snprintf(path, sizeof(path), "build/hulls/ships/h%d/hull.json", i);
@@ -795,7 +800,8 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
     for (int i = 0; i < HULL_COUNT; i++)
         ASSERT_EQ_INT(reg.ships[i].hull.known, HULLS[i].loads);
     ASSERT(memcmp(reg.ships[0].hull.filled, reg.ships[1].hull.filled, 8) == 0);
-    ASSERT(reg.ships[1].blast_known && !reg.ships[0].blast_known);
+    ASSERT(HULL_COUNT >= 7);
+    for (int i = 0; i < HULL_COUNT; i++) ASSERT(reg.ships[i].blast_known == (i == 1));
     ASSERT(reg.ships[1].blast_damage == 70.5f && reg.ships[1].blast_reach == 30.0f);
     ASSERT_EQ_INT(reg.ships[1].hull.filled[0], 0xF0);
     ASSERT_EQ_INT(reg.ships[1].hull.filled[3], 0x80);
