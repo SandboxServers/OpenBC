@@ -26,6 +26,7 @@ A team's chat goes reliably to the team including the sender, by both (also alon
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
 | <a id="run-pk-48-1"></a>pk-48-1<br><a id="run-pk-48-2"></a>pk-48-2<br><a id="run-pk-48-3"></a>pk-48-3 | 2026-12-30 | packets | chatfoes 1 99231cb4 | original 1.1 dedicated server 81d884e1922c | 48482009 | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| <a id="run-jw-48-1"></a>jw-48-1<br><a id="run-jw-48-2"></a>jw-48-2<br><a id="run-jw-48-3"></a>jw-48-3 | 2026-12-30 | packets | controls 2 d438f5d5 | original 1.1 dedicated server 81d884e1922c | 48482009 | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 
 ## What changed since
 
