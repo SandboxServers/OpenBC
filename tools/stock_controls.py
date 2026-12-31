@@ -235,6 +235,12 @@ def mod_scripts(a):
         os.path.isfile(known) else None
 
 
+def mod_checks(a):
+    """In a mod's flight a bot answers the file checks from the mod's game, as a player's
+    would: the answers it carries are the original's and are refused."""
+    return ["--game-dir", os.path.join(a.lab, "client2")] if os.environ.get("OPENBC_MOD") else []
+
+
 def facts(a, data):
     """What a line in runs.csv needs to know about a run."""
     helper = "none"
@@ -685,6 +691,7 @@ def run(a):
         process = program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
                 "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
+                *mod_checks(a),
                 "--from", "127.0.0.2", "--name", "Beta",
                 "--ship", BOT_SHIPS[setup["Beta"]["ship"]],
                 "--pos", setup["Beta"]["at"].replace(" ", ","), "--orders", orders,
