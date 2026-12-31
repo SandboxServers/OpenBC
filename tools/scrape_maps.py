@@ -412,6 +412,14 @@ def main():
                 f"{kinds.count(k)} {k}" for k in sorted(set(kinds))) or "nothing"))
             for field in fields:
                 print(f"  left out: {field} (the game fills it, not the script)")
+    listing = os.path.join(args.output, "manifest.json")
+    if os.path.exists(listing):
+        with open(listing, encoding="utf-8") as f:
+            data = json.load(f)
+        data["maps"] = sorted(n[:-5] for n in os.listdir(out) if n.endswith(".json"))
+        with open(listing, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(data, f, indent=2)
+            f.write("\n")
 
 
 if __name__ == "__main__":

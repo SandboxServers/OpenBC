@@ -1275,7 +1275,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    if (!bc_socket_open_at(&g_socket, bind_ip, port)) {
+    if (!bc_socket_open_server(&g_socket, bind_ip, port)) {
         LOG_ERROR("init", "Failed to bind port %u", port);
         bc_net_shutdown();
         bc_log_shutdown();

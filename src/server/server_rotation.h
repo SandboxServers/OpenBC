@@ -50,6 +50,8 @@ bool bc_rotation_on(void);
  * (client_fix.h) has one timer and one clock whatever it is sent, and gets the limit
  * every time. */
 void bc_rotation_clock(int seat, bool shown);  /* what the player in this seat has now */
+/* To one who joins and gets no clock: the time left, at once. */
+void bc_rotation_say_left(int seat);
 void bc_rotation_tick(void);           /* every tick */
 
 #endif /* OPENBC_SERVER_ROTATION_H */

@@ -264,6 +264,10 @@ def facts(a, data):
             "pilot": digest(stock_lab.PILOT), "helper": helper,
             # pictures a second the games "drew" into nothing, see steady_clock/no_draw.c
             "no_draw": os.environ.get("OPENBC_NO_DRAW") if a.launcher else None,
+            # pictures a second the original's server was held to; what it did is in
+            # "pictures" under "server"
+            "host pictures asked": os.environ.get("OPENBC_HOST_PICTURES")
+                                   if a.launcher and not ours else None,
             # game seconds to a real one, see tools/game_clock.py
             "speed": game_clock.SPEED if game_clock.SPEED != 1 else None}
 
@@ -570,7 +574,8 @@ def run(a):
     os.environ.pop("OPENBC_GAME_SEARCH", None)
     if menus:
         os.environ["OPENBC_GAME_SEARCH"] = "127.0.0.1"
-    patience = 90 if menus else 40      # the way through the menus takes longer
+    # the way through the menus takes longer, and so does a wait for the next round
+    patience = setup.get("patience", 90 if menus else 40)
     stock_lab.SHOWN = menus and not os.environ.get("OPENBC_NO_DRAW")
 
     def client(lab, log, copy="client", **orders):
@@ -789,6 +794,16 @@ def run(a):
                 seed=slow_link.SEEDS[getattr(a, "link_seed", 0)], **faults,
                 record=path("wire.tsv") if a.tap else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
+        if "enter" in setup and a.server == "ours":
+            # Nobody comes until so many whole rounds are over, then so long after.
+            rounds, after = setup["enter"]
+            until = time.time() + 900
+            while open(path("server.log"), errors="replace").read() \
+                    .count("Next round, ") < rounds:
+                if time.time() > until:
+                    raise SystemExit("the server's rounds did not go on")
+                watch(0.2)
+            watch(after)
         alpha = join_alpha()
         beta = join_beta() if "Beta" in scene["players"] else None
         watch(5)
@@ -2368,8 +2383,9 @@ def watch_join(game, folder, name, seconds, clock=time.time):
     while not flying and clock() < end and game.process.poll() is None:
         game.window.minimize = False
         game.window.bring_up()
-        flying = bool(game.wait(lambda f: f[2] == "state" and f[3].startswith("flying"),
-                                0.1, clock=clock))
+        # as often as pictures can be taken: a stage of a join may show for moments only
+        time.sleep(0.02)
+        flying = game.in_state("flying")
         picture = os.path.join(folder, f"{name}-{len(kept):03}.png")
         if not game.window.photograph(picture):
             continue

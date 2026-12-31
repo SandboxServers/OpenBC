@@ -35,5 +35,26 @@
     "positrontorpedo2",
     "photontorpedo2",
     "romulancannon"
+  ],
+  "maps": [
+    "system-1",
+    "system-2",
+    "system-3",
+    "system-4",
+    "system-5",
+    "system-6",
+    "system-7",
+    "system-8",
+    "system-8-1",
+    "system-8-2",
+    "system-9",
+    "system-9-1"
+  ],
+  "gamemodes": [
+    "deathmatch",
+    "team-deathmatch",
+    "faction-deathmatch",
+    "defenders-vs-attackers",
+    "mission3"
   ]
 }

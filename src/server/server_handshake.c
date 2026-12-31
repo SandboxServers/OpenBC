@@ -336,6 +336,8 @@ void bc_handle_file_received(int slot)
     const u8 completed = BC_OP_UNKNOWN_28;      /* the original's "no more files" */
     bc_queue_reliable(slot, &completed, 1);
     TEL("clientfix.received", slot, TEL_N("parts", offered_parts()));
+    /* The box has been answered: from here on the game answers by itself again. */
+    g_peers.peers[slot].join_start = bc_ms_now();
     fix_ask(slot, FIX_SENT);
 }
 
@@ -365,10 +367,11 @@ void bc_client_fix_tick(u32 now_ms)
 }
 
 /* See server_handshake.h. The decision is bc_peer_first_answer_overdue's; here we only pass
- * over a peer still at the file box, whose wait is the player's own. */
+ * over a peer at the file box, whose wait is the player's own and has its own limit. A
+ * game answers a question about its files by itself, so being asked is no rest. */
 bool bc_join_first_answer_overdue(int slot, u32 now_ms)
 {
-    if (g_fix[slot] != FIX_NONE) return false;
+    if (g_fix[slot] == FIX_OFFERED) return false;
     return bc_peer_first_answer_overdue(&g_peers.peers[slot], now_ms);
 }
 
