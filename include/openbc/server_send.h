@@ -45,6 +45,7 @@ void bc_send_to_all(const u8 *payload, int payload_len, bool reliable);
 bool bc_send_ship_as_it_is(int to_slot, int owner_slot);   /* false: not told */
 void bc_forget_unseen(int viewer);
 void bc_show_unseen(int slot);
+void bc_forget_unseen_seat(int slot);                      /* before a new ship of its */
 void bc_send_holes_of(int peer_slot, int owner_slot);       /* in server_handshake.c */
 
 #endif /* OPENBC_SERVER_SEND_H */

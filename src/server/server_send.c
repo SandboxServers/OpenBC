@@ -85,6 +85,13 @@ void bc_forget_unseen(int viewer)
     memset(g_unseen[viewer], 0, sizeof(g_unseen[viewer]));
 }
 
+/* The seat is about to announce a new ship, which may have the old one's number: a
+ * player who takes a seat counts from its first. */
+void bc_forget_unseen_seat(int slot)
+{
+    for (int v = 1; v < BC_MAX_PLAYERS; v++) g_unseen[v][slot] = 0;
+}
+
 /* The ship is out of warp: whoever was not told of it is, holes and all. */
 void bc_show_unseen(int slot)
 {

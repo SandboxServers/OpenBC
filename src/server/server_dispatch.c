@@ -3822,6 +3822,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             peer->object_id = bc_make_ship_id(game_slot);
         }
         forget_late_repairs(peer->object_id);   /* of a wreck that had the number */
+        bc_forget_unseen_seat(peer_slot);       /* and of a ship still hidden in warp */
 
         /* Initialize server-side ship state from the ship blob */
         if (g_registry_loaded && opcode == BC_OP_OBJ_CREATE_TEAM &&

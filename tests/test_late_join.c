@@ -252,6 +252,24 @@ TEST(a_warp_takes_the_ship_to_another_place)
     bc_handle_payload(1, update, sizeof(update));
     ASSERT(p->ship.fly_left == 0.0f && p->ship.pos.x == off.x);
 
+    /* A ship that leaves or dies in warp is never shown, and nothing that names it
+     * arrives. A new ship of the seat's under the same number is seen. */
+    p->ship.place = BC_PLACE_WARPING;
+    bc_reliable_clear(heard);
+    ASSERT(!bc_send_ship_as_it_is(2, 1));
+    bc_queue_reliable(2, about, sizeof(about));
+    ASSERT(heard->first == NULL);
+    p->has_ship = false;                        /* its player is gone */
+    p->spawn_len = 0;
+    bc_ship_state_t next;
+    bc_ship_init(&next, bc_registry_get_ship(&g_registry, 0), 0, p->ship.object_id, 0, 0);
+    len = bc_ship_build_create(&next, bc_registry_get_ship(&g_registry, 0), NULL, true,
+                               "Next", "Albirea3", create, sizeof(create));
+    ASSERT(len > 0);
+    bc_handle_payload(1, create, len);
+    bc_queue_reliable(2, about, sizeof(about));
+    ASSERT(heard->first != NULL);
+
     /* Gone to a map of an earlier round, it is not sent to a game that joins now. */
     p->ship.place = BC_MAX_PLACES;
     bc_reliable_clear(heard);
