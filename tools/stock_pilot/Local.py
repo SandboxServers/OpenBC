@@ -1809,6 +1809,17 @@ def Act(pShip, sWhat, lArgs):
         g_iJoin = 100
         Log("left", "held")
         return "done"
+    if sWhat == "tomenuqueued":         # leaving with a tick of the countdown already queued
+        import Multiplayer.MultiplayerMenus
+        import Multiplayer.MissionShared
+        import MissionLib
+        pEvent = App.TGEvent_Create()
+        pEvent.SetEventType(Multiplayer.MissionShared.ET_UPDATE_TIME_LEFT)
+        pEvent.SetDestination(MissionLib.GetMission())
+        App.g_kEventManager.AddEvent(pEvent)
+        Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
+        g_iJoin = 100
+        return "done"
     if sWhat == "alive":              # answered only by a game that still runs
         return "done"
     if sWhat == "look":
