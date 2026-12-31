@@ -347,7 +347,9 @@ few seconds, so that a request seen before cannot be played to it again. The wor
 three submissions and drops older ones.
 
 A flight that did not fly (exit 1) or counts neither way at speed (exit 3) is flown again,
-up to three tries, each kept in its own folder (`-again1`, `-again2`). Without `--lists`
+up to three tries, each kept in its own folder (`-again1`, `-again2`). A try that fails
+after an hour or more is not flown again. No flight is given out, and no recording taken,
+while a drive that records go to has under 25 GB free. Without `--lists`
 any scene and a speed up to 4 may be submitted, for proving one.
 
 A job whose pilot (`tools/stock_pilot/Local.py`) is not the one the references were flown

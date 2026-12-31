@@ -28,7 +28,7 @@ import wire
 
 LEASE = 90          # seconds without a word after which a job is given to somebody else
 LOST = 2            # times a job may be lost that way before it has failed
-ROOM_WARN, ROOM_STOP = 40e9, 15e9    # free on a drive recordings go to: said, and nothing more taken
+ROOM_WARN, ROOM_STOP = 40e9, 25e9    # free on a drive recordings go to: said, and nothing more taken
 WORKER_FLOOR = 10e9     # bytes a flying machine is to keep free once all it flies is recorded
 RECORDING = 2e9         # what a recording is taken to need when none of its kind is here
 MEASURED = 600          # seconds a measured size of a kind holds
