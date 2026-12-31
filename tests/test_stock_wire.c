@@ -8,19 +8,23 @@
 #include "openbc/server_handshake.h"
 #include "openbc/server_state.h"
 #include "openbc/ship_power.h"
+#include "openbc/tractor.h"
 #include "openbc/transport.h"
 #include "wire_guests.h"
+#include "event_message.h"
 
 #include <math.h>
 
 /*
- * What a server without a mod sends, whole: two games through its own main loop, on a clock
+ * What a server without a mod sends, whole: three games through its own main loop, on a clock
  * and a network of the test (see test_telemetry_ticks.c), told as one stream of bytes.
  *
  *   fight     two ships shoot and move, one is lost and comes back, a third joins late,
  *             one leaves
  *   starbase  the starbase of the fifth mission fires, somebody joins late, it is lost,
  *             the round ends, and the next begins with a new one
+ *   travel    on a map of three places: a tractor beam holds a ship, that ship cloaks and
+ *             comes out again, warps away and back, and somebody joins while it is gone
  *
  * Here each is played twice and must be the same both times. That makes the bytes fit for
  * comparing two versions of the server: `test_stock_wire fight out.bin` writes them, and a
@@ -44,12 +48,13 @@ static struct {
     u16 seq;
     bool here, flying;
     bc_ship_state_t ship, told;
+    const bc_ship_class_t *cls;
     int lives;
 } g_guest[GUESTS];
 static heard_t g_heard;
 static int g_count[256];                /* of each message, all guests together */
-static const bc_ship_class_t *g_cls;
 static bool g_base;                     /* the game with the starbase */
+static bool g_travel;                   /* the one with warp, cloak and tractor beam */
 static bool g_room;                     /* all slots for ships of no player are in use, and empty */
 static long g_step;
 
@@ -129,18 +134,19 @@ static void spawn(int who, bc_vec3_t at)
 {
     u8 buf[1200];
     bc_ship_state_t *ship = &g_guest[who].ship;
-    const int idx = bc_registry_find_ship_index(&g_registry, 5);
+    const int idx = bc_registry_find_ship_index(&g_registry, g_travel && who == 1 ? 8 : 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
     const u8 team = g_base ? (u8)(who & 1) : number_of(who);
-    g_cls = bc_registry_get_ship(&g_registry, idx);
+    g_guest[who].cls = cls;
     if (g_base) say_game(who, buf, bc_build_team_message(buf, (int)sizeof(buf), number_of(who), team));
     /* the seat's first number is the starbase's, where there is one */
-    bc_ship_init(ship, g_cls, idx, bc_make_ship_id(who) + 0x100 * ++g_guest[who].lives,
+    bc_ship_init(ship, cls, idx, bc_make_ship_id(who) + 0x100 * ++g_guest[who].lives,
                  (u8)who, team);
-    bc_ship_assign_subsystem_ids(ship, g_cls);
+    bc_ship_assign_subsystem_ids(ship, cls);
     bc_ship_place(ship, at.x, at.y, at.z);
     g_guest[who].told = *ship;
     g_guest[who].flying = true;
-    say_game(who, buf, bc_ship_build_create(ship, g_cls, NULL, true, "Guest",
+    say_game(who, buf, bc_ship_build_create(ship, cls, NULL, true, "Guest",
                                             g_system_table[g_system_index].key,
                                             buf, (int)sizeof(buf)));
 }
@@ -163,13 +169,14 @@ static void shoot(int who, i32 at, bc_vec3_t there)
 {
     u8 buf[128];
     if (!g_guest[who].flying) return;
+    const bc_ship_class_t *cls = g_guest[who].cls;
     const bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(there, g_guest[who].ship.pos));
-    for (int k = 0; k < g_cls->subsystem_count; k++) {
+    for (int k = 0; k < cls->subsystem_count; k++) {
         const i32 id = g_guest[who].ship.subsys_obj_id[k];
-        if (!strcmp(g_cls->subsystems[k].type, "torpedo_tube"))
+        if (!strcmp(cls->subsystems[k].type, "torpedo_tube"))
             say_game(who, buf, bc_build_torpedo_fire(buf, (int)sizeof(buf), id, number_of(who),
                      way.x, way.y, way.z, true, at, (bc_hull_point_t){ 0, 0, 0, 20 }));
-        else if (!strcmp(g_cls->subsystems[k].type, "phaser"))
+        else if (!strcmp(cls->subsystems[k].type, "phaser"))
             say_game(who, buf, bc_build_start_firing(buf, (int)sizeof(buf), id, at));
     }
 }
@@ -178,8 +185,8 @@ static void cease(int who)
 {
     u8 buf[64];
     if (!g_guest[who].flying) return;
-    for (int k = 0; k < g_cls->subsystem_count; k++)
-        if (!strcmp(g_cls->subsystems[k].type, "phaser"))
+    for (int k = 0; k < g_guest[who].cls->subsystem_count; k++)
+        if (!strcmp(g_guest[who].cls->subsystems[k].type, "phaser"))
             say_game(who, buf, bc_build_stop_firing(buf, (int)sizeof(buf),
                                                     g_guest[who].ship.subsys_obj_id[k]));
 }
@@ -234,6 +241,46 @@ static void starbase(void)
     if (g_step == AT(90)) g_running = false;
 }
 
+/* [10][class][event][0][ship] the region's script, where to come out, seconds of warp */
+static void warp(int who, const char *region)
+{
+    u8 msg[96];
+    const f32 to[4] = { 0.0f, 300.0f, 0.0f, 5.0f };
+    const int n = test_event_message(msg, BC_OP_START_WARP, (unsigned)g_guest[who].ship.object_id);
+    const int name = (int)strlen(region);
+    static const u8 event[] = { 0xed, 0, 0x80, 0 };
+    memcpy(msg + 5, event, sizeof(event));
+    msg[17] = (u8)name;
+    memcpy(msg + 18, region, (size_t)name);
+    memcpy(msg + 18 + name, to, sizeof(to));
+    say_game(who, msg, n + name);
+}
+
+static void travel(void)
+{
+    u8 buf[64];
+    bc_ship_state_t *held = &g_guest[1].ship, *holder = &g_guest[0].ship;
+    if (g_step == AT(1)) spawn(0, (bc_vec3_t){ 0, 0, 0 });
+    if (g_step == AT(2)) spawn(1, (bc_vec3_t){ 0, 20, 0 });
+    const i32 beam = g_step > AT(1) ? bc_tractor_system_id(holder, g_guest[0].cls) : 0;
+    if (g_step == AT(4))
+        say_game(0, buf, bc_build_start_firing(buf, (int)sizeof(buf), beam, held->object_id));
+    if (g_step == AT(12)) say_game(0, buf, bc_build_stop_firing(buf, (int)sizeof(buf), beam));
+    if (g_step == AT(14)) held->cloak_state = BC_CLOAK_CLOAKED;
+    if (g_step == AT(15)) shoot(0, held->object_id, held->pos);
+    if (g_step == AT(17)) cease(0);
+    if (g_step == AT(24)) held->cloak_state = BC_CLOAK_DECLOAKED;
+    if (g_step == AT(30)) { warp(1, "Systems.Albirea.Albirea1"); g_guest[1].flying = false; }
+    if (g_step == AT(32)) join(2);
+    if (g_step == AT(42)) { held->pos = (bc_vec3_t){ 0, 300, 0 }; g_guest[1].flying = true; }
+    if (g_step == AT(45)) spawn(2, (bc_vec3_t){ 30, 0, 30 });
+    if (g_step == AT(48)) shoot(0, g_guest[2].ship.object_id, g_guest[2].ship.pos);
+    if (g_step == AT(50)) cease(0);
+    if (g_step == AT(55)) { warp(1, "Systems.Albirea.Albirea3"); g_guest[1].flying = false; }
+    if (g_step == AT(67)) { held->pos = (bc_vec3_t){ 0, 300, 0 }; g_guest[1].flying = true; }
+    if (g_step == AT(80)) g_running = false;
+}
+
 /* In place of the loop's sleep: a step of the clock, and the guests' turn. */
 void test_loop_wait(void)
 {
@@ -242,7 +289,8 @@ void test_loop_wait(void)
     if (g_room) g_peers.more_ships = BC_MORE_SHIPS;
     for (int i = 0; i < 2; i++)
         if (g_step == 10 + 40 * i) join(i);
-    if (g_base) starbase();
+    if (g_travel) travel();
+    else if (g_base) starbase();
     else fight();
     if (g_step % 20 == 0)
         for (int i = 0; i < GUESTS; i++) fly(i);
@@ -255,7 +303,8 @@ static int run_session(const char *out)
     char port[8];
     snprintf(port, sizeof(port), "%d", WIRE_PORT);
     char *args[] = { "openbc-server", "--no-master", "--no-checksum", "-p", port, "-q",
-                     "--no-log-file", "--no-lan", "--restart-after", "5", "-m",
+                     "--no-log-file", "--no-lan", "--restart-after", "5", "--system",
+                     g_travel ? "8" : "1", "-m",
                      g_base ? "Multiplayer.Episode.Mission5.Mission5"
                             : "Multiplayer.Episode.Mission1.Mission1" };
     if (!bc_net_init()) return 2;
@@ -277,8 +326,11 @@ static int run_session(const char *out)
                                  BC_MSG_SCORE_CHANGE };
     static const u8 ended[] = { BC_OP_OBJ_CREATE_TEAM, BC_OP_STATE_UPDATE, BC_OP_START_FIRING,
                                 BC_OP_TORPEDO_FIRE, BC_OP_EXPLOSION, BC_MSG_END_GAME, BC_MSG_RESTART };
+    static const u8 went[] = { BC_OP_OBJ_CREATE_TEAM, BC_OP_STATE_UPDATE, BC_OP_START_FIRING,
+                               BC_OP_STOP_FIRING, BC_OP_TORPEDO_FIRE, BC_OP_START_WARP,
+                               BC_OP_ENTER_SET };
     for (size_t i = 0; i < sizeof(fought); i++) {
-        const u8 op = g_base ? ended[i] : fought[i];
+        const u8 op = g_travel ? went[i] : g_base ? ended[i] : fought[i];
         if (g_count[op]) continue;
         printf("    nobody was told %s\n", bc_opcode_name(op));
         return 7;
@@ -301,6 +353,7 @@ static bool the_same_twice(const char *game, const char *again)
 
 TEST(a_fight_is_told_the_same_twice) { ASSERT(the_same_twice("fight", "fight")); }
 TEST(a_starbase_round_is_told_the_same_twice) { ASSERT(the_same_twice("starbase", "starbase")); }
+TEST(warp_cloak_and_tractor_are_told_the_same_twice) { ASSERT(the_same_twice("travel", "travel+")); }
 TEST(room_for_more_ships_is_not_noticed_in_a_fight) { ASSERT(the_same_twice("fight", "fight+")); }
 TEST(nor_beside_a_starbase) { ASSERT(the_same_twice("starbase", "starbase+")); }
 
@@ -308,6 +361,7 @@ int main(int argc, char **argv)
 {
     if (argc == 3) {
         g_base = !strncmp(argv[1], "starbase", 8);
+        g_travel = !strncmp(argv[1], "travel", 6);
         g_room = strchr(argv[1], '+') != NULL;
         return run_session(argv[2]);
     }
@@ -315,6 +369,7 @@ int main(int argc, char **argv)
     printf("Running %s\n", __FILE__);
     RUN(a_fight_is_told_the_same_twice);
     RUN(a_starbase_round_is_told_the_same_twice);
+    RUN(warp_cloak_and_tractor_are_told_the_same_twice);
     RUN(room_for_more_ships_is_not_noticed_in_a_fight);
     RUN(nor_beside_a_starbase);
     printf("%d/%d tests passed\n", test_pass, test_pass + test_fail);
