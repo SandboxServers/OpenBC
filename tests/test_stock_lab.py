@@ -42,6 +42,27 @@ def cut_line(folder):
     return ok
 
 
+def place_lost(folder):
+    """A ship whose place is no number stops nothing: it is noted with time and ship, the
+    log keeps the line, the track leaves it out and goes on when the numbers are back."""
+    def row(n, at, speed="0"):
+        ship = "\t".join(["ship", "Alpha", "7", "-", at, "0", "0", speed, "0", "0", "100", "-", "0"])
+        return (f"L{2 * n}={2 * n}\t{n + 1}.5\t{ship}\n"
+                f"L{2 * n + 1}={2 * n + 1}\t{n + 1}.5\tparts\t7\t1\t100|50\n")
+    g = game(folder)
+    kinds = says(g, "[Pilot Log]\n" + row(0, "3") + row(1, "-1.#IO", "-1.#IND") +
+                 row(2, "1.#QNAN") + row(3, "4") + row(4, "5", "1.#INF"))
+    g.log.close()
+    g.track.close()
+    with open(os.path.join(folder, "dedi", "game.tsv"), encoding="utf-8") as f:
+        track = [line.split("\t")[6] for line in f][1:]
+    with open(os.path.join(folder, "dedi", "game.log"), encoding="utf-8") as f:
+        kept = "-1.#IO" in f.read()
+    told = [(e["ship"], e["from"], e["until"], e["lines"], e["well again"]) for e in g.lost]
+    return (kinds == ["ship", "parts"] * 5 and track == ["3", "4"] and kept and
+            told == [("Alpha", 2.5, 3.5, 2, 4.5), ("Alpha", 5.5, 5.5, 1, None)])
+
+
 def port_refused(folder):
     """A taken port stops a run before anything of it starts, at whatever address it is
     held; so does a port of its own without the launcher that would tell the games."""
@@ -394,6 +415,7 @@ def main():
              ("the start recorded is the one applied", clock_starts_as_applied)]
     cases.append(("a command line names no option twice", one_of_each))
     cases.append(("two order at once", two_at_once))
+    cases.append(("a place that is no number is noted", place_lost))
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

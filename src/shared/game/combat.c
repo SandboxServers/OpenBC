@@ -696,6 +696,19 @@ void bc_combat_check_lost(bc_ship_state_t *target, const bc_ship_class_t *cls)
 {
     if (!target->alive) return;
 
+    /* An invincible ship keeps its hull and every critical system at a hundredth. */
+    if (target->arriving > 0.0f) {
+        const int hull = bc_ship_hull_index(cls);
+        for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
+            if (target->subsystem_hp[i] > 0.0f) continue;
+            if (i == hull)
+                bc_ship_set_hull_hp(target, cls, cls->subsystems[i].max_condition * 0.01f);
+            else if (cls->subsystems[i].is_critical)
+                target->subsystem_hp[i] = cls->subsystems[i].max_condition * 0.01f;
+        }
+        return;
+    }
+
     bool lost = target->hull_hp <= 0.0f;
     for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
         if (cls->subsystems[i].is_critical && target->subsystem_hp[i] <= 0.0f)

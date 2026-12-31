@@ -37,6 +37,7 @@ class Game:
         self.role, self.lines, self.window, self.process = role, [], Window(), Process()
         self.frames = os.path.splitext(log)[0] + ".frames"
         self.began = self.ended = 0.0
+        self.lost = []
 
     def doing(self, *a):
         pass

@@ -19,6 +19,7 @@ LAB holds the folders "dedi" and "client".
 """
 import argparse
 import json
+import math
 import os
 import random
 import re
@@ -52,6 +53,18 @@ def fine_time(fields):
             fields[1] = "%.3f" % game_clock.now()
     except ValueError:
         pass
+
+
+def numbers(texts):
+    """Those texts as numbers, or None if one of them is none: the game writes "-1.#IO"
+    or "-1.#IND" for a value it has lost."""
+    try:
+        found = [float(t) for t in texts]
+    except ValueError:
+        return None
+    return found if all(math.isfinite(x) for x in found) else None
+
+
 FIRST_WINDOW = 0        # the place of a test's first window, when several run at once
 
 
@@ -243,6 +256,7 @@ class StockGame:
         self.track.write("wall_ms\tsource\tkind\tship_id\tname\tclass\tx\ty\tz\t"
                          "speed\thull\tshields\tsubsystems\tdetail\n")
         self.shown = {}             # the ship lines whose parts are still to come
+        self.lost = []              # the ships shown at a place that is no number
         self.lines = []             # every line reported, split at the tabs
         self.next = 0
         self.acts = 0
@@ -438,10 +452,27 @@ class StockGame:
                 return f
         return None
 
+    def note_lost(self, ship, known):
+        """A ship whose place or speed is no number is noted, with the time of the first
+        and the last such line and of the first good one after them."""
+        now = [e for e in self.lost if e["id"] == ship[4] and e["well again"] is None]
+        if known:
+            for entry in now:
+                entry["well again"] = float(ship[1])
+        elif now:
+            now[0]["until"], now[0]["lines"] = float(ship[1]), now[0]["lines"] + 1
+        else:
+            self.lost.append({"ship": ship[3], "id": ship[4], "from": float(ship[1]),
+                              "until": float(ship[1]), "lines": 1, "well again": None,
+                              "first": ship[6:12]})
+            print(f"NO NUMBER: {self.role} shows {ship[3]} at {' '.join(ship[6:9])}, "
+                  f"speed {' '.join(ship[9:12])}, at {ship[1]}", flush=True)
+
     def track_line(self, f):
         """The same table as openbc-server --track and openbc-bot --track write."""
         if f[2] == "ship":
             self.shown[f[4]] = (f, [])
+            self.note_lost(f, numbers(f[6:12]) is not None)
         if f[2] != "parts" or f[3] not in self.shown:
             return
         ship, parts = self.shown[f[3]]
@@ -449,6 +480,8 @@ class StockGame:
         if f[4] != "1":
             return
         ids = f"0x{int(ship[4]) & 0xFFFFFFFF:08X}"
+        if numbers(ship[6:12]) is None:
+            return                  # noted, and the log has the line as it came
         speed = sum(float(v) ** 2 for v in ship[9:12]) ** 0.5
         self.track.write("\t".join(
             [str(round(float(ship[1]) * 1000)), "stock:" + self.role, "ship", ids,
