@@ -353,6 +353,20 @@ static const char *const stations[] = {
     "_Stations(\"Multiplayer.SpeciesToSystem\", _sMore)",
 };
 
+u32 bc_client_fix_earlier(u32 content)
+{
+    /* Version 3 as first sent (torpedo with clock, with systems, with both); the
+     * torpedo part alone has not changed since. */
+    static const struct { u32 content, parts; } earlier[] = {
+        { 0xA6EABF9Bu, BC_FIX_TORPEDO | BC_FIX_CLOCK },
+        { 0xAE99FA95u, BC_FIX_TORPEDO | BC_FIX_SYSTEMS },
+        { 0xE6778D42u, BC_FIX_TORPEDO | BC_FIX_CLOCK | BC_FIX_SYSTEMS },
+    };
+    for (size_t i = 0; i < sizeof(earlier) / sizeof(earlier[0]); i++)
+        if (earlier[i].content == content) return earlier[i].parts;
+    return 0;
+}
+
 int bc_client_fix_text(u32 parts, u8 *buf, int buf_size)
 {
     int at = 0;
