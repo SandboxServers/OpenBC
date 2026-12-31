@@ -4,6 +4,7 @@
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/client_fix.h"
+#include "openbc/server_send.h"
 #include "openbc/handshake.h"
 #include "openbc/inbox.h"
 
@@ -17,6 +18,8 @@ typedef struct {
     u8 msg[BC_CLIENT_FIX_MAX + 256];
     int len;
 } player_t;
+
+static int g_nothings;      /* the "nothing" messages heard, by anyone */
 
 static void take(player_t *p, const bc_transport_msg_t *m, const char *name)
 {
@@ -44,6 +47,7 @@ static void take(player_t *p, const bc_transport_msg_t *m, const char *name)
     if (m->payload_len >= 3 && (m->payload[0] & 0x80))
         tc_send_low_ack(c, (u16)(m->payload[1] | (m->payload[2] << 8)));
     if (m->type == BC_TRANSPORT_BOOT) p->booted = true;
+    if (m->type == BC_TRANSPORT_NOTHING) g_nothings++;
 }
 
 /* The next game message, in p->msg; false when none comes in that time */
@@ -196,6 +200,18 @@ TEST(unanswered_box)
     leave_server(&p);
 }
 
+/* A game busy with a file check, or a player reading our box, hears nothing else; it
+ * leaves a server that is silent for 45 s. */
+TEST(a_game_still_joining_is_not_left_in_silence)
+{
+    ASSERT(join(&p, "Hal", htonl(0x0A000009)));
+    g_nothings = 0;
+    u32 start = bc_ms_now();
+    while (bc_ms_now() - start < 3u * BC_QUIET_LINE_MS) next(&p, "Hal", 1000);
+    ASSERT(g_nothings >= 2);
+    leave_server(&p);
+}
+
 TEST(off_by_default)
 {
     u8 usual[256];
@@ -223,6 +239,7 @@ int main(void)
     g_test_server_args[1] = NULL;
     if (!test_server_start(&srv, PORT, MANIFEST)) return 1;
     run_test_off_by_default();
+    run_test_a_game_still_joining_is_not_left_in_silence();
     test_server_stop(&srv);
 
     bc_net_shutdown();
