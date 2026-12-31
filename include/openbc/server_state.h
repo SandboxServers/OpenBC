@@ -113,6 +113,7 @@ extern u32         g_ship_losses[BC_SHIP_SLOTS];  /* ships lost from each seat, 
 extern int         g_restart_after;
 extern int         g_frag_limit;
 extern f32         g_game_time;
+extern u32         g_lab_clock_sec;   /* --lab-clock */
 extern f32         g_round_end_time;
 extern bool        g_use_score_limit;
 extern bool        g_team_mode;

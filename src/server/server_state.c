@@ -77,6 +77,7 @@ int         g_restart_after = 30; /* Seconds from a round to the next, 0 = never
 int         g_frag_limit = -1;    /* Tens of thousands of points, -1 = no limit */
 bool        g_use_score_limit = true;   /* as every stock mission; false: kills */
 f32         g_game_time = 0.0f;
+u32         g_lab_clock_sec = 0;
 f32         g_round_end_time = -1.0f;
 bool        g_team_mode = false;
 bool        g_accept_new_players = true;

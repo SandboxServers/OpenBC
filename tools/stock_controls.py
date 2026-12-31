@@ -802,6 +802,7 @@ def run(a):
                         "--log-file", path(f"server{again}.log"), "--track", path(f"server{again}.tsv"), "-v",
                         "--record", path(f"sent{again}.tsv"), "--system", str(system),
                         *(["--lab-orders", path("host.orders")] if host_orders else []),
+                        *(["--lab-clock", str(setup["clock_at"])] if "clock_at" in setup else []),
                         "-m", f"Multiplayer.Episode.{mission}.{mission}",
                         # player seats; --max counts the server's own too
                         *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),

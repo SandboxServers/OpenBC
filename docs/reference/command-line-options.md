@@ -114,6 +114,7 @@ in the folder you start it in.
 | `--track <path>` | off | Records every ship's position and health. |
 | `--record <path>` | off | Writes down what players send, for `openbc-replay`. |
 | `--lab-orders <path>` | off | For tests: sets ships' health and ends rounds as the file says. Needs `--no-master`. |
+| `--lab-clock <sec>` | off | For tests: the game's clock starts there, as of a server that has run that long. Needs `--no-master`. |
 
 ### Telemetry
 

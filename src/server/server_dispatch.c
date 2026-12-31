@@ -546,7 +546,9 @@ void bc_hold_round_clock(f32 before, f32 now, f32 dropped)
 
 f32 bc_tick_game_clock(bc_match_clock_t *clock, u32 elapsed_ms)
 {
-    const f32 dropped = bc_match_clock_restart_if_idle(clock, bc_people_present());
+    /* A lab's old clock stays old until its games have joined. */
+    const f32 dropped = g_lab_clock_sec
+        ? 0.0f : bc_match_clock_restart_if_idle(clock, bc_people_present());
     bc_game_clock_restarted(dropped);
     const f32 before = g_game_time;
     g_game_time = bc_match_clock_advance(clock, elapsed_ms);

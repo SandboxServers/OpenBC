@@ -250,6 +250,8 @@ static void usage(const char *prog)
         "  --rcon-allow-public  Listen elsewhere than 127.0.0.1, without encryption\n"
         "  --lab-orders <path>  For tests: set ships' health and end rounds as the file says\n"
         "                     (needs --no-master)\n"
+        "  --lab-clock <sec>  For tests: the game's clock starts there, as of a server that\n"
+        "                     has run that long (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
         "  --log-file <path>  Write log to this file (default: openbc-YYYYMMDD-HHMMSS.log)\n"
         "  --no-log-file      Disable disk logging entirely\n"
@@ -332,6 +334,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--no-lan", false },
     { "--lan-port", true },
     { "--lab-orders", true },
+    { "--lab-clock", true },
     { "--log-level", true },
     { "--log-file", true },
     { "--track", true },
@@ -764,6 +767,10 @@ int main(int argc, char **argv)
             cli_lan_port_seen = true;
         } else if (strcmp(argv[i], "--lab-orders") == 0 && i + 1 < argc) {
             lab_orders = argv[++i];
+        } else if (strcmp(argv[i], "--lab-clock") == 0 && i + 1 < argc) {
+            unsigned long n = 0;
+            if (!number_arg("--lab-clock", argv[++i], 1, 2000000, &n)) return 1;
+            g_lab_clock_sec = (u32)n;
         } else if (strcmp(argv[i], "--log-level") == 0 && i + 1 < argc) {
             log_level = parse_log_level(argv[++i]);
         } else if (strcmp(argv[i], "--log-file") == 0 && i + 1 < argc) {
@@ -827,9 +834,9 @@ int main(int argc, char **argv)
     }
     g_accept_new_players = true;
     g_game_ended = false;
-    g_game_time = 0.0f;
+    g_game_time = (f32)g_lab_clock_sec;
     g_round_end_time = (g_time_limit > 0)
-                     ? ((f32)g_time_limit * 60.0f)
+                     ? (g_game_time + (f32)g_time_limit * 60.0f)
                      : -1.0f;
 
     memset(g_player_scores, 0, sizeof(g_player_scores));
@@ -913,6 +920,12 @@ int main(int argc, char **argv)
     if (lab_orders && !no_master) {
         fprintf(stderr, "openbc-server: --lab-orders needs --no-master\n");
         LOG_ERROR("lab", "--lab-orders needs --no-master: not starting");
+        bc_log_shutdown();
+        return 1;
+    }
+    if (g_lab_clock_sec && !no_master) {
+        fprintf(stderr, "openbc-server: --lab-clock needs --no-master\n");
+        LOG_ERROR("lab", "--lab-clock needs --no-master: not starting");
         bc_log_shutdown();
         return 1;
     }
@@ -1553,7 +1566,7 @@ int main(int argc, char **argv)
     u32 next_tick = last_tick + BC_TICK_MS;
     u32 tick_counter = 0;
     u32 last_track = last_tick;
-    bc_match_clock_t match_clock = { 0 };
+    bc_match_clock_t match_clock = { (u64)g_lab_clock_sec * 1000u };
     u64 longest_tick = 0;      /* microseconds */
     struct { u32 ticks, late; u64 longest, sum, gap, began; u32 since; } minute = { 0 };
     minute.since = last_tick;
