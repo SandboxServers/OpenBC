@@ -42,6 +42,20 @@ void bc_rotation_name_map(int system, const char *region)
     map->key = names[system];
 }
 
+static bool g_left_out[SYSTEM_TABLE_SIZE];
+
+void bc_rotation_leave_out(int system, const char *why)
+{
+    if (!g_left_out[system])
+        LOG_WARN("init", "Map %d is left out, it is not fit for multiplayer: %s", system, why);
+    g_left_out[system] = true;
+}
+
+bool bc_rotation_leaves_out(int system)
+{
+    return g_left_out[system];
+}
+
 /* The names of a map's data, so that it is told right before it is first played. */
 static bool read_name(int system)
 {
@@ -49,7 +63,9 @@ static bool read_name(int system)
     bool damaged = false;
     if (g_data_dir[0] && bc_world_load(&world, g_data_dir, system, &damaged))
         bc_rotation_name_map(system, world.name);
-    return !damaged && g_system_table[system].key;
+    else if (g_data_dir[0] && world.unfit[0])
+        bc_rotation_leave_out(system, world.unfit);
+    return !damaged && !g_left_out[system] && g_system_table[system].key;
 }
 
 bool bc_rotation_set(const char *list, bool shuffled, char *why, size_t why_size)
@@ -78,15 +94,18 @@ bool bc_rotation_set(const char *list, bool shuffled, char *why, size_t why_size
                 g_count = 0;
                 return false;
             }
-        if (!read_name((int)n)) {
+        const bool named = read_name((int)n);
+        if (!named && !g_left_out[n]) {
             snprintf(why, why_size, "map %ld has no data, or damaged data", n);
             g_count = 0;
             return false;
         }
-        g_listed[g_count++] = (int)n;
-        if (!*end) return true;
+        if (named) g_listed[g_count++] = (int)n;
+        if (!*end) break;
         at = end + 1;
     }
+    if (!g_count) snprintf(why, why_size, "none of these maps is fit for multiplayer");
+    return g_count > 0;
 }
 
 void bc_rotation_data(const char *data_dir)

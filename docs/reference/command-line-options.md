@@ -217,6 +217,7 @@ In the game's chat, any player can type `stop`, `circle`, `ram`, `come` or `atta
 | `OPENBC_TELEMETRY_TAGS` | Tags, used when no `--telemetry-tag` is given. |
 | `OPENBC_TELEMETRY_SPOOL` | File for rows the store doesn't take. |
 | `OPENBC_TELEMETRY_KEEP_FREE_MB` | Disk space to leave free, in MB. 1024 if unset. |
+| `OPENBC_TELEMETRY_MAX_MB` | The most a telemetry file grows to, in MB. 4096 if unset, 0 for no limit. |
 | `OPENBC_TELEMETRY_PLAIN_PASSWORD` | Set to 1 to send the password, unencrypted, to another PC. |
 | `OPENBC_LAB_WARN_AT` | For the project's test lab: the shot counts of the two torpedo warnings, as `4,8`. Read only with `--no-master`. |
 

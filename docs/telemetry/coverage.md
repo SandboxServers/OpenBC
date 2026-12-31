@@ -36,7 +36,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_admin.c | todo | | what the owner ordered, and whether it was done |
 | src/server/server_captains.c | told | the captains' program started, ended, started again | |
 | src/server/server_dispatch.c | told | every game message handled and its time, hits, damage, kills, score, phasers, tractor, collisions, rounds, repairs | wrecks, object numbers, cloak orders, system switches, chat, friendly fire, firing orders |
-| src/server/server_door.c | todo | | refusals, goodbyes, waiting |
+| src/server/server_door.c | told | refusal of a caller asked their name | other refusals, goodbyes, waiting |
 | src/server/server_gunnery.c | todo | | the server's own ships' fire |
 | src/server/server_handshake.c | told | connect, leave, refusal, checksum | each checksum round's result, settings, late join state |
 | src/server/server_console.c | todo | | what the owner typed, and whether it was done |
@@ -56,7 +56,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/script/script_files.c | none | says which files may run; who calls it tells | |
 | src/server/script/sha256.c | none | a hash | |
 | src/server/server_send.c | told | queued, sent, resent, given up, dropped | |
-| src/server/server_ships.c | todo | | the starbase: placing, repairs, death |
+| src/server/server_ships.c | todo | | the starbase and a map's own ships: placing, repairs, death |
 | src/server/server_state.c | none | holds the values; who changes them tells | |
 | src/server/server_stats.c | todo | | the session's summary as an event |
 | src/server/server_tel.c | told | packets, acks, ticks, ships and every system, the process | |
@@ -70,6 +70,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/game/combat.c | told | cloak states, shield absorption | charges, cooldowns, systems reached by a hit |
 | src/shared/game/hull.c | todo | | where a shot met the hull, or missed it |
 | src/shared/game/movement.c | todo | | the follow copy's turns |
+| src/shared/game/script_order.c | none | the order the scores are sent in; the messages are told where they are sent | |
 | src/shared/game/ship_data.c | todo | | each class loaded, with its full health values |
 | src/shared/game/ship_power.c | todo | | each entry's draw and efficiency (engineering's change first) |
 | src/shared/game/ship_state.c | todo | | spawn, dying steps |

@@ -290,5 +290,7 @@ void bc_send_ship_as_it_is(int to_slot, int owner_slot)
             }
         }
     }
+    /* A map's ship names a seat that is not the reader's, see server_ships.c. */
+    if (owner_slot > BC_BASE_SLOT && msg[1] == to_slot - 1) msg[1]--;
     bc_queue_reliable(to_slot, msg, len);
 }

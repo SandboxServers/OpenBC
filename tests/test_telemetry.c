@@ -215,6 +215,39 @@ TEST(a_full_disk_stops_the_file)
     remove("telemetry_full.jsonl");
 }
 
+/* A file that has its most, counting what was there before, gets nothing more. */
+TEST(a_file_grows_no_further_than_its_most)
+{
+    const bc_tel_config_t c = { .sink = "file:telemetry_most.jsonl", .run = "r" };
+    FILE *f = fopen("telemetry_most.jsonl", "wb");
+    ASSERT(f != NULL);
+    static char held[1 << 20];
+    memset(held, 'x', sizeof(held));
+    ASSERT(fwrite(held, 1, sizeof(held), f) == sizeof(held));
+    fclose(f);
+    set_env("OPENBC_TELEMETRY_MAX_MB", "1");
+    ASSERT(bc_tel_start(&c));
+    TEL("one", -1, TEL_N("x", 1));
+    bc_tel_stop(PATIENT);
+    f = fopen("telemetry_most.jsonl", "rb");
+    ASSERT(f != NULL);
+    ASSERT(fseek(f, 0, SEEK_END) == 0);
+    ASSERT_EQ_INT((int)ftell(f), (int)sizeof(held));
+    fclose(f);
+
+    set_env("OPENBC_TELEMETRY_MAX_MB", "0");                  /* no limit */
+    ASSERT(bc_tel_start(&c));
+    TEL("two", -1, TEL_N("x", 2));
+    bc_tel_stop(PATIENT);
+    set_env("OPENBC_TELEMETRY_MAX_MB", "");
+    f = fopen("telemetry_most.jsonl", "rb");
+    ASSERT(f != NULL);
+    ASSERT(fseek(f, 0, SEEK_END) == 0);
+    ASSERT(ftell(f) > (long)sizeof(held));
+    fclose(f);
+    remove("telemetry_most.jsonl");
+}
+
 /* A store that does not answer: the rows go to the file named for that, none are lost. */
 TEST(a_silent_store_fills_the_spool)
 {
@@ -450,6 +483,7 @@ TEST_MAIN_BEGIN()
     RUN(the_heartbeat_is_a_whole_row);
     RUN(a_packed_file_is_whole_zstd_frames);
     RUN(a_full_disk_stops_the_file);
+    RUN(a_file_grows_no_further_than_its_most);
     RUN(a_silent_store_fills_the_spool);
     RUN(a_long_silent_store_loses_no_row);
     RUN(the_sender_says_its_own_lines);

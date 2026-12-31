@@ -61,7 +61,6 @@ typedef struct {
     u32               connect_time;    /* GetTickCount() when peer connected */
     u32               connect_key;     /* The client's random number for this attempt */
     u32               said_ip;         /* the address its connect said it has */
-    bool              one_over;        /* seated beyond the limit until its name is known */
     u32               state_time;      /* When it began to wait, or was refused */
     u32               join_start;      /* When the file-check rounds really began (for
                                           the join-progress deadline); its own stamp so
@@ -81,6 +80,9 @@ typedef struct {
     u32                 arrived;         /* counts up with every connection: who came first */
     bool                not_the_game;    /* openbc-bot, which says so with its ready:
                                           * it has no shots to run out of */
+    bool                other_game;      /* a person whose ready carries a mark of
+                                          * its own: another program than the
+                                          * original game */
     bc_inbox_t          inbox;           /* Reliable messages coming in */
     bc_reliable_queue_t reliable_out;    /* Game messages sent, until ACKed */
     bc_reliable_queue_t system_out;      /* The transport's own: who is who, goodbyes */
@@ -159,6 +161,13 @@ bool bc_peer_join_overdue(const bc_peer_t *p, u32 now_ms);
  * peer still at the file box. A peer that has validated a round, or reached a later state,
  * returns false and is left to the longer bc_peer_join_overdue limit. */
 bool bc_peer_first_answer_overdue(const bc_peer_t *p, u32 now_ms);
+
+/* How long that is: BC_FIRST_ANSWER_MS, or BC_FIRST_ANSWER_MODDED_MS with a mod. */
+extern u32 bc_first_answer_ms;
+
+/* How long a peer may send nothing before it is taken for gone: BC_SILENCE_LIMIT_MS,
+ * and not less than the above while the first answer is still waited for. */
+u32 bc_peer_silence_limit_ms(const bc_peer_t *p);
 
 /* How many seats the given address (network order) holds that are connected but not yet in
  * the game -- the connecting, waiting and checksumming states, captains aside. */

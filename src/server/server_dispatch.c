@@ -173,7 +173,8 @@ static const char *peer_name(int slot)
 static const char *object_owner_name(i32 object_id)
 {
     /* Its id would read as the first player's. */
-    if (bc_server_ship_slot(object_id) >= 0) return peer_name(BC_BASE_SLOT);
+    const int own = bc_server_ship_slot(object_id);
+    if (own >= 0) return peer_name(own);
     int game_slot = bc_object_id_to_slot(object_id);
     if (game_slot < 0) return "???";
     int peer_slot = game_slot + 1;
@@ -787,10 +788,16 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
         return;
     }
 
+    /* The original's scripts count players' ships only (IsPlayerShip), and the starbase. */
+    if (victim_slot >= BC_BASE_SLOT && !bc_server_ship_scores(victim_slot)) {
+        clear_target_damage_ledger(victim_slot);
+        return;
+    }
+
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
      * whoever hurts it scores, a defender too, and whoever finishes it has a kill. */
-    bool base = victim_slot == BC_BASE_SLOT;
-    if (!base && bc_server_ships_dying()) return;
+    const bool base = victim_slot >= BC_BASE_SLOT;      /* or a ship of the map that scores */
+    if (victim_slot != BC_BASE_SLOT && bc_server_ships_dying()) return;
     i32 victim_player_id = base ? 0 : bc_player_id_of(&g_player_ids, victim_slot);
     if (!base && !bc_is_valid_player_id(victim_player_id)) return;
 
@@ -811,7 +818,7 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
     }
 
     i32 victim_deaths = base ? ++g_base_deaths : ++g_player_deaths[victim_slot];
-    if (base) g_base_lost = true;
+    if (victim_slot == BC_BASE_SLOT) g_base_lost = true;
     sync_peer_score_slot(victim_slot);
 
     if (gone) {
@@ -1357,7 +1364,7 @@ static void reset_round_for_restart(void)
     }
 
     bc_torpedo_mgr_init(&g_torpedoes);
-    memset(g_holes, 0, sizeof(g_holes));
+    memset(g_holes, 0, (BC_BASE_SLOT + 1) * sizeof(g_holes[0]));    /* the map's ships stay */
     g_base_lost = false;
     g_peers.peers[BC_BASE_SLOT].has_ship = false;
     bc_server_ships_start();
@@ -1510,8 +1517,8 @@ static int send_mission_init(int peer_slot, bool clock)
 {
     bc_rotation_clock(peer_slot, clock);
     for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++)
-        if (system != g_system_index && !send_one_mission_init(peer_slot, system, false))
-            return 0;
+        if (system != g_system_index && !bc_rotation_leaves_out(system) &&
+            !send_one_mission_init(peer_slot, system, false)) return 0;
     return send_one_mission_init(peer_slot, g_system_index, clock);
 }
 
@@ -1539,6 +1546,7 @@ static void start_new_round(bool may_change_map)
         return;
     }
     g_round_waits = false;
+    bool map_changed = false;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (in_the_game(i)) send_owed_end(i);       /* ahead of the restart */
     memset(g_warper, 0, sizeof(g_warper));
@@ -1546,6 +1554,7 @@ static void start_new_round(bool may_change_map)
     /* On another map: the players hear of it first, so that the restart takes them
      * to a choice of ships whose menus and start are the new map's. */
     if (may_change_map && bc_rotation_advance()) {
+        map_changed = true;
         g_round_end_time = (g_time_limit > 0)
                          ? g_game_time + (f32)g_time_limit * 60.0f : -1.0f;
         for (int i = 1; i < BC_MAX_PLAYERS; i++)
@@ -1559,15 +1568,10 @@ static void start_new_round(bool may_change_map)
 
     /* Restart game, and then the original takes away its own starbase, burning or not.
      * It says nothing of the players' ships: each client clears those itself. */
-    i32 base = bc_server_ships_object();
     u8 rpkt[4];
     int rlen = bc_build_restart_game(rpkt, sizeof(rpkt));
     if (rlen > 0) bc_send_to_all(rpkt, rlen, true);
-    if (base) {
-        u8 dpkt[8];
-        int dlen = bc_build_destroy_obj(dpkt, sizeof(dpkt), base);
-        if (dlen > 0) bc_send_to_all(dpkt, dlen, true);
-    }
+    bc_server_ships_leave(map_changed);
     reset_round_for_restart();
     /* No player's ship is deleted here. Each client clears its own at the restart
      * message and can keep one anyway, as on the original's server; deleting it after
@@ -1753,7 +1757,11 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
             return step_end ? damage : 0.0f;
         /* As a client marks a hit on the hull: twice the blast, half the damage. */
         if (hits.hull > 0.0f)
-            bc_holes_add(target_slot, hits.at, hits.radius * 2.0f, hits.hull * 0.5f);
+            bc_holes_add(target_slot, hits.at, hits.radius * 2.0f,
+                         (hits.hull - hits.again) * 0.5f);
+        /* and the second hit of a lost system's share is a hole of its own */
+        if (hits.again > 0.0f)
+            bc_holes_add(target_slot, hits.at, hits.again_radius * 2.0f, hits.again * 0.5f);
     } else if (kind == WEAPON_TORPEDO)
         again = bc_combat_apply_torpedo(&target->ship, target_cls, damage, damage_radius,
                                         from_dir, local_hit);
@@ -3202,6 +3210,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                   peer_slot, opcode);
         return;
     }
+    if (bc_server_ships_built_twice(peer_slot, payload, payload_len)) return;
     if (creates_unreadably(peer_slot, payload, payload_len)) return;
     if (!bc_event_message_is_stock(payload, payload_len) ||
         !bc_message_is_whole(payload, payload_len)) {
@@ -3813,10 +3822,20 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         LOG_INFO("handshake", "slot=%d sent NewPlayerInGame", peer_slot);
         bool first_join = peer->state < PEER_IN_GAME;
         peer->not_the_game = payload_len > 2 && payload[2] == 'B';
+        /* The original sends two bytes. A third other than a bot's is somebody
+         * playing with another program, which says so. */
+        const bool other = payload_len > 2 && payload[2] != 'B';
+        if (other && !peer->other_game) {
+            LOG_INFO("handshake", "slot=%d plays with another program than the original "
+                     "game (mark 0x%02X)", peer_slot, payload[2]);
+        }
+        peer->other_game = other;
         if (peer->state < PEER_IN_GAME) bc_shots_join(peer_slot);
         peer->state = PEER_IN_GAME;
         if (!peer->captain) g_dedi_listed = false;
-        if (first_join) bc_updates_player_ready(peer_slot, (payload[1] & 1) != 0);
+        if (first_join) bc_updates_player_ready(peer_slot);
+        /* As the original: every "ready" says again whether the game is on a modem */
+        bc_updates_player_modem(peer_slot, (payload[1] & 1) != 0);
         /* The others must know this player before the 0x17 below names them */
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);
         /* Respond with MissionInit (0x35) -- tells client which star system
@@ -4079,6 +4098,10 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
     bc_log_packet_trace(&pkt, slot, "RECV");
     bc_stel_packet_in(slot, from, &pkt, len);
 
+    if (slot < 0) {
+        if (bc_door_caller(from, &pkt)) return;
+        slot = bc_peers_find(&g_peers, from);   /* their name may have seated them */
+    }
     if (slot < 0 && (bc_door_packet(from, &pkt) || bc_door_goodbye(from, &pkt))) return;
 
     /* Handle connection requests (direction 0xFF) */
@@ -4246,20 +4269,11 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
             if (tmsg->payload_len >= 8) {
                 bc_peer_t *peer = &g_peers.peers[slot];
                 if (peer->name[0] == '\0') {
-                    const u8 *name_start = tmsg->payload + 8;
-                    int name_bytes = tmsg->payload_len - 8;
-                    int j = 0;
-                    for (int k = 0; k + 1 < name_bytes && j < (int)sizeof(peer->name) - 2; k += 2) {
-                        u8 lo = name_start[k];
-                        u8 hi = name_start[k + 1];
-                        if (lo == 0 && hi == 0) break;
-                        peer->name[j++] = (char)(hi == 0 ? lo : '?');
-                    }
-                    peer->name[j] = '\0';
-                    if (j > 0) {
+                    bc_identity_name(tmsg->payload, tmsg->payload_len, peer->name);
+                    if (peer->name[0]) {
                         /* Before the name is compared with the others': the one who
                          * has it may be this player from before. */
-                        if (!bc_take_own_seat(slot)) continue;
+                        bc_take_own_seat(slot);
                         make_name_unique(slot);
                         LOG_INFO("net", "slot=%d player name: %s", slot, peer->name);
                         bc_try_restore_reconnect_score(slot, peer->name);

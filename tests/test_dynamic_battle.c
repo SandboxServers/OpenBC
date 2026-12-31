@@ -1,6 +1,7 @@
 #include "test_util.h"
 #include "openbc/ship_data.h"
 #include "openbc/ship_state.h"
+#include "openbc/ship_power.h"
 #include "openbc/movement.h"
 #include "openbc/combat.h"
 #include "openbc/tractor.h"
@@ -518,8 +519,8 @@ TEST(dynamic_battle)
     /* ObjectCreateTeam verification: can build packet for every ship */
     for (int i = 0; i < g_num_players; i++) {
         u8 pkt[512];
-        int n = bc_ship_build_create_packet(&g_players[i].ship,
-                                              g_players[i].cls, pkt, sizeof(pkt));
+        int n = bc_ship_build_create(&g_players[i].ship, g_players[i].cls, &g_players[i].ship,
+                                     true, "Ann", "Multi1", pkt, (int)sizeof(pkt));
         ASSERT(n > 5); /* opcode + owner + team + blob */
         ASSERT_EQ(pkt[0], 0x03); /* ObjectCreateTeam opcode */
     }
