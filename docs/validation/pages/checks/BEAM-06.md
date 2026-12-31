@@ -1,4 +1,4 @@
-# BEAM-06: Low-power phasers damage an unshielded hull as on the original, aimed at a lone part or the hull too. The lone-part and hull pairs were flown undrawn.
+# BEAM-06: With shields down, low-power phasers damage the hull and the parts in reach as on the original. Medium power is not yet compared.
 
 [All checks](../README.md) > [Phasers and bank behavior](../categories/phasers-and-bank-behavior.md) > BEAM-06
 
@@ -15,20 +15,21 @@
 
 ## Proof
 
-**Undrawn, not proven the same as drawn:** 3 of the 15 runs listed here (scene lowalone) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+**Undrawn, not proven the same as drawn:** 6 of the 18 runs listed here (scene lowalone, lowphasers) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-Aimed at the impulse engine of a Sovereign without shields (scene lowphasers 3 and 4): at low power the hull of the original loses health all the same (93.3 percent after the burst in both runs where the shields were down), where ours lost none; its host stores a remote player's level and never sets the banks (PhaserSystem.cpp#L462). Ours now spares no hull: three runs gave 93.3 and the engine 73.7, against 93.3 and 73.3 to 74.1. The expected result of this check was then what the engine does for the host's own ships, which a dedicated server has none of; it has since been rewritten for a dedicated server. To do: a part with nothing else in reach. Scene lowphasers 5, nine pairs on next2 322a169, shields up and down: all matched. To do: the beam aimed at bare hull Scene lowalone (30 December, three pairs, tags UJ, a Sovereign without shields): low-power beams aimed at an aft tractor with no other system in reach, then at the hull; 3 of 3 matched, flown undrawn. In all six runs the burst hit: the aft tractor went to 0 and the hull to about 92 percent.
+Aimed at the impulse engine of a Sovereign without shields (scene lowphasers 3 and 4): at low power the hull of the original loses health all the same (93.3 percent after the burst in both runs where the shields were down), where ours lost none; its host stores a remote player's level and never sets the banks (PhaserSystem.cpp#L462). Ours now spares no hull: three runs gave 93.3 and the engine 73.7, against 93.3 and 73.3 to 74.1. The expected result of this check was then what the engine does for the host's own ships, which a dedicated server has none of; it has since been rewritten for a dedicated server. To do: a part with nothing else in reach. Scene lowphasers 5, nine pairs on next2 322a169, shields up and down: all matched. To do: the beam aimed at bare hull Scene lowalone (30 December, three pairs, tags UJ, a Sovereign without shields): low-power beams aimed at an aft tractor with no other system in reach, then at the hull; 3 of 3 matched, those flown undrawn (drawn pairs followed on 31 December, below). In all six runs the burst hit: the aft tractor went to 0 and the hull to about 92 percent. 31 December: scene lowalone, three drawn pairs on main 846a6f8e (na846-la-1 to 3), matched; this is the bare-hull to-do. The other power levels rest on the drawn lowphasers 5 pairs on 322a169; three lowphasers 6 pairs on 846a6f8e were inconclusive, the original's own hull not falling at the low burst. The fix is 51dbbc4. Second reading (flight forensics, 31 December): medium power was never shown, since in lowphasers 6 the original's shields stayed up; to do: lowphasers 7 (shields removed by the host), three drawn pairs.
 
-**Finding:** fixed
+**Finding:** checked
 
 **Note:** Found by the source audit of 2026-12-27
 
-**Fixed or seen in:** 51dbbc4
+**Fixed or seen in:** 846a6f8e
 
 ## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-nb846-lp-1"></a>nb846-lp-1<br><a id="run-nb846-lp-2"></a>nb846-lp-2<br><a id="run-nb846-lp-3"></a>nb846-lp-3 | 2026-12-31 | three power levels on a subsystem | lowphasers 6 8b78fa5a | original 1.1 dedicated server 81d884e1922c | 846a6f8e | Inconclusive | the hull did not fall at the low burst on the original either; the other steps the same |
 | <a id="run-na846-la-1"></a>na846-la-1<br><a id="run-na846-la-2"></a>na846-la-2<br><a id="run-na846-la-3"></a>na846-la-3 | 2026-12-31 | lone part and hull, shields down | lowalone 2 6aa61d8d | original 1.1 dedicated server 81d884e1922c | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original) |
 | <a id="run-UJ3-lowalone"></a>UJ3-lowalone | 2026-12-30 | aimed at a tractor alone in reach, then at the hull | lowalone 1 b490bc10 | original 1.1 dedicated server 81d884e1922c | 0bf80ace (lowalone) 55508a5d4a9a | Matched | Original 91.76 [(0, '91.76'), (1, '0.00'), (26, '41.96'), (30, '82.35'), (31, '82.35')]; ours 91.76 [(0, '91.76'), (1, '0.00'), (26, '40.39'), (30, '81.96'), (31, '81.96')]. |
 | <a id="run-UJ2-lowalone"></a>UJ2-lowalone | 2026-12-30 | aimed at a tractor alone in reach, then at the hull | lowalone 1 b490bc10 | original 1.1 dedicated server 81d884e1922c | 0bf80ace (lowalone) 55508a5d4a9a | Matched | Victim's hull at the end: original 91.76, ours 91.76 percent; every other part alike. |
