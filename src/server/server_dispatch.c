@@ -3903,18 +3903,23 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         static bool clock_sent[BC_MAX_PLAYERS];
         if (first_join) clock_sent[peer_slot] = false;
         const bool clock = !bc_rotation_on() && !clock_sent[peer_slot];
-        const bool queued = bc_script_mission_may_ask(peer_slot) &&
-                            send_mission_init(peer_slot, clock);
-        if (queued && clock) clock_sent[peer_slot] = true;
-        /* A clock once started runs on through a repeated "ready", which starts none. */
-        bc_rotation_clock(peer_slot, clock_sent[peer_slot] && !bc_rotation_on());
-        bc_mission_init_queued(peer_slot, queued);
+        const bool again = bc_ms_now() - peer->state_sent_ms >= STATE_AGAIN_MS;
+        /* A mission's script is run for it, once a map: for a repeated "ready" no oftener
+         * than the state below. One held back leaves what was sent before as it is. */
+        if (first_join || again || !bc_script_mission_on()) {
+            const bool queued = bc_script_mission_may_ask(peer_slot) &&
+                                send_mission_init(peer_slot, clock);
+            if (queued && clock) clock_sent[peer_slot] = true;
+            /* A clock once started runs on through a repeated "ready", which starts none. */
+            bc_rotation_clock(peer_slot, clock_sent[peer_slot] && !bc_rotation_on());
+            bc_mission_init_queued(peer_slot, queued);
+        }
         if (first_join && !clock) bc_rotation_say_left(peer_slot);
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the
          * original, which sets no limit; ours does, so that one client cannot keep
          * the server sending them. */
-        if (first_join || bc_ms_now() - peer->state_sent_ms >= STATE_AGAIN_MS) {
+        if (first_join || again) {
             peer->state_sent_ms = bc_ms_now();
             bc_send_late_join_state(peer_slot, !first_join);
         }

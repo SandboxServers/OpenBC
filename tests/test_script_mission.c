@@ -602,12 +602,24 @@ TEST(every_map_is_one_question)
     forget();
     g_all_maps = true;
     g_system_index = 4;
+    g_peers.peers[1].state = PEER_LOBBY;
     bc_handle_payload(1, (u8[]){ BC_OP_NEW_PLAYER_IN_GAME, 1 }, 2);
+    const u8 *m = NULL;
+    const int first = waits(1, BC_MSG_MISSION_INIT, &m), start = m ? m[2] : 0;
+    /* A game that says so again and again does not have the script run for each map again. */
+    time_goes(1.0f);
+    for (int i = 0; i < 5; i++) bc_handle_payload(1, (u8[]){ BC_OP_NEW_PLAYER_IN_GAME, 1 }, 2);
+    const int more = waits(1, BC_MSG_MISSION_INIT, NULL);
+    time_goes(3.0f);
+    g_peers.peers[1].state_sent_ms -= 5000;         /* later it is told once more */
+    for (int i = 0; i < 5; i++) bc_handle_payload(1, (u8[]){ BC_OP_NEW_PLAYER_IN_GAME, 1 }, 2);
+    const int later = waits(1, BC_MSG_MISSION_INIT, NULL);
     g_all_maps = false;
     g_system_index = 1;
-    const u8 *m = NULL;
-    ASSERT_EQ_INT(BC_STOCK_MAPS, waits(1, BC_MSG_MISSION_INIT, &m));
-    ASSERT_EQ_INT(4, m[2]);
+    ASSERT_EQ_INT(BC_STOCK_MAPS, first);
+    ASSERT_EQ_INT(4, start);
+    ASSERT_EQ_INT(first, more);
+    ASSERT_EQ_INT(2 * first, later);
 }
 
 /* A message is copied whole, also into the place it is in itself. */
