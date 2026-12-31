@@ -1393,3 +1393,22 @@ You won't find these stations on the original's own multiplayer maps. They're fo
 > A repair to "Lost, not beaten": the 30 seconds before your own game loses your ship were counted from about three seconds too late. Now they count from the moment it was lost.
 
 > The 81st of our 347 checks is closed: a damaged cloaking device gives up at the same point as on the original, before you cloak and while you're hidden.
+
+## pr 288 | merged | 2026-12-31T13:56Z | Where it hurts
+= Ships from mods are now hurt in the same places as on the original. An owner has to make the mod's data anew for it. Experimental, like everything with mods.
+
+"Direct hit, Captain! Their aft weapons are down."
+
+"On which server?"
+
+It was a fair question. We'd put a Warbird right behind a Defiant from the Remastered mod and fired torpedoes at it, once on the original's server and once on ours. The hull lost the same on both. But on the original, one of the Defiant's aft weapons was badly damaged, and on ours it hadn't got a scratch.
+
+The reason is a habit of the game that nobody would guess. Some ships have systems that sit outside their own hull, a little way out in space. You can't hit those, so the game quietly moves the spot where they can be hurt back onto the hull. For the original's own ships, we had all those spots. For ships from mods, we had none.
+
+Now the tool that reads a mod works them out from the ship's shape, by the game's own rule. If you serve a mod, let it make the data once more. Without a mod, nothing changes.
+
+> We compared the result with the running game. Of the original's own ships, 437 of 439 spots are right, and of 15 of the mod's ships, 425 of 427. The few others are off by a tenth of a unit at most.
+
+> The first pair of flights with the new data fits: the same parts are hurt, in the same order. Two more pairs are still flying, so it's a good sign and not yet a proof.
+
+> Also in: three pairs of flights with a cloaking device that's damaged while the ship is hidden. On both servers the ship shows itself at once, can't cloak again, and hides by itself when the device is mended.
