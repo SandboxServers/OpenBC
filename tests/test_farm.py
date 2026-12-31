@@ -490,6 +490,23 @@ def test_disk_room():
         assert r.farm.disk_waits["kitchen"].startswith("waits for disk: ")
         r.farm.machines["kitchen"]["info"]["disk free gb"] = 100.0
         assert r.farm.campaign_may("kitchen", time.time()) and not r.farm.disk_waits
+        # flights are recorded on the lab root's drive where there is one: that counts
+        r.farm.machines["kitchen"]["info"] = {"disk free gb": 1.0, "lab free gb": 100.0}
+        assert r.farm.disk_short("kitchen", job) is None
+        r.farm.machines["kitchen"]["info"] = {"disk free gb": 100.0, "lab free gb": 1.0}
+        assert "1.0 GB free" in r.farm.disk_short("kitchen", job)
+
+
+def test_lab_free():
+    """A worker with lab roots says what is free there, a root not made yet included."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        assert w.lab_free() == {}
+        w.config["lab_roots"] = [os.path.join(r.tmp, "seats", "not-yet")]
+        assert w.lab_free()["lab free gb"] > 0, w.lab_free()
+        w.once()
+        assert r.farm.machines["kitchen"]["info"]["lab free gb"] > 0
 
 
 def test_pinned_and_lost():
