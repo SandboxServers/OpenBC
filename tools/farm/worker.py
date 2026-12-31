@@ -882,6 +882,8 @@ class Worker(lane.WorkerLane):
             env["OPENBC_NO_DRAW"] = "64"
         elif job["runner"] == "check" and not self.config["show"]:
             env["OPENBC_MINIMIZE"] = "1"    # a fight is told so by --minimize
+        elif job["runner"] == "check":
+            env["OPENBC_SHOW"] = "1"        # for the checks that minimize by themselves
         if job["draw"] and self.config.get("server_pictures"):
             # a machine whose drawn original server would run far faster than elsewhere
             env["OPENBC_HOST_PICTURES"] = str(int(self.config["server_pictures"]))
