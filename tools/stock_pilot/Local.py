@@ -1766,6 +1766,37 @@ class GoneCode:
         return 0
 
 
+g_lNear = []
+
+
+def WatchNear():
+    import Conditions.ConditionInRange
+    kClass = Conditions.ConditionInRange.ConditionInRange
+    def OpenBC_AddInside(self, sObject, fOld = kClass.AddInside, lSeen = g_lNear):
+        if not self in lSeen:
+            lSeen.append(self)
+        fOld(self, sObject)
+    kClass.AddInside = OpenBC_AddInside
+    return "done"
+
+
+# The combat music's check of the own ship: the last one of its distance.
+def NearCheck(pShip):
+    for i in range(len(g_lNear) - 1, -1, -1):
+        if g_lNear[i].fDistance == 400 and g_lNear[i].sObject1 == pShip.GetName():
+            return g_lNear[i]
+    raise "no distance check seen"
+
+
+def Tell(pGroup):
+    pEvent = App.TGObjPtrEvent_Create()
+    pEvent.SetEventType(App.ET_OBJECT_GROUP_OBJECT_EXITED_SET)
+    pEvent.SetDestination(pGroup)
+    Log("gone", "own")
+    App.g_kEventManager.AddEvent(pEvent)
+    return "done"
+
+
 # A condition of the game's own, sent the notice that an object of its group left
 # a set, with no object in it: as when the object was deleted before the notice
 # arrived. It goes through the game's events, so that an error in the handler is
@@ -1787,6 +1818,17 @@ def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
     if sWhat == "gone":                 # the distance check, told of a ship that is no more
         return Gone(pShip)
+    if sWhat == "watchnear":            # keeps hold of the distance checks as they are used
+        return WatchNear()
+    if sWhat == "gonemine":             # the music's check, told that its own ship is no more
+        return Tell(NearCheck(pShip).pSingleObjectGroup)
+    if sWhat == "ghost":                # a ship listed as near that will never leave
+        NearCheck(pShip).AddInside("OpenBC ghost")
+        return "done"
+    if sWhat == "nearlist":             # whom the music's check holds to be near
+        pCheck = NearCheck(pShip)
+        Log("nearlist", pCheck.pCodeCondition.GetStatus(), string.join(pCheck.lsInsideObjects, ","))
+        return "done"
     if sWhat == "musicstate":           # whether the combat music hears an enemy near
         import DynamicMusic
         pMachine = DynamicMusic.pStateMachine
