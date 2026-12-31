@@ -312,7 +312,9 @@ TEST(a_modded_process_tells_none_of_the_mods_texts)
         const char *t = read_out();
         ASSERT(strstr(t, "\"why\":\"ours\"") != NULL && strstr(t, "\"damage\":7") != NULL);
         ASSERT((strstr(t, "Their Gun") != NULL) == (stock == 1));
-        ASSERT((strstr(t, "4a65") != NULL) == (stock == 1));
+        /* as a field of its own: what stands there instead is a number with any digits */
+        ASSERT((strstr(t, "\"bytes\":\"4a65\"") != NULL) == (stock == 1));
+        ASSERT((strstr(t, "\"bytes\":\"#") != NULL) == (stock == 0));
         if (!stock) ASSERT(strstr(t, "\"mod\":\"A Mod 1.0\"") != NULL);
     }
     remove(FILE_OUT);
