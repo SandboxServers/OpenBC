@@ -415,6 +415,47 @@ class Folders(unittest.TestCase):
         words = ran.call_args[0][0]
         self.assertEqual(words[words.index('--shared') + 1], 'the-shared-folder')
 
+    def test_a_frozen_build_is_counted_and_main_beside_it(self):
+        config = types.SimpleNamespace(state=os.path.join(self.dir, 'fr'), repo='', shared=os.path.join(self.dir, 'frozen'))
+        os.makedirs(config.shared)
+        git = {'rev-parse --verify': 'f' * 40, 'rev-parse origin/main': 'a' * 40, 'show': 'the table', 'log': ''}
+        words = []
+
+        def said(cmd, repo):
+            if '1234567^{commit}' in cmd:
+                raise subprocess.CalledProcessError(1, cmd)
+            return next(v for k, v in git.items() if ' '.join(cmd[1:]).startswith(k))
+
+        def ran(cmd, **more):
+            words[:] = cmd
+            return types.SimpleNamespace(returncode=1, stderr='no')
+        check = lambda state: [{'id': 'A', 'state': state, 'by': 'packets', 'status': 'Proven'}, {'id': 'B', 'state': 'holds', 'by': 'test', 'status': 'Proven'}]
+        report = {'made': 1e9, 'targets': [{'target': 'f' * 40, 'jobs': [], 'checks': check('holds')}, {'target': 'a' * 40, 'jobs': [], 'checks': check('old')}]}
+        with unittest.mock.patch.object(standing, 'run', said), unittest.mock.patch.object(standing.subprocess, 'run', ran), \
+                unittest.mock.patch.object(records, 'parse', lambda text: [{'id': 'A', 'status': 'Proven'}, {'id': 'B', 'status': 'Proven'}]):
+            s = standing.Standing(config, ask=lambda: report)
+            self.assertEqual(s.frozen(), (None, None))                      # no such file: main it is
+            self.assertRaises(RuntimeError, s.evidence)
+            self.assertEqual((words[words.index('--target') + 1], '--also' in words), ('origin/main', False))
+            for line, wrong in (('', 'names no commit'), ('--upload-pack=x', 'names no commit'), ('1234567', 'names a commit that is not known here')):
+                self.write(config.shared, standing.FROZEN, line + '\n')
+                self.assertEqual(s.frozen(), (None, wrong))
+            self.write(config.shared, standing.FROZEN, '\ufefffffffff \nsecond line\n')
+            self.assertEqual(s.frozen(), ('f' * 40, None))
+            self.assertRaises(RuntimeError, s.evidence)
+            self.assertEqual((words[words.index('--target') + 1], words[words.index('--also') + 1]), ('f' * 40, 'main=origin/main'))
+            s.make()
+            s.tried = time.time()
+            got = s.look()
+            self.assertEqual((got['frozen'], got['wrong'], got['commit'], got['on']['commit'], got['on']['backed'], got['on']['waiting'], got['newest']),
+                             ('f' * 8, None, 'a' * 8, 'f' * 8, 2, 0, {'commit': 'a' * 8, 'backed': 1}))
+            made = []
+            with unittest.mock.patch.object(s, 'make', lambda: made.append(1)):
+                s.fresh('f' * 40, 1e10, 'a' * 40)
+                self.assertEqual(s.busy, False)                             # both as they were
+                s.fresh('f' * 40, 1e10, 'b' * 40)
+                self.assertEqual(s.busy, True)                              # main moved
+
     def test_a_branch_behind_the_records_of_main_is_not_shown(self):
         repo = os.path.join(self.dir, 'behind')
         os.makedirs(os.path.join(repo, 'docs', 'validation'))
@@ -2280,11 +2321,21 @@ class Designs(unittest.TestCase):
               S.standing.on = {commit: 'a', backed: 3 - waiting - unsaid, waiting, unsaid, itself: 0, old: [], alone: [], screen: [], proof: []};
               console.log(standingPanel().split('</p>')[0].replace(/<[^>]+>/g, ''));
             }
+            Object.assign(S.standing, {frozen: 'f', newest: {commit: 'a', backed: 1}, on: {...S.standing.on, commit: 'f', backed: 3, waiting: 0, unsaid: 0}});
+            const plain = () => standingPanel().split('<div class="bar"')[0].replace(/<[^>]+>/g, '').replace(/\\s+/g, ' ').trim();
+            console.log(plain());
+            S.standing.newest = {commit: 'f', backed: 3};
+            console.log(plain());
+            S.standing.frozen = null; S.standing.wrong = 'names no commit'; S.standing.on.commit = 'a';
+            console.log(plain());
             const t = {held: {date: 'd', commit: 'c'}}, cells = [['A', 'M1', 'Proven', '', '', '', '', 0, 'Final']];
             console.log(/panel above/.test(holdWords(t, cells, true)), /1 of the 1 closed/.test(holdWords(t, cells)));""").splitlines()
         self.assertEqual(said, ['2 of the 3 closed checks are backed by evidence for today’s version. 1 is not worked out yet.',
                                 '1 of the 3 closed checks are backed by evidence for today’s version. The other 2 have to be shown again, because code they rest on has changed since. That doesn’t make them wrong.',
                                 '1 of the 3 closed checks are backed by evidence for today’s version. 1 has to be shown again, because code they rest on has changed since. That doesn’t make them wrong. 1 is not worked out yet.',
+                                '3 of the 3 closed checks are backed by evidence for the frozen build f. On main’s newest version, a, it’s 1 of 3. The frozen build is the one the checks are being renewed on.',
+                                '3 of the 3 closed checks are backed by evidence for the frozen build f. Main’s newest version is the same one. The frozen build is the one the checks are being renewed on.',
+                                '3 of the 3 closed checks are backed by evidence for today’s version. The file that names the frozen build names no commit, so this counts for main’s newest version.',
                                 'true true'])
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
@@ -2496,6 +2547,7 @@ class Public(unittest.TestCase):
     def test_what_the_checks_are_worth_is_told_at_home_alone(self):
         snap = dict(self.SNAP, standing={'closed': 7})
         self.assertNotIn('standing', public.outside(snap, []))
+        self.assertNotIn('standing', public.outside(dict(snap, sources={'standing': {'at': 1}}), [])['sources'])
         app = types.SimpleNamespace(lock=threading.Lock(), kept={}, board=types.SimpleNamespace(snapshot=lambda: snap))
         self.assertEqual(json.loads(web.App.state(app, False))['standing'], {'closed': 7})
         snap['standing'], app.kept = {'failed': "PermissionError: [Errno 13] Permission denied: 'C:\\\\Users\\\\ann\\\\x.json'"}, {}
