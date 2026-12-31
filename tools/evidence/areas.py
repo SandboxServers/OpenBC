@@ -61,6 +61,7 @@ FILES = {
     'src/shared/game/collision.c': ['collision'],
     'src/shared/game/hull.c': ['hits', 'collision'],
     'src/shared/game/movement.c': ['movement'],
+    'src/shared/game/helm.c': ['movement'],
     'src/shared/game/ship_data.c': ['shipdata'],
     'src/shared/game/script_order.c': ['join'],
     'src/shared/game/ship_power.c': ['power'],
