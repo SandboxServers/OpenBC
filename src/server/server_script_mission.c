@@ -96,6 +96,9 @@ bool bc_script_mission_on(void) { return g_m.on; }
 
 /* The ships nobody flies on each side, for a mission whose host picks them. */
 static struct { int count; u16 species[BC_SCRIPT_PICKED]; } g_picked[2];
+/* On the original the list is used up by the first round, as its host picks anew in the menus. A
+ * server has nobody there to pick, so each round gets them; 0 leaves the later ones without. */
+enum { SHIPS_EACH_ROUND = 1 };
 
 bool bc_script_mission_pick(int side, const char *names, char *why, size_t room)
 {
@@ -798,6 +801,7 @@ static const struct { const char *name; const py_type *type; } MODULES[] = {
     { "bcdebug", &WINDOWS }, { "DynamicMusic", &WINDOWS },
     { "LoadBridge", &WINDOWS }, { "UIHelpers", &WINDOWS },
     { "Bridge", &WINDOWS }, { "Bridge.BridgeUtils", &WINDOWS },
+    { "Fixes20030217", &WINDOWS },                  /* a mod's view of the bridge */
     { "struct", &WINDOWS },                         /* for a sum over files, in menus only */
     { "MainMenu", &WINDOWS }, { "MainMenu.mainmenu", &WINDOWS },
     { "Tactical", &WINDOWS }, { "Tactical.Interface", &WINDOWS },
@@ -1172,6 +1176,7 @@ void bc_script_mission_begin(void)
     if (!g_m.begun) return;
     py_budget(g_m.vm, BEGIN_STEPS);
     make_ships();
+    if (!SHIPS_EACH_ROUND) memset(g_picked, 0, sizeof(g_picked));
     py_budget(g_m.vm, CALL_STEPS);
     after_a_call();
 }
