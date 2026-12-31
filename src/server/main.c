@@ -14,6 +14,7 @@
 #include "openbc/server_door.h"
 #include "openbc/handshake.h"   /* BC_BOOT_TIMED_OUT */
 #include "openbc/server_dispatch.h"
+#include "openbc/server_dock.h"
 #include "openbc/server_mode.h"
 #include "server_script_mission.h"
 #include "server_ships.h"
@@ -1794,6 +1795,8 @@ int main(int argc, char **argv)
                     bc_torpedo_tick(&g_torpedoes, dt, bc_torpedo_target,
                                     bc_torpedo_meet, bc_torpedo_hit, NULL);
                 }
+
+                bc_dock_tick(dt);   /* after whatever hurts this tick */
             }
 
             /* What each player is told about each ship. There is no resending of lost

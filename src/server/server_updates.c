@@ -1,5 +1,6 @@
 #include "server_updates.h"
 
+#include "openbc/server_dock.h"
 #include "openbc/collision.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
@@ -168,11 +169,13 @@ void bc_updates_bounce(f32 dt)
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         bc_peer_t *a = &g_peers.peers[i];
         const bc_ship_class_t *a_cls = bc_registry_get_ship(&g_registry, a->class_index);
-        if (!a_cls || !in_space(a)) continue;
+        /* Not skipped here: its pairs with higher slots are to be forgotten too. */
+        const bool a_out = !a_cls || !in_space(a) || bc_dock_inside(i);
         for (int j = i + 1; j < BC_MAX_PLAYERS; j++) {
             bc_peer_t *b = &g_peers.peers[j];
             const bc_ship_class_t *b_cls = bc_registry_get_ship(&g_registry, b->class_index);
-            if (!b_cls || !in_space(b) || !same_star_system(a, b) ||
+            if (a_out || !b_cls || !in_space(b) || bc_dock_inside(j) ||
+                !same_star_system(a, b) ||
                 !bc_same_place(&a->ship, &b->ship)) {
                 g_touching[i][j] = false;   /* whoever meets again runs into each other anew */
                 continue;

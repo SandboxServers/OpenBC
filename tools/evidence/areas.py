@@ -55,6 +55,7 @@ FILES = {
     'src/shared/protocol/client_transport.c': [NOTHING],
     'src/server/config.c': ['settings'],
     'src/server/main.c': [SHARED],
+    'src/server/server_dock.c': ['repair'],
     'src/server/server_door.c': ['join'],
     'src/server/server_gunnery.c': ['weapons', 'ai'],
     'src/server/server_handshake.c': ['join'],

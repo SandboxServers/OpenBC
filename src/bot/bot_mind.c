@@ -632,7 +632,7 @@ static const bot_contact_t *better_prey(const bot_mind_t *m, const bot_ship_t *s
 {
     for (int i = 0; i < count; i++) {
         const bot_contact_t *c = &others[i];
-        if (c == now || !c->enemy || !c->ship.cls || !shows(m, s, c) ||
+        if (c == now || !c->enemy || c->held || !c->ship.cls || !shows(m, s, c) ||
             bc_vec3_dist(s->st.pos, c->ship.pos) > FINISH_NEAR) continue;
         if (m->far_sec > FINISH_FAR_SEC &&      /* and is out of reach still */
             bc_vec3_dist(s->st.pos, now->ship.pos) > FINISH_REACH) return c;
@@ -672,7 +672,7 @@ static const bot_contact_t *pick(bot_mind_t *m, const bot_ship_t *s,
     f32 best = 0.0f;
     for (int i = 0; i < count; i++) {
         const bot_contact_t *c = &others[i];
-        if (!c->enemy || !c->ship.cls || !shows(m, s, c)) continue;
+        if (!c->enemy || c->held || !c->ship.cls || !shows(m, s, c)) continue;
         if (c->ship.object_id == m->target_id) {
             if (m->finishes) better = better_prey(m, s, c, others, count);
             if (m->finishes ? !better : m->look_sec > 0.0f) return c;

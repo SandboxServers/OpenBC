@@ -1820,6 +1820,27 @@ def Act(pShip, sWhat, lArgs):
         Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
         g_iJoin = 100
         return "done"
+    if sWhat == "atstarbase":         # put beside Starbase 12 and stopped
+        pStarbase = App.ShipClass_GetObject(pShip.GetContainingSet(), "Starbase 12")
+        if pStarbase is None:
+            return "no Starbase 12 here"
+        kAt = pStarbase.GetWorldLocation()
+        pShip.SetTranslateXYZ(kAt.x, kAt.y - 150.0, kAt.z)
+        pShip.SetSpeed(0.0, App.TGPoint3_GetModelForward(),
+                       App.PhysicsObjectClass.DIRECTION_MODEL_SPACE)
+        pShip.UpdateNodeOnly()
+        return "done"
+    if sWhat == "systems":            # each system's health, and whether the game has it working
+        pIterator = pShip.StartGetSubsystemMatch(App.CT_SHIP_SUBSYSTEM)
+        pSystem = pShip.GetNextSubsystemMatch(pIterator)
+        while pSystem is not None:
+            Log("system", pSystem.GetName(), Percent(pSystem), "disabled", pSystem.IsDisabled())
+            for i in range(pSystem.GetNumChildSubsystems()):
+                pChild = pSystem.GetChildSubsystem(i)
+                Log("system", pChild.GetName(), Percent(pChild), "disabled", pChild.IsDisabled())
+            pSystem = pShip.GetNextSubsystemMatch(pIterator)
+        pShip.EndGetSubsystemMatch(pIterator)
+        return "done"
     if sWhat == "alive":              # answered only by a game that still runs
         return "done"
     if sWhat == "look":
