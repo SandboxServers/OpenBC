@@ -35,4 +35,9 @@
 /* The content with these parts. Returns its length, or -1 when buf is too small. */
 int bc_client_fix_text(u32 parts, u8 *buf, int buf_size);
 
+/* What a file an OpenBC server has sent holds, by the game's hash of its content;
+ * 0: not such a file. A game that ran an older one keeps it until it is started anew,
+ * and is told so; the list holds every text ever sent, the present ones too. */
+u32 bc_client_fix_earlier(u32 content);
+
 #endif

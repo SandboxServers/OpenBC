@@ -40,6 +40,7 @@ FILES = {
     'src/server/server_script_parts.c': [NOTHING],      # the ships' systems
     'src/server/server_script_helm.c': [NOTHING],       # flying them
     'src/server/server_script_native.c': [NOTHING],     # whom they attack, what they steer clear of
+    'src/server/server_script_guns.c': [NOTHING],       # their weapons
     'src/server/server_script_orders.c': [NOTHING],     # their orders
     'src/server/server_script_ship.c': [NOTHING],       # their ships and groups
     'src/server/server_captains.c': [NOTHING],  # only with --captains; what they do is the bot's
@@ -156,8 +157,8 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'hurtable|is_wreck|find_hit_ship', 'hits collision damage wrecks'),     # before .*wreck.*
     (r'.*wreck.*|.*removals?|note_ship_number|bc_note_ship_held|bc_forget_ship_numbers|forget_owed|.*late_repairs?|lose_ship', 'wrecks'),
     (r'peer_torpedo|bc_torpedo_.*|nearest_ship', 'torpedo weapons'),
-    (r'square_axes|hull_point|apply_weapon_damage|seen_from_ship|beam_meets', 'hits damage'),
-    (r'bc_server_fire_pulse', 'torpedo weapons'),   # a station's disruptors
+    (r'square_axes|(bc_)?hull_point(_of)?|apply_weapon_damage|seen_from_ship|beam_meets', 'hits damage'),
+    (r'bc_server_fire_pulse', 'torpedo weapons'),   # a station's disruptors, an attacker's
     (r'bc_server_blast', 'hits damage'),       # a station's end
     (r'launch_pulse', 'torpedo weapons'),
     (r'numbers_known|note_numbers|is_weapon|names_no_weapon', 'weapons updates'),

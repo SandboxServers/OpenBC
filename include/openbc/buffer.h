@@ -80,6 +80,10 @@ f32 bc_cf16_decode(u16 encoded);
 bool bc_buf_write_cf16(bc_buffer_t *buf, f32 value);
 bool bc_buf_read_cf16(bc_buffer_t *buf, f32 *out);
 
+/* The direction three bytes of a compressed vector stand for. Each is a 127th, and
+ * the game stretches what they give back to a length of 1; all zero stays zero. */
+void bc_expand_direction(i8 dx, i8 dy, i8 dz, f32 *x, f32 *y, f32 *z);
+
 /* Write/read CompressedVector3 (direction only, 3 bytes) */
 bool bc_buf_write_cv3(bc_buffer_t *buf, f32 x, f32 y, f32 z);
 bool bc_buf_read_cv3(bc_buffer_t *buf, f32 *x, f32 *y, f32 *z);

@@ -769,6 +769,11 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
     folder("build");
     folder("build/hulls");
     folder("build/hulls/ships");
+    /* The second ship's blast is one; the rest are none a ship could have. */
+    static const char *const BLASTS[HULL_COUNT] = { "",
+        ",\"blast_damage\":70.5,\"blast_reach\":30", ",\"blast_damage\":1e999,\"blast_reach\":30",
+        ",\"blast_damage\":70,\"blast_reach\":1e999", ",\"blast_damage\":-1,\"blast_reach\":30",
+        ",\"blast_damage\":\"70\",\"blast_reach\":30", ",\"blast_damage\":70" };
     char path[128], text[512], names[256] = "";
     for (int i = 0; i < HULL_COUNT; i++) {
         snprintf(names + strlen(names), sizeof(names) - strlen(names), "%s\"h%d\"",
@@ -776,7 +781,8 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
         snprintf(path, sizeof(path), "build/hulls/ships/h%d", i);
         folder(path);
         snprintf(path, sizeof(path), "build/hulls/ships/h%d/ship.json", i);
-        snprintf(text, sizeof(text), "{\"name\":\"h%d\",\"species_id\":%d}", i, i + 1);
+        snprintf(text, sizeof(text), "{\"name\":\"h%d\",\"species_id\":%d%s}", i, i + 1,
+                 BLASTS[i] ? BLASTS[i] : "");
         put(path, text);
         ship_without_systems(i);
         snprintf(path, sizeof(path), "build/hulls/ships/h%d/hull.json", i);
@@ -788,12 +794,26 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
     snprintf(text, sizeof(text), "{\"ships\":[%s]}", names);
     put("build/hulls/manifest.json", text);
 
+    /* A tube that says no direction, or none to speak of, points over the bow; a cannon stays. */
+    put("build/hulls/ships/h0/subsystems.json",
+        "[{\"name\":\"A\",\"type\":\"torpedo_tube\"},{\"name\":\"B\",\"type\":\"torpedo_tube\",\"direction\":[0,0,0]},"
+        "{\"name\":\"C\",\"type\":\"torpedo_tube\",\"direction\":[0,-1,0]},{\"name\":\"D\",\"type\":\"pulse_weapon\"}]");
+
     static bc_game_registry_t reg;
     ASSERT(bc_registry_load_dir(&reg, "build/hulls"));
     ASSERT_EQ_INT(reg.ship_count, HULL_COUNT);
+    static const f32 AHEAD[] = { 1.0f, 1.0f, -1.0f, 0.0f };
+    ASSERT_EQ_INT(4, reg.ships[0].subsystem_count);
+    for (int i = 0; i < 4; i++) {
+        const bc_vec3_t out = reg.ships[0].subsystems[i].direction;
+        ASSERT(out.x == 0.0f && out.y == AHEAD[i] && out.z == 0.0f);
+    }
     for (int i = 0; i < HULL_COUNT; i++)
         ASSERT_EQ_INT(reg.ships[i].hull.known, HULLS[i].loads);
     ASSERT(memcmp(reg.ships[0].hull.filled, reg.ships[1].hull.filled, 8) == 0);
+    ASSERT(HULL_COUNT >= 7);
+    for (int i = 0; i < HULL_COUNT; i++) ASSERT(reg.ships[i].blast_known == (i == 1));
+    ASSERT(reg.ships[1].blast_damage == 70.5f && reg.ships[1].blast_reach == 30.0f);
     ASSERT_EQ_INT(reg.ships[1].hull.filled[0], 0xF0);
     ASSERT_EQ_INT(reg.ships[1].hull.filled[3], 0x80);
 }

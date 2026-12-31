@@ -224,6 +224,10 @@ class Share(Ship):
         self.of, self.share = of, share
 
 
+class Known(Anything):
+    """Something a script may ask whether it is there: it is."""
+
+
 class Reader:
     """Goes through scripts. `known` are the stand-ins by module name; scripts are read
     in the packages named in `within`, every other module stands for nothing."""
@@ -239,6 +243,24 @@ class Reader:
             raise Unreadable("it does more than a script of its kind should")
 
     # --- the scripts ---
+
+    def unsure(self):
+        """What a condition gives that turns on something not known: it is there."""
+        return True
+
+    def alike(self):
+        """Whether something not known is the same as something else: it is not."""
+        return False
+
+    def ours(self, _):
+        """Whether this went wrong for want of knowledge, not in the game."""
+        return False
+
+    def yes(self, value):
+        """Whether a condition holds."""
+        if isinstance(value, Anything) and not isinstance(value, Known):
+            return self.unsure()
+        return bool(value)
 
     def ask(self, *parts, call=None):
         """What a script has, or gives when the function `call` of it is called."""
@@ -373,6 +395,9 @@ class Reader:
         except (Unreadable, RecursionError, MemoryError):
             raise
         except Exception as e:          # pylint: disable=broad-except
+            if self.ours(e):
+                raise Unreadable(f"{'.'.join(module.parts)}: line {node.lineno}: a try around "
+                                 "what is not known") from None
             kinds = {k.__name__ for k in type(e).__mro__} | {"StandardError"}
             for handler in node.handlers:
                 name = ast.unparse(handler.type) if handler.type else None
@@ -433,7 +458,7 @@ class Reader:
             raise Unreadable("a kind of assignment that is not known")
 
     def true(self, node, module, own):
-        return bool(self.value(node, module, own))
+        return self.yes(self.value(node, module, own))
 
     def value(self, node, module, own):
         self.work()
@@ -515,14 +540,14 @@ class Reader:
         ends = isinstance(node.op, ast.Or)
         for part in node.values:
             found = self.value(part, module, own)
-            if bool(found) == ends:
+            if self.yes(found) == ends:
                 break
         return found
 
     def of_UnaryOp(self, node, module, own):
         found = self.value(node.operand, module, own)
         if isinstance(node.op, ast.Not):
-            return int(not found)
+            return int(not self.yes(found))
         if not isinstance(found, (int, float)):
             raise TypeError("not a number")
         if isinstance(node.op, ast.Invert):
@@ -588,7 +613,7 @@ class Reader:
         if op is ast.NotEq:
             return not self.same(a, b)
         if op in (ast.Is, ast.IsNot):
-            is_it = a is b or isinstance(a, PLAIN) and self.same(a, b)
+            is_it = a is b or not isinstance(a, (list, tuple, dict)) and self.same(a, b)
             return is_it == (op is ast.Is)
         if op in (ast.In, ast.NotIn):
             if isinstance(a, str) and isinstance(b, str):
@@ -611,6 +636,8 @@ class Reader:
             return a is b or len(a) == len(b) and all(self.same(x, y) for x, y in zip(a, b))
         if isinstance(a, PLAIN) and isinstance(b, PLAIN):
             return a == b
+        if a is not b and any(isinstance(x, Anything) and not isinstance(x, Known) for x in (a, b)):
+            return self.alike()
         return a is b
 
     # --- calls ---
@@ -701,6 +728,11 @@ class Reader:
                 raise TypeError("sorts what is not known")
             self.work(len(holder) * 4)
             holder.sort()
+        elif name in ("has_key", "get") and isinstance(given[0], Anything):
+            has = self.alike()
+            if has and name == "get":
+                raise Unreadable("it looks something up that is not known")
+            return int(has) if name == "has_key" else (given[1:2] or [None])[0]
         elif name == "has_key":
             return int(isinstance(given[0], PLAIN) and given[0] in holder)
         elif name == "get":
