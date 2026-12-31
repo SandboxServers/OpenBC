@@ -486,39 +486,6 @@ TEST(subsystem_ids_are_scoped_per_player_slot)
     ASSERT(ship_a.repair_subsys_obj_id != ship_b.repair_subsys_obj_id);
 }
 
-TEST(ship_serialize_galaxy)
-{
-    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
-    ASSERT(cls != NULL);
-
-    bc_ship_state_t ship;
-    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 1);
-    ship.pos = (bc_vec3_t){100.0f, 200.0f, 300.0f};
-
-    u8 blob[1024];
-    int len = bc_ship_serialize(&ship, cls, blob, (int)sizeof(blob));
-    ASSERT(len > 0);
-    /* Minimum: 4(oid) + 1(species) + 12(pos) + 16(quat) + 24(fwd+up)
-     * + 4(speed) + 4(hull) + 24(shields) + 2(ss_count) + 4*N(ss_hp) + 2 */
-    ASSERT(len > 80);
-}
-
-TEST(ship_create_packet)
-{
-    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
-    ASSERT(cls != NULL);
-
-    bc_ship_state_t ship;
-    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 1);
-
-    u8 pkt[1024];
-    int len = bc_ship_build_create_packet(&ship, cls, pkt, (int)sizeof(pkt));
-    ASSERT(len > 0);
-    ASSERT_EQ(pkt[0], BC_OP_OBJ_CREATE_TEAM);
-    ASSERT_EQ(pkt[1], 0); /* owner slot */
-    ASSERT_EQ(pkt[2], 1); /* team id */
-}
-
 /* === Movement === */
 
 TEST(move_tick_advances_position)
@@ -1631,8 +1598,6 @@ TEST_MAIN_BEGIN()
     RUN(subsystem_ids_use_owner_slot_range);
     RUN(systems_have_the_numbers_stock_gives_them);
     RUN(subsystem_ids_are_scoped_per_player_slot);
-    RUN(ship_serialize_galaxy);
-    RUN(ship_create_packet);
     RUN(move_tick_advances_position);
     RUN(a_follow_step_is_exact_for_a_held_acceleration);
     RUN(copy_trails_a_turning_ship);

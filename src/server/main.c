@@ -1746,9 +1746,8 @@ int main(int argc, char **argv)
                      * initial-spawn payload with the new position.  This
                      * preserves the exact wire format the client originally
                      * sent (factory_class_id prefix, owner byte, species,
-                     * name/set strings, subsystem state format), avoiding the
-                     * crash that occurred when bc_ship_build_create_packet
-                     * produced a different layout missing the factory_class_id.
+                     * name/set strings, subsystem state format): a layout without
+                     * the factory_class_id made clients crash.
                      *
                      * Fixed-header offsets:
                      *   0:     opcode  (0x03)

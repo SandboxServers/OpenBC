@@ -515,15 +515,6 @@ TEST(dynamic_battle)
     /* At least one ship survived */
     ASSERT(survivors > 0);
 
-    /* ObjectCreateTeam verification: can build packet for every ship */
-    for (int i = 0; i < g_num_players; i++) {
-        u8 pkt[512];
-        int n = bc_ship_build_create_packet(&g_players[i].ship,
-                                              g_players[i].cls, pkt, sizeof(pkt));
-        ASSERT(n > 5); /* opcode + owner + team + blob */
-        ASSERT_EQ(pkt[0], 0x03); /* ObjectCreateTeam opcode */
-    }
-
     /* StateUpdate verification: can build for every alive ship */
     for (int i = 0; i < g_num_players; i++) {
         if (!g_players[i].ship.alive) continue;
