@@ -448,7 +448,7 @@ def test_a_map_is_read():
     assert second["radius"] == 92.0 and second["position"][0] == 200.0
     # The first two numbers of the game's generator from the seed 7.
     assert [first["position"][1], second["position"][1]] == [61 % 50, 17422 % 50], ring
-    assert "1 Menu: left out what the host puts there as ships: 1 Buoy" in report
+    assert "1 Menu: left out what the host puts there as ships: 1 Buoy (it is not among" in report
     # A host may reckon with a ship's own figures, but nothing is placed by them.
     at, call = "Systems/Ring/Ring_S.py", 'loadspacehelper.CreateShip("Buoy", pSet, "Buoy 1", "")'
     assert WRITTEN[at].count(f"\t{call}\n") == 1
@@ -460,6 +460,43 @@ def test_a_map_is_read():
         report, found = made({**WRITTEN, at: WRITTEN[at].replace(f"\t{call}\n",
                                                                  f"\tb = {call}\n{more}")})
         assert ("maps/system-1.json" in found) is there, (more, report)
+
+
+def with_ring(more):
+    at, call = "Systems/Ring/Ring_S.py", '\t\tloadspacehelper.CreateShip("Buoy", pSet, "Buoy 1", "")\n'
+    assert WRITTEN[at].count(call) == 1
+    return made({**WRITTEN, at: WRITTEN[at].replace(call, "".join(f"\t\t{m}\n" for m in more))})
+
+
+SPOT = ('w = App.Waypoint_Create("Spot", "Ring", None)', "w.SetTranslateXYZ(1.0, 2.5, -3.0)",
+        "f = App.TGPoint3()", "f.SetXYZ(0.0, 0.0, 1.0)", "u = App.TGPoint3()",
+        "u.SetXYZ(1.0, 0.0, 0.0)", "w.AlignToVectors(f, u)")
+
+
+def test_the_ships_of_a_map_are_brought():
+    make = 'b = loadspacehelper.CreateShip("%s", pSet, "%s", "%s")'
+    good = make % ("Tower", "Post", "Spot")
+    post = {"name": "Post", "species": 4, "position": [1.0, 2.5, -3.0],
+            "forward": [0.0, 0.0, 1.0], "up": [1.0, 0.0, 0.0]}
+    for more, ships, why in (
+            ([good], [post], "has ships that belong to no player"),
+            ([good, "b.DamageSystem(b.GetHull(), b.GetHull().GetMaxCondition() * 0.75)"],
+             [{**post, "hull": 0.25}], "(Post)"),
+            ([good, "b.DamageSystem(b.GetHull(), 0.5 * b.GetHull().GetMaxCondition())",
+              make % ("Tower", "Two", "Spot"), "b.SetScale(2.0)"], [{**post, "hull": 0.5}],
+             "1 Tower (it has another size than its model)"),
+            ([good, "b.DamageSystem(b.GetHull(), 50.0)"], None, "damaged in a way that is not"),
+            ([good, "b.DamageSystem(b.GetShields(), b.GetHull().GetMaxCondition())"], None,
+             "damaged in a way that is not"),
+            ([good, "b.DamageSystem(b.GetHull(), b.GetHull().GetMaxCondition() * 1.0)"], None,
+             "damaged, or placed, in a way"),
+            ([make % ("Tower", "Post", "Nowhere")], None, "its place is not known"),
+            ([make % ("Tower", "P" * 32, "Spot")], None, "its name is too long"),
+            ([make % ("Tower", "P\xe9", "Spot")], None, "more than plain letters"),
+            (["for i in range(66):", f"\t{good}"], [post] * 64, "2 Tower (the server has no room")):
+        report, found = with_ring([*SPOT, *more])
+        assert found["maps/system-1.json"].get("ships") == ships, (more, found, report)
+        assert why in report, (more, report)
 
 
 def test_a_map_that_is_another_on_each_machine_is_not_fit():

@@ -409,14 +409,81 @@ TEST(a_players_own_copy_is_dropped_and_told_to_nobody)
     ASSERT(bc_server_ships_built_twice(2, msg, n));
 }
 
+/* What a stock client says of a ship or of one of its systems, from its first byte on, and
+ * where in it the number of that stands. The first are recorded in games on the original's
+ * server, the number replaced; the rest have the shape of an event, which the
+ * game writes for all of them alike, and no stock client was seen to send them. */
+static const struct { const char *hex; int at; } SAID[] = {
+    { "0728810000d80080000000000003000040ffff034000b19d14", 13 },     /* fires a phaser */
+    { "0801010000da0080000000000003000040", 13 },                     /* stops it */
+    { "0a04010000dd008000000000001200044000", 13 },                   /* switches off */
+    { "110c01000076008000000000001400004008000040", 13 },             /* repair first */
+    { "1205010000e0008000000000000300004002", 13 },                   /* phaser level */
+    { "1b05010000fe008000080000400800004001", 13 },                   /* torpedo type */
+    { "190b0000400201007f00ffff034000b19d14", 1 },                    /* torpedo */
+    { "1a06000040020a7e0203ffff0340", 1 },                            /* pulse */
+    /* not recorded */
+    { "090c010000db0080000000000003000040ffff0340", 13 },            /* stops firing at */
+    { "0b01010000000000000000000003000040", 13 },                    /* repair list */
+    { "0c01010000000000000000000003000040", 13 },                    /* client's event */
+    { "0e01010000e30080000000000003000040", 13 },                    /* cloaks */
+    { "0f01010000e50080000000000003000040", 13 },                    /* decloaks */
+    { "102a810000ed008000000000000300004000" "0000000000000000000000000000a040", 13 },
+    { "2903000040", 1 },                                             /* blows up */
+    { "1403000040", 1 },                                             /* is gone */
+};
+
+static int bytes_of(const char *hex, u8 *out)
+{
+    int n = 0;
+    for (unsigned v; sscanf(hex, "%2x", &v) == 1; hex += 2) out[n++] = (u8)v;
+    return n;
+}
+
+static int all_waiting(int slot)
+{
+    int n = 0;
+    for (const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.first; e; e = e->next) n++;
+    return n;
+}
+
 TEST(no_client_speaks_for_them)
 {
-    ASSERT(two_players(""));
-    const i32 id = g_peers.peers[FIRST + 2].ship.object_id;
-    u8 msg[8];
-    const int n = bc_build_destroy_obj(msg, sizeof(msg), id);
-    ASSERT(bc_server_ships_spoken_for(msg, n));
-    ASSERT(!bc_server_ships_spoken_for(msg, bc_build_destroy_obj(msg, sizeof(msg), id + 0x4000)));
+    for (size_t k = 0; k < sizeof(SAID) / sizeof(SAID[0]); k++) {
+        ASSERT(two_players(""));
+        const bc_ship_state_t *theirs = &g_peers.peers[FIRST + 2].ship;
+        static bc_peer_t before[3];
+        for (int i = 0; i < 3; i++) before[i] = g_peers.peers[FIRST + i];
+        i32 part = 0;
+        for (int i = 0; i < BC_MAX_SUBSYSTEMS && !part; i++) part = theirs->subsys_obj_id[i];
+        const i32 ids[] = { theirs->object_id, part };
+        u8 msg[64];
+        const int n = bytes_of(SAID[k].hex, msg);
+        for (int i = 0; i < 2; i++) {
+            ASSERT(ids[i] > 0);
+            memcpy(msg + SAID[k].at, &ids[i], 4);
+            forget();
+            ASSERT(bc_server_ships_spoken_for(msg, n));
+            bc_handle_payload(1, msg, n);
+            if (all_waiting(2)) printf("    passed on: %02X\n", msg[0]);
+            ASSERT_EQ_INT(0, all_waiting(2));
+            for (int s = 0; s < 3; s++)
+                ASSERT(!memcmp(&before[s].ship, &g_peers.peers[FIRST + s].ship, sizeof(before[s].ship)));
+        }
+        /* The same of the player's own ship is not held for theirs, */
+        const i32 own = g_peers.peers[1].ship.object_id;
+        memcpy(msg + SAID[k].at, &own, 4);
+        ASSERT(!bc_server_ships_spoken_for(msg, n));
+        /* nor does the number count anywhere but in its place. */
+        for (int at = 1; at + 4 <= n; at++) {
+            if (at > SAID[k].at - 4 && at < SAID[k].at + 4) continue;
+            u8 odd[64];
+            memcpy(odd, msg, (size_t)n);
+            memcpy(odd + at, &ids[0], 4);
+            ASSERT(!bc_server_ships_spoken_for(odd, n));
+        }
+        for (int cut = 1; cut < SAID[k].at + 4; cut++) ASSERT(!bc_server_ships_spoken_for(msg, cut));
+    }
 }
 
 TEST_MAIN_BEGIN()

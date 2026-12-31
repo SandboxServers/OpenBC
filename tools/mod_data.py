@@ -35,7 +35,7 @@ from scrape_maps import Anything
 import mission_script
 import nif
 from mission_script import dotted
-from script_reader import Files, Reader, Ship, Unreadable
+from script_reader import Files, Reader, Share, Ship, Unreadable
 
 MOST_NUMBER = 255           # a ship's number is one byte on the wire
 MOST_BODIES = 1000          # in one map
@@ -694,6 +694,49 @@ class Map(scrape_maps.Map):
         return super().IsLocationEmptyTG(point, radius, ignore_nebulae)
 
 
+class Spot(scrape_maps.Placed):
+    """A place in the map with the way it points."""
+    forward, up = None, None
+
+    def AlignToVectors(self, forward, up):
+        self.forward, self.up = list(forward.at), list(up.at)
+
+
+class Hull(Ship):
+    """A ship's hull, of which only its full strength is a figure to go by."""
+    def __init__(self, ship):
+        self.ship = ship
+
+    def GetMaxCondition(self):
+        return Share(self.ship)
+
+
+class MapShip(Ship):
+    """A ship the map's script makes, and what of it the server can bring."""
+    def __init__(self, kind, name, spot):
+        self.kind, self.name, self.spot = kind, name, spot
+        self.hull, self.whole, self.odd = Hull(self), 1.0, None
+
+    def GetHull(self):
+        return self.hull
+
+    def DamageSystem(self, system, damage, *_):
+        if system is self.hull and isinstance(damage, Share) and damage.of is self:
+            self.whole -= damage.share
+        else:
+            self.odd = "it is damaged in a way that is not known"
+
+    def SetScale(self, scale):
+        if scale != 1:
+            self.odd = "it has another size than its model"
+
+    def data(self, species):
+        """The ship as a map file has it (docs/reference/ship-data.md)."""
+        turned = {"forward": self.spot.forward, "up": self.spot.up} if self.spot.forward else {}
+        return {"name": self.name, "species": species, "position": self.spot.at, **turned,
+                **({"hull": round(self.whole, 4)} if self.whole != 1.0 else {})}
+
+
 class Hosting(Anything):
     """The game asks who it is: a host in a multiplayer game."""
     def IsMultiplayer(self):
@@ -718,9 +761,17 @@ class Game(scrape_maps.Game):
         new.__dict__["_reader"] = self._reader
         return new
 
-    def CreateShip(self, kind="?", *_):
-        self.ships.append(str(kind))
-        return Ship()
+    def placement(self, name, map_name):
+        spot = self.maps[map_name].placements[name] = Spot(self, "placement")
+        return spot
+
+    def CreateShip(self, kind="?", where=None, name="", place="", *_):
+        if len(self.ships) >= MOST_BODIES:
+            raise Unreadable("it makes more ships than any map should")
+        spots = where.placements if isinstance(where, Map) else {}
+        ship = MapShip(str(kind), name, spots.get(place) if isinstance(place, str) else None)
+        self.ships.append(ship)
+        return ship
 
     def CreateSystemMenu(self, name, *regions):
         return regions
@@ -765,8 +816,32 @@ def read_map(files, region, asteroid):
     # The numbers a map file holds may come from anywhere in the script.
     if not all(sound(o.data()) for o in found.objects):
         raise Unreadable("it places something at no number")
-    more = [f"{count} {kind}" for kind, count in collections.Counter(game.ships).items()]
-    return name, found, sorted(more), list(game.fields), game.generator.chance
+    return name, found, game.ships, list(game.fields), game.generator.chance
+
+
+def ships_of(made, known, room):
+    """What the server can bring of the ships of a place, and [why not] for the rest.
+    `known` are the numbers of the ships the data has, by their scripts' names."""
+    can, cannot = [], []
+    for ship in made:
+        why = ship.odd
+        species = known.get(ship.kind.lower())
+        if species is None:
+            why = "it is not among the ships of the data"
+        elif ship.spot is None:
+            why = "its place is not known"
+        elif not isinstance(ship.name, str) or not re.fullmatch("[ -~]{1,31}", ship.name):
+            why = "its name is too long, or has more than plain letters in it"
+        elif not why and not (0 < ship.whole <= 1 and sound(ship.data(species))):
+            why = "it is damaged, or placed, in a way that is not known"
+        elif not why and len(can) >= room:
+            why = "the server has no room for more"
+        if why:
+            cannot.append((ship.kind, why))
+        else:
+            can.append(ship.data(species))
+    return can, [f"{count} {kind} ({why})" for (kind, why), count in
+                 collections.Counter(cannot).items()]
 
 
 def contents(found):
@@ -789,17 +864,18 @@ def fits(maps):
             raise Unreadable(f"it has {count} {what}, and the server takes {room}")
 
 
-def read_places(files, title, regions, asteroid, tell):
-    """[(name, map)] of a map's places that can be read, and why players cannot share the
+def read_places(files, title, regions, asteroid, known, tell):
+    """[(name, map, ships)] of a map's places that can be read, and why players cannot share the
     map, if so. Without the first place there are none."""
     found, others, unfit = [], None, None
+    room = server_room("world.h", "BC_MAX_MAP_SHIPS") or 0
     for region in regions:
         place = title if region == regions[0] else f"{title}, {region.split('.')[-1]}"
         try:
             name, made, ships, fields, chance = read_map(files, region, asteroid)
-            if name in [n for n, _ in found]:
+            if name in [n for n, *_ in found]:
                 raise Unreadable("another place of the map has its name")
-            fits([m for _, m in found] + [made])
+            fits([m for _, m, _ in found] + [made])
         except Exception as e:      # pylint: disable=broad-except
             tell.left_out("map" if place == title else "place", place, str(e) if isinstance(
                 e, Unreadable) else f"{type(e).__name__} {e}"[:200])
@@ -810,18 +886,24 @@ def read_places(files, title, regions, asteroid, tell):
             others = others or Files(files.folder, "pyc")
             if contents(read_map(others, region, asteroid)[1]) != contents(made):
                 tell.odd(place, "its source and its compiled file differ; the source was taken")
+        ships, without = ships_of(ships, known, room - sum(len(s) for *_, s in found))
+        if without:
+            tell.odd(place, f"left out what the host puts there as ships: {', '.join(without)}")
         if ships:
-            tell.odd(place, f"left out what the host puts there as ships: {', '.join(ships)}")
+            tell.odd(place, "has ships that belong to no player: the server lets them stand "
+                     f"still ({', '.join(s['name'] for s in ships)})")
         for field in fields:
             tell.odd(place, f"left out {field}: the game fills it, not the script")
         if chance:
             unfit = "it places things at random, so it is another on each player's machine"
             tell.odd(place, f"not fit for multiplayer, the server leaves the map out: {unfit}")
-        found.append((name, made))
+        found.append((name, made, ships))
     return found, unfit
 
 
-def read_maps(files, counted, game_dir, out, tell):
+def read_maps(files, counted, ships, game_dir, out, tell):
+    known = {row[0].lower(): n for n, row in reversed(counted.ships.items())
+             if n in {s["species_id"] for s in ships}}
     try:
         asteroid = scrape_maps.asteroid_size(game_dir)
     except (OSError, ValueError, IndexError, scrape_maps.struct.error):
@@ -838,11 +920,11 @@ def read_maps(files, counted, game_dir, out, tell):
         except Exception as e:      # pylint: disable=broad-except
             tell.left_out("map", title, f"{type(e).__name__} {e}"[:200])
             continue
-        places, unfit = read_places(files, title, regions, asteroid, tell)
-        for at, (name, found) in enumerate(places):
+        places, unfit = read_places(files, title, regions, asteroid, known, tell)
+        for at, (name, found, more) in enumerate(places):
             scrape_maps.write_map(os.path.join(out, "maps", f"system-{number}-{at}.json" if at
                                                else f"system-{number}.json"), name, found,
-                                  None if at else unfit)
+                                  None if at else unfit, more)
         if places:
             done.append(number)
     return done
@@ -991,7 +1073,7 @@ def make(game_dir, out, mode="Mission1", jobs=1):
     good = [m["name"] for m in modes.values() if "unsupported" not in m]
     seconds = timings(files, tell)
     os.makedirs(out, exist_ok=True)
-    maps = read_maps(files, counted, game_dir, out, tell)
+    maps = read_maps(files, counted, ships, game_dir, out, tell)
     shapes = read_shapes(folder, ships, jobs, tell)
     scrape_bc.write_registry_dir(ships, projectiles, out, "modded", modes)
     for name, shape in shapes.items():
