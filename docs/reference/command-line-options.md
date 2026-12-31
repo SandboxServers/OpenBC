@@ -177,6 +177,7 @@ that isn't an option, or a bad value, stops the program.
 | `--spacing <n>` | `20` | Distance between bots that have no place of their own. |
 | `--respawn <sec>` | `10` | Shortest time from being destroyed to coming back, 1 to 3600. |
 | `--mind <seed>` | off | The bots choose targets, flight and ship settings themselves, and attack. |
+| `--warps <sec>` | off | A `--mind` bot on a server with every map also warps to any other place about this often, 1 to 3600. For tests. |
 | `--rate <x>` | `1` | How often a `--mind` bot does something optional, 0 to 100. |
 | `--finish` | off | A `--mind` bot usually stays on a target until it's down. |
 | `--deck` | off | Each bot flies the ships in turn, one for each life. |

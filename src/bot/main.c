@@ -1221,7 +1221,7 @@ static void usage(void)
         "  --mind SEED          The bots fight by themselves: whom to go for, how to\n"
         "                       fly and what to do with their ship. Implies attack\n"
         "  --rate X             How often they do something of choice (default 1)\n"
-        "  --warps SEC          With --mind, on a server with --all-maps: warp to any\n"
+        "  --warps SEC          With --mind, on a server with every map: warp to any\n"
         "                       other place about every SEC seconds\n"
         "  --finish             With --mind: stay on a target until it is down, unless\n"
         "                       it hides or stays far off, or another is nearly down\n"
