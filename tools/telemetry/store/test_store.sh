@@ -8,7 +8,7 @@ work=$(mktemp -d)
 cp "$here/setup.sh" "$here/cap.sh" "$here/server.xml" "$here/schema.sql" "$work/"
 chmod 755 "$work"
 cd "$work"
-export NAME=openbc-clickhouse-test PORT=18124
+export NAME=openbc-clickhouse-test PORT=18124 MANIFEST_MIN=0
 fails=0
 trap 'sh setup.sh remove >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 sh setup.sh >/dev/null
