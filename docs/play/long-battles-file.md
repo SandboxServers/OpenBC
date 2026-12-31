@@ -45,6 +45,20 @@ games that had it were still running at the end and had used less than 2 percent
 about 9 minutes. The whole file hasn't yet been tested in battles much longer than that, so it may not cure the crash
 completely.
 
+## A second part, for the round clock
+
+In the original game, each change of map within one stay adds another countdown to the clock on your screen: after a
+few maps the time left races, and clocks pile up in the panel. A host can add a part to the file against this with
+`--clock-fix`. It comes in the same file and the same box, so you're asked once, and the torpedo part comes with it.
+With it, one countdown runs and one clock is shown.
+
+We flew this with stock games through ten changes of map in one stay, with a game that joined in the middle of a round
+and one that left and joined again: each game's time left went down one second a second throughout.
+
+**On a server whose maps change between rounds, only a game with this part is shown the time left.** Without it you play
+as usual and have no countdown; the server ends the round when the time is up. A game that has the file from another
+server is shown the countdown without being asked, also where the file isn't offered.
+
 ## It stays on your PC
 
 The file is kept in your game's folder `scripts/Multiplayer` until you remove it. A server that offers it sees that you
@@ -86,4 +100,4 @@ It's a short Python script, and all of it is in the server's source:
 - [Is this expected in multiplayer?](unusual-behaviour.md)
 - [Known limitations and faults of the original game](original-game-faults.md)
 
-*Applies to servers run with `--torpedo-fix`, which is off by default. There are no releases yet.*
+*Applies to servers run with `--torpedo-fix` or `--clock-fix`, which are off by default. There are no releases yet.*
