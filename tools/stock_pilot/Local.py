@@ -1498,7 +1498,9 @@ def Places(pShip):
     if pSet is None or App.IsNull(pSet):
         pSet = App.g_kSetManager.GetSet("Poseidon1")
         if pSet is None or App.IsNull(pSet):
-            return
+            pSet = App.g_kSetManager.GetSet("Kerbol1")      # BC Remastered
+            if pSet is None or App.IsNull(pSet):
+                return
     if pShip is not None and not App.IsNull(pShip):
         pSet = pShip.GetContainingSet()
         if pSet is not None and not App.IsNull(pSet) and pSet.GetName() != g_sPlace:
