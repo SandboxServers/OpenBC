@@ -39,6 +39,14 @@ PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
 TRACES = {"packets.log": ".packets.trace"}
 DEVICE = rb"(?m)^Display Device=[^\r\n]*"   # the setting naming what draws
 MINIMIZE = bool(os.environ.get("OPENBC_MINIMIZE"))    # the players' windows too
+
+
+def minimized(asked=True):
+    """Whether a check that would minimize its players' windows does: not where the
+    machine's owner is to see them (OPENBC_SHOW)."""
+    return asked and not os.environ.get("OPENBC_SHOW")
+
+
 # No window minimized, the host's neither: a drawn game that is, does not get on at the
 # main menu (no tick, so no press) and a drawn host does not answer the search for it.
 SHOWN = False

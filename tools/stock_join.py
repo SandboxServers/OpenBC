@@ -116,7 +116,7 @@ def run(a):
     if a.port != stock_controls.PORT:
         os.environ["OPENBC_GAME_PORT"] = str(a.port)
     os.environ["OPENBC_GAME_ADDRESS"] = "127.0.0.1"
-    stock_lab.FIRST_WINDOW, stock_lab.MINIMIZE = 2 * a.lane, a.minimize
+    stock_lab.FIRST_WINDOW, stock_lab.MINIMIZE = 2 * a.lane, stock_lab.minimized(a.minimize)
     games, programs = [], []
 
     def start(game):
