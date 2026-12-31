@@ -42,6 +42,7 @@ import native_server                                        # noqa: E402
 from mods import STOCK_MARKS, known, modded                  # noqa: E402,F401
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
+import stock_hang
 import stock_lab                                            # noqa: E402
 import world_check                                            # noqa: E402
 
@@ -592,12 +593,13 @@ def run(a):
         if not menus:
             return stock_lab.client(lab, log, a.launcher, copy=copy, **orders)
         name = orders.pop("name")
+        join = orders.pop("join", "1")
         if stock_lab.SHOWN:                 # the host has to be up to be found
             for game in games:
                 if game.role == "dedi":
                     game.window.bring_up()
         return stock_lab.StockGame(os.path.join(lab, copy), ["-Name", name], log,
-                                   a.launcher, join="1", **orders)
+                                   a.launcher, join=join, **orders)
 
     def in_now(game):
         """A menu join is through: the windows go away again, as in any other run."""
@@ -694,6 +696,13 @@ def run(a):
         leave_old_copy(a.copy if who == "Alpha" else "client2", kind)
 
     def join_alpha():
+        if setup.get("solo"):       # a game that joins nobody and stays at its menu
+            alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, join="0",
+                                 **pilot("Alpha")))
+            if not alpha.state("no game", patience):
+                raise SystemExit("Alpha did not come up")
+            watch(15)
+            return alpha
         if setup.get("refuses") == "Alpha":
             refuse_first("Alpha", lambda orders: start(
                 client(a.lab, log_of("Alpha"), copy=a.copy, **orders)))
@@ -1140,6 +1149,8 @@ def run(a):
                 answer = "done"
             else:
                 answer = alpha.act(what)
+                if answer == "no answer" and not os.path.exists(path("hang.txt")):
+                    stock_hang.report(alpha.exe, a.out)     # where the stopped game is
             step["watched"] = game_clock.now()
             # The count to the next action is part of this one's time, so that each
             # action lasts as long as it does when nobody has to be asked.

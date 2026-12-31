@@ -557,6 +557,8 @@ def Pilot():
         Link()
         Told()
         Dialog()
+        DockWatch()
+        FileErrors()
         Nones()
         Clock()
     except:
@@ -1653,6 +1655,102 @@ def Look():
     Log("look", "dock", sEnabled, "room", pRoom is not None and not App.IsNull(pRoom))
 
 
+# The helm menu's Dock button, or None.
+def DockButton():
+    pControls = App.TacticalControlWindow_GetTacticalControlWindow()
+    pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+    pHelm = pControls.FindMenu(pNames.GetString("Helm"))
+    pButton = None
+    if pHelm is not None:
+        pButton = pHelm.GetButtonW(pNames.GetString("Dock"))
+    App.g_kLocalizationManager.Unload(pNames)
+    if pButton is None or App.IsNull(pButton):
+        return None
+    return pButton
+
+
+# How a docking stands: the button, where the ship is and how far from Starbase 12,
+# whether an AI flies it, whether it is docked, which set is on the screen.
+def DockState(pShip):
+    pButton = DockButton()
+    sButton = "no button"
+    if pButton is not None:
+        sButton = "%d" % pButton.IsEnabled()
+    pShown = App.g_kSetManager.GetRenderedSet()
+    sShown = "-"
+    if pShown is not None and not App.IsNull(pShown):
+        sShown = pShown.GetName()
+    if pShip is None or App.IsNull(pShip):
+        Log("dockstate", sButton, "no ship", sShown)
+        return
+    sSet, sFar = "-", "-"
+    pSet = pShip.GetContainingSet()
+    if pSet is not None and not App.IsNull(pSet):
+        sSet = pSet.GetName()
+        pBase = pSet.GetObject("Starbase 12")
+        if pBase is not None and not App.IsNull(pBase):
+            vAt, v = pShip.GetWorldLocation(), pBase.GetWorldLocation()
+            x, y, z = v.x - vAt.x, v.y - vAt.y, v.z - vAt.z
+            sFar = "%.1f" % ((x * x + y * y + z * z) ** 0.5)
+    pAI = pShip.GetAI()
+    Log("dockstate", sButton, sSet, sFar, "ai", pAI is not None and not App.IsNull(pAI),
+        "docked", pShip.IsDocked(), "shown", sShown)
+
+
+# From the press of the Dock button on: what is on the screen and whether the game's own
+# docking has counted itself done, written whenever either changes.
+g_sDockSeen = None
+
+
+def DockWatch():
+    global g_sDockSeen
+    if g_sDockSeen is None:
+        return
+    import sys
+    pShown = App.g_kSetManager.GetRenderedSet()
+    sShown = "-"
+    if pShown is not None and not App.IsNull(pShown):
+        sShown = pShown.GetName()
+    iDone = 0
+    pModule = sys.modules.get("AI.Compound.DockWithStarbase")
+    if pModule is not None:
+        iDone = pModule.__dict__.get("g_bPlayerDockedOnce", 0)
+    sNow = "%s %d" % (sShown, iDone)
+    if sNow != g_sDockSeen:
+        g_sDockSeen = sNow
+        Log("dockmark", "shown", sShown, "done", iDone)
+
+
+# What the round's countdown calls, counted: every tick written down, with whether the
+# clock's pane was there and whether the game's own handler failed. The failure is
+# caught here, so that the game stands to be read and not at its error console.
+g_fTickOld = None
+
+
+def CountTick(pObject, pEvent):
+    import Multiplayer.MissionMenusShared
+    iPane = Multiplayer.MissionMenusShared.g_pEndTimePane is not None
+    try:
+        g_fTickOld(pObject, pEvent)
+        Log("tick", "pane", iPane, "fine")
+    except:
+        import sys
+        Log("tick", "pane", iPane, "error", "%s" % sys.exc_info()[1])
+
+
+# What a player's file of ours caught (see client_fix.c), once each.
+g_iFileErrors = 0
+
+
+def FileErrors():
+    global g_iFileErrors
+    import sys
+    lErrors = sys.__dict__.get("OpenBC_errors", [])
+    while g_iFileErrors < len(lErrors):
+        Log("fileerror", lErrors[g_iFileErrors])
+        g_iFileErrors = g_iFileErrors + 1
+
+
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
     if sWhat == "tomenu":               # out of the server, to stay out
@@ -1666,7 +1764,63 @@ def Act(pShip, sWhat, lArgs):
         App.g_kUtopiaModule.SetCaptainName(sName)
         App.Game_SetDifficulty(1)
         import MainMenu.mainmenu
-        MainMenu.mainmenu.RunOverrideMission("Episode1", "E1M1")
+        sMission = "E1M1"
+        if lArgs:
+            sMission = lArgs[0]
+        MainMenu.mainmenu.RunOverrideMission("Episode" + sMission[1], sMission)
+        return "done"
+    if sWhat == "dockbutton":           # the helm's Dock button, as a click
+        pButton = DockButton()
+        if pButton is None:
+            return "no button"
+        if not pButton.IsEnabled():
+            return "disabled"
+        global g_sDockSeen
+        g_sDockSeen = ""
+        DockWatch()
+        pButton.SendActivationEvent()
+        return "done"
+    if sWhat == "dockstate":
+        DockState(pShip)
+        return "done"
+    if sWhat == "latetick":             # the countdown's redraw, once the menus are gone
+        import Multiplayer.MissionMenusShared
+        pShared = Multiplayer.MissionMenusShared
+        try:
+            pShared.UpdateTimeLeftDisplay(None, 1)
+            Log("latetick", "fine", "pane", pShared.g_pEndTimePane is not None)
+        except:
+            import sys
+            Log("latetick", "error", "%s" % sys.exc_info()[1])
+        return "done"
+    if sWhat == "countticks":
+        global g_fTickOld
+        import Multiplayer.MissionShared
+        g_fTickOld = Multiplayer.MissionShared.UpdateTimeLeftHandler
+        Multiplayer.MissionShared.UpdateTimeLeftHandler = CountTick
+        return "done"
+    if sWhat == "tomenuslow":           # leaving, held for two seconds inside the leaving
+        import Multiplayer.MultiplayerMenus
+        import time
+        Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
+        fEnd = time.time() + 2.0
+        while time.time() < fEnd:
+            pass
+        g_iJoin = 100
+        Log("left", "held")
+        return "done"
+    if sWhat == "tomenuqueued":         # leaving with a tick of the countdown already queued
+        import Multiplayer.MultiplayerMenus
+        import Multiplayer.MissionShared
+        import MissionLib
+        pEvent = App.TGEvent_Create()
+        pEvent.SetEventType(Multiplayer.MissionShared.ET_UPDATE_TIME_LEFT)
+        pEvent.SetDestination(MissionLib.GetMission())
+        App.g_kEventManager.AddEvent(pEvent)
+        Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
+        g_iJoin = 100
+        return "done"
+    if sWhat == "alive":              # answered only by a game that still runs
         return "done"
     if sWhat == "look":
         Look()
