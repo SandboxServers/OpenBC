@@ -216,7 +216,9 @@ A mod's ships are not measured. `mod_data.py` works their points out with
 `damage_rule.py`, from each ship's model and the `_vox.nif` file beside it, and says for
 every ship how many systems are hurt elsewhere than they are, and which ships it could not
 do. Against the surveyed points it agrees on 437 of 439 stock systems, and on 425 of 427 of
-15 ships of one mod; the others differ by 0.1 units at most.
+15 ships of one mod; the others differ by 0.1 units at most. On 15 ships and stations of a
+second mod it agrees on 191 of 205: on two of its stations the game moves weapons that the
+rule keeps, by up to 6 units, and why is not known.
 
 With `--survey 6` the game writes down where 400 lines meet the hull of each ship. A
 seventh of them are in `tests/fixtures/hull_lines.txt`, and `test_hit_places` checks our

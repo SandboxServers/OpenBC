@@ -44,7 +44,7 @@ typedef struct {
     /* Of one that fires; `name` is whom at */
     int step;
     int part;                                       /* of the target it aims at; -1: none */
-    bool sees, held_back, tell;                     /* held back: its torpedoes would do too much */
+    bool sees, held_back, tell, off;                /* held back: its torpedoes would do too much */
     f32 use, used_at;                               /* of the phasers, 0 to 1 */
     u8 round, rated_in[BC_MAX_SUBSYSTEMS];          /* the target's systems are judged a few at a time */
     f32 rated[BC_MAX_SUBSYSTEMS];
@@ -688,7 +688,10 @@ static py_val fire(py_vm *vm, native *it, const bc_script_ship_t *own, py_val sc
     const bc_ship_state_t *ship = bc_script_ship_state(own, &cls), *its = NULL;
     py_val v, weapons = py_none();
     const char *name = py_there(vm, script, "sTarget", &v) ? py_text(v) : "";
-    if (strcmp(name, it->name)) {
+    py_there(vm, script, "lWeapons", &weapons);
+    if (strcmp(name, it->name)) {                   /* it ceases at the one it had */
+        const bc_script_ship_t *was = it->name[0] ? bc_script_ship_named(it->name) : NULL;
+        if (was) hold_fire(own, weapons, was->id);
         snprintf(it->name, sizeof(it->name), "%s", name);
         it->part = -1;
         memset(it->rated_in, 0, sizeof(it->rated_in));
@@ -696,7 +699,6 @@ static py_val fire(py_vm *vm, native *it, const bc_script_ship_t *own, py_val sc
     const bc_script_ship_t *target = bc_script_ship_named(it->name);
     if (target) its = bc_script_ship_state(target, &cls);
     if (!ship || !its || target == own || (bc_script_ships_in_play() && !bc_same_place(ship, its))) return py_int(BC_PS_DONE);
-    py_there(vm, script, "lWeapons", &weapons);
     if (it->tell || says_so(vm, script, "bCallUsingWeaponTypeFunc")) {
         char at[sizeof(it->name)];
         const i32 ids[2] = { own->id, target->id };
@@ -709,7 +711,10 @@ static py_val fire(py_vm *vm, native *it, const bc_script_ship_t *own, py_val sc
             return py_int(BC_PS_NORMAL);
     }
     const int count = py_len(weapons);
-    if (!says_so(vm, script, "bEnabled") || !count) return py_int(BC_PS_NORMAL);
+    const bool off = !says_so(vm, script, "bEnabled");
+    if (off && !it->off) hold_fire(own, weapons, target->id);       /* once: another order may fire at it */
+    it->off = off;
+    if (off || !count) return py_int(BC_PS_NORMAL);
     if (!it->sees || it->step == -2) {
         it->sees = bc_vec3_dist(its->pos, ship->pos) <= says(vm, script, "fMaxFiringRange", 1e20) &&
                    !friend_between(own, ship, target, its->pos);

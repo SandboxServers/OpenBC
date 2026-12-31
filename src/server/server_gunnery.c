@@ -190,7 +190,7 @@ void bc_gunnery_aim(bc_gunnery_t *g, int slot, i32 target_id, bc_vec3_t at)
     const i32 system = phaser_system(slot);
     int i = 0;
     while (i < g->count && g->targets[i] != target_id) i++;
-    if (system < 0 || i >= BC_MAX_PLAYERS || !can_be_aimed_at(target_id)) return;
+    if (system < 0 || i >= BC_MAX_PLAYERS || !isfinite(bc_vec3_len(at)) || !can_be_aimed_at(target_id)) return;
     g->beams_only = true;
     const bool same = i < g->count && bc_vec3_dist(g->points[i], at) < 0.001f;
     if (i == g->count) g->count++;

@@ -39,7 +39,7 @@ builds it names, not for every build.
 | `0x1C` | State update | Input from C; S builds its own | [State](state.md) | [RX-SHIP_UPDATE](../validation/pages/checks/RX-SHIP_UPDATE.md) |
 | `0x1D` | This ship exists | S to C | [Objects](objects.md#telling-everyone) | [RX-VERIFY_ENTER_SET](../validation/pages/checks/RX-VERIFY_ENTER_SET.md) |
 | `0x1E` | Send me this object | C to S | [Objects](objects.md#telling-everyone) | [RX-SEND_OBJECT](../validation/pages/checks/RX-SEND_OBJECT.md) |
-| `0x1F` | Entered a set | Not sent; a client's is dropped | [Objects](objects.md#entering-a-set) | [RX-VERIFY_EXITED_WARP](../validation/pages/checks/RX-VERIFY_EXITED_WARP.md) |
+| `0x1F` | Entered a set | S to C, after a warp; a client's is dropped | [Objects](objects.md#entering-a-set) | [RX-VERIFY_EXITED_WARP](../validation/pages/checks/RX-VERIFY_EXITED_WARP.md) |
 | `0x20`, `0x21` | File check | S to C, C to S | [Handshake](handshake.md) | [JOIN-18](../validation/pages/checks/JOIN-18.md) |
 | `0x22`, `0x23` | Refused | S to C | [Handshake](handshake.md#judging) | [JOIN-19](../validation/pages/checks/JOIN-19.md) |
 | `0x28` | Unknown, before settings | S to C | [Handshake](handshake.md#settings) | |
@@ -66,8 +66,10 @@ files.
 ## Unresolved
 
 - What `0x28` means is unknown.
-- `0x16` and `0x1F` appear in no recording of either server (their check pages). Next experiment: change the collision
-  option at the original's menu, and fly a warp between systems, while recording.
+- `0x16` appears in no recording of either server (its check page). Next experiment: change the collision option at the
+  original's menu while recording.
+- `0x1F` is in one pair of tapped warp flights, alike on both ([format](../wire-formats/enter-set-wire-format.md)); its
+  checks still need their full pairs.
 - A `0x1E` request hasn't been seen in any recording; a scene that loses a ship's create would provoke one.
 
 ## Applies to

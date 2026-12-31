@@ -25,7 +25,8 @@ static struct {
     bc_gunnery_t phasers;
     battery_t tubes, cannons;
     f32 torpedo_at;                                 /* when the ship's last one left */
-    struct { f32 looked, fired, loads[MOST_READY]; int ready; } tube[BC_MAX_TORPEDO_TUBES]; /* loads: below 0 it is in */
+    /* loads: below 0 it is in; shots, loaded: how often, ever */
+    struct { f32 looked, fired, loads[MOST_READY]; int ready; u32 shots, loaded; } tube[BC_MAX_TORPEDO_TUBES];
     struct { f32 looked, fired; bool has; } cannon[BC_MAX_PHASER_BANKS];
     i32 left[BC_MAX_AMMO_TYPES];                    /* torpedoes of each kind; below 0: no end to them */
 } g_guns[BC_SCRIPT_SHIPS];
@@ -46,25 +47,41 @@ static int most_ready(const bc_subsystem_def_t *tube)
 {
     return tube->max_ready < 1 ? 1 : tube->max_ready > MOST_READY ? MOST_READY : tube->max_ready;
 }
-/* The ship's own, all loaded if it is new; -1: it is not the server's. */
+/* Its tubes with torpedoes of this kind: in them at once, as far as there are any, or loading. */
+static void fill(int i, const bc_ship_class_t *cls, int kind, bool at_once)
+{
+    const i32 left = g_guns[i].left[kind];
+    int all = 0;
+    for (int hp = 0, tube = 0; hp < cls->subsystem_count && tube < BC_MAX_TORPEDO_TUBES; hp++) {
+        if (strcmp(cls->subsystems[hp].type, "torpedo_tube")) continue;
+        const int most = at_once ? most_ready(&cls->subsystems[hp]) : 0;
+        g_guns[i].tube[tube].shots += (u32)g_guns[i].tube[tube].ready;      /* emptied: the game says fired, too */
+        g_guns[i].tube[tube].ready = 0;
+        for (int k = 0; k < MOST_READY; k++) {
+            const bool has = k < most && (left < 0 || left > all);
+            g_guns[i].tube[tube].loads[k] = has ? -1.0f : 0.0f;
+            g_guns[i].tube[tube].ready += has;
+            g_guns[i].tube[tube].loaded += has;
+            all += has;
+        }
+        tube++;
+    }
+}
+/* The ship's own, loaded if it is new; -1: it is not the server's. */
 static int guns_of(const bc_script_ship_t *s)
 {
     const int i = (int)(s - g_script_ships);
     const bc_ship_class_t *cls;
-    if (!is_ours(s) || !bc_script_ship_state(s, &cls)) return -1;
+    const bc_ship_state_t *ship = is_ours(s) ? bc_script_ship_state(s, &cls) : NULL;
+    if (!ship) return -1;
     if (g_guns[i].ship == s->id) return i;
     memset(&g_guns[i], 0, sizeof(g_guns[i]));
     g_guns[i].ship = s->id;
     g_guns[i].torpedo_at = -TUBES_APART;
-    for (int hp = 0, tube = 0; hp < cls->subsystem_count && tube < BC_MAX_TORPEDO_TUBES; hp++) {
-        if (strcmp(cls->subsystems[hp].type, "torpedo_tube")) continue;
-        g_guns[i].tube[tube].ready = most_ready(&cls->subsystems[hp]);
-        g_guns[i].tube[tube].fired = -1000.0f;
-        for (int k = 0; k < MOST_READY; k++) g_guns[i].tube[tube].loads[k] = -1.0f;
-        tube++;
-    }
+    for (int tube = 0; tube < BC_MAX_TORPEDO_TUBES; tube++) g_guns[i].tube[tube].fired = -1000.0f;
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) g_guns[i].cannon[bank].fired = -1000.0f;
     memcpy(g_guns[i].left, cls->torpedo_store, sizeof(g_guns[i].left));
+    fill(i, cls, ship->torpedo_type < BC_MAX_AMMO_TYPES ? ship->torpedo_type : 0, true);
     return i;
 }
 
@@ -110,7 +127,7 @@ void bc_script_guns_fire_at(const bc_script_ship_t *s, bc_guns_t which, i32 targ
     const int i = guns_of(s);
     const bc_ship_class_t *cls;
     const bc_ship_state_t *ship = bc_script_ship_state(s, &cls);
-    if (i < 0 || !target || !can_work(ship, cls, which)) return;
+    if (i < 0 || !target || !isfinite(bc_vec3_len(at)) || !can_work(ship, cls, which)) return;
     if (which == BC_GUNS_PHASERS) {
         bc_gunnery_aim(&g_guns[i].phasers, s->slot, target, at);
         return;
@@ -156,6 +173,14 @@ int bc_script_guns_ready(const bc_script_ship_t *s, int tube)
     const int i = guns_of(s);
     return i < 0 || tube < 0 || tube >= BC_MAX_TORPEDO_TUBES ? -1 : g_guns[i].tube[tube].ready;
 }
+bool bc_script_guns_counts(const bc_script_ship_t *s, int tube, u32 *shots, u32 *loaded)
+{
+    if (bc_script_guns_ready(s, tube) < 0) return false;
+    const int i = guns_of(s);
+    *shots = g_guns[i].tube[tube].shots;
+    *loaded = g_guns[i].tube[tube].loaded;
+    return true;
+}
 i32 bc_script_guns_left(const bc_script_ship_t *s, int kind)
 {
     const int i = guns_of(s);
@@ -169,17 +194,7 @@ void bc_script_guns_load(const bc_script_ship_t *s, int kind, bool at_once)
     const bc_ship_class_t *cls;
     bc_ship_state_t *ship = bc_script_ship_state(s, &cls);
     if (i < 0 || kind < 0 || kind >= BC_MAX_AMMO_TYPES || !cls->torpedo_types[kind]) return;
-    for (int tube = 0, all = 0; tube < BC_MAX_TORPEDO_TUBES; tube++) {
-        const int hp = weapon_at(cls, BC_GUNS_TUBES, tube, NULL);
-        const int most = at_once && hp >= 0 ? most_ready(&cls->subsystems[hp]) : 0;
-        g_guns[i].tube[tube].ready = 0;
-        for (int k = 0; k < MOST_READY; k++) {
-            const bool has = k < most && (g_guns[i].left[kind] < 0 || g_guns[i].left[kind] > all);
-            g_guns[i].tube[tube].loads[k] = has ? -1.0f : 0.0f;
-            g_guns[i].tube[tube].ready += has;
-            all += has;
-        }
-    }
+    fill(i, cls, kind, at_once);
     if (ship->torpedo_type == kind) return;
     ship->torpedo_type = (u8)kind;
     const int group = group_of(cls, BC_GUNS_TUBES);
@@ -246,6 +261,7 @@ static bool cannon_may(int i, const bc_ship_state_t *ship, const bc_ship_class_t
     const bc_subsystem_def_t *w = &cls->subsystems[hp];
     /* One that has fired once needs no more than what the next bolt takes. */
     return ship->alive && bc_cloak_can_fire(ship) && ship->phaser_charge[bank] >= w->discharge_rate &&
+           bc_torpedo_has_room(&g_torpedoes) &&
            (g_guns[i].cannon[bank].has || ship->phaser_charge[bank] >= w->min_firing_charge) &&
            g_game_time - g_guns[i].cannon[bank].fired >= w->cooldown_time && !bc_combat_weapon_disabled(ship, cls, hp);
 }
@@ -256,7 +272,9 @@ static bool fire_tube(int i, int slot, const bc_ship_state_t *ship, int hp, int 
     if (!bc_ship_fires_torpedo(slot, hp, target, at)) return false;
     g_guns[i].torpedo_at = g_guns[i].tube[tube].fired = g_game_time;
     g_guns[i].tube[tube].ready--;
+    g_guns[i].tube[tube].shots++;
     if (g_guns[i].left[kind] > 0) g_guns[i].left[kind]--;
+    /* As in the game: the first place that is not on its way in, be it one still empty. */
     for (int k = 0; k < MOST_READY; k++) {
         if (g_guns[i].tube[tube].loads[k] > 0.0f) continue;
         g_guns[i].tube[tube].loads[k] = 0.0f;
@@ -334,6 +352,7 @@ static void load_tubes(int i, const bc_ship_state_t *ship, const bc_ship_class_t
             if (loads[k] <= w->reload_delay || (g_guns[i].left[kind] >= 0 && g_guns[i].left[kind] <= all)) continue;
             loads[k] = -1.0f;
             g_guns[i].tube[tube].ready++;
+            g_guns[i].tube[tube].loaded++;
             all++;
         }
         tube++;

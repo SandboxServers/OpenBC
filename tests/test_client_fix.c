@@ -285,6 +285,32 @@ TEST(the_torpedo_fix_alone_is_version_2)
     ASSERT(bc_client_fix_text(BC_FIX_ALL, all, (int)sizeof(all)) > both_len);
 }
 
+/* The part for the server's own stations: its own systems and no others, and a game
+ * that already holds it is not offered a file again. */
+TEST(a_game_with_the_stations_part_is_known)
+{
+    static u8 with[BC_CLIENT_FIX_MAX + 1];
+    const int len = bc_client_fix_text(BC_FIX_TORPEDO | BC_FIX_STATIONS, with,
+                                       BC_CLIENT_FIX_MAX);
+    ASSERT(len > text_len);
+    with[len] = '\0';
+    ASSERT(strstr((const char *)with, "(\"Starbase12\", \"Starbase\", \"Starbase12\")"));
+    ASSERT(strstr((const char *)with, "(\"Vesuvi\", \"Vesuvi\", \"Vesuvi6\")"));
+    ASSERT(!strstr((const char *)with, "Alioth"));
+    char asked[32];
+    snprintf(asked, sizeof(asked), "if iSpecies == %d:", BC_STATIONS_SYSTEM);
+    ASSERT(strstr((const char *)with, asked));
+    ASSERT(bc_client_fix_text(BC_FIX_ALL, with, BC_CLIENT_FIX_MAX) > len);
+    const int again = bc_client_fix_text(BC_FIX_TORPEDO | BC_FIX_STATIONS, with,
+                                         BC_CLIENT_FIX_MAX);
+    ASSERT(join(&p, "Ivy", htonl(0x0A00000A)));
+    ASSERT(asks_round(&p, BC_CLIENT_FIX_ROUND));
+    answer(&p, true, file_hash(with, (size_t)again));
+    ASSERT(next(&p, "Ivy", 3000));
+    ASSERT(asks_round(&p, 0));          /* it holds the torpedo fix: nothing is offered */
+    leave_server(&p);
+}
+
 TEST(off_by_default)
 {
     u8 usual[256];
@@ -345,6 +371,7 @@ int main(void)
     if (!test_server_start(&srv, PORT, MANIFEST)) return 1;
     run_test_offered_once();
     run_test_the_torpedo_fix_alone_is_version_2();
+    run_test_a_game_with_the_stations_part_is_known();
     run_test_present_or_old();
     if (getenv("OPENBC_SLOW_TESTS")) run_test_unanswered_box();
     test_server_stop(&srv);
