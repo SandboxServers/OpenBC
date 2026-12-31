@@ -51,7 +51,7 @@ bc_script_ship_t *bc_script_ship_named(const char *name)
     bc_script_ship_t *wreck = NULL;
     for (int i = 0; name[0] && i < BC_SCRIPT_SHIPS; i++) {
         bc_script_ship_t *s = &g_script_ships[i];
-        if (s->state == FREE || strcmp(s->name, name)) continue;
+        if (s->state == FREE || s->state == LEAVING || strcmp(s->name, name)) continue;
         if (s->state == HERE) return s;
         wreck = s;
     }

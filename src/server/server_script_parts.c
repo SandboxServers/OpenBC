@@ -775,7 +775,7 @@ py_val bc_script_part_by_id(py_vm *vm, i32 id)
     for (int i = 0; id && i < BC_SCRIPT_SHIPS; i++) {
         const bc_script_ship_t *s = &g_script_ships[i];
         const bc_ship_class_t *cls;
-        if (s->state == FREE || id <= s->id || id > s->id + 4096) continue;
+        if (s->state == FREE || s->state == LEAVING || id <= s->id || id > s->id + 4096) continue;
         const bc_ship_state_t *state = bc_script_ship_state(s, &cls);
         part_t p;
         for (int hp = 0; state && hp < PARTS; hp++)

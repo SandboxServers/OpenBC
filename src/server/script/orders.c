@@ -581,9 +581,24 @@ void bc_orders_forget(bc_orders_t *o, i32 owner)
     for (int i = 0; i < BC_MAX_ORDERS; i++)
         if (o->order[i].id && o->order[i].owner == owner) drop(o, i);
     for (int i = 0; i < BC_MAX_CONDITIONS; i++)
-        if (o->condition[i].id && o->condition[i].owner == owner)
+        if (o->condition[i].id && o->condition[i].owner == owner && o->condition[i].used_by <= 0)
             o->condition[i].gone = o->to_sweep = true;
     sweep(o);
+}
+
+void bc_condition_drop(bc_orders_t *o, i32 id)
+{
+    const int c = condition_of(o, id);
+    if (c < 0) return;
+    o->condition[c].gone = o->to_sweep = true;
+    sweep(o);
+}
+void bc_condition_used(bc_orders_t *o, i32 id, bool more)
+{
+    const int c = condition_of(o, id);
+    if (c < 0) return;
+    o->condition[c].used_by += more ? 1 : -1;
+    if (!more && o->condition[c].used_by <= 0) bc_condition_drop(o, id);
 }
 
 /* ---- What scripts ask and say ---- */
@@ -888,6 +903,7 @@ void bc_orders_tick(bc_orders_t *o, f64 now, f32 dt)
     o->now = now;
     for (int i = 0; i < BC_MAX_ORDER_TREES; i++) count += o->tree[i].root >= 0;
     if (!count) return;
+    /* What is left over of a turn is lost, as in the game. */
     int turns = dt > 0.0f ? (int)((f32)count * dt / ROUND) : 1;
     if (turns < 1) turns = 1;
     if (turns > count) turns = count;

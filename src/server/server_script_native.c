@@ -122,6 +122,7 @@ bool bc_script_native_set(py_vm *vm, bc_script_native_t kind, i32 order, py_val 
 void bc_script_native_gone(i32 order)
 {
     native *it = order ? native_of(order) : NULL;
+    /* One that goes while it keeps clear leaves the engines at their most, as in the game. */
     if (it) memset(it, 0, sizeof(*it));
 }
 
@@ -147,7 +148,7 @@ static f32 rating(py_vm *vm, const native *it, py_val script, const bc_script_sh
     for (int i = 0; i < it->hurts; i++) if (it->hurt[i].ship == s->id) hurt = it->hurt[i].share;
     for (int i = 0; i < BC_SCRIPT_SHIPS; i++) {
         const bc_script_ship_t *o = &g_script_ships[i];
-        if (o->state != FREE && o->id != own->id && bc_script_flight(o)->target == s->id) wanted += 1.0f;
+        if (o->state != FREE && o->state != LEAVING && o->id != own->id && bc_script_flight(o)->target == s->id) wanted += 1.0f;
     }
     if (away > 0.0f) {
         sum += fminf(1.0f, NEAR_ENOUGH / away) * (f32)says(vm, script, "fDistanceFactor", 1.0);
@@ -754,6 +755,16 @@ void bc_script_natives_ship_came(const bc_script_ship_t *s)
         if (bc_order_owner(bc_script_orders(), it->order) == s->id || picks_from(it, s->name)) bc_order_ask_now(bc_script_orders(), it->order);
     }
 }
+/* For one more: the place of one that is gone, or of who did least */
+static int makes_room(const native *it)
+{
+    int least = 0;
+    for (int i = 0; i < it->hurts; i++) {
+        if (!bc_script_ship_by_id(it->hurt[i].ship)) return i;
+        if (it->hurt[i].share < it->hurt[least].share) least = i;
+    }
+    return least;
+}
 /* `share` of the ship's own hull */
 void bc_script_natives_hurt(i32 ship, i32 by, f32 share)
 {
@@ -762,8 +773,10 @@ void bc_script_natives_hurt(i32 ship, i32 by, f32 share)
         if (it->kind != BC_NATIVE_TARGET || bc_order_owner(bc_script_orders(), it->order) != ship) continue;
         int k = 0;
         while (k < it->hurts && it->hurt[k].ship != by) k++;
-        if (k == HURT_BY) continue;
-        if (k == it->hurts) it->hurt[it->hurts++].ship = by;
+        if (k == HURT_BY) k = makes_room(it);
+        else if (k == it->hurts) it->hurts++;
+        if (it->hurt[k].ship != by) it->hurt[k].share = 0.0f;
+        it->hurt[k].ship = by;
         it->hurt[k].share += share;
     }
 }

@@ -51,7 +51,8 @@ static inline f32 real(const py_val *arg, int n, int i)
 #define BC_SCRIPT_NAME 64
 #define BC_SCRIPT_SHIPS (BC_SHIP_SLOTS * 2)
 
-typedef enum { FREE, HERE, BURNING } bc_script_ship_state_t;
+/* LEAVING: out of the game, and nobody finds it any more; its row stays until all have heard. */
+typedef enum { FREE, HERE, BURNING, LEAVING } bc_script_ship_state_t;
 typedef struct {
     bc_script_ship_state_t state;
     i32  id, player;
