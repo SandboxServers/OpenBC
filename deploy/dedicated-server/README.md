@@ -1,0 +1,106 @@
+# Dedicated servers in containers
+
+OpenBC servers for stock Bridge Commander clients, each in a container of its own, on a Linux
+host with Docker and Compose. `compose.yaml` holds two examples to start from.
+
+## What each container does
+
+- Runs read-only, as an unprivileged user (uid 10900), with no capabilities and with limits on
+  memory, processor and processes. The servers cannot reach each other.
+- Keeps its log within an age and a size (`OPENBC_LOG_DAYS`, `OPENBC_LOG_MB`). **Logs hold
+  players' addresses.**
+- Is checked every half minute; a server that stops answering is restarted.
+- Announces itself to the master servers only with `OPENBC_PUBLIC=yes`. It then refuses to start
+  without the log flood cap, or with unknown scripts allowed.
+
+## Start
+
+    sh build.sh <commit>                     # an image of that commit, tagged with its short name
+    sh update.sh <tag>                       # starts every server on it
+    sh status.sh                             # one line a server
+
+The ports are published on `127.0.0.1` until `.env` says otherwise:
+
+    OPENBC_BIND=<the host's own address to serve on>
+    OPENBC_PUBLIC=yes
+
+Then forward each server's UDP game port to that address.
+
+## Your servers
+
+A server is one block in `compose.yaml`. To add one, copy a block and change:
+
+| What | Where |
+|---|---|
+| Name in the server list | `-n` under `command` |
+| Game mode | `-m`: `Mission1` Deathmatch, `Mission2` Team Deathmatch, `Mission3` Factions, `Mission5` Starbase |
+| Seats and computer players | `--max`, `--captains` |
+| Game port | `OPENBC_GAME_PORT` and `ports` (the same number) |
+| Administration port | the `127.0.0.1:...:9000/tcp` entry |
+| Volumes and secret folder | the block's own name, also in the `volumes:` list at the end |
+| Maps | `OPENBC_MAPS` for a new one each round, or `--system <n>` for one; `OPENBC_ALL_MAPS: "yes"` for all at once, if the server has it |
+
+`settings/server.toml` is shared: round length and whatever else
+[server.toml](../../docs/reference/server-toml.md) knows. `settings/banlist.txt` is what each
+server's own ban list starts from. A change to the settings takes effect at the next
+`docker compose restart`, which cuts off whoever is playing.
+
+In `.env`: `OPENBC_SERVERS` names those the scripts handle (default: all),
+`OPENBC_NAMED_SHOTS_AFTER` (for example `1900`) sends stock games distant shots silently, so that
+[a long battle ends them much later](../../docs/play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle).
+
+## Administration
+
+Give each server a secret of its own, never shown:
+
+    for s in deathmatch teams; do
+        mkdir -p secrets/$s && (umask 077 && openssl rand -hex 32 > secrets/$s/rcon.secret)
+        sudo chown 10900 secrets/$s/rcon.secret && sudo chmod 400 secrets/$s/rcon.secret
+    done
+    docker compose restart
+
+    sh rcon.sh deathmatch status
+    sh rcon.sh deathmatch say "Back in a minute"
+
+The commands are in [Remote administration](../../docs/guides/remote-administration.md). The port
+is also published on the host's `127.0.0.1` for a client of your own; it is not encrypted, so
+reach it from elsewhere through `ssh -L` only. `shutdown` ends the server and compose starts it
+again; to stop one use `docker compose stop <service>`.
+
+## A newer image
+
+    sh build.sh <commit>
+    sh update.sh <tag>           # players are told; each server moves when its round ends or is empty
+    sh rollback.sh               # back to the image before, at once
+
+`--anyway` after the tag moves all at once after a last word. A server that an override file gives
+another `image:` is left alone.
+
+## Restarts for age
+
+While somebody is always on a server, the game time it hands to joining players keeps growing, and
+the original counts it more coarsely after some days. `restart.sh` restarts a server that has been
+up two days once nobody is on it, and after five days at a round's end with the players told, one
+at a time (`OPENBC_RESTART_AFTER_HOURS`, `OPENBC_RESTART_LATEST_HOURS`):
+
+    */10 * * * * sh /path/to/dedicated-server/restart.sh >> /path/to/dedicated-server/restart.log 2>&1
+
+## Network rules (optional, as root)
+
+    sh firewall.sh apply         # and `show`, `remove`
+
+The rules let the containers answer players and reach the internet, and keep them away from the
+host and from private networks: a server that somebody broke into gets no further. `apply` also
+installs a unit that puts them back before Docker at every start of the host. Set in the
+environment when applying: `OPENBC_BLOCK` (further networks to keep out of),
+`OPENBC_TELEMETRY=<address>:<port>`, and `OPENBC_KEEP_OUT_UID=<user id>` with
+`OPENBC_RCON_PORTS=<first:last>` (default 23201:23208) to keep that user's programs on the host
+away from the servers and their administration ports.
+
+## Tests
+
+    sh test_entrypoint.sh     # what the server is started with
+    sh test_logkeep.sh        # the log keeper's limits, signals and exit status (Linux)
+    sh test_update.sh         # an update tells the players first, or does nothing
+    sh test_restart.sh        # who is restarted for age, and when not
+    sh test_firewall.sh       # the network rules, in a throwaway privileged container
