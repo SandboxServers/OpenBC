@@ -23,7 +23,8 @@ log_file    = ""                   # Log file, appended to; empty = a new one na
 
 [game]
 map               = "Multiplayer.Episode.Mission1.Mission1"  # Mission script string
-system            = 1              # Star system index (1-9)
+# system          = 1              # Star system index (1-9), 1 without it; with captains and maps
+#                                  # it is drawn from the list instead
 # maps           = [1, 4, 9]      # A new map each round, players staying in (not in the original)
 # map_order      = "shuffled"     # "listed" (default) or "shuffled"
 # all_maps       = false          # All nine maps at once, to warp between; not together with maps (not in the original)

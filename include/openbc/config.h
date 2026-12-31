@@ -66,6 +66,7 @@ typedef struct {
     /* [game] */
     char map[64];             /* Capped at GameSpy missionscript field size */
     int  system;              /* Star system index 1-9 */
+    bool system_set;          /* it was given, not left as it comes */
     char maps[192];           /* A new map each round, "1,4,9"; empty = off */
     bool maps_shuffled;       /* shuffled rather than in the list's order */
     bool all_maps;            /* see --all-maps */
