@@ -940,10 +940,14 @@ def run(a):
                 left.append(gone.crashes())
                 games.remove(gone)
                 answer = "killed"
-            elif words[0] == "return":      # return Beta: in again, and what it was told
+            elif words[0] == "return":      # return Beta [with Gamma]: in again
                 again = start(client(a.lab, log_of("Beta"), copy="client2", **pilot("Beta")),
                               "127.0.0.2")
                 since = game_clock.now()
+                other = None
+                if words[2:] == ["with", "Gamma"]:  # both at once: needs --third
+                    other = start(client(a.third, log_of("Gamma"), copy="client",
+                                         **pilot("Gamma")), "127.0.0.3")
                 got = bool(again.state("flying", patience))
                 if got:
                     step["in after"] = round(game_clock.now() - since, 1)
@@ -958,6 +962,19 @@ def run(a):
                     left.append(again.crashes())
                     games.remove(again)
                 answer = "got in" if got else "not let in"
+                if other:
+                    step["Gamma got in"] = bool(other.state("flying", patience))
+                    step["Gamma heard"] = [f[2:4] for f in other.lines
+                                           if f[2] in ("told", "network", "state")]
+                    print(f"Gamma {'got in' if step['Gamma got in'] else 'was not let in'}")
+                    if step["Gamma got in"]:
+                        in_now(other)
+                        sides["gamma"] = other
+                        marks["gamma"] = 0
+                    else:
+                        other.__exit__()
+                        left.append(other.crashes())
+                        games.remove(other)
             elif words[0] in ("drop", "close"):
                 # drop: gone without a word, as on a dead line. close: its window is closed.
                 gone = sides.pop(words[1].lower())

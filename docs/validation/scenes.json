@@ -21903,5 +21903,31 @@
      {"do": "query list", "watch": 2, "answer": "answered", "look": "", "events": []},
      {"do": "wait", "watch": 60, "answer": "waited", "look": "players messages", "events": []}
     ]
+   }],
+  "backpair": [{
+    "version": 1,
+    "menus": true,
+    "about": "A full server (8 player seats: Alpha, Beta, Gamma, five idle bots; 8 captains). Beta's and Gamma's games are both killed, and both are started again, at the same moment, within the old seats' 45 s.",
+    "setup": {"mission": "Mission1", "map": 1, "seats": 8, "captains": 8, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 1}, "limits": {}, "Gamma": {"ship": 5, "at": "0 -40 0", "team": 0}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is compared by distance: when the seat is free, what the refused player reads, the score and the lists.",
+    "steps": [
+     {"do": "crowd 1 900 galaxy 200,300,0 0 Cato 127.0.0.13", "watch": 2, "answer": "started", "look": "", "events": []},
+     {"do": "crowd 1 900 galaxy 260,300,0 0 Drax 127.0.0.14", "watch": 2, "answer": "started", "look": "", "events": []},
+     {"do": "crowd 1 900 galaxy 320,300,0 0 Enid 127.0.0.15", "watch": 2, "answer": "started", "look": "", "events": []},
+     {"do": "crowd 1 900 galaxy 380,300,0 0 Faro 127.0.0.16", "watch": 2, "answer": "started", "look": "", "events": []},
+     {"do": "crowd 1 900 galaxy 440,300,0 0 Gale 127.0.0.17", "watch": 2, "answer": "started", "look": "", "events": []},
+     {"do": "join Gamma", "watch": 20, "answer": "joined", "look": "players messages", "events": []},
+     {"do": "do hold", "watch": 8, "answer": "ordered", "look": "players", "events": []},
+     {"do": "query list", "watch": 2, "answer": "answered", "look": "", "events": []},
+     {"do": "beta selfdestruct", "watch": 30, "answer": "done", "look": "players messages", "events": []},
+     {"do": "query list", "watch": 2, "answer": "answered", "look": "", "events": []},
+     {"do": "kill Beta", "watch": 1, "answer": "killed", "look": "players", "events": []},
+     {"do": "kill Gamma", "watch": 1, "answer": "killed", "look": "players", "events": []},
+     {"do": "return Beta with Gamma", "watch": 20, "answer": "got in", "look": "players messages", "events": []},
+     {"do": "query list", "watch": 2, "answer": "answered", "look": "", "events": []},
+     {"do": "wait", "watch": 60, "answer": "waited", "look": "players messages", "events": []}
+    ]
    }]
 }
