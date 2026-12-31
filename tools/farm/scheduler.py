@@ -79,14 +79,22 @@ PICTURES = 55       # a drawn game below this in its middle second did not keep 
                     # good originals show 59 and more, runs that failed mostly under 40
 
 
+HOST_PICTURES = 517     # a drawn run whose original server ran faster does not count: at
+                        # 1,200 a second and more, shields often read high
+
+
 def too_slow(job, about):
-    """Why the machine was too slow for this run, None if it kept up or does not say."""
+    """Why the machine was too slow for this run, or its original server too fast, None
+    if neither or the run does not say."""
     if job["runner"] != "scene" or not isinstance(about, dict):
         return None
     if job["speed"] != 1:
         return "machine too slow: did not keep up with the speed" \
             if about.get("kept up") is False else None
     pictures = about.get("pictures") if job["draw"] else None
+    host = (pictures or {}).get("server")
+    if isinstance(host, (int, float)) and host > HOST_PICTURES:
+        return f"{wire.TOO_FAST}: {host} pictures a second"
     low = [f"{game} {n}" for game, n in (pictures or {}).items()
            if game != "server" and isinstance(n, (int, float)) and n < PICTURES]
     return f"machine too slow: pictures a second {', '.join(sorted(low))}" if low else None

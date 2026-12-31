@@ -437,7 +437,8 @@ HELD = 1_000_000_000    # bytes: server telemetry larger than this stays on the 
 PART = 500_000_000      # bytes: a recording larger than this goes up in parts
 DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5, "min_free_lab_gb": None, "mods": [], "mute": False,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
-            "check_hours": 6}
+            "check_hours": 6,
+            "server_pictures": None}
 
 
 class Seats:
@@ -881,6 +882,9 @@ class Worker(lane.WorkerLane):
             env["OPENBC_NO_DRAW"] = "64"
         elif job["runner"] == "check" and not self.config["show"]:
             env["OPENBC_MINIMIZE"] = "1"    # a fight is told so by --minimize
+        if job["draw"] and self.config.get("server_pictures"):
+            # a machine whose drawn original server would run far faster than elsewhere
+            env["OPENBC_HOST_PICTURES"] = str(int(self.config["server_pictures"]))
         if job.get("mod"):
             env["OPENBC_MOD"] = job["mod"]
         if job["speed"] != 1:
