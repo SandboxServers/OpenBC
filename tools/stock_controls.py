@@ -1826,7 +1826,8 @@ def life(run, i, side, name):
     seen_ids = []
     for step in run[:i + 1]:
         ship = ((step.get(side) or {}).get("ships") or {}).get(name)
-        if ship and ship.get("id") not in seen_ids:
+        # a row cleared as stale has no id: that is no other ship
+        if ship and ship.get("id") is not None and ship.get("id") not in seen_ids:
             seen_ids.append(ship.get("id"))
     ship = run[i][side]["ships"].get(name)
     return (len(seen_ids), ship.get("dead")) if ship else None
@@ -2375,8 +2376,10 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
     each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
     the ships and the evidence that is not there. within counts, by what was read, the
     readings on which the original's runs differ and ours is as one of them."""
-    unread = set()      # ships whose condition was only ever read while they were under fire
-    apart = set()       # ships that had another fight in ours than in the original it pairs
+    # By (name, ours' id of the ship), so that both hold for one life of it only:
+    unread = set()      # condition so far only read while it was under fire
+    read = set()        # condition read with nobody firing at it
+    apart = set()       # had another fight in ours than in the original this run pairs
     for i, rule in enumerate(rules):
         steps = [run[i] for run in runs]
         fired_at = under_fire(steps, players[i])
@@ -2452,27 +2455,38 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                     numbers[0].append(line)
             values = [known_of(measured(without(run, i, side, rule), side, look),
                                side, lacking) for run in runs]
-            for name in sorted(another_fight(values, fired_at) - apart):
-                apart.add(name)
-                evidence[1].append(f"insufficient evidence: {side}: {name} was hurt on one side "
-                                   "only, as the original is in some games: another fight")
+            ours_ships = (runs[-1][i].get(side) or {}).get("ships") or {}
+            ident = {name: (ship or {}).get("id") for name, ship in ours_ships.items()}
+            lives = {name: [life(run, i, side, name) for run in runs]
+                     for name in {of_ship(k) for v in values for k in v} - {None}}
+            for name, at in sorted(lives.items()):
+                who = (name, ident.get(name))
+                if who in apart or at[0] != at[-1]:     # the paired one shows another life
+                    continue
+                alike = [v for v, x in zip(values, at) if x == at[-1]]
+                if name in another_fight(alike, fired_at):
+                    apart.add(who)
+                    evidence[1].append(f"insufficient evidence: {side}: {name} was hurt on one "
+                                       "side only, as the original is in some games: another fight")
             for key in dict.fromkeys(k for v in values for k in v):
                 name, mine = of_ship(key), values
-                if name in apart:
+                who = (name, ident.get(name))
+                if who in apart:
                     continue
                 if name in fired_at:
-                    unread.add(name)
+                    if who not in read:
+                        unread.add(who)
                     continue
                 if name:        # held only against runs that show the same life of the ship
-                    lives = [life(run, i, side, name) for run in runs]
-                    mine = [v for v, x in zip(values[:-1], lives) if x == lives[-1]]
+                    mine = [v for v, x in zip(values[:-1], lives[name]) if x == lives[name][-1]]
                     if not mine:
                         line = f"{side}: {name} is not the same life on ours and on any original"
                         if line not in numbers[1]:
                             numbers[1].append(line)
                         continue
                     mine.append(values[-1])
-                    unread.discard(name)
+                    read.add(who)
+                    unread.discard(who)
                 have = [key in v for v in mine]
                 if not all(have):
                     if "points" not in key:     # who has points is compared above
@@ -2506,7 +2520,7 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                         numbers[1].append("seen once on the original: " + line)
         if i == len(rules) - 1:
             evidence[1].extend(f"insufficient evidence: {name}'s condition was never read with "
-                               "nobody firing at it" for name in sorted(unread))
+                               "nobody firing at it" for name in sorted({n for n, _ in unread}))
         yield events, numbers, path, evidence
 
 

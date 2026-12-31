@@ -45,9 +45,12 @@ def named(text, found):
     """The flight folders a record's text names, and the names it gives that are none."""
     hits, missed = set(), set()
     before = None
-    text = re.sub(r"([A-Za-z]+)(\d+)\.\.(\d+)(-[\w-]+)",           # "rfm1..3-restartffa-..."
-                  lambda m: " ".join(f"{m[1]}{i}{m[4]}"
-                                     for i in range(int(m[2]), int(m[3]) + 1)), text)
+    text = re.sub(r"([\w.\[\]-]+?)-(stock|ours)(-client)? and -(stock|ours)(-client)?",
+                  r"\1-\2\3 \1-\4\5", text)        # "x-stock-client and -ours-client"
+    text = re.sub(r"([A-Za-z]+)(?:(\d+)\.\.(\d+)|\[(\d+)-(\d+)\])(-[\w-]+)",
+                  lambda m: " ".join(f"{m[1]}{i}{m[6]}"         # "rfm1..3-x", "TE[1-6]-x"
+                                     for i in range(int(m[2] or m[4]), int(m[3] or m[5]) + 1)),
+                  text)
     for token in re.findall(r"[A-Za-z0-9_.*/\\:-]+", text):
         word = token.replace("\\", "/").rstrip(".:/").rsplit("/", 1)[-1].lower()
         if word.startswith("-") and before:             # "x-stock-client and -ours-client"
@@ -61,6 +64,20 @@ def named(text, found):
             hits.update(match)
         else:
             missed.add(word)
+    return hits, missed
+
+
+def audited(text, found):
+    """The same for the listings an audit's line names (".../packets-audit.txt")."""
+    hits, missed = set(), set()
+    for listing in re.findall(r"[A-Za-z]:/[^ ,;)]+?audit[^ ,;)]*\.txt", text):
+        if os.path.exists(listing):
+            with open(listing, encoding="utf-8", errors="replace") as f:
+                more = named(f.read(), found)
+            hits |= more[0]
+            missed |= more[1]
+        else:
+            missed.add(listing)
     return hits, missed
 
 
@@ -99,10 +116,9 @@ def main():
     rows, lost = {}, collections.defaultdict(set)
     for why, case, text in texts:
         hits, missed = named(text, found)
-        for listing in re.findall(r"[A-Za-z]:/[^ ,;)]+?audit[^ ,;)]*\.txt", text):
-            if os.path.exists(listing):
-                more = named(open(listing, encoding="utf-8", errors="replace").read(), found)
-                hits |= more[0]
+        more = audited(text, found)
+        hits |= more[0]
+        missed |= more[1]
         lost[case] |= missed
         if not hits and not missed:
             lost[case].add("(a line naming no flight folder)")

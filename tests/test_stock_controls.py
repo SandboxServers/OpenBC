@@ -243,6 +243,43 @@ def test_no_reading_under_fire_or_of_another_life():
     first, last = grade((screen("60"), screen("60")),
                         (screen("60"), screen("100", ident="2")))
     assert not last[1][0] and any("not the same life" in x for x in last[1][1])
+    # a row cleared as stale is no other ship: the reading after it still counts
+    gone = screen("60", ident=None)
+    gone["ships"]["Alpha"].update(hull=None, shields=None, dead=None, gear=None)
+    *_, last = grade((screen("60"), screen("60")), (screen("60"), gone),
+                     (screen("60"), screen("40")))
+    assert last[1][0]
+    # read quietly, then under fire: it was read
+    *_, last = grade((screen("60"), screen("60")), (screen("60", "1/1"), screen("60", "1/1")))
+    assert not last[3][1]
+
+
+def test_another_fight_is_of_one_life_of_runs_that_show_it():
+    def screen(hull, ident="1", dead="0"):
+        return {"state": "flying", "silent": 0.0, "messages": [], "players": "2:Alpha",
+                "scores": "2:0 2:0 2:0 ",
+                "ships": {"Alpha": {"at": [0.0, 0.0, 0.0], "hull": hull, "shields": "100",
+                                    "dead": dead, "gear": "x=1", "id": ident, "systems": []}}}
+
+    def grade(*steps):
+        """steps: (the originals' screens, ours) at each step."""
+        rules = [{"do": "wait", "look": "hurt", "events": []} for _ in steps]
+        runs = [[{"alpha": originals[n]} for originals, _ in steps]
+                for n in range(len(steps[0][0]))]
+        runs.append([{"alpha": ours} for _, ours in steps])
+        return list(stock_controls.grade(rules, {}, runs, [["Alpha"]] * len(steps),
+                                         [str(i) for i in range(len(runs))], {},
+                                         stock_controls.collections.Counter()))
+
+    # the paired original shows a dead ship: it says nothing about another fight
+    (only,) = grade(([screen("100", dead="1"), screen("40"), screen("40")], screen("60")))
+    assert only[1][0] and not any("another fight" in x for x in only[3][1])
+    # left out for another fight, then a new ship in every game: that one is compared
+    first, last = grade(
+        ([screen("100"), screen("60"), screen("60")], screen("60")),
+        ([screen("40", "2")] * 3, screen("20", "7")))
+    assert any("another fight" in x for x in first[3][1])
+    assert last[1][0]
 
 
 def test_hurt_on_one_side_only_is_another_fight():
@@ -1720,6 +1757,7 @@ def checks(verdicts, by_scene):
     test_server_rounds()
     test_no_reading_under_fire_or_of_another_life()
     test_hurt_on_one_side_only_is_another_fight()
+    test_another_fight_is_of_one_life_of_runs_that_show_it()
     test_who_is_turned_away()
     test_a_refusal_is_a_run_that_can_be_graded()
     test_runs_are_compared_by_who_all_of_them_had()
