@@ -82,7 +82,7 @@ in the folder you start it in.
 | `--data <path>` | found in `data/` | Folder with [ship data](ship-data.md), or a single JSON file. With several sets in `data/` you have to name one. |
 | `--manifest <path>` | found in `manifests/` | Manifest to check players' files against. With several in `manifests/` you have to name one. |
 | `--no-checksum` | off | Lets players in whatever their files. The server then starts without a manifest too. |
-| `--scripts <path>` | none | For a modded game: runs the scripts of its weapons, which say what a hit does to the shields, the hull, the reactor and the engines. A script is run only if it is known content in its known place: its SHA-256 is on the list for that very path of that one mod. Otherwise the server doesn't start and names the file. Experimental. |
+| `--scripts <path>` | none | For a modded game: runs the scripts of its weapons, which say what a hit does to the shields, the hull, the reactor and the engines, and the script of a mission whose rules only that has, such as waves of ships. A script is run only if it is known content in its known place: its SHA-256 is on the list for that very path of that one mod. Otherwise the server doesn't start and names the file. Experimental. |
 | `--allow-unknown-scripts` | off | Also takes scripts that aren't in `manifests/known-scripts.txt`, or lie elsewhere than it says. Each start then warns and names them. Does nothing without `--scripts`. |
 
 ### Server lists

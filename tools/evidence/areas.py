@@ -33,6 +33,7 @@ FILES = {
     'src/server/server_rotation.c': [NOTHING],  # only with --maps, but for bc_rotation_name_map
     'src/server/server_scripts.c': [NOTHING],   # only with --scripts
     'src/server/server_script_game.c': [NOTHING],       # the same
+    'src/server/server_script_mission.c': [NOTHING],    # the same, and for no mission of the original's
     'src/server/server_captains.c': [NOTHING],  # only with --captains; what they do is the bot's
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
     'src/shared/telemetry/*': [NOTHING],

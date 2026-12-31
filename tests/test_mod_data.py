@@ -328,6 +328,7 @@ def test_what_a_mission_is_comes_from_its_script():
     assert "message the server does not know" in modes[4]["unsupported"], modes[4]
     assert "Nobody is not in the list" in modes[7]["unsupported"], modes[7]
     assert not any("unsupported" in modes[n] for n in (1, 2, 3, 5, 6)), modes
+    assert modes[6]["by_script"] is True and "by_script" not in modes[5], modes
     for text in ("Mode settings read: Mission1, Mission2, Mission3, Mission5, Mission6.",
                  "mission Mission4: it starts with a message",
                  "mission Mission7: its starbase Nobody is not in the list",

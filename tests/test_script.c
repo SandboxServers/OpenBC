@@ -38,9 +38,11 @@ static char *copy(const char *s, size_t len)
     return p;
 }
 
+static int g_asked;
 static char *read_file(void *ctx, const char *path, size_t *len, u32 *when)
 {
     (void)ctx;
+    g_asked++;
     for (int i = 0; i < g_file_count; i++)
         if (!strcmp(g_files[i].path, path)) {
             *len = g_files[i].len;
@@ -307,6 +309,29 @@ TEST(the_rest_of_the_library)
     ASSERT(same("x = 3\nif x == 1: r = 1\nelif x == 2: r = 2\nelif x == 3: r = 'three'\nelse: r = 4\n", "'three'"));
     ASSERT(starts("raise ValueError, (1, 2)\n", "ValueError: (1, 2)"));
     ASSERT(starts("from math import nothing\n", "ImportError: cannot import name nothing"));
+}
+
+/* A function in a package that imports from outside it, each time it is called */
+TEST(what_is_not_in_the_package_is_looked_for_there_once)
+{
+    g_file_count = 0;
+    has("pack/__init__.py", "");
+    has("pack/one.py", "def f():\n\timport far.away\n\timport math\n\timport near\n\treturn far.away.v + near.v\n");
+    has("pack/near.py", "v = 2\n");
+    has("near.py", "v = 9\n");
+    has("far/__init__.py", "");
+    has("far/away.py", "v = 1\n");
+    has("main.py", "import pack.one\nr = pack.one.f()\nagain = pack.one.f\nimport far\nimport near\ns = near.v\n");
+    py_vm *vm = fresh(0, 0);
+    py_val m, r, again;
+    ASSERT(py_import(vm, "main", &m) && py_get(vm, m, "r", &r) && r.u.i == 3);
+    ASSERT(py_get(vm, m, "s", &r) && r.u.i == 9);
+    const int asked = g_asked;
+    ASSERT(py_get(vm, m, "again", &again) && py_call(vm, again, NULL, 0, &r) && r.u.i == 3);
+    ASSERT_EQ_INT(asked, g_asked);
+    ASSERT(!py_import(vm, "pack.far", &m));
+    ASSERT(!py_import(vm, "pack.math", &m));
+    py_free(vm);
 }
 
 TEST(modules)
@@ -1361,6 +1386,7 @@ TEST_MAIN_BEGIN()
     RUN(a_dictionary_changed_while_it_is_shown);
     RUN(classes);
     RUN(the_rest_of_the_library);
+    RUN(what_is_not_in_the_package_is_looked_for_there_once);
     RUN(modules);
     RUN(a_module_named_in_from_is_loaded);
     RUN(a_module_that_did_not_load);

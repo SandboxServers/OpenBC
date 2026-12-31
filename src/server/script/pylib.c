@@ -788,7 +788,14 @@ py_val pyi_import(py_vm *vm, const char *name, py_dict *from, bool last)
         if (!pyi_named(vm, from, "__path__").kind) { if (dot) *dot = '\0'; else package[0] = '\0'; }
     }
     py_val m = package[0] ? chain(vm, package, name, last) : NUL;
-    if (!m.kind && !vm->exc.kind) m = chain(vm, "", name, last);
+    if (!m.kind && !vm->exc.kind) {
+        m = chain(vm, "", name, last);
+        if (m.kind && package[0]) {                     /* not looked for beside it again, */
+            char beside[420];                           /* as Python remembers a miss */
+            snprintf(beside, sizeof(beside), "%s.%.*s", package, (int)strcspn(name, "."), name);
+            if (!pyi_named(vm, vm->modules, beside).kind) pyi_name(vm, vm->modules, beside, py_none());
+        }
+    }
     vm->depth -= 3;
     if (!m.kind && !vm->exc.kind) return py_raise(vm, "ImportError", "No module named %.200s", name);
     return m;

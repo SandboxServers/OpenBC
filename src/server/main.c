@@ -1163,8 +1163,28 @@ int main(int argc, char **argv)
                      "whatever is on it", g_system_index);
     }
 
+    /* What the mission is, by the data if that says so */
+    char why[700];
+    if (!bc_mode_load(data_is_dir ? data_path : NULL, why, sizeof(why))) {
+        fprintf(stderr, "openbc-server: not starting.\n"
+                "  Cannot play %s: %s.\n"
+                "  (choose another mission with -m, or give data that has this one with --data;\n"
+                "  tools/mod_data.py makes it from a modded game, its report.txt says what it\n"
+                "  left out)\n", g_map_name, why);
+        char mark[900];
+        snprintf(mark, sizeof(mark), "not starting: cannot play %s: %s", g_map_name, why);
+        bc_log_mark(mark);
+        bc_log_shutdown();
+        return 1;
+    }
+    if (bc_mode()->by_script && !scripts_path) {
+        LOG_ERROR("init", "Cannot play %s: its rules are run from the mod's own script. Start "
+                  "with --scripts and the folder of the modded game", g_map_name);
+        bc_log_shutdown();
+        return 1;
+    }
+
     if (scripts_path) {
-        char why[700];
         if (!bc_scripts_open(scripts_path, BC_KNOWN_SCRIPTS, unknown_scripts, why,
                              sizeof(why))) {
             LOG_ERROR("init", "Cannot use the scripts of that game: %s", why);
@@ -1206,20 +1226,6 @@ int main(int argc, char **argv)
         LOG_INFO("init", "The first map is drawn from the list: %d, %s", g_system_index,
                  g_info.system);
 
-    /* What the mission is, by the data if that says so */
-    char why[700];
-    if (!bc_mode_load(data_is_dir ? data_path : NULL, why, sizeof(why))) {
-        fprintf(stderr, "openbc-server: not starting.\n"
-                "  Cannot play %s: %s.\n"
-                "  (choose another mission with -m, or give data that has this one with --data;\n"
-                "  tools/mod_data.py makes it from a modded game, its report.txt says what it\n"
-                "  left out)\n", g_map_name, why);
-        char mark[900];
-        snprintf(mark, sizeof(mark), "not starting: cannot play %s: %s", g_map_name, why);
-        bc_log_mark(mark);
-        bc_log_shutdown();
-        return 1;
-    }
     g_team_mode = bc_mode()->teams;
     if (bc_mission_limit_rules() && (g_frag_limit > 0 || score_limit_asked))
         LOG_WARN("init", "This mission has no score limit: a limit counts the defenders' kills");

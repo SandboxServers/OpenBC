@@ -19,6 +19,7 @@
 #include "openbc/event_bus.h"
 #include "openbc/module_loader.h"
 #include "openbc/log.h"
+#include "server_script_mission.h"
 #include "server_updates.h"
 #include "server_tel.h"
 
@@ -88,7 +89,7 @@ void bc_try_restore_reconnect_score(int slot, const char *name)
 {
     if (slot <= 0 || slot >= BC_MAX_PLAYERS) return;
     int idx = find_reconnect_score_by_name(name);
-    if (idx < 0) return;
+    if (idx < 0 || bc_script_mission_on()) return;      /* a script keeps its own list */
 
     bc_reconnect_score_t *saved = &g_reconnect_scores[idx];
     int old_slot = saved->old_slot;
@@ -996,8 +997,9 @@ void bc_send_late_join_state(int peer_slot, bool listed)
 {
     /* Send join score sync.
      * FFA: one SCORE (0x37) per active player.
-     * Team modes: one SCORE_INIT (0x3F) per active player + TEAM_SCORE (0x40) per team. */
-    {
+     * Team modes: one SCORE_INIT (0x3F) per active player + TEAM_SCORE (0x40) per team.
+     * A mission's script has told its own with the MissionInit. */
+    if (!bc_script_mission_on()) {
         int sent = 0;
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
             /* A new player is not on the list yet, so gets no score of their own.
@@ -1238,6 +1240,8 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
         if (len > 0) bc_relay_to_others(slot, left, len, true);
     }
     bc_lose_leaving_ship(slot);
+    if (g_peers.peers[slot].state >= PEER_IN_GAME)
+        bc_script_mission_left(bc_player_id_of(&g_player_ids, slot));
     bc_updates_keep_wreck(slot);
 
     /* Preserve score/team entries for reconnect by player name. */

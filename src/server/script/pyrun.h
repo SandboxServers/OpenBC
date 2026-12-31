@@ -78,6 +78,8 @@ py_val py_strn(py_vm *vm, const char *s, size_t len);
 py_val py_tuple(py_vm *vm, const py_val *v, int n);
 py_val py_list(py_vm *vm, const py_val *v, int n);
 py_val py_native(py_vm *vm, const char *name, py_fn fn, py_val self);
+/* One that may be called with arguments by name as well; those it is not given. */
+py_val py_native_named(py_vm *vm, const char *name, py_fn fn, py_val self);
 py_val py_host_obj(py_vm *vm, const py_type *type, i32 id, i32 more);
 const py_type *py_host_type(py_val v);          /* NULL if it is none */
 i32    py_host_id(py_val v);

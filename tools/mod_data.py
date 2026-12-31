@@ -216,7 +216,9 @@ def mode_data(files, mission, teams, ships, tell):
     except Unreadable as e:
         return left_out(str(e))
     if mission_script.makers_of_ships(tree):
-        tell.odd(mission, "it has ships the computer flies; the server does not bring them yet")
+        mode["by_script"] = True
+        tell.odd(mission, "it has ships the computer flies: its own script brings them, so the "
+                          "server wants --scripts for it. They do not fly or fire yet")
     return mode
 
 
