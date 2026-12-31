@@ -193,11 +193,21 @@ static int map_told_before_restart(bc_test_client_t *cli, int timeout_ms)
         int msg_len = 0;
         const u8 *msg = test_client_recv_msg(cli, &msg_len, 150);
         if (!msg || msg_len <= 0) continue;
-        /* No time limit goes with a change of map: see bc_rotation_tick(). */
+        /* No time limit goes with a change of map: see bc_rotation_clock(). */
         if (msg[0] == BC_MSG_MISSION_INIT && msg_len >= 4) map = msg[3] == 255 ? msg[2] : -2;
         if (msg[0] == BC_MSG_RESTART) return map;
     }
     return -1;
+}
+
+/* The systems of the MissionInits a client was sent, in their order. */
+typedef struct { int count, maps[16]; } maps_told_t;
+
+static void hear_maps(void *ctx, const u8 *msg, int len)
+{
+    maps_told_t *told = ctx;
+    if (len >= 4 && msg[0] == BC_MSG_MISSION_INIT && told->count < 16)
+        told->maps[told->count++] = msg[3] == 255 ? msg[2] : -2;    /* -2 starts a clock */
 }
 
 /* With a list of maps every round is on the next, told to the players who stay. */
@@ -209,6 +219,7 @@ TEST(each_round_is_on_the_next_map)
     bc_test_client_t a, b;
     const u8 restart[1] = { BC_MSG_RESTART };
     const int expected[4] = { 4, 7, 1, 4 };
+    maps_told_t told_a = { 0 };
 
     CHECK(bc_net_init());
     g_test_server_args[0] = "--maps";
@@ -217,12 +228,14 @@ TEST(each_round_is_on_the_next_map)
     g_test_server_args[3] = "20";
     CHECK(test_server_start(&srv, RESTART_PORT - 1, MANIFEST_PATH));
     srv_ok = true;
-    CHECK(test_client_connect(&a, RESTART_PORT - 1, "Host", 0, GAME_DIR));
+    CHECK(test_client_connect_observed(&a, RESTART_PORT - 1, "Host", 0, GAME_DIR,
+                                       hear_maps, &told_a));
     a_ok = true;
     CHECK(test_client_connect(&b, RESTART_PORT - 1, "Guest", 1, GAME_DIR));
     b_ok = true;
     test_client_drain(&a, 250);
     test_client_drain(&b, 250);
+    CHECK(told_a.count == 1 && told_a.maps[0] != -2);    /* no clock to be left standing */
 
     for (int i = 0; i < 4; i++) {
         CHECK(test_client_send_reliable(&a, restart, (int)sizeof(restart)));
@@ -239,18 +252,8 @@ cleanup:
     ASSERT(fail == 0);
 }
 
-/* The systems of the MissionInits a client was sent, in their order. */
-typedef struct { int count, maps[16]; } maps_told_t;
-
-static void hear_maps(void *ctx, const u8 *msg, int len)
-{
-    maps_told_t *told = ctx;
-    if (len >= 4 && msg[0] == BC_MSG_MISSION_INIT && told->count < 16)
-        told->maps[told->count++] = msg[3] == 255 ? msg[2] : -2;    /* none starts a clock */
-}
-
-/* With --all-maps who joins is told every map, the one to start on last; a new round
- * is on the same and tells none. */
+/* With --all-maps who joins is told every map, the one to start on last, and only that
+ * one starts a clock; a new round is on the same and tells none. */
 TEST(every_map_at_once_is_told_at_the_join)
 {
     bool srv_ok = false, a_ok = false;
@@ -273,7 +276,8 @@ TEST(every_map_at_once_is_told_at_the_join)
     a_ok = true;
     test_client_drain(&a, 1000);
     CHECK(told.count == 9);
-    for (int i = 0; i < 9; i++) CHECK(told.maps[i] == expected[i]);
+    for (int i = 0; i < 8; i++) CHECK(told.maps[i] == expected[i]);
+    CHECK(told.maps[8] == -2);
 
     CHECK(test_client_send_reliable(&a, restart, (int)sizeof(restart)));
     CHECK(saw_opcode_within(&a, BC_MSG_RESTART, 2000));
