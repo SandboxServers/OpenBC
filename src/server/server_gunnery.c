@@ -1,5 +1,6 @@
 #include "server_gunnery.h"
 
+#include "openbc/combat.h"
 #include "openbc/game_builders.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_send.h"
@@ -8,10 +9,15 @@
 #include "openbc/tractor.h"
 #include "openbc/world.h"
 
+#include <math.h>
 #include <string.h>
 
 /* A bank looks for its target every third of a second: two looks, then the next one. */
 #define GIVE_UP_SEC 0.67f
+/* The original looks at a cannon that is not firing this often. */
+#define CANNON_LOOKS_SEC 0.33f
+/* How long a pulse lives where its script says nothing else. */
+#define PULSE_LIVES_SEC 8.0f
 
 /* The object id of the group the ship's phasers belong to, or -1. */
 static i32 phaser_system(int slot)
@@ -25,6 +31,108 @@ static i32 phaser_system(int slot)
             return p->ship.subsys_obj_id[ss->parent_idx];
     }
     return -1;
+}
+
+static bool has_cannons(int slot)
+{
+    const bc_peer_t *p = &g_peers.peers[slot];
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    for (int i = 0; cls && i < cls->subsystem_count; i++)
+        if (strcmp(cls->subsystems[i].type, "pulse_weapon") == 0) return true;
+    return false;
+}
+
+static bool shows(int slot, i32 target_id);
+
+/* Could a pulse from this cannon hit the target now, and which way would it go? As the
+ * original's PulseWeapon::CanHitTarget: the target's place when the pulse gets there, in
+ * reach of its life and within the cannon's arc. */
+static bool can_hit(const bc_ship_state_t *ship, const bc_subsystem_def_t *ss, f32 speed,
+                    i32 target_id, bc_vec3_t *dir)
+{
+    const bc_vec3_t centre = { 0.0f, 0.0f, 0.0f };
+    bc_torpedo_target_t t;
+    if (!bc_torpedo_target(target_id, centre, &t, NULL) || t.cloaked ||
+        t.place != ship->place)
+        return false;
+    const bc_vec3_t from = bc_combat_ship_to_world(ship, ss->damage_point);
+    const bc_vec3_t towards = bc_vec3_normalize(bc_vec3_sub(t.point, from));
+    const f32 closing = speed - bc_vec3_dot(t.vel, towards) +
+                        bc_vec3_dot(ship->vel, towards);
+    if (closing <= 0.0f) return false;
+    const f32 time = bc_vec3_dist(t.point, from) / closing;
+    if (time <= 0.0f || time > PULSE_LIVES_SEC) return false;
+    bc_vec3_t there = bc_vec3_add(t.point, bc_vec3_scale(t.vel, time));
+    there = bc_vec3_add(there, bc_vec3_scale(t.accel, 0.5f * time * time));
+    there = bc_vec3_sub(there, bc_vec3_scale(ship->vel, time));
+    const bc_vec3_t off = bc_vec3_sub(there, from);
+    if (bc_vec3_len(off) > closing * 30.0f) return false;
+
+    /* The arc is in the ship's frame. */
+    const bc_vec3_t right = bc_vec3_cross(ship->fwd, ship->up);
+    const bc_vec3_t local = { bc_vec3_dot(off, right), bc_vec3_dot(off, ship->fwd),
+                              bc_vec3_dot(off, ship->up) };
+    const bc_vec3_t side = bc_vec3_cross(ss->forward, ss->up);
+    const f32 ahead = bc_vec3_dot(local, ss->forward);
+    if (ahead <= 0.0f) return false;
+    const f32 width = atan2f(bc_vec3_dot(local, side), ahead);
+    const f32 height = atan2f(bc_vec3_dot(local, ss->up), ahead);
+    if (width < ss->arc_width[0] || width > ss->arc_width[1] ||
+        height < ss->arc_height[0] || height > ss->arc_height[1])
+        return false;
+    *dir = bc_vec3_normalize(off);
+    return true;
+}
+
+/* Each cannon that has the charge fires at the first of the list it can hit, the one the
+ * beams go to first. One that has begun goes on as long as it has a shot's charge: the
+ * original's burst. */
+static void fire_cannons(bc_gunnery_t *g, int slot, f32 dt)
+{
+    bc_peer_t *p = &g_peers.peers[slot];
+    bc_ship_state_t *ship = &p->ship;
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    g->look -= dt;
+    const bool looks = g->look <= 0.0f;
+    if (looks) g->look = CANNON_LOOKS_SEC;
+
+    int bank = -1;
+    for (int i = 0; cls && i < cls->subsystem_count; i++) {
+        const bc_subsystem_def_t *ss = &cls->subsystems[i];
+        const bool pulse = strcmp(ss->type, "pulse_weapon") == 0;
+        if (!pulse && strcmp(ss->type, "phaser") != 0) continue;
+        if (++bank >= BC_MAX_PHASER_BANKS) break;
+        if (!pulse) continue;
+        g->cool[bank] -= dt;
+        if (!looks && !g->burst[bank]) continue;
+        if (g->cool[bank] > 0.0f) continue;
+
+        const bc_projectile_def_t *kind =
+            bc_registry_find_projectile(&g_registry, ss->projectile);
+        const int group = ss->parent_idx;
+        const bool works = kind && bc_cloak_can_fire(ship) &&
+            ship->subsystem_hp[i] >= ss->max_condition * ss->disabled_pct &&
+            (group < 0 || group >= BC_MAX_SUBSYSTEMS || ship->subsystem_hp[group] >
+                 cls->subsystems[group].max_condition * cls->subsystems[group].disabled_pct);
+        const f32 cost = ss->discharge_rate;
+        bool fired = false;
+        if (works && ship->phaser_charge[bank] >=
+                         (g->burst[bank] ? cost : ss->min_firing_charge)) {
+            for (int k = 0; k < g->count && !fired; k++) {
+                const i32 target = g->targets[(g->at + k) % g->count];
+                bc_vec3_t dir;
+                if (!shows(slot, target) ||
+                    !can_hit(ship, ss, kind->launch_speed, target, &dir))
+                    continue;
+                fired = bc_server_fire_pulse(slot, ship->subsys_obj_id[i], target, dir);
+            }
+        }
+        if (fired) {
+            ship->phaser_charge[bank] -= cost;
+            g->cool[bank] = ss->cooldown_time;
+        }
+        g->burst[bank] = fired;
+    }
 }
 
 static bool can_be_aimed_at(i32 target_id)
@@ -66,11 +174,12 @@ void bc_gunnery_add(bc_gunnery_t *g, int slot, i32 target_id)
     for (int i = 0; i < g->count; i++)
         if (g->targets[i] == target_id) return;
     i32 system = phaser_system(slot);
-    if (system < 0 || g->count >= BC_MAX_PLAYERS) return;
+    if ((system < 0 && !has_cannons(slot)) || g->count >= BC_MAX_PLAYERS) return;
     g->targets[g->count++] = target_id;
 
     u8 msg[32];
-    int len = bc_build_start_firing(msg, sizeof(msg), system, target_id);
+    int len = system < 0 ? 0
+            : bc_build_start_firing(msg, sizeof(msg), system, target_id);
     if (len > 0) bc_send_to_all(msg, len, true);
 }
 
@@ -93,10 +202,12 @@ void bc_gunnery_tick(bc_gunnery_t *g, int slot, f32 dt)
         if (can_be_aimed_at(g->targets[i])) g->targets[kept++] = g->targets[i];
     g->count = kept;
     if (kept == 0) {
+        memset(g->burst, 0, sizeof(g->burst));
         bc_phaser_aim_at(slot, -1);
         return;
     }
     if (g->at >= kept) g->at = 0;
+    fire_cannons(g, slot, dt);
 
     const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
     bool reaches = false;

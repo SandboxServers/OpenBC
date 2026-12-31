@@ -9,6 +9,7 @@
 #include "openbc/ship_state.h"
 #include "openbc/world.h"
 #include "server_captains.h"
+#include "server_gunnery.h"
 #include "server_ships.h"
 
 #include <math.h>
@@ -363,6 +364,37 @@ TEST(one_that_has_burned_out_hurts_who_is_near)
     ASSERT(far_was == far_is);
 }
 
+/* A station with disruptors fires them: a burst of three from a full cannon, then
+ * nothing until it has its charge again. */
+TEST(a_stations_cannons_fire_in_bursts)
+{
+    ASSERT(two_players(""));
+    bc_peer_t *station = &g_peers.peers[FIRST], *target = &g_peers.peers[1];
+    const int idx = bc_registry_find_ship_index(&g_registry, 27);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    const i32 id = station->ship.object_id;
+    station->class_index = idx;
+    bc_ship_init(&station->ship, cls, idx, id, (u8)FIRST, 0);
+    bc_ship_assign_subsystem_ids(&station->ship, cls);
+    bc_ship_place(&station->ship, 0.0f, 0.0f, 0.0f);
+    bc_ship_place(&target->ship, 0.0f, 100.0f, 0.0f);
+    int cannons = 0;
+    for (int i = 0; i < cls->subsystem_count; i++)
+        cannons += !strcmp(cls->subsystems[i].type, "pulse_weapon");
+    ASSERT_EQ_INT(6, cannons);
+    forget();
+
+    bc_gunnery_t guns = {0};
+    bc_gunnery_add(&guns, FIRST, target->ship.object_id);
+    for (int i = 0; i < 20; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
+    const int fired = waits(2, BC_OP_PULSE_FIRE, 0, NULL);
+    for (int i = 0; i < 20; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
+
+    ASSERT(fired > 0 && fired % 3 == 0 && fired < 3 * cannons);    /* not all bear */
+    ASSERT_EQ_INT(fired, waits(2, BC_OP_PULSE_FIRE, 0, NULL));
+    ASSERT_EQ_INT(fired, g_torpedoes.count);
+}
+
 /* Whom the ship in this slot was told to fire at: the target of the last such message. */
 static int fires_at(int slot, i32 *target)
 {
@@ -555,6 +587,7 @@ TEST_MAIN_BEGIN()
     RUN(another_map_has_none_of_them);
     RUN(the_round_ends_when_one_that_ends_it_has_burned_out);
     RUN(one_that_has_burned_out_hurts_who_is_near);
+    RUN(a_stations_cannons_fire_in_bursts);
     RUN(it_fires_on_whom_the_map_says);
     RUN(a_players_own_copy_is_dropped_and_told_to_nobody);
     RUN(no_client_speaks_for_them);
