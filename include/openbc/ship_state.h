@@ -238,16 +238,4 @@ void bc_ship_assign_subsystem_ids(bc_ship_state_t *ship,
 /* No system of such a ship has a number further above the ship's own than this. */
 int bc_ship_last_part(const bc_ship_class_t *cls);
 
-/* Serialize ship state into an ObjectCreateTeam ship blob.
- * Returns bytes written, or -1 on error. */
-int bc_ship_serialize(const bc_ship_state_t *ship,
-                      const bc_ship_class_t *cls,
-                      u8 *buf, int buf_size);
-
-/* Build a complete ObjectCreateTeam packet (opcode 0x03 + blob).
- * Returns bytes written, or -1 on error. */
-int bc_ship_build_create_packet(const bc_ship_state_t *ship,
-                                const bc_ship_class_t *cls,
-                                u8 *buf, int buf_size);
-
 #endif /* OPENBC_SHIP_STATE_H */
