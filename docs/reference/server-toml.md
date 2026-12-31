@@ -36,7 +36,7 @@
 | Key | Default | Values | What it does | Option |
 |---|---|---|---|---|
 | `map` | `"Multiplayer.Episode.Mission1.Mission1"` | mission name | [Game mode](game-modes-and-scoring.md). | `-m` |
-| `system` | `1` | 1 to 99 (stock: 1 to 9) | [Star system](game-modes-and-scoring.md#star-systems). | `--system` |
+| `system` | `1` | 1 to 99 (stock: 1 to 9) | [Star system](game-modes-and-scoring.md#star-systems). With captains and `maps`, leaving it out draws the first map from the list. | `--system` |
 | `maps` | `[]` | list of map numbers | A new map each round, the players staying in the game. Empty means the same map always. Not in the original. Every new round, on the same map too, waits while a player's ship is warping: until nobody has been in warp for 10 seconds. A player who is warping when a round ends is told of the end after that, the others at once; until then nothing they do counts. After 45 seconds of waiting everybody is asked in chat not to warp; who comes in later is asked then. Who begins a warp 10 seconds or more after being asked, while the round still waits at 90 seconds, is removed and can join again; anybody else is waited for. | `--maps` |
 | `map_order` | `"listed"` | `"listed"`, `"shuffled"` | Shuffled plays each map of `maps` once before any again. | `--maps-shuffled` |
 | `all_maps` | `false` | `true`, `false` | All nine stock maps at once, for players to warp between. They start on the map of `system`. Not together with `maps`. Not in the original. | `--all-maps` |
