@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ProcessPoolExecutor
 from unittest import mock
 
@@ -37,6 +38,36 @@ def test_drop_answers():
              for name, versions in scenes.items() for v in versions for s in v["steps"]
              if s["do"].split()[0] in ("drop", "close") and s["answer"] != "gone"]
     assert not wrong, wrong
+
+
+def test_switching_that_fails_ends_the_run():
+    """What is switched while somebody joins is ordered from a thread of its own, whose
+    failure must not be lost."""
+    for error in (OSError("the game is gone"), SystemExit("no answer")):
+        game = mock.Mock()
+        game.give.side_effect = [None, error]
+        try:
+            with stock_controls.switching(game, "cloak", 0.001, 1) as times:
+                deadline = time.monotonic() + 10
+                while game.give.call_count < 2 and time.monotonic() < deadline:
+                    time.sleep(0.001)
+        except SystemExit as e:
+            assert "cloak was not switched" in str(e) and str(error) in str(e), e
+        else:
+            raise AssertionError(f"{error!r} was lost")
+        assert [on for _, on in times] == [1]
+    game = mock.Mock()
+    with stock_controls.switching(game, "cloak", 60.0, 0) as times:
+        while not times:
+            time.sleep(0.001)
+    assert [c.args for c in game.give.call_args_list] == [("cloak 0",)]
+    # What fails in the block itself is told, not this.
+    game.give.side_effect = OSError("the game is gone")
+    try:
+        with stock_controls.switching(game, "cloak", 60.0, 0):
+            raise ValueError("nobody came in")
+    except ValueError as e:
+        assert "nobody" in str(e)
 
 
 def test_shared_addresses():
@@ -1605,6 +1636,7 @@ def checks(verdicts, by_scene):
         print("ok  " if got == want else f"FAIL ({got} instead of {want})", name)
 
     test_shared_addresses()
+    test_switching_that_fails_ends_the_run()
     test_watch_join()
     test_a_later_order_that_fails()
     test_a_scene_that_fails_takes_its_later_orders_back()

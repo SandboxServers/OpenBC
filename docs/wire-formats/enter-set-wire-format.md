@@ -1,24 +1,15 @@
 # EnterSet Wire Format (Opcode 0x1F)
 
-Wire format specification for the EnterSet message in Bridge Commander multiplayer, documented from network packet captures and the game's shipped Python scripting API.
+Only the host sends this message: it tells the other players that a ship has come out of warp, and where.
 
----
+A stock client never sends it. The original calls it `VERIFY_EXITED_WARP_MESSAGE`; its `VERIFY_ENTER_SET_MESSAGE` is
+a different one, [0x1D](objnotfound-requestobj-wire-format.md). This page keeps OpenBC's name, EnterSet.
 
-## Overview
-
-EnterSet (opcode 0x1F — `VERIFY_ENTER_SET_MESSAGE`) notifies the host that a client's ship is entering a named game Set (scene region / star system zone).
-
-**Direction**: Host → Client(s) (server-generated broadcast)
-**Delivery**: Reliable (ACK required)
-**Trigger**: The server sends this to clients when a ship enters a named game Set during warp transit.
-
-**Correction (Feb 2026)**: Previous documentation stated "Client → Host only." A stock dedi
-server-side trace showed 4 instances S→C (sent by server) and 0 instances C→S (received from
-clients). The server generates EnterSet broadcasts; clients do not send this opcode.
-
-**Priority**: Low. Zero instances observed in any standard multiplayer FFA trace (3-player, 33.5 minutes). All ships stay in the default space Set for standard game modes. This opcode is only relevant for custom multi-zone missions.
-
----
+| | |
+|---|---|
+| Direction | Host to everybody else (the group `NoMe`) |
+| Delivery | Reliable |
+| Trigger | A ship enters a set while it is warping, and the set is not the warp itself |
 
 ## Wire Format
 
@@ -27,86 +18,53 @@ Offset  Size  Type    Field
 ------  ----  ----    -----
 0       1     u8      opcode          0x1F
 1       4     i32     objectID        Network object ID of the ship (LE)
-5       4     i32     nameLength      Length of set name string (LE)
-9       var   ascii   setName         Target Set name (nameLength bytes, ASCII)
-+0      1     u8      null            Null terminator (0x00)
+5       4     i32     nameLength      Length of the set name, its terminating null counted (LE)
+9       var   ascii   setName         nameLength bytes, the last of them 0x00
 ```
 
-Total size: 10 + nameLength bytes.
+Total size: 9 + nameLength bytes. `Multi1` is 16 bytes with a nameLength of 7.
 
-**Correction (Feb 2026)**: Previous documentation stated the set name was "null-terminated
-ASCII — NOT a length-prefixed string." A 2-player client-side trace captured 2 EnterSet
-messages showing the string IS written with a 4-byte int32 length prefix (via WriteInt32)
-AND is null-terminated. Both the length prefix and the null terminator are present.
+A sender with no name at all writes a nameLength of 0 and nothing after it.
 
----
+## Recorded
 
-## Field Descriptions
+2026-12-31, scene `places8` (two Sovereigns warping between the places of Albirea), one tapped run on each server:
+each sent 6, one to each of the two players for each of the three arrivals, the warping ship's own player among them,
+and no client sent one. The bytes were the same on both, for example `1f ffffff3f 09000000 "Albirea1\0"`.
 
-### objectID (i32)
+## Who sends it
 
-The network object ID of the ship entering the new Set. To determine which player owns the ship, use `(objectId - 0x3FFFFFFF) >> 18`.
+The one place in the original that writes it is `MultiplayerGame::EnterSetHandler` (`MultiplayerGame.cpp`), which
+runs on every "a ship entered a set" event and returns at once on anything but the host. It sends:
 
-### setName (null-terminated ASCII)
+- **0x1F** with the set's name, when the ship's warp engine is warping and the set is not `warp`
+- **0x1D** (object ID only) when the ship is not warping, which is what every spawn does
+- nothing while the ship is in the warp itself
 
-The name of the target Set (scene region) the ship is moving into. Standard multiplayer Set names are:
+Ships that are not networked are left out.
 
-| Set Name | Description |
-|----------|-------------|
-| Multi1   | FFA map zone 1 |
-| Multi2–Multi7 | Additional map zones |
-| Albirea  | Campaign system |
-| Poseidon | Campaign system |
+## What a receiver does
 
-Source: `scripts/Multiplayer/SpeciesToSystem.py` (shipped with the game). Custom missions may define additional Set names.
+`MultiplayerGame::ReceiveVerifyExitedWarpMessage`, in the same file:
 
----
+1. Looks the ship up by `objectID`. An unknown one is asked for with [0x1E](objnotfound-requestobj-wire-format.md).
+2. A known ship that has a warp engine, is not warping itself and is in another set is moved into the named set.
 
-## Host-Side Behavior (Receiver)
+So the player whose ship it is does nothing with it: that game is still warping the ship itself.
 
-When the host receives an EnterSet message:
+## A client that sends it
 
-1. **Look up the ship** by `objectID`. If it is not known, ask for it with RequestObj (0x1E).
+No stock client does. The original's receiver does not check that it came from the host, or that the sender owns the
+ship: by its source, a host given one would move any named ship that is not warping, and with a set name it does not
+know it would take the ship out of its set and go on to use a set that is not there. This is read from the source and
+not tried.
 
-2. **Validate**: the ship must have a warp engine subsystem AND must not currently be mid-warp-transition.
+OpenBC drops it with a warning and passes nothing on.
 
-3. **Look up the target Set** by name from the game's Set manager.
+## In OpenBC
 
-4. **If ship is already in the target Set**: no-op.
-
-5. **Otherwise**:
-   - Notify the ship's current Set that the ship is departing.
-   - Move the ship into the target Set with its current placement.
-
-The transition is authoritative on the host. The host does NOT broadcast an EnterSet to other clients — the client that sent this message is the only one whose ship moves; other clients learn of the new position via StateUpdate (opcode 0x1C).
-
----
-
-## Client-Side Generation
-
-A client sends 0x1F when its local ship changes Set membership during an in-system warp AND the destination is a non-default named Set (not the default space combat arena). The condition is:
-
-1. Ship's warp engine is in-flight (warp state flag is non-zero)
-2. Current Set name != default space Set name
-
-When a ship enters a set without warping, which is what every spawn does, the host sends 0x1D (VerifyObject) instead.
-
-The message is sent to the "NoMe" network group (all peers except self).
-
----
-
-## Implementation Notes
-
-1. **Dead code in standard modes**: This opcode can be safely stubbed for FFA/TDM implementations. It only matters for custom multi-zone missions.
-
-2. **String encoding**: The set name is **both** length-prefixed (4-byte int32) AND null-terminated.
-   The int32 length prefix precedes the ASCII string, which ends with a 0x00 null terminator.
-
-3. **Mod relevance**: Custom mission mods that implement warp-between-systems gameplay would use this opcode. An implementation should handle it for mod compatibility even if standard modes don't trigger it.
-
-4. **Direction correction (Feb 2026)**: This opcode flows Host → Client(s), not Client → Host. The server generates EnterSet broadcasts when a ship transitions to a new Set during warp. Zero instances were received from clients in a stock dedi trace.
-
----
+The server sends it when a ship comes out of warp (`tell_arrival` in `server_dispatch.c`, built by
+`bc_build_enter_set`). A stock map's system can have several places to warp between (the scene `places8` does so on Albirea).
 
 ## Related Documents
 

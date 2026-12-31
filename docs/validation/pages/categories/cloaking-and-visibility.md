@@ -15,4 +15,4 @@
 | [CLOAK-03](../checks/CLOAK-03.md) | In progress | Measured in paired games, not complete | Weapons do no harm while cloaked and fire alike after. Ours sends the shield switch more often, and one hull reading differs. |
 | [CLOAK-04](../checks/CLOAK-04.md) | In progress | Measured in paired games, not complete | A hidden ship is forced into view alike when its power runs out or its cloaking device is damaged, and hides again once mended. A lost message of the change is not tried. |
 | [CLOAK-05](../checks/CLOAK-05.md) | In progress | Measured in paired games, not complete | Cloaking under torpedo fire shows like damage, but too few runs to decide. Tractor, ramming and splash are untried. |
-| [CLOAK-06](../checks/CLOAK-06.md) | In progress | Measured in paired games, not complete | A newcomer sees a hidden ship the same on both. Joining during the fade in or out is not tried. |
+| [CLOAK-06](../checks/CLOAK-06.md) | In progress | Measured in paired games, not complete | A newcomer sees a hidden ship, and one that is just hiding or appearing, the same as on the original. Targeting it is not tried. |

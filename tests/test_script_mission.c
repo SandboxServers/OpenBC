@@ -393,6 +393,22 @@ static const char FLY[] =
     "\thunts.append(AI.Preprocessors.FireScript(s, 'Pilot 1'))\n"
     "\ts.SetAI(before(s, AI.Preprocessors.SelectTarget(group), before(s, hunts[-1], stands)))\n"
     "def Behind(): hunts[0].SetTarget('Pilot 2')\n"
+    "def Swaps(): hunts[0].sTarget = 'Pilot 2'\n"
+    "def Anew():\n"
+    "\ts = App.ShipClass_GetObject(App.SetClass_GetNull(), 'Hunter')\n"
+    "\thunts[0] = AI.Preprocessors.FireScript(s, 'Pilot 1')\n"
+    "\ts.SetAI(before(s, hunts[0], plain(s, 'Go')))\n"
+    "def Rests(): hunts[0].bEnabled = 0\n"
+    "class Counts:\n"
+    "\tdef Fired(self, event): log.append('fired')\n"
+    "\tdef Loaded(self, event): log.append('loaded')\n"
+    "def Counted():\n"
+    "\tcounts = Counts()\n"
+    "\tcounts.ear = App.TGPythonInstanceWrapper()\n"
+    "\tcounts.ear.SetPyWrapper(counts)\n"
+    "\tkept.append(counts)\n"
+    "\tApp.g_kEventManager.AddBroadcastPythonMethodHandler(App.ET_TORPEDO_FIRED, counts.ear, 'Fired')\n"
+    "\tApp.g_kEventManager.AddBroadcastPythonMethodHandler(App.ET_TORPEDO_RELOAD, counts.ear, 'Loaded')\n"
     /* Who hears of its weapons has it let go of its target. */
     "def Turns():\n"
     "\tAI.PlainAI.Go.turns[:] = [hunts[0]]\n"
@@ -2046,6 +2062,119 @@ TEST(tubes_load_as_the_script_asks)
     LOGS("1, 0, 1, 0");
 }
 
+static int first_tube(const bc_ship_class_t *cls)
+{
+    int hp = 0;
+    while (hp < cls->subsystem_count && strcmp(cls->subsystems[hp].type, "torpedo_tube")) hp++;
+    return hp;
+}
+static int all_ready(const bc_script_ship_t *s)
+{
+    int sum = 0;
+    for (int tube = 0; tube < BC_MAX_TORPEDO_TUBES; tube++) sum += bc_script_guns_ready(s, tube);
+    return sum;
+}
+
+/* What a hand-made ship may leave out, and a sky full of shots */
+TEST(a_shot_that_cannot_fly_is_not_fired)
+{
+    bc_ship_state_t *ship = hunter();
+    ASSERT(ship);
+    const bc_script_ship_t *s = bc_script_ship_named("Hunter");
+    bc_ship_class_t *cls = (bc_ship_class_t *)bc_registry_get_ship(&g_registry, ship->class_index);
+    const int hp = first_tube(cls);
+    const bc_vec3_t out = cls->subsystems[hp].direction, none = { 0.0f, 0.0f, 0.0f };
+    const u8 *msg = NULL;
+    bc_torpedo_event_t shot;
+    /* A tube that says no direction fires over the bow. */
+    ship->vel = none;
+    cls->subsystems[hp].direction = none;
+    const bool fired = bc_ship_fires_torpedo(s->slot, hp, 0, none);
+    cls->subsystems[hp].direction = out;
+    ASSERT(fired && says_of(ship, BC_OP_TORPEDO_FIRE, &msg) == 1 && bc_parse_torpedo_fire(msg, 20, &shot));
+    ASSERT(shot.vel_x * ship->fwd.x + shot.vel_y * ship->fwd.y + shot.vel_z * ship->fwd.z > 0.99f);
+    /* Where no more shots fly, none is told of and the torpedo stays in its tube. */
+    forget();
+    const int ready = all_ready(s);
+    static bool was[BC_MAX_TORPEDOES];
+    for (int i = 0; i < BC_MAX_TORPEDOES; i++) { was[i] = g_torpedoes.torpedoes[i].active; g_torpedoes.torpedoes[i].active = true; }
+    bc_script_guns_fire_ahead(s, hp);
+    const int left = all_ready(s), told = shots(ship);
+    g_torpedoes.torpedoes[0].active = false;        /* room for one */
+    bc_script_guns_fire_ahead(s, hp);
+    for (int i = 0; i < BC_MAX_TORPEDOES; i++) g_torpedoes.torpedoes[i].active = was[i];
+    ASSERT(ready > 0);
+    ASSERT_EQ_INT(ready, left);
+    ASSERT_EQ_INT(0, told);
+    ASSERT_EQ_INT(ready - 1, all_ready(s));
+    ASSERT_EQ_INT(1, shots(ship));
+}
+
+/* No more is in the tubes at first than the ship carries. */
+TEST(a_new_ships_tubes_hold_what_it_carries)
+{
+    bc_ship_state_t *ship = hunter();
+    ASSERT(ship);
+    bc_ship_class_t *cls = (bc_ship_class_t *)bc_registry_get_ship(&g_registry, ship->class_index);
+    const bc_script_ship_t *s = bc_script_ship_named("Hunter");
+    const i32 store = cls->torpedo_store[0];
+    int ready[3];
+    for (int i = 0; i < 3; i++) {
+        cls->torpedo_store[0] = i - 1;              /* no end, none, one */
+        bc_script_guns_clear();
+        ready[i] = all_ready(s);
+    }
+    cls->torpedo_store[0] = store;
+    ASSERT(ready[0] > 1);
+    ASSERT_EQ_INT(0, ready[1]);
+    ASSERT_EQ_INT(1, ready[2]);
+}
+
+static bool any_at(const bc_script_ship_t *s, i32 target)
+{
+    return bc_script_guns_aims_at(s, BC_GUNS_TUBES, target) || bc_script_guns_aims_at(s, BC_GUNS_PHASERS, target) ||
+           bc_script_guns_aims_at(s, BC_GUNS_CANNONS, target);
+}
+TEST(it_ceases_at_a_target_a_script_replaces_and_when_it_is_off)
+{
+    for (int off = 0; off < 2; off++) {
+        ASSERT(hunter());
+        const bc_script_ship_t *s = bc_script_ship_named("Hunter");
+        time_goes(3.0f);
+        ASSERT(any_at(s, g_peers.peers[1].ship.object_id));
+        ASSERT(runs("Fly", off ? "Rests" : "Swaps"));
+        time_goes(0.5f);
+        ASSERT(!any_at(s, g_peers.peers[1].ship.object_id));
+        /* Once: what somebody else has it fire at goes on. */
+        bc_script_guns_fire_at(s, BC_GUNS_PHASERS, g_peers.peers[1].ship.object_id, (bc_vec3_t){ 0.0f, 0.0f, 0.0f });
+        time_goes(1.0f);
+        ASSERT(any_at(s, g_peers.peers[1].ship.object_id));
+    }
+}
+
+/* A torpedo that is in and out again between two looks is told of as both. */
+TEST(each_torpedo_loaded_and_fired_is_told_of)
+{
+    bc_ship_state_t *ship = hunter();
+    ASSERT(ship);
+    const bc_script_ship_t *s = bc_script_ship_named("Hunter");
+    const int hp = first_tube(bc_registry_get_ship(&g_registry, ship->class_index));
+    ASSERT(runs("Fly", "Spares") && runs("Fly", "Counted"));
+    time_goes(0.3f);
+    (void)heard("Fly", "log");
+    bc_script_guns_fire_ahead(s, hp);
+    bc_script_guns_load(s, 0, true);                /* the rest out, all in again */
+    const int ready = all_ready(s);
+    time_goes(0.2f);
+    const char *log = heard("Fly", "log");
+    int fired = 0, loaded = 0;
+    for (const char *p = log; (p = strstr(p, "fired")) != NULL; p++) fired++;
+    for (const char *p = log; (p = strstr(p, "loaded")) != NULL; p++) loaded++;
+    printf("(%d in the tubes, %d out, %d in) ", ready, fired, loaded);
+    ASSERT_EQ_INT(ready, fired);
+    ASSERT_EQ_INT(ready, loaded);
+}
+
 TEST(what_a_ship_cannot_hit_it_does_not_fire_at)
 {
     bc_ship_state_t *ship = hunter();
@@ -2120,8 +2249,13 @@ TEST(nothing_a_script_asks_of_weapons_does_harm)
         ASSERT(ship->alive && ship->torpedo_type < BC_MAX_AMMO_TYPES && ship->phaser_level <= 2);
     }
     ASSERT(strstr(heard("Fly", "log"), "all"));
-    /* and it fights on as if nothing had been */
-    ASSERT(runs("Fly", "Shield"));
+    /* Its order is over, as it was without a target for a while. With another it fights on as if
+     * nothing had been, once what it fired is gone: nothing flies here. */
+    bc_torpedo_mgr_init(&g_torpedoes);
+    forget();
+    time_goes(5.0f);
+    ASSERT_EQ_INT(0, shots(ship));
+    ASSERT(runs("Fly", "Anew"));
     forget();
     time_goes(40.0f);
     ASSERT(shots(ship) > 0);
@@ -2382,6 +2516,10 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_fires_at_the_target_it_picks);
     RUN(a_target_dropped_while_it_fires_stays_dropped);
     RUN(tubes_load_as_the_script_asks);
+    RUN(a_shot_that_cannot_fly_is_not_fired);
+    RUN(a_new_ships_tubes_hold_what_it_carries);
+    RUN(it_ceases_at_a_target_a_script_replaces_and_when_it_is_off);
+    RUN(each_torpedo_loaded_and_fired_is_told_of);
     RUN(what_a_ship_cannot_hit_it_does_not_fire_at);
     RUN(a_ship_aims_at_a_system);
     RUN(nothing_a_script_asks_of_weapons_does_harm);
