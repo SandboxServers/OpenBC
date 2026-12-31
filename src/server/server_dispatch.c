@@ -5,6 +5,7 @@
 #include "openbc/server_send.h"
 #include "openbc/access.h"
 #include "openbc/server_handshake.h"
+#include "openbc/client_fix.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_mode.h"
@@ -1531,11 +1532,24 @@ static int send_one_mission_init(int peer_slot, int system, bool limit)
     return bc_queue_reliable(peer_slot, mi, mi_len);
 }
 
+/* A game with our clock part has one countdown and one clock, whatever it is sent. */
+static bool has_clock(int slot)
+{
+    return bc_client_has_part(slot, BC_FIX_CLOCK);
+}
+
 /* With every map at once, a client gets them all and keeps each in its warp menu; the
  * last is where it starts. */
 static int send_mission_init(int peer_slot, bool clock)
 {
     bc_rotation_clock(peer_slot, clock);
+    /* The number is nothing to a game by itself; our file in it loads the single-player
+     * systems on it. A captain goes by it too. */
+    if (g_all_systems &&
+        (g_peers.peers[peer_slot].captain ||
+         bc_client_has_part(peer_slot, BC_FIX_SYSTEMS)) &&
+        !send_one_mission_init(peer_slot, BC_SINGLE_SYSTEMS, false))
+        return 0;
     for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++)
         if (system != g_system_index && !bc_rotation_leaves_out(system) &&
             !send_one_mission_init(peer_slot, system, false)) return 0;
@@ -1582,7 +1596,7 @@ static void start_new_round(bool may_change_map)
                          ? g_game_time + (f32)g_time_limit * 60.0f : -1.0f;
         for (int i = 1; i < BC_MAX_PLAYERS; i++)
             if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_IN_GAME &&
-                !send_mission_init(i, false)) {
+                !send_mission_init(i, has_clock(i))) {
                 /* It would stay on the old map: better gone, and in again. */
                 LOG_WARN("game", "slot=%d cannot be told of the new map: dropped", i);
                 bc_throw_out(i);
@@ -2492,6 +2506,17 @@ static bool tell_no_place(int slot)
  * be. Its fly-in starts 700 short of there; 30 recorded arrivals stayed within 695. */
 #define FLY_IN_NEAR 1000.0f
 
+/* A game's ship out of warp is still coming in: behind where it is to arrive, on the line
+ * there. Ours has flown in already and rests there meanwhile, so that the others see it
+ * arrive once; one that turns off the line is taken where it is. */
+static bool still_coming_in(const bc_ship_state_t *ship, bc_vec3_t pos)
+{
+    const bc_vec3_t to = bc_vec3_sub(pos, ship->warp_exit);
+    const f32 along = bc_vec3_dot(to, ship->fwd);
+    return along < -30.0f &&
+           bc_vec3_len(bc_vec3_sub(to, bc_vec3_scale(ship->fwd, along))) < 100.0f;
+}
+
 /* Called for every whole position a player's game sends of its ship. */
 static void lost_its_place(int slot, bool is_number)
 {
@@ -2969,13 +2994,16 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
             if (!isfinite(time)) return;
             /* Just out of warp its game says (0,0,0) for some seconds, or a slow one
              * still where it was: the server flies the ship in itself until the game
-             * says a whole position where the fly-in can be. Offsets wait for that. */
+             * says a whole position where the fly-in can be, at its end or off its line.
+             * Offsets wait for that. */
             const bool arriving = peer->ship.fly_left > 0.0f;
             const bool nowhere = arriving &&
                 !((su.dirty & 0x01) &&
                   (su.pos_x != 0.0f || su.pos_y != 0.0f || su.pos_z != 0.0f) &&
                   bc_vec3_len(bc_vec3_sub((bc_vec3_t){ su.pos_x, su.pos_y, su.pos_z },
-                                          peer->ship.warp_exit)) <= FLY_IN_NEAR);
+                                          peer->ship.warp_exit)) <= FLY_IN_NEAR &&
+                  !still_coming_in(&peer->ship,
+                                   (bc_vec3_t){ su.pos_x, su.pos_y, su.pos_z }));
             /* A whole position comes every second. If one is lost, the offsets that
              * follow start from about where the ship must have been. */
             if (peer->ship.fly_left <= 0.0f &&
@@ -3899,22 +3927,34 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
          * to load and what the match rules are.
          * Byte[1] is the player limit. */
         /* Where the map stays, one MissionInit of a connection starts the clock: the
-         * first that could be queued, which after a full queue is a later "ready". */
+         * first that could be queued, which after a full queue is a later "ready". A
+         * game with our clock part is sent it every time. */
         static bool clock_sent[BC_MAX_PLAYERS];
         if (first_join) clock_sent[peer_slot] = false;
-        const bool clock = !bc_rotation_on() && !clock_sent[peer_slot];
-        const bool queued = bc_script_mission_may_ask(peer_slot) &&
-                            send_mission_init(peer_slot, clock);
-        if (queued && clock) clock_sent[peer_slot] = true;
-        /* A clock once started runs on through a repeated "ready", which starts none. */
-        bc_rotation_clock(peer_slot, clock_sent[peer_slot] && !bc_rotation_on());
-        bc_mission_init_queued(peer_slot, queued);
+        const bool clock = has_clock(peer_slot) ||
+                           (!bc_rotation_on() && !clock_sent[peer_slot]);
+        /* A mission's script is run for it, once a map: for a repeated "ready" no oftener
+         * than the state below. One that got no room before is made good at once, but that
+         * once only. A "ready" held back leaves what was sent before as it is. */
+        static bool owed[BC_MAX_PLAYERS];
+        const bool again = first_join || bc_ms_now() - peer->state_sent_ms >= STATE_AGAIN_MS;
+        const bool makes_good = !again && owed[peer_slot] &&
+                                peer->reliable_out.count + 2 * BC_STOCK_MAPS <= BC_RELIABLE_MAX_ENTRIES;
+        if (again || makes_good || !bc_script_mission_on()) {
+            const bool queued = bc_script_mission_may_ask(peer_slot) &&
+                                send_mission_init(peer_slot, clock);
+            if (queued && clock) clock_sent[peer_slot] = true;
+            /* A clock once started runs on through a repeated "ready", which starts none. */
+            bc_rotation_clock(peer_slot, clock_sent[peer_slot] && !bc_rotation_on());
+            bc_mission_init_queued(peer_slot, queued);
+            owed[peer_slot] = !queued && again;
+        }
         if (first_join && !clock) bc_rotation_say_left(peer_slot);
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the
          * original, which sets no limit; ours does, so that one client cannot keep
          * the server sending them. */
-        if (first_join || bc_ms_now() - peer->state_sent_ms >= STATE_AGAIN_MS) {
+        if (again) {
             peer->state_sent_ms = bc_ms_now();
             bc_send_late_join_state(peer_slot, !first_join);
         }

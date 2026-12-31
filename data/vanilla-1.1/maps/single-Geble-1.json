@@ -1,0 +1,8 @@
+{
+  "name": "Geble1",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-70000.0, 0.0, 0.0], "radius": 4000.0, "extent": 8081.3064, "atmosphere": 4000.0},
+    {"kind": "planet", "name": "Geble 1", "position": [1484.2052001953125, 857.3317260742188, 0.6734009981155396], "radius": 90.0, "extent": 90.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

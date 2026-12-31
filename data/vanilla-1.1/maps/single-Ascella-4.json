@@ -1,0 +1,8 @@
+{
+  "name": "Ascella4",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-70000.0, 0.0, 0.0], "radius": 1000.0, "extent": 2020.3266, "atmosphere": 1000.0},
+    {"kind": "planet", "name": "Ascella 4", "position": [-40.88631820678711, 400.50146484375, -100.0], "radius": 80.0, "extent": 80.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

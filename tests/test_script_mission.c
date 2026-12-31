@@ -747,12 +747,47 @@ TEST(every_map_is_one_question)
     forget();
     g_all_maps = true;
     g_system_index = 4;
+    g_peers.peers[1].state = PEER_LOBBY;
     bc_handle_payload(1, (u8[]){ BC_OP_NEW_PLAYER_IN_GAME, 1 }, 2);
+    const u8 *m = NULL;
+    const int first = waits(1, BC_MSG_MISSION_INIT, &m), start = m ? m[2] : 0;
+    /* A game that says so again and again does not have the script run for each map again. */
+    time_goes(1.0f);
+    for (int i = 0; i < 5; i++) bc_handle_payload(1, (u8[]){ BC_OP_NEW_PLAYER_IN_GAME, 1 }, 2);
+    const int more = waits(1, BC_MSG_MISSION_INIT, NULL);
+    time_goes(3.0f);
+    g_peers.peers[1].state_sent_ms -= 5000;         /* later it is told once more */
+    for (int i = 0; i < 5; i++) bc_handle_payload(1, (u8[]){ BC_OP_NEW_PLAYER_IN_GAME, 1 }, 2);
+    const int later = waits(1, BC_MSG_MISSION_INIT, NULL);
     g_all_maps = false;
     g_system_index = 1;
-    const u8 *m = NULL;
-    ASSERT_EQ_INT(BC_STOCK_MAPS, waits(1, BC_MSG_MISSION_INIT, &m));
-    ASSERT_EQ_INT(4, m[2]);
+    ASSERT_EQ_INT(BC_STOCK_MAPS, first);
+    ASSERT_EQ_INT(4, start);
+    ASSERT_EQ_INT(first, more);
+    ASSERT_EQ_INT(2 * first, later);
+}
+
+/* A first start that found no room is made good by the next "ready", and that one time only. */
+TEST(a_start_without_room_is_made_good)
+{
+    u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 1 };
+    const u8 chat[4] = { 0x2C, 0, 0, 0 };
+    static char counts[sizeof(WAVES) + 200];
+    snprintf(counts, sizeof(counts), "%stold = 0\nTells = InitNetwork\n"
+             "def InitNetwork(who):\n\tglobal told\n\ttold = told + 1\n\tTells(who)\n", WAVES);
+    ASSERT(round_begins(counts));
+    forget();
+    g_peers.peers[1].state = PEER_LOBBY;
+    while (bc_reliable_add(&g_peers.peers[1].reliable_out, BC_TRANSPORT_RELIABLE, chat, 4, 0)) {}
+    bc_handle_payload(1, ready, 2);
+    ASSERT_EQ_INT(0, waits(1, BC_MSG_MISSION_INIT, NULL));
+    ASSERT(!strcmp(says("told"), "1"));
+    for (int i = 0; i < 3; i++) bc_handle_payload(1, ready, 2);     /* still none: not run for it */
+    ASSERT(!strcmp(says("told"), "1") && !waits(1, BC_MSG_MISSION_INIT, NULL));
+    time_goes(4.0f);
+    forget();
+    for (int i = 0; i < 5; i++) bc_handle_payload(1, ready, 2);
+    ASSERT(!strcmp(says("told"), "2") && waits(1, BC_MSG_MISSION_INIT, NULL) == 1);
 }
 
 /* A message is copied whole, also into the place it is in itself. */
@@ -1127,6 +1162,7 @@ TEST_MAIN_BEGIN()
     RUN(a_player_cannot_keep_the_script_busy);
     RUN(a_busy_players_ship_is_known_and_told_of_later);
     RUN(every_map_is_one_question);
+    RUN(a_start_without_room_is_made_good);
     RUN(a_copy_of_an_old_message_is_whole);
     RUN(who_has_left_keeps_the_points_that_come_after);
     RUN(a_ship_made_when_another_burns_out_stays);

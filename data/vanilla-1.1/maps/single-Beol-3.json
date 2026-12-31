@@ -1,0 +1,10 @@
+{
+  "name": "Beol3",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [0.0, 0.0, 70000.0], "radius": 3000.0, "extent": 6060.9798, "atmosphere": 3000.0},
+    {"kind": "planet", "name": "Beol 3", "position": [1031.5216064453125, 1532.0426025390625, 1253.68994140625], "radius": 200.0, "extent": 200.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Kerry", "position": [909.0374145507812, 120.49674987792969, 935.8477783203125], "radius": 85.0, "extent": 85.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Legare", "position": [-255.4795684814453, -153.2383575439453, -553.5150146484375], "radius": 110.0, "extent": 110.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

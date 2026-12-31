@@ -24,6 +24,7 @@
 #include "openbc/log.h"
 #include "server_script_mission.h"
 #include "server_updates.h"
+#include "server_rotation.h"
 #include "server_tel.h"
 
 #include <stdio.h>
@@ -178,10 +179,32 @@ static void send_checksum_request(int peer_slot, int round)
  * Refusing never locks anyone out: a player is offered the file once while the server
  * runs, so who said Cancel (their game leaves), left the box unanswered, or cannot
  * write the file gets in the next time without it. */
-enum { FIX_NONE, FIX_ASKED, FIX_OFFERED, FIX_SENT };
+enum { FIX_NONE, FIX_ASKED, FIX_OFFERED, FIX_SENT, FIX_LOOK };  /* LOOK: never offered */
 static u8 g_fix[BC_MAX_PLAYERS];
-/* The game showed it has our file, as we have it: its shots are not counted */
-static bool g_has_fix[BC_MAX_PLAYERS];
+/* The parts the game showed it has, as we make them: with any, it has the torpedo fix
+ * and its shots are not counted */
+static u8 g_parts[BC_MAX_PLAYERS];
+
+/* What the file offered here holds; 0: none is offered */
+static u32 offered_parts(void)
+{
+    u32 parts = 0;
+    if (g_torpedo_fix) parts |= BC_FIX_TORPEDO;
+    if (g_clock_fix) parts |= BC_FIX_TORPEDO | BC_FIX_CLOCK;
+    if (g_required_parts) parts |= BC_FIX_TORPEDO | g_required_parts;
+    return parts;
+}
+
+/* Out with who has not got what this server cannot do without. The game has said no, or
+ * could not write the file; it is offered again at every join. */
+static void turn_away(int slot)
+{
+    LOG_INFO("handshake", "slot=%d has not got %s, which this server needs: disconnected",
+             slot, BC_CLIENT_FIX_NAME);
+    TEL("clientfix.required", slot, TEL_N("parts", g_required_parts));
+    g_fix[slot] = FIX_NONE;
+    bc_boot_peer(slot, BC_BOOT_GENERIC);
+}
 
 #define FIX_ANSWER_MS   120000          /* for a person to answer the box */
 #define FIX_REMEMBERED  256             /* players offered it; the oldest go first */
@@ -234,46 +257,66 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
 {
     static bc_checksum_resp_t resp;     /* 266 KB */
     static u8 text[BC_CLIENT_FIX_MAX];
-    int len = bc_client_fix_text(text, (int)sizeof(text));
-    if (len < 0 || !bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
-        LOG_WARN("handshake", "slot=%d unreadable answer about %s, going on without",
-                 slot, BC_CLIENT_FIX_NAME);
-        fix_done(slot);
+    static const u32 VARIANTS[] = { BC_FIX_TORPEDO, BC_FIX_TORPEDO | BC_FIX_CLOCK,
+                                    BC_FIX_TORPEDO | BC_FIX_SYSTEMS, BC_FIX_ALL };
+    if (!bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
+        LOG_WARN("handshake", "slot=%d unreadable answer about %s", slot,
+                 BC_CLIENT_FIX_NAME);
+        if (g_required_parts) turn_away(slot);
+        else fix_done(slot);
         return;
     }
     u32 name = string_hash(BC_CLIENT_FIX_NAME);
-    for (int i = 0; i < resp.file_count; i++) {
-        if (resp.files[i].name_hash == name &&
-            resp.files[i].content_hash == file_hash(text, (size_t)len)) {
-            TEL("clientfix.present", slot, TEL_N("version", 2));
-            LOG_INFO("handshake", g_fix[slot] == FIX_SENT ? "slot=%d kept %s"
-                                  : "slot=%d has %s already", slot, BC_CLIENT_FIX_NAME);
-            g_has_fix[slot] = true;
-            fix_done(slot);
-            return;
-        }
+    u32 held = 0;
+    for (size_t v = 0; v < sizeof(VARIANTS) / sizeof(VARIANTS[0]) && !held; v++) {
+        int len = bc_client_fix_text(VARIANTS[v], text, (int)sizeof(text));
+        if (len < 0) continue;
+        u32 content = file_hash(text, (size_t)len);
+        for (int i = 0; i < resp.file_count; i++)
+            if (resp.files[i].name_hash == name && resp.files[i].content_hash == content)
+                held = VARIANTS[v];
     }
-    if (g_fix[slot] == FIX_SENT) {
-        LOG_INFO("handshake", "slot=%d could not keep %s", slot, BC_CLIENT_FIX_NAME);
+    const u32 want = offered_parts();
+    g_parts[slot] = (u8)held;
+    if (held && (held & want) == want) {
+        TEL("clientfix.present", slot, TEL_N("parts", held));
+        LOG_INFO("handshake", g_fix[slot] == FIX_SENT ? "slot=%d kept %s (parts %u)"
+                              : "slot=%d has %s already (parts %u)",
+                 slot, BC_CLIENT_FIX_NAME, (unsigned)held);
         fix_done(slot);
         return;
     }
-    if (fix_was_offered(slot)) {
+    if (g_fix[slot] == FIX_LOOK) {
+        fix_done(slot);
+        return;
+    }
+    const bool needed = (g_required_parts & ~held) != 0;
+    if (g_fix[slot] == FIX_SENT) {
+        LOG_INFO("handshake", "slot=%d could not keep %s", slot, BC_CLIENT_FIX_NAME);
+        if (needed) turn_away(slot);
+        else fix_done(slot);
+        return;
+    }
+    if (!needed && fix_was_offered(slot)) {
         LOG_INFO("handshake", "slot=%d lacks %s and was offered it before: going on without",
                  slot, BC_CLIENT_FIX_NAME);
         fix_done(slot);
         return;
     }
 
+    /* With what it has already, so that it loses nothing and is not asked again by the
+     * server it got that from. */
+    int len = bc_client_fix_text(want | held, text, (int)sizeof(text));
     static u8 file[BC_CLIENT_FIX_MAX + 128];
     bc_buffer_t b;
     bc_buf_init(&b, file, sizeof(file));
     size_t path = strlen(BC_CLIENT_FIX_PATH);
-    if (!bc_buf_write_u8(&b, BC_OP_FILE_TRANSFER) || !bc_buf_write_u16(&b, (u16)path) ||
+    if (len < 0 || !bc_buf_write_u8(&b, BC_OP_FILE_TRANSFER) || !bc_buf_write_u16(&b, (u16)path) ||
         !bc_buf_write_bytes(&b, (const u8 *)BC_CLIENT_FIX_PATH, path) ||
         !bc_buf_write_bytes(&b, text, (size_t)len) ||
         !bc_queue_reliable(slot, file, (int)b.pos)) {
-        fix_done(slot);
+        if (needed) turn_away(slot);
+        else fix_done(slot);
         return;
     }
     bc_flush_peer(slot);
@@ -285,7 +328,7 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
     snprintf(g_offered[g_offered_next].name, sizeof(g_offered[0].name), "%s",
              g_peers.peers[slot].name);
     g_offered_next = (g_offered_next + 1) % FIX_REMEMBERED;
-    TEL("clientfix.offered", slot, TEL_N("version", 2));
+    TEL("clientfix.offered", slot, TEL_N("parts", want | held));
     LOG_INFO("handshake", "slot=%d offered %s: their game asks them", slot, BC_CLIENT_FIX_NAME);
 }
 
@@ -296,11 +339,23 @@ void bc_handle_file_received(int slot)
     if (g_peers.peers[slot].state != PEER_CHECKSUMMING || g_fix[slot] != FIX_OFFERED) return;
     const u8 completed = BC_OP_UNKNOWN_28;      /* the original's "no more files" */
     bc_queue_reliable(slot, &completed, 1);
-    TEL("clientfix.received", slot, TEL_N("version", 2));
+    TEL("clientfix.received", slot, TEL_N("parts", offered_parts()));
+    /* The box has been answered: from here on the game answers by itself again. */
+    g_peers.peers[slot].join_start = bc_ms_now();
     fix_ask(slot, FIX_SENT);
 }
 
 static void say_warnings(u32 now_ms);
+
+bool bc_client_has_part(int slot, u32 part)
+{
+    return slot > 0 && slot < BC_MAX_PLAYERS && (g_parts[slot] & part) != 0;
+}
+
+bool bc_client_has_fix(int slot)
+{
+    return bc_client_has_part(slot, BC_FIX_ALL);
+}
 
 /* A box nobody answers would hold the seat for good. */
 void bc_client_fix_tick(u32 now_ms)
@@ -316,10 +371,11 @@ void bc_client_fix_tick(u32 now_ms)
 }
 
 /* See server_handshake.h. The decision is bc_peer_first_answer_overdue's; here we only pass
- * over a peer still at the file box, whose wait is the player's own. */
+ * over a peer at the file box, whose wait is the player's own and has its own limit. A
+ * game answers a question about its files by itself, so being asked is no rest. */
 bool bc_join_first_answer_overdue(int slot, u32 now_ms)
 {
-    if (g_fix[slot] != FIX_NONE) return false;
+    if (g_fix[slot] == FIX_OFFERED) return false;
     return bc_peer_first_answer_overdue(&g_peers.peers[slot], now_ms);
 }
 
@@ -345,8 +401,11 @@ void bc_start_checksums(int slot)
     g_peers.peers[slot].state = PEER_CHECKSUMMING;
     g_peers.peers[slot].checksum_round = 0;
     g_fix[slot] = FIX_NONE;
-    g_has_fix[slot] = false;
-    if (g_torpedo_fix) fix_ask(slot, FIX_ASKED);
+    g_parts[slot] = 0;
+    if (offered_parts()) fix_ask(slot, FIX_ASKED);
+    /* Where maps change, only a game with the clock part gets the round's clock: who
+     * has it is shown it here too, and nobody is asked a thing. */
+    else if (g_time_limit > 0 && bc_rotation_on()) fix_ask(slot, FIX_LOOK);
     else send_checksum_request(slot, 0);
 }
 
@@ -710,7 +769,7 @@ void bc_shots_save(void)
  * bots are no game and get shots as they are, for ever. */
 static bool counts_shots(int slot)
 {
-    return (g_torpedo_fix || g_named_shots_after >= 0) && !g_has_fix[slot] &&
+    return (offered_parts() || g_named_shots_after >= 0) && !g_parts[slot] &&
            !g_peers.peers[slot].captain && !g_peers.peers[slot].not_the_game;
 }
 
@@ -719,14 +778,14 @@ static bool counts_shots(int slot)
 #define NAMED_WITH_FIX 2000
 static int named_mark(void)
 {
-    if (g_named_shots_after == -1 && g_torpedo_fix) return NAMED_WITH_FIX;
+    if (g_named_shots_after == -1 && offered_parts()) return NAMED_WITH_FIX;
     return g_named_shots_after >= 0 ? g_named_shots_after : -1;
 }
 
 /* A player without the fix is told on screen, twice at most, before their game is
  * likely to close. Stock games were measured closing after 3,800 to 5,100 shots; the
  * count here falls short of the game's by up to a seventh. Whether a game was restarted
- * since its count began cannot be told, so the words hold either way. */
+ * since its count began cannot always be told, so the words hold either way. */
 
 /* A warning is a chat line, the only free text a stock game shows from a server, as a
  * subtitle of 5 seconds: said WARN_TIMES over, so that it stands long enough to be seen,
@@ -826,7 +885,7 @@ static void count_shot(int slot)
 {
     if (!g_peers.peers[slot].has_ship && g_peers.peers[slot].ship.dying_time <= 0.0f) return;
     g_shots[slot]++;
-    if (g_torpedo_fix) warn_of_the_crash(slot);
+    if (offered_parts()) warn_of_the_crash(slot);
     if (g_shot_named[slot] || named_mark() < 0 || g_shots[slot] < (u32)named_mark()) return;
     g_shot_named[slot] = true;
     owe_quiet_line(slot);
@@ -1556,9 +1615,11 @@ void bc_handle_checksum_response(int peer_slot,
     bc_peer_t *peer = &g_peers.peers[peer_slot];
     TEL("checksum.response", peer_slot, TEL_N("round", peer->checksum_round),
         TEL_N("final", peer->state == PEER_CHECKSUMMING_FINAL), TEL_N("len", msg->payload_len));
-    if (g_torpedo_fix && msg->payload_len >= 2 && msg->payload[1] == BC_CLIENT_FIX_ROUND) {
+    if (msg->payload_len >= 2 && msg->payload[1] == BC_CLIENT_FIX_ROUND &&
+        (g_fix[peer_slot] != FIX_NONE || offered_parts())) {
         if (peer->state == PEER_CHECKSUMMING &&
-            (g_fix[peer_slot] == FIX_ASKED || g_fix[peer_slot] == FIX_SENT))
+            (g_fix[peer_slot] == FIX_ASKED || g_fix[peer_slot] == FIX_SENT ||
+             g_fix[peer_slot] == FIX_LOOK))
             fix_answer(peer_slot, msg);
         return;
     }

@@ -399,8 +399,9 @@ static const char *boot_reason(int reason)
 static void answer_fix_check(bot_client_t *c)
 {
     static u8 text[BC_CLIENT_FIX_MAX];
-    int len = bc_client_fix_text(text, (int)sizeof(text));
-    bool has = c->fix == BOT_FIX_HAVE || c->has_fix;
+    const u32 parts = c->fix == BOT_FIX_HAVE ? BC_FIX_ALL : c->has_fix;
+    int len = bc_client_fix_text(parts, text, (int)sizeof(text));
+    bool has = parts != 0;
     bc_client_file_hash_t file = { 0, 0 };
     if (has && len >= 0) {
         file.name_hash = string_hash(BC_CLIENT_FIX_NAME);
@@ -417,19 +418,25 @@ static void answer_fix_check(bot_client_t *c)
 static void take_fix(bot_client_t *c, const u8 *p, int len)
 {
     static u8 text[BC_CLIENT_FIX_MAX];
-    int want = bc_client_fix_text(text, (int)sizeof(text));
     int path = (int)strlen(BC_CLIENT_FIX_PATH);
     if (c->fix == BOT_FIX_REFUSE) {
         leave(c, "said no to the host's file");
         return;
     }
-    if (want < 0 || len != 3 + path + want || p[1] + (p[2] << 8) != path ||
-        memcmp(p + 3, BC_CLIENT_FIX_PATH, (size_t)path) != 0 ||
-        memcmp(p + 3 + path, text, (size_t)want) != 0) {
+    /* Which of the ones it knows: every one holds the torpedo fix */
+    u32 parts = 0;
+    for (u32 v = BC_FIX_TORPEDO; v <= BC_FIX_ALL && !parts; v += 2) {
+        int want = bc_client_fix_text(v, text, (int)sizeof(text));
+        if (want >= 0 && len == 3 + path + want && p[1] + (p[2] << 8) == path &&
+            memcmp(p + 3, BC_CLIENT_FIX_PATH, (size_t)path) == 0 &&
+            memcmp(p + 3 + path, text, (size_t)want) == 0)
+            parts = v;
+    }
+    if (!parts) {
         leave(c, "the host sent a file this bot does not know");
         return;
     }
-    c->has_fix = true;
+    c->has_fix = parts;
     const u8 got = BC_OP_FILE_TRANSFER_ACK;
     bot_client_send(c, &got, 1, true);
 }
