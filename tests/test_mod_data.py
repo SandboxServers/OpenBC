@@ -514,6 +514,16 @@ def test_whatever_goes_wrong_in_a_compiled_file_leaves_it_unread():
             assert said.startswith("Odd.pyc cannot be read"), said
 
 
+def test_of_two_with_one_name_the_later_holds():
+    at = "ships/Hardpoints/HeronHP.py"
+    first = ('Gun = App.PulseWeaponProperty_Create("Cannon")\nGun.SetMaxDamage(-7.0)\n'
+             'Gun.SetPosition(9.0, 9.0, 9.0)\n')
+    kept = made({**WRITTEN})[1]["ships/heron/subsystems.json"]
+    report, found = made({**WRITTEN, at: WRITTEN[at].replace("Hull = App.", first + "Hull = App.", 1)})
+    assert found["ships/heron/subsystems.json"] == kept, found["ships/heron/subsystems.json"]
+    assert "'Cannon' is in its file more than once; the game keeps the last" in report
+
+
 def test_a_slot_that_cannot_be_is_not_counted_up_to():
     at = "ships/Hardpoints/HeronHP.py"
     text = WRITTEN[at]

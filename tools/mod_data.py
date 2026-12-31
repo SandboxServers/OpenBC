@@ -251,6 +251,11 @@ class ShipFile:
                 self.setting(node.value, node)
             elif not isinstance(node, ast.Import) and not self.is_remark(node):
                 self.unknown(node)
+        # Of two of a kind with one name the game keeps the later.
+        last = {(thing["kind"], thing["name"]): thing for thing in self.made}
+        self.twice = [name for (_, name), many in collections.Counter(
+            (t["kind"], t["name"]) for t in self.made).items() if many > 1]
+        self.made = [t for t in self.made if last[t["kind"], t["name"]] is t]
         if not self.loads:
             raise Unreadable("it loads no systems")
         if len(self.made) + len(self.loads) > 2 * MOST_PARTS:
@@ -427,6 +432,7 @@ def ship_figures(files, script):
            for name in re.findall(r"no parent for child '(.*)' \(", warned.getvalue())]
     odd += [f"{name!r} is loaded {count} times"
             for name, count in collections.Counter(ship.loads).items() if count > 1]
+    odd += [f"{name!r} is in its file more than once; the game keeps the last" for name in ship.twice]
     if not data["hull_hp"]:
         odd.append("no part is called Hull, so the server has no strength for its hull")
     return data, ship.ammunition(), odd
