@@ -1215,7 +1215,7 @@ Coming out of warp ought to look like something. A flash, a streak, and there sh
 
 It wasn't the pilot's fault. While your game flies you in, it doesn't yet say where you are. It sends three zeros, and three zeros happen to be the middle of the map. The original's server knows better. It doesn't pass that on, and flies the ship in by itself until your game has caught up. Ours believed every word, and told everybody.
 
-Now ours does as the original does. Your game says where you're headed as you go to warp, so the server knows where to bring you in. Two seconds of flight, and you're there. As soon as your game says where you really are, it has the helm again.
+Now ours doesn't pass it on either. Your game says where you're headed as you go to warp, so the server knows where to bring you in. Two seconds of flight, and you're there. As soon as your game says where you really are, it has the helm again.
 
 This was more than an ugly entrance. If somebody's game lost sight of your ship and asked for it in just those seconds, it could be handed your ship right on top of its own. In our test, that cost a ship three times out of three. Now it's three out of three without a scratch.
 
@@ -1224,6 +1224,8 @@ You'll see it wherever you can warp: with all nine maps open, and between the pl
 > We flew two warp scenes with original games, three times each. No ship stood in the middle after it arrived, and none collided. These flights came just before the change was joined with the two before it. The joined version has been through all our tests, but hasn't flown them again.
 
 > Two things no flight has shown yet: what somebody sees who joins in the very seconds a ship arrives, and what happens if you shoot at a ship as it comes in. For the first we only have a test of our own.
+
+> It isn't a perfect entrance yet. Your own game starts its fly-in about three seconds after the server has brought you in. So the others see you arrive, slip back and arrive once more. On the original they see you shoot thousands of units past your goal first. We've left that part out.
 
 > And one older fault is still open. If you join while a ship is still in warp, your game is told that it's in the middle of the map.
 
@@ -1245,3 +1247,16 @@ The evening's flights brought good news too. A ship turns as far at full speed a
 > All of these flights ran without a picture.
 
 > Two differences wait for a decision. Ours holds a new ship back from a player who is still loading. And if you join after a round has started over, the original's server can hand you ships left over from the round before. Ours doesn't.
+
+## pr 277 | merged | 2026-12-31T06:38Z | Mind the gap
+= Nine kinds of stations now have their real shape on our server, holes included. You can't fly to one yet: no map has them.
+
+Until now, a station was a box to our server. Shoot at the empty space between two of its arms, and you'd have hit something that isn't there.
+
+So we measured nine kinds in a running original game, the same way we once measured the ships. The Cardassian starbase is the best of them. It's open right through the middle, and a well-aimed shot can go in on one side and out on the other.
+
+We also looked at batteries. Say a ship is running its batteries flat, and somebody joins in the middle of it. Do they see how much is really left? They do, on our server as on the original's: within one percent of what the ship's own captain reads, in all six pairs we flew.
+
+> Nobody has fired at one of these stations in a real game yet. Our tests send lines through their shape, and that's all so far.
+
+> How quickly the newcomer has the right battery reading isn't measured, so that check stays open.

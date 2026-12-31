@@ -2547,6 +2547,7 @@ class Public(unittest.TestCase):
     def test_what_the_checks_are_worth_is_told_at_home_alone(self):
         snap = dict(self.SNAP, standing={'closed': 7})
         self.assertNotIn('standing', public.outside(snap, []))
+        self.assertNotIn('standing', public.outside(dict(snap, sources={'standing': {'at': 1}}), [])['sources'])
         app = types.SimpleNamespace(lock=threading.Lock(), kept={}, board=types.SimpleNamespace(snapshot=lambda: snap))
         self.assertEqual(json.loads(web.App.state(app, False))['standing'], {'closed': 7})
         snap['standing'], app.kept = {'failed': "PermissionError: [Errno 13] Permission denied: 'C:\\\\Users\\\\ann\\\\x.json'"}, {}
