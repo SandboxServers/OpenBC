@@ -1611,8 +1611,66 @@ class NoMenu:
 #                      SET one of the system's places ("Albirea1"), else the own one;
 #                      of another system by its script ("Systems.Multi1.Multi1")
 #   warpbutton         the helm's Warp button; "disabled" while it is greyed out
+# What this game has at Starbase 12 and Vesuvi: the sets loaded by hand where they are
+# not there, the objects in them, and, with no server, what arriving at Starbase 12 does
+# to the dock button. Both as a single player game would run them.
+def Look():
+    import sys
+    Log("look", "multiplayer", App.g_kUtopiaModule.IsMultiplayer())
+    for sModule, sMark in (("Systems.Starbase12.Starbase12_S", "OpenBC_stations"),
+                           ("Systems.Vesuvi.Vesuvi5_S", "OpenBC_stations"),
+                           ("Multiplayer.SpeciesToSystem", "OpenBC_systems")):
+        pModule = sys.modules.get(sModule)
+        Log("look", "module", sModule, pModule is not None,
+            pModule is not None and pModule.__dict__.has_key(sMark))
+    for sSystem, sSet in (("Starbase12", "Starbase12"), ("Vesuvi", "Vesuvi5"),
+                          ("Vesuvi", "Vesuvi6")):
+        pSet = App.g_kSetManager.GetSet(sSet)
+        if pSet is None or App.IsNull(pSet):
+            sRegion = "Systems." + sSystem + "." + sSet
+            __import__(sRegion)
+            sys.modules[sRegion].Initialize()
+            pSet = App.g_kSetManager.GetSet(sSet)
+        lNames = []
+        for pObject in pSet.GetClassObjectList(App.CT_SHIP):
+            lNames.append(pObject.GetName())
+        Log("look", "set", sSet, string.join(lNames, ","))
+    if App.g_kUtopiaModule.IsMultiplayer():
+        return
+    import Systems.Starbase12.Starbase12_S
+    Systems.Starbase12.Starbase12_S.SetupGraffSet()
+    pControls = App.TacticalControlWindow_GetTacticalControlWindow()
+    pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+    pHelm = pControls.FindMenu(pNames.GetString("Helm"))
+    pButton = None
+    if pHelm is not None:
+        pButton = pHelm.GetButtonW(pNames.GetString("Dock"))
+    App.g_kLocalizationManager.Unload(pNames)
+    sEnabled = "no button"
+    if pButton is not None and not App.IsNull(pButton):
+        sEnabled = "%d" % pButton.IsEnabled()
+    pRoom = App.g_kSetManager.GetSet("FedOutpostSet_Graff")
+    Log("look", "dock", sEnabled, "room", pRoom is not None and not App.IsNull(pRoom))
+
+
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
+    if sWhat == "tomenu":               # out of the server, to stay out
+        import Multiplayer.MultiplayerMenus
+        Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
+        g_iJoin = 100
+        return "done"
+    if sWhat == "campaign":             # a new single player game, as New Game does
+        sName = App.TGString()
+        sName.SetString("Player")
+        App.g_kUtopiaModule.SetCaptainName(sName)
+        App.Game_SetDifficulty(1)
+        import MainMenu.mainmenu
+        MainMenu.mainmenu.RunOverrideMission("Episode1", "E1M1")
+        return "done"
+    if sWhat == "look":
+        Look()
+        return "done"
     if sWhat == "rejoin":
         # Out to the main menu as the results screen's Okay button goes, and in again
         # through the menus, in the same game, half a second a press: the server is to
