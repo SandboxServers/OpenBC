@@ -1452,7 +1452,8 @@ static bool connect_from(const bc_addr_t *from, u32 key, bool captain, u32 said,
             return false;
         TEL("player.refused", -1, TEL_S("why", "full"), TEL_WHO("from", addr_str),
             TEL_N("seats_taken", g_peers.count - 1), TEL_N("seats", g_info.maxplayers));
-        LOG_WARN("net", "Server full, refusing %s", addr_str);
+        /* The key tells a game asking again from one started anew. */
+        LOG_WARN("net", "Server full, refusing %s, connect key %u", addr_str, key);
         g_stats.boots_full++;
         bc_refuse_at_door(from, key, BC_BOOT_SERVER_FULL);
         return false;
