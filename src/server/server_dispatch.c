@@ -2606,6 +2606,7 @@ bool bc_world_step(int slot, f32 dt)
         const char *region = bc_world_place_name(&g_world, ship->place);
         LOG_DEBUG("game", "slot=%d out of warp in %s", slot, region);
         tell_arrival(ship->object_id, region);
+        bc_show_unseen(slot);
         if (g_all_maps) ship->bodies_spare = ARRIVAL_LIMIT;
     } else if (ship->bodies_spare > 0.0f) {
         ship->bodies_spare -= dt;
@@ -3824,6 +3825,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             peer->object_id = bc_make_ship_id(game_slot);
         }
         forget_late_repairs(peer->object_id);   /* of a wreck that had the number */
+        bc_forget_unseen_seat(peer_slot);       /* and of a ship still hidden in warp */
 
         /* Initialize server-side ship state from the ship blob */
         if (g_registry_loaded && opcode == BC_OP_OBJ_CREATE_TEAM &&
@@ -4096,9 +4098,9 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             g_peers.peers[owner_slot].ship.object_id == requested_id) {
             /* Object exists -- resend its cached ObjCreateTeam */
             bc_stel_why("asked for by number");
-            bc_send_ship_as_it_is(peer_slot, owner_slot);
+            const bool told = bc_send_ship_as_it_is(peer_slot, owner_slot);
             bc_stel_why(NULL);
-            bc_note_ship_held(peer_slot, owner_slot);
+            if (told) bc_note_ship_held(peer_slot, owner_slot);
             LOG_INFO("game", "slot=%d RequestObj 0x%08X -> resent spawn from slot %d",
                      peer_slot, (unsigned)requested_id, owner_slot);
         } else {
@@ -4417,6 +4419,32 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
         bc_flush_peer(slot);
         bc_remember_leaver(from, g_peers.peers[slot].connect_key);
         bc_handle_peer_disconnect(slot, false);
+    }
+}
+
+void bc_server_blast(int from_slot)
+{
+    const bc_peer_t *from = &g_peers.peers[from_slot];
+    const bc_ship_class_t *from_cls =
+        bc_registry_get_ship(&g_registry, from->class_index);
+    if (!from_cls) return;
+    const f32 reach = 2.0f * from_cls->radius, most = 0.1f * from_cls->hull_hp;
+
+    for (int i = 1; i < bc_ship_slots(); i++) {
+        bc_peer_t *p = &g_peers.peers[i];
+        const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+        if (i == from_slot || !cls || p->state != PEER_IN_GAME || !p->has_ship ||
+            !p->ship.alive || !bc_same_place(&from->ship, &p->ship))
+            continue;
+        const f32 dist = bc_vec3_len(bc_vec3_sub(p->ship.pos, from->ship.pos));
+        if (dist >= reach) continue;
+
+        f32 hp_snap[BC_MAX_SUBSYSTEMS];
+        memcpy(hp_snap, p->ship.subsystem_hp, sizeof(hp_snap));
+        bc_combat_apply_damage(&p->ship, cls, (1.0f - dist / reach) * most, reach,
+                               from->ship.pos, true, reach);
+        if (p->ship.alive) generate_damage_events(i, hp_snap, cls);
+        else lose_ship(i, cls, hp_snap, from_slot, 0, "blast");
     }
 }
 

@@ -41,6 +41,11 @@ f32 bc_powered_efficiency(const bc_ship_state_t *ship,
  * and tell the clients as of damage. For the lab's orders. */
 void bc_set_condition(int slot, int hp_index, f32 value);
 
+/* The blast a ship of a mission's making ends in, when it has burned out: a tenth of its
+ * hull, falling to nothing at twice its radius, shared over a ship's six shields first
+ * (the original's loadspacehelper and ApplySplashDamage). Players' ships have none. */
+void bc_server_blast(int from_slot);
+
 /* Queue systems too damaged to work for repair, and tell the clients. */
 /* Tell everyone what a repair tick finished or gave up on. */
 void bc_send_repair_events(int slot, const bc_repair_event_t *events, int count);
