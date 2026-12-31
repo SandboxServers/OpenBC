@@ -591,17 +591,19 @@ FN(get_mission) { IDLE; return py_host_obj(vm, &MISSION, 0, 0); }
 
 FN(same) { IDLE; return n ? arg[0] : py_none(); }
 FN(is_null) { IDLE; return py_int(!n || arg[0].kind == PY_NONE); }
-/* The game's: 15 bits, so a limit that does not divide them favours the low numbers. */
+/* The game's: 15 bits, so a limit that does not divide them favours the low numbers, and one
+ * below 0 is none at all. */
 int bc_script_random(int below)
 {
     g_m.dice = g_m.dice * 214013u + 2531011u;
-    return below > 0 ? (int)(g_m.dice >> 16 & 0x7fffu) % below : 0;
+    return below ? (int)((g_m.dice >> 16 & 0x7fffu) % (u32)below) : 0;
 }
 FN(random_number)
 {
     IDLE;
-    if (n < 1 || arg[0].kind != PY_INT || arg[0].u.i <= 0) return py_raise(vm, "ValueError", "a number above 0");
-    return py_int(bc_script_random(arg[0].u.i));
+    const i32 below = whole(arg, n, 0);         /* a fraction is cut off, as the game does */
+    if (!below) return py_raise(vm, "ValueError", "a number other than 0");
+    return py_int(bc_script_random(below));
 }
 FN(game_time) { IDLE; return py_float(g_game_time); }
 FN(get_network) { IDLE; return py_host_obj(vm, &NETWORK, 0, 0); }
