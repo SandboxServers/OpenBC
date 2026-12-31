@@ -252,7 +252,10 @@ static bool write_file(const char *path, const char *text)
 
 static void forget(void)
 {
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) bc_reliable_clear(&g_peers.peers[i].reliable_out);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        bc_reliable_clear(&g_peers.peers[i].reliable_out);
+        bc_reliable_clear(&g_peers.peers[i].system_out);
+    }
 }
 
 static char g_why[600];
