@@ -118,11 +118,27 @@ is named in the output.
 | Whether all players see one world | `test_world_convergence.c` | each client's world, rebuilt from its bytes |
 | Combat, power, repair, collisions | `test_combat_damage.c`, `test_hit_places.c`, `test_held_weapons.c`, `test_tractor.c` | ship data and measurements |
 | Telemetry changes nothing sent | `test_telemetry_ticks.c`, `test_telemetry_wire.c` | the same bytes with telemetry off and on |
+| Two versions of the server send the same | `test_stock_wire.c` | two whole games, played twice, the same bytes; and the bytes to compare versions with |
 | The lab's tools | `test_stock_controls.py`, `test_set_judge.py`, `test_group_judge.py`, `test_validation.py` | made-up runs that must be graded a certain way |
 | Repository hygiene | `test_no_addresses.py`, `test_telemetry_coverage.py` | rules for what may be committed, and docs that match the code |
 
 A case marked `RUN_KNOWN_GAP` is right about the original but not yet met by the server. It's reported and doesn't fail
 the suite, and once it starts to pass the suite fails until it's turned into a normal case.
+
+## Compare what two versions send
+
+A change that players without a mod shouldn't notice leaves every byte the server sends as it was. To see that, build
+the test in both versions with the same compiler, and compare what it writes:
+
+```sh
+make build/tests/test_stock_wire            # in each of the two source folders
+build/tests/test_stock_wire fight fight.bin
+build/tests/test_stock_wire starbase starbase.bin
+cmp old/fight.bin new/fight.bin && cmp old/starbase.bin new/starbase.bin
+```
+
+The sums it prints differ between compilers and systems, so compare only files from the same one. The two games hold
+joins, a fight, deaths, a late join and a round with the starbase, but no warp, no cloak, no tractor beam and no captains.
 
 ## What continuous integration runs
 
