@@ -585,6 +585,9 @@ TEST(test_ships_nobody_flies)
     ASSERT(!cfg.team_ships[0][0] && !cfg.team_ships[1][0]);
     ASSERT(obc_config_load_str("[game]\nteam1_ships = [\"Galaxy\", \"Akira\"]\n", &cfg));
     ASSERT(strcmp(cfg.team_ships[0], "Galaxy,Akira") == 0 && !cfg.team_ships[1][0] && !cfg.refused);
+    ASSERT(!cfg.captain_ships[0]);
+    ASSERT(obc_config_load_str("[server]\ncaptain_ships = [\"Galaxy\", \"Akira\"]\n", &cfg));
+    ASSERT(strcmp(cfg.captain_ships, "Galaxy,Akira") == 0 && !cfg.refused);
     ASSERT(obc_config_load_str("[game]\nteam2_ships = []\n", &cfg) && !cfg.team_ships[1][0] && !cfg.refused);
     static const char *const WRONG[] = { "[1]", "[\"\"]", "[\"Galaxy,Akira\"]", "[\"Galaxy\", 2]" };
     for (int i = 0; i < 4; i++) {

@@ -1,6 +1,7 @@
 #ifndef OPENBC_SERVER_CAPTAINS_H
 #define OPENBC_SERVER_CAPTAINS_H
 
+#include "openbc/ship_data.h"
 #include "openbc/types.h"
 
 #include <stdbool.h>
@@ -18,6 +19,11 @@ bool bc_captains_prepare(int seats);
 bool bc_captains_knows(const u8 *password, int len, u32 from_ip, u32 bound);
 
 int  bc_captains_seats(void);
+
+/* The ships they are to fly, "Galaxy,Warbird"; empty for all. False, with why, for one
+ * that is not there or cannot fight, and where a side of the mission would have none. */
+bool bc_captains_ships(const bc_game_registry_t *reg, const char *names, bool teams,
+                       const char *side0, char *why, size_t room);
 
 /* Another number of them while the server runs, 0 for none: the program is ended at once
  * and started anew. The caller takes the captains that are in out of their seats. False if
