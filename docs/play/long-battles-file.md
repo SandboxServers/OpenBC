@@ -51,14 +51,16 @@ good in two runs of three. The third showed a ship without a name.
 On a server with stations, you can dock at Starbase 12 to be repaired and restocked. It's the single-player game's own
 docking.
 
-*We know this from the game's scripts and our code. It hasn't been tried yet with stock games from start to finish.*
+*Flown with two stock games. Not yet tried: your ship destroyed or the round ending while you dock, a destroyed station,
+damaged engines, and two ships docking at once. What this section says about those comes from reading the code.*
 
 1. Choose Starbase 12 under **Set Course** and go there.
 2. At the helm menu, choose **Dock**. You don't need to be near the station or on a certain side.
 
-The game then takes over: an outside camera shows your ship jump to the entrance and fly in, Graff appears on your
-viewscreen, the screen fades, and your ship comes out at the exit and coasts at slow impulse. You can't steer or call it
-off until it ends. A large ship is drawn smaller on your own screen while it's inside.
+The game then takes over: an outside camera shows your ship fly in, Commander Graff's room fills the screen with a short
+greeting in subtitles, your ship flies out, and your panels come back. You can't steer or call it off until it ends.
+Your ship then coasts at slow impulse until you take over, for example with **All Stop**. A large ship is drawn smaller
+on your own screen while it's inside.
 
 | You get | Who fills it |
 |---|---|
@@ -71,6 +73,9 @@ Your crew isn't restored.
 seconds before you stop at the dock, the chat says `Starbase 12: no repairs while you are under fire`. Your torpedoes
 are still filled. If you leave before the 10 seconds are over, you're still damaged: wait, then dock again. When the
 repair happens, the chat says `Starbase 12: your ship is repaired`.
+
+The station fires back at a ship that has shot at it, also one that wants to dock. You aren't repaired until 10 seconds
+after its last hit.
 
 Other players see your ship jump, fly in and fly out, and their displays show it whole again. Holes in your hull stay on
 their screens until your next ship. Someone who joins later doesn't see them.
