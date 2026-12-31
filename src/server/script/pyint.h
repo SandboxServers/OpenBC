@@ -29,7 +29,7 @@ typedef struct { py_obj h; py_class *cls; py_dict *dict; } py_instance;
 typedef struct { py_obj h; py_func *func; py_val self; py_class *cls; } py_method;
 typedef struct { py_obj h; const char *name; py_fn fn; py_val self; bool named; } py_nativef;
 typedef struct { py_obj h; py_string *name; py_dict *dict; const py_type *type; bool loading; } py_mod;
-typedef struct { py_obj h; const py_type *type; i32 id, more; } py_hostobj;
+typedef struct { py_obj h; const py_type *type; i32 id, more; u32 size; i32 data[]; } py_hostobj;
 
 enum { CO_OPTIMIZED = 1, CO_NEWLOCALS = 2, CO_VARARGS = 4, CO_VARKEYWORDS = 8 };
 

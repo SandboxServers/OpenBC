@@ -72,7 +72,7 @@ SCRIPT_SRC   := $(wildcard src/server/script/*.c)
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
-                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_captains.c src/server/server_scripts.c src/server/server_admin.c src/server/server_rcon.c src/server/server_random.c src/server/server_rotation.c src/server/shot_record.c src/server/server_script_game.c src/server/server_script_mission.c \
+                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_captains.c src/server/server_scripts.c src/server/server_admin.c src/server/server_rcon.c src/server/server_random.c src/server/server_rotation.c src/server/shot_record.c src/server/server_script_game.c src/server/server_script_mission.c src/server/server_script_math.c \
                 $(MODULE_LOADER_SRC) $(SCRIPT_SRC)
 
 BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c src/bot/bot_orders.c src/bot/bot_warp.c
@@ -357,6 +357,10 @@ $(BUILD)/tests/test_script_mission$(EXE): tests/test_script_mission.c tests/scri
 	$(CC) $(CFLAGS) -O1 -Isrc -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h %/server_script_mission.c,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The script runner stands by itself, and so do the orders of computer ships.
+$(BUILD)/tests/test_script_math$(EXE): tests/test_script_math.c tests/script_compiler.c tests/script_compiler.h $(BUILD)/src/server/server_script_math.o $(SCRIPT_OBJ) $(LIB_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc -Isrc/server $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
 $(BUILD)/tests/test_orders$(EXE): tests/test_orders.c $(BUILD)/src/server/script/orders.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS)

@@ -35,6 +35,7 @@ FILES = {
     'src/server/server_scripts.c': [NOTHING],   # only with --scripts
     'src/server/server_script_game.c': [NOTHING],       # the same
     'src/server/server_script_mission.c': [NOTHING],    # the same, and for no mission of the original's
+    'src/server/server_script_math.c': [NOTHING],       # their points and matrices
     'src/server/server_captains.c': [NOTHING],  # only with --captains; what they do is the bot's
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
     'src/shared/telemetry/*': [NOTHING],

@@ -10,6 +10,7 @@
  * of the script does, and is named once in the log. */
 #include "server_script_mission.h"
 #include "server_script_game.h"
+#include "server_script_math.h"
 #include "server_ships.h"
 
 #include "openbc/game_builders.h"
@@ -50,7 +51,7 @@ enum { MANY_HANDLERS = 64, MANY_TIMERS = 32, MANY_GROUPS = 16, IN_GROUP = 256, M
        MANY_KINDS = 96, MANY_SHIPS = BC_SHIP_SLOTS * 2,
        /* made by scripts and soon let go; the oldest is used again, and one kept too long
         * is no longer what it was, which its number shows */
-       RING = 32, MANY_POINTS = 64, STREAM_ROOM = 1024 };
+       RING = 32, STREAM_ROOM = 1024 };
 
 typedef struct { int type; char fn[PATH_ROOM]; bool said, own; } handler;   /* own: the mission's */
 typedef struct { bool on; i32 id; int type; f32 at, every, until; } timer;
@@ -68,7 +69,6 @@ typedef struct {
     int  at;                                        /* that group, or the way to it */
 } ship;
 typedef struct { i32 no; u8 data[STREAM_ROOM]; int len, at, room; } stream;
-typedef struct { i32 no; bc_vec3_t v; } point;
 typedef struct { i32 no, dest, by, player, message; int type; f32 damage; bool hull; } event;
 
 static struct {
@@ -91,7 +91,6 @@ static struct {
     int kind_count, next_event;
 
     stream streams[RING], messages[RING];
-    point points[MANY_POINTS];
     event events[RING];
     char texts[RING][NAME_ROOM * 2];
     i32 made;                                       /* counts all of these */
@@ -127,7 +126,7 @@ static py_val find(py_vm *vm, const entry *list, size_t count, const char *name,
 }
 #define FIND(list) find(vm, list, COUNT(list), name, self)
 
-static const py_type THING, TEXT, SHIP, SET, GROUP, GROUP_REF, STREAM, MESSAGE, XYZ, EVENT,
+static const py_type THING, TEXT, SHIP, SET, GROUP, GROUP_REF, STREAM, MESSAGE, EVENT,
                      PLAYER, PLAYERS, NETWORK, GAME, MISSION, TIMER;
 
 FN(a_thing) { IDLE; return py_host_obj(vm, &THING, 0, 0); }
@@ -236,10 +235,9 @@ FN(ship_is_a) { IDLE; return py_int(whole(arg, n, 0) == 1); }       /* CT_SHIP *
 FN(ship_put)
 {
     WITH_SHIP;
-    if (n != 1 || py_host_type(arg[0]) != &XYZ) return py_raise(vm, "TypeError", "not a point");
-    const point *p = &g_m.points[py_host_id(arg[0]) % MANY_POINTS];
-    if (p->no != py_host_id(arg[0])) return py_raise(vm, "RuntimeError", "that point is gone");
-    if (g_m.begun && s->slot >= BC_BASE_SLOT && s->state == HERE) bc_server_ships_put(s->slot, p->v);
+    const bc_vec3_t *to = n == 1 ? bc_script_point_of(arg[0]) : NULL;
+    if (!to) return py_raise(vm, "TypeError", "not a point");
+    if (g_m.begun && s->slot >= BC_BASE_SLOT && s->state == HERE) bc_server_ships_put(s->slot, *to);
     return py_none();
 }
 static py_val ship_attr(py_vm *vm, py_val self, const char *name)
@@ -261,13 +259,13 @@ static const py_type SHIP = { "ShipClass", ship_attr };
 FN(set_is_empty)
 {
     IDLE;
-    if (n < 2 || py_host_type(arg[0]) != &XYZ) return py_raise(vm, "TypeError", "not a point");
-    const point *p = &g_m.points[py_host_id(arg[0]) % MANY_POINTS];
+    const bc_vec3_t *to = n > 1 ? bc_script_point_of(arg[0]) : NULL;
+    if (!to) return py_raise(vm, "TypeError", "not a point");
     const f32 need = real(arg, n, 1);
     for (int i = 0; i < MANY_SHIPS; i++) {
         const ship *s = &g_m.ships[i];
         if (s->state != HERE || g_peers.peers[s->slot].ship.place != 0) continue;
-        if (bc_vec3_len(bc_vec3_sub(g_peers.peers[s->slot].ship.pos, p->v)) <= need + s->radius)
+        if (bc_vec3_len(bc_vec3_sub(g_peers.peers[s->slot].ship.pos, *to)) <= need + s->radius)
             return py_int(0);
     }
     return py_int(1);
@@ -385,61 +383,6 @@ FN(station_orders)
     s->at = s->station ? py_host_id(arg[1]) : 0;
     return a_thing(vm, self, arg, n);
 }
-
-/* --- points --- */
-
-static py_val a_point(py_vm *vm, bc_vec3_t v)
-{
-    const i32 no = g_m.made++;
-    g_m.points[no % MANY_POINTS] = (point){ .no = no, .v = v };
-    return py_host_obj(vm, &XYZ, no, 0);
-}
-static point *point_of(py_vm *vm, py_val v)
-{
-    point *p = py_host_type(v) == &XYZ ? &g_m.points[py_host_id(v) % MANY_POINTS] : NULL;
-    if (p && p->no == py_host_id(v)) return p;
-    py_raise(vm, "RuntimeError", "that point is gone");
-    return NULL;
-}
-#define WITH_POINT point *p = point_of(vm, self); IDLE; if (!p) return nothing()
-FN(new_point) { IDLE; return a_point(vm, (bc_vec3_t){ 0.0f, 0.0f, 0.0f }); }
-FN(point_xyz) { WITH_POINT; p->v = (bc_vec3_t){ real(arg, n, 0), real(arg, n, 1), real(arg, n, 2) }; return py_none(); }
-FN(point_set)
-{
-    WITH_POINT;
-    const point *o = n ? point_of(vm, arg[0]) : NULL;
-    if (!o) return nothing();
-    p->v = o->v;
-    return py_none();
-}
-FN(point_add)
-{
-    WITH_POINT;
-    const point *o = n ? point_of(vm, arg[0]) : NULL;
-    if (!o) return nothing();
-    p->v = (bc_vec3_t){ p->v.x + o->v.x, p->v.y + o->v.y, p->v.z + o->v.z };
-    return py_none();
-}
-FN(point_x) { WITH_POINT; return py_float(p->v.x); }
-FN(point_y) { WITH_POINT; return py_float(p->v.y); }
-FN(point_z) { WITH_POINT; return py_float(p->v.z); }
-FN(point_to_x) { WITH_POINT; p->v.x = real(arg, n, 0); return py_none(); }
-FN(point_to_y) { WITH_POINT; p->v.y = real(arg, n, 0); return py_none(); }
-FN(point_to_z) { WITH_POINT; p->v.z = real(arg, n, 0); return py_none(); }
-static py_val point_attr(py_vm *vm, py_val self, const char *name)
-{
-    static const entry LIST[] = {
-        { "SetXYZ", point_xyz }, { "Set", point_set }, { "Add", point_add }, { "GetX", point_x },
-        { "GetY", point_y }, { "GetZ", point_z }, { "SetX", point_to_x }, { "SetY", point_to_y },
-        { "SetZ", point_to_z },
-    };
-    if (name[0] >= 'x' && name[0] <= 'z' && !name[1]) {
-        const point *p = point_of(vm, self);
-        return !p ? nothing() : py_float(name[0] == 'x' ? p->v.x : name[0] == 'y' ? p->v.y : p->v.z);
-    }
-    return FIND(LIST);
-}
-static const py_type XYZ = { "TGPoint3", point_attr };
 
 /* --- messages, as the scripts write and read them --- */
 
@@ -901,7 +844,7 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
     static const entry LIST[] = {
         { "IsNull", is_null }, { "Mission_GetNextEventType", next_event },
         { "TGMessage_Create", new_message }, { "TGBufferStream", new_stream },
-        { "TGPoint3", new_point }, { "TGString", new_text },
+        { "TGString", new_text },
         { "ObjectGroup", new_group }, { "ObjectGroupWithInfo", new_group },
         { "ObjectGroup_FromModule", group_from_module }, { "Game_GetCurrentGame", get_game },
         { "TopWindow_GetTopWindow", a_thing }, { "SortedRegionMenu_GetWarpButton", a_thing },
@@ -920,10 +863,12 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
     for (size_t i = 0; i < COUNT(MANAGERS); i++)
         if (!strcmp(MANAGERS[i], name)) return py_host_obj(vm, &MANAGER, 0, 0);
     if (!strcmp(name, "TGNetwork")) return py_host_obj(vm, &NETWORK_NUMBERS, 0, 0);
+    const py_val maths = bc_script_math(vm, name);
+    if (maths.kind) return maths;
     if (begins(name, "ET_") && event_kind(name) > 0) return py_int(event_kind(name));
     if (begins(name, "SPECIES_") || begins(name, "MWT_")) return py_int(0);  /* a picture's, a window's */
     if (finishes(name, "_Cast")) return py_native_named(vm, "a cast", same, self);
-    if (finishes(name, "AI_Create") || begins(name, "TGPoint3_GetModel") || !strcmp(name, "TGSequence_Create") ||
+    if (finishes(name, "AI_Create") || !strcmp(name, "TGSequence_Create") ||
         !strcmp(name, "TGScriptAction_Create") || !strcmp(name, "ConditionScript_Create"))
         return py_native_named(vm, "of an order or a scene", a_thing, py_none());
     if (!strcmp(name, "ArtificialIntelligence")) return py_host_obj(vm, &THING, 0, 0);

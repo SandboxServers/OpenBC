@@ -85,6 +85,10 @@ py_val py_native(py_vm *vm, const char *name, py_fn fn, py_val self);
 /* One that may be called with arguments by name as well; those it is not given. */
 py_val py_native_named(py_vm *vm, const char *name, py_fn fn, py_val self);
 py_val py_host_obj(py_vm *vm, const py_type *type, i32 id, i32 more);
+/* One that is all there is of the thing: it holds these bytes (of numbers of up to 4 bytes) and
+ * goes when no script has it any more. Each is itself only. py_data: NULL if it is another type. */
+py_val py_host_data(py_vm *vm, const py_type *type, const void *data, size_t size);
+void  *py_data(py_val v, const py_type *type);
 const py_type *py_host_type(py_val v);          /* NULL if it is none */
 i32    py_host_id(py_val v);
 i32    py_host_more(py_val v);

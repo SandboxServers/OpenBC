@@ -50,7 +50,7 @@ static size_t size_of(const py_obj *o)
     case PY_METHOD:   return sizeof(py_method);
     case PY_NATIVE:   return sizeof(py_nativef);
     case PY_MODULE:   return sizeof(py_mod);
-    default:          return sizeof(py_hostobj);
+    default:          return sizeof(py_hostobj) + ((const py_hostobj *)o)->size;
     }
 }
 
@@ -719,6 +719,20 @@ py_val py_host_obj(py_vm *vm, const py_type *type, i32 id, i32 more)
     o->id = id;
     o->more = more;
     return OBJ(PY_HOST, o);
+}
+
+py_val py_host_data(py_vm *vm, const py_type *type, const void *data, size_t size)
+{
+    py_hostobj *o = pyi_new(vm, PY_HOST, sizeof(*o) + size);
+    o->size = (u32)size;
+    o->type = type;
+    o->id = (i32)o->h.serial;
+    memcpy(o->data, data, size);
+    return OBJ(PY_HOST, o);
+}
+void *py_data(py_val v, const py_type *type)
+{
+    return py_host_type(v) == type && ((py_hostobj *)v.u.o)->size ? ((py_hostobj *)v.u.o)->data : NULL;
 }
 
 const py_type *py_host_type(py_val v) { return v.kind == PY_HOST ? ((py_hostobj *)v.u.o)->type : NULL; }
