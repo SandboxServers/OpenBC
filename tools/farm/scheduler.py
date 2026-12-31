@@ -736,7 +736,8 @@ class Farm(lane.SchedulerLane):
     def disk_short(self, worker, job):
         """Why this machine's disk cannot take the flight's recording beside those of what
         it flies now, None if it can or has not said what is free."""
-        free = (self.machines.get(worker, {}).get("info") or {}).get("disk free gb")
+        info = self.machines.get(worker, {}).get("info") or {}
+        free = info.get("lab free gb", info.get("disk free gb"))     # where it records
         if not isinstance(free, (int, float)):
             return None
         need = self.recording_size(job) + sum(

@@ -1335,6 +1335,20 @@ class Worker(lane.WorkerLane):
                 return "a seat drive cannot be read"
         return None
 
+    def lab_free(self):
+        """{"lab free gb": the least free on a drive of lab_roots}: flights are recorded
+        there, which need not be the drive of the worker's folder. {} without lab_roots,
+        or where one cannot be read: the folder's own figure stands then."""
+        free = []
+        for root in self.roots():
+            while not os.path.exists(root) and os.path.dirname(root) != root:
+                root = os.path.dirname(root)        # not made yet: its drive
+            try:
+                free.append(shutil.disk_usage(root).free)
+            except OSError:
+                return {}
+        return {"lab free gb": round(min(free) / 1e9, 1)} if free else {}
+
     def turn(self, draw):
         """What holds the fights in the air to the seats there are, while more than that
         are being made ready."""
@@ -1425,7 +1439,8 @@ class Worker(lane.WorkerLane):
                            for i in [*self.running, *waiting]
                            if i in self.stages or i in waiting},
                 "free campaign": self.campaign_free(why), "campaign": dict(self.live),
-                "info": {**machine_info(self.folder), "slots": self.config["slots"],
+                "info": {**machine_info(self.folder), **self.lab_free(),
+                         "slots": self.config["slots"],
                          "paused": why, "cache files found bad": self.bad}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))
         for ident in answer["cancel"]:
