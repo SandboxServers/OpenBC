@@ -480,7 +480,9 @@ TEST(captains_start_at_random_places)
     }
     printf("(%d ships, %d within, %d off the row, %d turned) ", ships, within,
            off_the_row, turned);
-    CHECK(ships == 8 && within == 8 && off_the_row >= 6 && turned >= 6);
+    /* One in six faces straight ahead by the original's own draw, so six of eight turned
+     * would fail one run in eight; two fails one in forty thousand. */
+    CHECK(ships == 8 && within == 8 && off_the_row >= 6 && turned >= 2);
     CHECK(nearest > 10.0f * 10.0f);
 
 cleanup:
