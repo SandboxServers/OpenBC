@@ -1815,6 +1815,18 @@ def test_join_again_is_a_check():
     assert wire.check_words("join 2")[1] == ["--mission", "2", "--minimize"]
 
 
+def test_door_and_files_are_checks():
+    """What the two tools are told, and that nothing else gets through to them."""
+    assert wire.check_words("door") == ("stock_door.py", [])
+    assert wire.check_words("door quiet 44") == ("stock_door.py", ["--quiet", "44"])
+    assert wire.check_words("files app") == ("stock_files.py", ["--change", "app"])
+    assert wire.check_words("files multiplayer Cancel") == (
+        "stock_files.py", ["--change", "multiplayer", "--answer", "Cancel"])
+    for word in ("door quiet 121", "door quiet -1", "files", "files app OK",
+                 "files ../app", "files multiplayer maybe"):
+        assert not wire.CHECK.fullmatch(word), word
+
+
 def test_starved_drawn_evidence_goes_first():
     """After STARVED seconds nothing else starts where it waits, whatever the priorities."""
     with Round() as r:
