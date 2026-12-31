@@ -2465,6 +2465,10 @@ static bool tell_no_place(int slot)
     return len > 0 && bc_queue_reliable(slot, chat, len);
 }
 
+/* How far from where it said it would arrive a game's first position out of warp can
+ * be. Its fly-in starts 700 short of there; 30 recorded arrivals stayed within 695. */
+#define FLY_IN_NEAR 1000.0f
+
 /* Called for every whole position a player's game sends of its ship. */
 static void lost_its_place(int slot, bool is_number)
 {
@@ -2678,6 +2682,17 @@ static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
     f32 warp_time;
     memcpy(&warp_time, payload + len - 4, sizeof(warp_time));
     bc_ship_warp(&peer->ship, (u8)to, warp_time);
+    /* Before the warp time, where to arrive: the exit point, three floats. */
+    bc_vec3_t exit;
+    memcpy(&exit.x, payload + len - 16, sizeof(exit.x));
+    memcpy(&exit.y, payload + len - 12, sizeof(exit.y));
+    memcpy(&exit.z, payload + len - 8, sizeof(exit.z));
+    if (isfinite(exit.x) && isfinite(exit.y) && isfinite(exit.z) &&
+        fabsf(exit.x) < BC_POS_LIMIT && fabsf(exit.y) < BC_POS_LIMIT &&
+        fabsf(exit.z) < BC_POS_LIMIT) {
+        peer->ship.warp_exit = exit;
+        peer->ship.warp_exit_given = true;
+    }
     LOG_DEBUG("game", "slot=%d warps to %s", slot, bc_world_place_name(&g_world, (u8)to));
 }
 
@@ -2929,19 +2944,37 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
             /* The server's copy flies after this, see bc_ship_follow_tick() */
             f32 time = su.game_time;
             if (!isfinite(time)) return;
+            /* Just out of warp its game says (0,0,0) for some seconds, or a slow one
+             * still where it was: the server flies the ship in itself until the game
+             * says a whole position where the fly-in can be. Offsets wait for that. */
+            const bool arriving = peer->ship.fly_left > 0.0f;
+            const bool nowhere = arriving &&
+                !((su.dirty & 0x01) &&
+                  (su.pos_x != 0.0f || su.pos_y != 0.0f || su.pos_z != 0.0f) &&
+                  bc_vec3_len(bc_vec3_sub((bc_vec3_t){ su.pos_x, su.pos_y, su.pos_z },
+                                          peer->ship.warp_exit)) <= FLY_IN_NEAR);
             /* A whole position comes every second. If one is lost, the offsets that
              * follow start from about where the ship must have been. */
-            if (!(su.dirty & 0x01) && peer->ship.told.whole_time >= 0.0f &&
+            if (peer->ship.fly_left <= 0.0f &&
+                !(su.dirty & 0x01) && peer->ship.told.whole_time >= 0.0f &&
                 time - peer->ship.told.whole_time > 1.0f + WHOLE_POSITION_SLACK &&
                 time - peer->ship.told.guess_time > 1.0f + WHOLE_POSITION_SLACK) {
                 peer->ship.pos_ref = peer->ship.told.pos;
                 peer->ship.told.guess_time = time;
             }
-            if (su.dirty & 0x01) {
+            if (nowhere) {
+                /* nothing to take over */
+            } else if (su.dirty & 0x01) {
                 if (newer(&peer->ship.told.whole_time, time)) {
                     peer->ship.told.pos_time = time;
                     peer->ship.told.pos = (bc_vec3_t){ su.pos_x, su.pos_y, su.pos_z };
                     peer->ship.pos_ref = peer->ship.told.pos;
+                    /* Its game has it flying: from here on the copy is where it is. */
+                    if (peer->ship.fly_left > 0.0f) {
+                        peer->ship.fly_left = 0.0f;
+                        peer->ship.pos = peer->ship.told.pos;
+                        peer->ship.vel = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+                    }
                 }
             } else if ((su.dirty & 0x02) && newer(&peer->ship.told.pos_time, time)) {
                 /* Offset from the last absolute position, not from the last
