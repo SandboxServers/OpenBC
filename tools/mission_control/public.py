@@ -25,7 +25,8 @@ from . import alarms, battle, seen, telemetry, web
 
 KINDS = ('hold', 'state', 'evidence')
 MOST = 40_000_000               # bytes of one frame
-ADDRESS = re.compile(r'(?<![\d.])(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254)(?:\.\d{1,3}){2,3}(?![\d.])')
+ADDRESS = re.compile(r'(?<![\d.])(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254)(?:\.\d{1,3}){2,3}(?![\d.])'
+                     r'|(?<![\d.])(?!127\.0\.0\.1(?!\d))(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])')         # and any other whole one
 MAIL = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+')
 SIGN_IN = 'sign in to read it'
 FROM_STORE = ('battles', 'sending', 'telemetry')        # parts this server reads itself
@@ -83,12 +84,13 @@ def outside(snap, events, games=False):
     """What everybody may see: what is shown at home without a sign-in, but for the systems the
     machines run and the numbers of processes and sessions."""
     # The store is read beside the page for everybody, by rules of its own, and nothing of it is sent from here. An alarm
-    # about who sends names flights: it is told again, of the lab's alone.
+    # about who sends names flights: it is told again, of the lab's alone. How many flights are kept is counted over all
+    # of them at home, so no alarm tells it here; the page has its own count.
     sending = snap.get('sending')
     snap = {k: v for k, v in snap.items() if k not in FROM_STORE}
     told = [a for a in snap.get('alarms', []) if not a['key'].startswith('sending:')]
     if sending:
-        mine = dict(sending, **{k: [x for x in sending.get(k, []) if telemetry.lab(x['run'])] for k in ('watch', 'lost')})
+        mine = {k: [x for x in sending.get(k, []) if telemetry.lab(x['run'])] for k in ('watch', 'lost')}
         told += alarms.of_sending({'sending': mine}, snap['now'])
     snap['alarms'] = sorted(told, key=lambda a: alarms.ORDER[a['kind']])
     out = web.public(snap)

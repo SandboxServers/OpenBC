@@ -2923,11 +2923,12 @@ class Public(unittest.TestCase):
     def test_what_is_sent_tells_nothing_of_the_store_and_alarms_name_the_labs_flights_alone(self):
         silent = lambda run: {'run': run, 'state': 'silent', 'last': 4.0, 'ahead': 0, 'buffer': 0}
         snap = dict(self.SNAP, battles={'runs': [{'run': 'evening'}]}, telemetry={'full': False}, sending={'watch': [silent('evening'), silent('a/try1')], 'lost': [
-            {'run': 'evening', 'heard': 4, 'share': 1}], 'kept': 0, 'checked': 0}, sources={k: {'at': 1, 'error': None} for k in ('battles', 'sending', 'farm')})
+            {'run': 'evening', 'heard': 4, 'share': 1}], 'kept': 9, 'damaged': 2, 'checked': 0}, sources={k: {'at': 1, 'error': None} for k in ('battles', 'sending', 'farm')})
         snap['alarms'] = [*self.SNAP['alarms'], *alarms.of_sending(snap, 5)]
         self.assertIn('evening', json.dumps(snap['alarms']))
         got = public.outside(snap, [])
         self.assertNotIn('evening', json.dumps(got))
+        self.assertIn('sending:kept', [a['key'] for a in snap['alarms']])          # counted over all flights: told at home only
         self.assertEqual(([(a['key'], a['title'][:10], a['detail']) for a in got['alarms']], list(got['sources'])), ([('sending:silent', '1 programs', 'a/try1')], ['farm']))
 
     def test_a_word_held_later_is_gone_from_what_was_sent_before(self):
@@ -2937,6 +2938,10 @@ class Public(unittest.TestCase):
         self.of.made.clear()
         self.assertEqual(json.loads(self.ask('/api/state')[1])['note'], 'not shown here')
         self.assertEqual(json.loads(self.ask('/api/events')[1]), [{'text': 'x'}])
+
+    def test_any_address_is_taken_out(self):
+        said = ['from 203.0.113.9:22101', '192.168.7.9', '10.1.2', 'build 1.1 of 10.0.26300', 'mod 1.2.3', '1.2.3.4.5', '300.1.1.1', '127.0.0.1']
+        self.assertEqual(public.clean(said), ['from (an address):22101', '(an address)', '(an address)', *said[3:]])
 
     def test_the_names_in_a_map_are_words_too(self):
         """Whoever hands work in is a key in some maps, and may have used an address as a name."""
