@@ -31,10 +31,11 @@ looks at it. That is so on the original server as well, and we leave it as the m
 trials with four a side and one player, the battle was over three to five minutes after it began. Whoever comes to an
 empty server gets a new round with all ships: they fight on while nobody is there.
 
-**Tell your players to play it full screen.** When a round ends, the mod's own menu script fails in every player's game,
-with the original server as with ours. A full-screen game goes on into the next round. A game in a window stops for good,
-with an error console open, and its player has to close it and join again. We tried each once on our server with that
-aim, in a game that drew no picture, and saw the stop in a window on both servers. We don't change the mod's script.
+**Tell your players to play in full screen.** When a round ends, the mod's own menu script fails in every player's game,
+with the original server as with ours. A full-screen game goes on into the next round. A game in a window stands still,
+with an error console open. Typing `resume` there and pressing Enter brings it back only sometimes; if it doesn't, its
+player has to close the game and join again. With eight-minute rounds and four ships a side, all four tries in full
+screen on OpenBC went on into the next round, and the one in a window stopped. We don't change the mod's script.
 
 ## What was compared
 
@@ -63,9 +64,13 @@ players on one map. Some runs used earlier builds.
 ## Long battles
 
 **Without the torpedo fix a long fight closes the game after about half an hour.** In three-hour Deathmatch tests with
-one game with the mod among seven computer captains on our server: without the fix the game closed after 25 and 32
-minutes; with it, both games were still running after three hours. A host turns it on with `--torpedo-fix`, and each
-player is asked once to accept [one small file](../play/long-battles-file.md). Two runs each way, on our server only.
+one game with the mod among seven computer captains fighting without a pause: without the fix the game closed after 25
+and 32 minutes; with it, both games were still running after three hours. A host turns it on with `--torpedo-fix`, and
+each player is asked once to accept [one small file](../play/long-battles-file.md).
+
+**A new round doesn't start the count anew.** Without the fix, with 20-minute rounds and changing maps, the game closed
+after 36 and 38 minutes; with rounds that ended on score, on one map, after 25 and 44. A quieter game takes longer. All
+of this is a few runs each, on OpenBC only.
 
 ## Not ready
 

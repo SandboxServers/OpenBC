@@ -1643,13 +1643,21 @@ bool bc_restart_round(const char *why)
 
 /* Nobody is on the server, and the ships its host picked have had a battle of their own. They
  * don't wait for anybody, as the clock does, and what is lost of them comes again with a new
- * round only. Whoever was here before has nobody to go on against either. */
+ * round only. Whoever was here before has nobody to go on against either. Who is still
+ * showing their files does not count: they may be turned away. */
 static bool ships_fought_alone(void)
 {
     if (!bc_script_mission_has_picked() || bc_script_mission_rests() || bc_captains_seats() > 0) return false;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (i != BC_BASE_SLOT && g_peers.peers[i].state != PEER_EMPTY) return false;
+        if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_LOBBY) return false;
     return true;
+}
+
+void bc_round_for_accepted_person(void)
+{
+    if (!ships_fought_alone()) return;
+    LOG_INFO("game", "Somebody comes to an empty server: a new round, with all its ships");
+    start_new_round(false);
 }
 
 /* Where the round waited for people, the first one finds a whole round, not what the
@@ -1658,11 +1666,6 @@ static bool ships_fought_alone(void)
  * person has a seat. */
 void bc_round_for_first_person(u32 ip)
 {
-    if (ships_fought_alone()) {
-        LOG_INFO("game", "Somebody comes to an empty server: a new round, with all its ships");
-        start_new_round(false);
-        return;
-    }
     if (!bc_round_waits_for_people()) return;
     /* A round that has ended, or lost its starbase, is over for a person, whoever was
      * in it before. */
