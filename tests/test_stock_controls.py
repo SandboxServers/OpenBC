@@ -1759,7 +1759,7 @@ OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground
             "wavebase", "captainsfight",
             "aideathmatch", "aideathmatchfleet",
             "aideathmatchscreen", "aideathmatchwindow", "wavewhole", "wavetwice",
-            "aidmliveone8", "aidmlivetwo8", "aidmlivewindow8", "orionborg", "orionbreen",
+            "aidmliveone8", "aidmlongoff1", "aidmlongon1", "aidmlongoff2", "aidmlongon2", "aidmlivetwo8", "aidmlivewindow8", "orionborg", "orionbreen",
             "orionbreenklingon", "orionplasma", "orionround")
 
 
