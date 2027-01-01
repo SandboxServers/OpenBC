@@ -52,14 +52,16 @@ ARMED = (
     system("Beams", "Beams", "WeaponSystemProperty", "SetWeaponSystemType(Beams.WST_PHASER)",
            "SetSingleFire(0)")
     + system("Cannons", "Cannons", "WeaponSystemProperty",
-             "SetWeaponSystemType(Cannons.WST_PULSE)", "SetSingleFire(0)")
+             "SetWeaponSystemType(Cannons.WST_PULSE)", "SetSingleFire(0)", "SetAimedWeapon(1)")
     + system("Tubes", "Tubes", "TorpedoSystemProperty", "SetMaxTorpedoes(0, 8)",
+             "SetWeaponSystemType(Tubes.WST_TORPEDO)", "SetAimedWeapon(0)",
              'SetTorpedoScript(0, "Tactical.Projectiles.Right")')
     + system("OldBeams", "Old Beams", "WeaponSystemProperty",
              "SetWeaponSystemType(OldBeams.WST_PHASER)", "SetSingleFire(1)")
     + system("OldCannons", "Old Cannons", "WeaponSystemProperty",
-             "SetWeaponSystemType(OldCannons.WST_PULSE)", "SetSingleFire(1)")
+             "SetWeaponSystemType(OldCannons.WST_PULSE)", "SetSingleFire(1)", "SetAimedWeapon(0)")
     + system("OldTubes", "Old Tubes", "TorpedoSystemProperty", "SetMaxTorpedoes(0, 99)",
+             "SetWeaponSystemType(OldTubes.WST_TORPEDO)", "SetAimedWeapon(1)",
              "SetMaxTorpedoes(1, 9)", 'SetTorpedoScript(0, "Tactical.Projectiles.Wrong")')
     + "\ndef LoadPropertySet(pObj):\n"
     + "".join(f'    App.g_kModelPropertyManager.FindByName("{n}", 0)\n'
@@ -181,8 +183,8 @@ def main():
         write(os.path.join(scripts, "ships", "Hardpoints"), "armed.py", ARMED)
         scraped = scrape_bc.scrape_hardpoint(
             os.path.join(scripts, "ships", "Hardpoints", "armed.py"))
-        wanted = (False, False, [8], ["Right"])
-        found = tuple(scraped[k] for k in ("phasers_single", "pulses_single",
+        wanted = (False, False, True, False, [8], ["Right"])
+        found = tuple(scraped[k] for k in ("phasers_single", "pulses_single", "pulses_aimed", "torpedoes_aimed",
                                            "torpedo_store", "torpedo_scripts"))
         results.append(found == wanted)
         if not results[-1]:
