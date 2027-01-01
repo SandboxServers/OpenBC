@@ -75,6 +75,16 @@ def test_switching_that_fails_ends_the_run():
         raise AssertionError("the block's own failure was lost")
 
 
+def test_games_crashed():
+    """Also counted for a run that failed at a join: run()'s finally once read a count
+    that only the last step set, and died of that in place of saying why."""
+    game = mock.Mock()
+    game.crashes.return_value = 2
+    assert stock_controls.games_crashed([], []) == 0
+    assert stock_controls.games_crashed([1], [game]) == 3
+    assert stock_controls.games_crashed([1], [game], 1) == 4
+
+
 def test_shared_addresses():
     """No scene puts two who are in the game on one address: the original takes one."""
     wrong = {name: said for name, versions in scenes.SCENES.items()
@@ -1873,6 +1883,7 @@ def checks(verdicts, by_scene):
         results.append(got == want)
         print("ok  " if got == want else f"FAIL ({got} instead of {want})", name)
 
+    test_games_crashed()
     test_shared_addresses()
     test_switching_that_fails_ends_the_run()
     test_watch_join()

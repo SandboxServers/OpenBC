@@ -631,6 +631,12 @@ def look_when_still(name, game, folder, over, nap=1.0):
             where_it_stands(game, folder)
 
 
+def games_crashed(left, games, unwritten=0):
+    """Crash reports of a run: of the games gone before it ended (left), of those still
+    there, and of the watched ones that fell without writing one."""
+    return sum(left) + sum(g.crashes() for g in games) + unwritten
+
+
 def run(a):
     a.out = os.path.abspath(a.out)      # the launcher starts a program in its own folder
     os.makedirs(a.out)
@@ -962,6 +968,7 @@ def run(a):
         return None
 
     crowds, bots = [], []   # bots: who sat in Beta's seat, the last one now
+    unwritten = 0           # counted after the last step; a run may fail before it
     try:
         if a.server == "ours":
             # The scene's "host" steps: ours reads them from a file, as a bot seat does.
@@ -1401,7 +1408,7 @@ def run(a):
         # a watched game that fell wrote no report: the debugger had the fault first
         unwritten = sum(1 for name, g in sides.items() if setup.get("crash_stack")
                         and not g.crashes() and stock_crash.fell(a.out, name))
-        crashes = sum(left) + sum(g.crashes() for g in games) + unwritten
+        crashes = games_crashed(left, games, unwritten)
         print(f"{crashes} crash reports")
         # A report names where the game fell: kept with the run, the folder is used again.
         for n, g in enumerate(games):
@@ -1416,7 +1423,7 @@ def run(a):
             about["server stopped"] = bool(
                 programs and a.server == "ours" and programs[0].poll() is not None
                 or any(g.role == "dedi" and g.process.poll() is not None for g in games))
-            about["games crashed"] = crashes
+            about["games crashed"] = games_crashed(left, games, unwritten)
             about["games hung"] = silent(games)
         # First the orders still to come: none may reach a game that is closing.
         stopped = tear_down(pending, games, programs, links)
