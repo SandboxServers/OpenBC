@@ -2845,7 +2845,7 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
 /* A phaser beam on a ship in the warp set ends a stock game: that set has no proximity
  * manager, and the beam asks it what it hits without looking (PhaserBank::RetargetBeam).
  * The original passes fire orders on all through a warp; while the guard is on we don't,
- * and what is firing from or at a ship that warps is told to stop. DIFF-42. */
+ * and what is firing from or at a ship that warps is told to stop. DIFF-47. */
 static struct { i32 system, at; } g_fired[BC_SHIP_SLOTS];
 
 static bool ship_warping(int slot)
