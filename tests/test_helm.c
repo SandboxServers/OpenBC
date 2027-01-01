@@ -140,6 +140,43 @@ TEST(what_goes_on_is_somewhere_else_later)
     ASSERT(at.x == 1.0f && at.y == 6.0f && at.z == 18.0f);
 }
 
+static bool all_real(const bc_ship_state_t *s)
+{
+    return bc_vec3_finite(s->pos) && bc_vec3_finite(s->vel) && bc_vec3_finite(s->fwd) &&
+           bc_vec3_finite(s->up) && bc_vec3_finite(s->spin) && isfinite(s->speed);
+}
+
+/* Whatever a script hands the helm, the stored ship stays a real number. A script builds
+ * its own points, and point arithmetic can overflow a Scale to infinity or make a NaN from a
+ * Subtract; handed one as a way to go or a spin, the step holds the ship at the last place and
+ * heading it was told of and stops it, as the follow tick does. A real command still flies. */
+TEST(it_holds_off_a_place_or_spin_that_is_no_number)
+{
+    bc_ship_state_t s = a_ship();
+    s.pos = s.told.pos = (bc_vec3_t){ 10, 20, 30 };
+    s.told.fwd = s.fwd;
+    s.told.up = s.up;
+    bc_helm_t h = { 0 };
+    bc_helm_impulse(&h, 1.0f, (bc_vec3_t){ INFINITY, 0, 0 }, false);
+    for (int i = 0; i < 5; i++) bc_helm_step(&s, &h, CAN, BC_HELM_RUNS, 0.1f);
+    ASSERT(all_real(&s));
+    ASSERT(s.pos.x == 10.0f && s.pos.y == 20.0f && s.pos.z == 30.0f);
+
+    s = a_ship();
+    s.told.fwd = s.fwd;
+    s.told.up = s.up;
+    bc_helm_t g = { 0 };
+    bc_helm_spin(&g, (bc_vec3_t){ NAN, 0, 0 });
+    for (int i = 0; i < 5; i++) bc_helm_step(&s, &g, CAN, BC_HELM_RUNS, 0.1f);
+    ASSERT(all_real(&s));
+
+    s = a_ship();
+    bc_helm_t k = { 0 };
+    bc_helm_impulse(&k, 1.0f, AHEAD, true);
+    for (int i = 0; i < 5; i++) bc_helm_step(&s, &k, CAN, BC_HELM_RUNS, 0.1f);
+    ASSERT(all_real(&s) && s.pos.y > 0.0f);
+}
+
 TEST_MAIN_BEGIN()
     RUN(it_speeds_up_no_faster_than_it_can);
     RUN(backward_it_has_a_speed_below_nothing);
@@ -149,4 +186,5 @@ TEST_MAIN_BEGIN()
     RUN(a_steady_spin_is_reached_and_kept);
     RUN(without_engines_it_slows_and_dying_it_drifts);
     RUN(what_goes_on_is_somewhere_else_later);
+    RUN(it_holds_off_a_place_or_spin_that_is_no_number);
 TEST_MAIN_END()
