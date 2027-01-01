@@ -1,70 +1,286 @@
-[{
-    "version": 1,
-    "about": "ORD-02, ORD-04: torpedoes fired singly, in twos and in fours, each with a second order while only some tubes are ready; then without a target; then with the target astern, for the aft tubes, with and without a target. Rule, set before flying: 3 runs a side, per fire order the number of torpedoes the shooter's game launched and the tubes left ready are alike if ours stay within what the original's runs give; launch place from the ship within 0.3 units and way within 5 degrees.",
-    "setup": {
-        "mission": "Mission1",
-        "map": 3,
-        "Alpha": {
-            "apart": 10,
-            "ship": 5,
-            "at": "0 0 0",
-            "team": 0,
-            "often": 1,
-            "shots": 1
-        },
-        "Beta": {
-            "apart": 10,
-            "ship": 5,
-            "at": "0 60 0",
-            "team": 0,
-            "shots": 1
-        },
-        "limits": {}
-    },
-    "players": [
-        "Alpha",
-        "Beta"
-    ],
-    "tolerance": {
-        "hull": 3.0,
-        "shield": 5.0
-    },
-    "tolerance_from": "A first guess, to be set from repeats of the original.",
-    "steps": [
-      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
-      {"do": "spread 0", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
-      {"do": "wait", "watch": 45, "answer": "waited", "look": "hurt", "events": []},
-      {"do": "spread 1", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
-      {"do": "wait", "watch": 45, "answer": "waited", "look": "hurt", "events": []},
-      {"do": "spread 2", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
-      {"do": "wait", "watch": 45, "answer": "waited", "look": "hurt", "events": []},
-      {"do": "spread 2", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "target nobody", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
-      {"do": "wait", "watch": 45, "answer": "waited", "look": "hurt", "events": []},
-      {"do": "beta place 100 60 0", "watch": 3, "answer": "done", "look": "", "events": []},
-      {"do": "beta place 100 -60 0", "watch": 3, "answer": "done", "look": "", "events": []},
-      {"do": "beta place 0 -60 0", "watch": 5, "answer": "done", "look": "", "events": []},
-      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
-      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
-      {"do": "wait", "watch": 45, "answer": "waited", "look": "hurt", "events": []},
-      {"do": "target nobody", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
-      {"do": "fire secondary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
-      {"do": "wait", "watch": 45, "answer": "waited", "look": "hurt", "events": []}
+[
+ {
+  "version": 1,
+  "about": "ORD-02, ORD-04: torpedoes fired singly, in twos and in fours, each with a second order while only some tubes are ready; then without a target; then with the target astern, for the aft tubes, with and without a target. Rule, set before flying: 3 runs a side, per fire order the number of torpedoes the shooter's game launched and the tubes left ready are alike if ours stay within what the original's runs give; launch place from the ship within 0.3 units and way within 5 degrees. Added 1 January before the drawn pairs (skew: group fire, twos and fours, skews the tubes' shots): the same tubes fire in the same order as in the original's runs; each launch point off its line of flight, in the shooter's frame, within the original's range widened by 0.05; the time between the launches of one order within the original's range widened by 0.1 s; speed within 5 % of the original's; and no torpedo takes shield or hull off the ship it came from.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "apart": 10,
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0,
+    "often": 1,
+    "shots": 1
+   },
+   "Beta": {
+    "apart": 10,
+    "ship": 5,
+    "at": "0 60 0",
+    "team": 0,
+    "shots": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 3.0,
+   "shield": 5.0
+  },
+  "tolerance_from": "A first guess, to be set from repeats of the original.",
+  "steps": [
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Alpha target=Beta"
     ]
-}]
+   },
+   {
+    "do": "spread 0",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 0,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 45,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "spread 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 0,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 45,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "spread 2",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 0,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 45,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "spread 2",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "target nobody",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 45,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "beta place 100 60 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta place 100 -60 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta place 0 -60 0",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Alpha target=Beta"
+    ]
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 45,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "target nobody",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 45,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   }
+  ]
+ }
+]
