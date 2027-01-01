@@ -26,6 +26,7 @@
 #include <math.h>
 #include <stdlib.h>
 #ifdef _WIN32
+#   include <ws2tcpip.h>
 #   include <direct.h>
 #else
 #   include <sys/stat.h>
