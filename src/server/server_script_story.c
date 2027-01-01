@@ -1,0 +1,635 @@
+#include "server_script_inside.h"
+
+#include "openbc/game_builders.h"
+#include "openbc/server_dispatch.h"
+#include "openbc/server_send.h"
+#include "openbc/server_state.h"
+#include "script/pyrun.h"
+#include "openbc/log.h"
+
+#include <stdio.h>
+
+/* What a story mission has and a multiplayer mission does not: sequences, lines, goals and
+ * cutscenes. A sequence is a list of ours, gone through by the server's clock. What it shows
+ * is sent to the players, whose own game has the words, the voice and the camera. */
+
+enum { MANY_ACTIONS = 1024, MANY_NAMES = 64, MANY_DATABASES = 16, MANY_EVENTS = 64,
+       MANY_ARGS = 6, STARTS_A_TICK = 32,
+       MANY_PLACES = 192, MANY_REGIONS = 16 };
+#define STEPS_A_TICK 100000u        /* what starts its script actions in a tick, together */
+#define LINE_TAKES 4.0f             /* seconds; a voice's length is not the server's to know */
+#define ANSWER_WITHIN 60.0f         /* an action that is to say when it is done, and does not */
+
+/* The message: [type][kind][count], then as many of [length][text] */
+#define MSG_STORY 0x60
+enum { TELL_LINE = 1, TELL_GOAL_ADD, TELL_GOAL_DONE, TELL_CUTSCENE, TELL_CUTSCENE_END, TELL_WORDS };
+
+typedef enum { FREE_SLOT, BUILT, PENDING, DUE, RUNNING, DONE } state_t;
+typedef enum { A_SEQUENCE, A_SCRIPT, A_LINE, A_NOTHING } kind_t;
+
+typedef struct {
+    u8 state, kind;
+    u32 number;                     /* a handle's: another one after the slot was used again */
+    i32 parent, after, last;        /* numbers, 0: none */
+    f32 delay, at;                  /* at: when it is due, or has taken its time */
+    py_val module, function, args[MANY_ARGS];
+    int count;
+    char line[64], speaker[32], database[96];
+} action;
+
+typedef struct { u32 action; py_val event; } waiting_event;
+
+static struct {
+    bool on;
+    py_vm *vm;
+    u32 numbers, steps, queued;     /* queued: the last of those that play one after another */
+    action actions[MANY_ACTIONS];
+    char names[MANY_NAMES][32];
+    char databases[MANY_DATABASES][96];
+    waiting_event events[MANY_EVENTS];
+    bool broken;
+    i32 lead;                       /* the player whose ship is "the player" */
+} g_s;
+
+static action *of_number(u32 number)
+{
+    action *a = &g_s.actions[number % MANY_ACTIONS];
+    return number && a->state != FREE_SLOT && a->number == number ? a : NULL;
+}
+
+/* --- what the players are told --- */
+
+static void tell(u8 kind, int count, const char *a, const char *b, const char *c)
+{
+    const char *const text[3] = { a, b, c };
+    u8 msg[3 + 3 * 256];
+    int len = 3;
+    msg[0] = MSG_STORY;
+    msg[1] = kind;
+    msg[2] = (u8)count;
+    for (int i = 0; i < count && i < 3; i++) {
+        const size_t n = strnlen(text[i], 255);
+        msg[len++] = (u8)n;
+        memcpy(msg + len, text[i], n);
+        len += (int)n;
+    }
+    bc_send_to_all(msg, len, true);
+}
+
+/* A story that needs what the server does not have stops, by name: it never goes on as
+ * if that had happened. */
+void bc_script_story_failed(const char *what)
+{
+    char said[256];
+    if (!g_s.on || g_s.broken) return;
+    g_s.broken = true;
+    LOG_ERROR("script", "The story cannot go on, the server does not have what it needs: %s", what);
+    snprintf(said, sizeof(said), "This mission cannot go on. The server lacks: %.180s", what);
+    tell(TELL_WORDS, 1, said, "", "");
+    bc_end_round(BC_END_REASON_OVER, "story");
+}
+
+/* One region is where the players are: the map's. The others are only names, and no ship is
+ * made in them. Places are kept by their region's name and their own, so they can be saved. */
+typedef struct {
+    char region[24], name[40];
+    bc_vec3_t pos, fwd, up;
+} place_t;
+static place_t g_places[MANY_PLACES];
+static char g_regions[MANY_REGIONS][24];
+static int g_place_count, g_region_count;
+
+/* --- "the player": the lead captain's ship --- */
+
+/* The lead stays while connected; after that whoever has been here longest. While the lead
+ * has no ship, another captain's stands in. NULL: no captain has one. */
+static const bc_script_ship_t *players_ship(void)
+{
+    const bc_script_ship_t *lead = NULL, *stands_in = NULL, *next = NULL;
+    for (int i = 0; i < BC_SCRIPT_SHIPS; i++) {
+        const bc_script_ship_t *s = &g_script_ships[i];
+        if (s->state == FREE || s->player <= 0 || g_peers.peers[s->slot].state < PEER_IN_GAME)
+            continue;
+        if (s->player == g_s.lead && (!lead || s->state == HERE)) lead = s;
+        if (s->state == HERE && (!stands_in || g_peers.peers[s->slot].arrived <
+                                 g_peers.peers[stands_in->slot].arrived))
+            stands_in = s;
+        if (!next || g_peers.peers[s->slot].arrived < g_peers.peers[next->slot].arrived) next = s;
+    }
+    if (!lead) {
+        const bc_script_ship_t *chosen = stands_in ? stands_in : next;
+        if (!chosen) return NULL;
+        g_s.lead = chosen->player;
+        LOG_INFO("script", "%s is now the lead captain", g_peers.peers[chosen->slot].name);
+        return chosen;
+    }
+    return lead->state == HERE || !stands_in ? lead : stands_in;
+}
+
+FN(get_player) { IDLE; return bc_script_a_ship(vm, players_ship()); }
+
+/* --- actions --- */
+
+static py_val action_attr(py_vm *vm, py_val self, const char *name);
+static const py_type ACTION = { "TGSequence", action_attr };
+
+static py_val handle_of(py_vm *vm, const action *a)
+{
+    return py_host_obj(vm, &ACTION, a ? (i32)a->number : 0, 0);
+}
+static action *self_of(py_val self) { return of_number((u32)py_host_id(self)); }
+static action *arg_action(const py_val *arg, int n, int i)
+{
+    return i < n && py_host_type(arg[i]) == &ACTION ? self_of(arg[i]) : NULL;
+}
+
+static action *new_action(kind_t kind)
+{
+    for (u32 tried = 0; tried < MANY_ACTIONS; tried++) {
+        const u32 number = ++g_s.numbers ? g_s.numbers : ++g_s.numbers;
+        action *a = &g_s.actions[number % MANY_ACTIONS];
+        if (a->state != FREE_SLOT) continue;
+        memset(a, 0, sizeof(*a));
+        a->state = BUILT;
+        a->kind = (u8)kind;
+        a->number = number;
+        return a;
+    }
+    bc_script_story_failed("room for more actions that are not over");
+    return NULL;
+}
+
+/* It is part of that sequence from now on, `after` that one of it (NULL: from its start). */
+static void add_to(action *sequence, action *what, const action *after, f32 delay)
+{
+    if (!sequence || !what || sequence == what || sequence->kind != A_SEQUENCE ||
+        what->state != BUILT || what->parent) return;
+    for (const action *up = sequence; up; up = of_number((u32)up->parent))
+        if (up == what) return;                     /* a sequence inside itself */
+    what->parent = (i32)sequence->number;
+    what->after = after ? (i32)after->number : 0;
+    what->delay = delay;
+    sequence->last = (i32)what->number;
+    if (sequence->state == RUNNING) what->state = PENDING;
+}
+
+FN(append_action)
+{
+    action *s = self_of(self);
+    if (s) add_to(s, arg_action(arg, n, 0), of_number((u32)s->last), real(arg, n, 1));
+    (void)vm;
+    return py_none();
+}
+FN(add_action)
+{
+    (void)vm;
+    add_to(self_of(self), arg_action(arg, n, 0), arg_action(arg, n, 1), real(arg, n, 2));
+    return py_none();
+}
+FN(play)
+{
+    IDLE;
+    action *a = self_of(self);
+    if (a && a->state == BUILT && !a->parent) a->state = PENDING;
+    return py_none();
+}
+FN(completed)
+{
+    IDLE;
+    action *a = self_of(self);
+    if (a && a->state == RUNNING && a->kind == A_SCRIPT) a->state = DONE;
+    return py_none();
+}
+FN(add_completed_event)
+{
+    const action *a = self_of(self);
+    int i = 0;
+    while (i < MANY_EVENTS && g_s.events[i].action) i++;
+    if (a && n && i < MANY_EVENTS)
+        g_s.events[i] = (waiting_event){ .action = a->number, .event = arg[0] };
+    else if (a && n)
+        bc_script_story_failed("room for more events that wait for an action");
+    (void)vm;
+    return py_none();
+}
+FN(nothing_to_do) { IDLE; return py_none(); }
+FN(object_id) { IDLE; return py_int(py_host_id(self)); }
+
+static py_val action_attr(py_vm *vm, py_val self, const char *name)
+{
+    static const entry LIST[] = {
+        { "AppendAction", append_action }, { "AddAction", add_action }, { "Play", play },
+        { "Completed", completed }, { "AddCompletedEvent", add_completed_event },
+        { "SetSkippable", nothing_to_do }, { "Skippable", nothing_to_do },
+        { "SetUseRealTime", nothing_to_do }, { "SetDestroyOnCompletion", nothing_to_do },
+        { "GetObjID", object_id },
+    };
+    return FIND(LIST);
+}
+
+FN(new_sequence) { IDLE; return handle_of(vm, new_action(A_SEQUENCE)); }
+
+/* TGScriptAction_Create(module, function, what else the function gets) */
+FN(new_script_action)
+{
+    (void)self;
+    action *a = new_action(A_SCRIPT);
+    if (a && n >= 2) {
+        a->module = arg[0];
+        a->function = arg[1];
+        for (int i = 2; i < n && a->count < MANY_ARGS; i++) a->args[a->count++] = arg[i];
+    }
+    return handle_of(vm, a);
+}
+
+/* --- who speaks, and from which of the game's text files --- */
+
+static py_val character_attr(py_vm *vm, py_val self, const char *name)
+{
+    static const entry LIST[] = { { "GetObjID", object_id } };
+    return FIND(LIST);
+}
+static const py_type CHARACTER = { "CharacterClass", character_attr };
+
+static int name_number(char *list, int many, size_t room, const char *name)
+{
+    for (int i = 0; i < many; i++) {
+        char *at = list + (size_t)i * room;
+        if (!*at) snprintf(at, room, "%s", name);
+        if (!strncmp(at, name, room - 1)) return i;
+    }
+    bc_script_story_failed("room for more speakers or text files");
+    return -1;
+}
+
+FN(get_character)
+{
+    (void)self;
+    const int i = n > 1 ? name_number(g_s.names[0], MANY_NAMES, sizeof(g_s.names[0]),
+                                      py_text(arg[1])) : -1;
+    return i < 0 ? py_none() : py_host_obj(vm, &CHARACTER, i, 0);
+}
+
+#define AT_SAY_LINE 1
+static py_val kinds_of_character_action(py_vm *vm, py_val self, const char *name)
+{
+    (void)vm; (void)self;
+    if (name[0] != 'A' || name[1] != 'T' || name[2] != '_') return nothing();
+    return py_int(!strncmp(name, "AT_SAY_LINE", 11) || !strcmp(name, "AT_SPEAK_LINE") ? AT_SAY_LINE : 0);
+}
+static const py_type CHARACTER_ACTION = { "CharacterAction", kinds_of_character_action };
+
+static py_val database_attr(py_vm *vm, py_val self, const char *name);
+static const py_type DATABASE = { "TGLocalizationDatabase", database_attr };
+FN(its_name) { IDLE; return n ? arg[0] : py_str(vm, ""); }
+static py_val database_attr(py_vm *vm, py_val self, const char *name)
+{
+    static const entry LIST[] = { { "GetString", its_name } };
+    return FIND(LIST);
+}
+FN(load_database)
+{
+    (void)self;
+    const int i = n ? name_number(g_s.databases[0], MANY_DATABASES, sizeof(g_s.databases[0]),
+                                  py_text(arg[0])) : -1;
+    return py_host_obj(vm, &DATABASE, i, 0);
+}
+
+/* CharacterAction_Create(who, what, line, to whom, look, database) */
+FN(new_character_action)
+{
+    (void)self;
+    const bool says = n > 2 && whole(arg, n, 1) == AT_SAY_LINE;
+    action *a = new_action(says ? A_LINE : A_NOTHING);
+    if (a && says) {
+        const i32 who = py_host_type(arg[0]) == &CHARACTER ? py_host_id(arg[0]) : -1;
+        const i32 from = n > 5 && py_host_type(arg[5]) == &DATABASE ? py_host_id(arg[5]) : -1;
+        snprintf(a->line, sizeof(a->line), "%s", py_text(arg[2]));
+        if (who >= 0 && who < MANY_NAMES) memcpy(a->speaker, g_s.names[who], sizeof(a->speaker));
+        if (from >= 0 && from < MANY_DATABASES)
+            memcpy(a->database, g_s.databases[from], sizeof(a->database));
+    }
+    return handle_of(vm, a);
+}
+
+/* --- MissionLib's --- */
+
+/* It plays when the one queued before it is over. */
+FN(queue_action)
+{
+    IDLE;
+    action *a = arg_action(arg, n, 0);
+    if (a && a->state == BUILT && !a->parent) {
+        a->after = (i32)g_s.queued;
+        a->state = PENDING;
+        g_s.queued = a->number;
+    }
+    return py_none();
+}
+FN(add_goal)
+{
+    (void)vm; (void)self;
+    for (int i = 0; i < n; i++) tell(TELL_GOAL_ADD, 2, "", py_text(arg[i]), "");
+    return py_none();
+}
+FN(remove_goal)
+{
+    (void)vm; (void)self;
+    for (int i = 0; i < n; i++) tell(TELL_GOAL_DONE, 1, py_text(arg[i]), "", "");
+    return py_none();
+}
+
+/* --- going through them --- */
+
+/* What the game's own scripts do for the eye is not run here; the players are told where
+ * that is built. Anything else of theirs is missing, and the story stops. */
+static const char *const ONLY_SHOWN[] = {
+    "StartCutscene", "CutsceneCameraBegin", "CutsceneCameraEnd", "ChangeRenderedSet", "ChangeToBridge",
+    "PreloadSequenceLines", "ViewscreenOn", "ViewscreenOff", "ViewscreenWatchObject", "CallWaiting", "FadeOut",
+};
+static bool shown_not_run(const action *a)
+{
+    const char *module = py_text(a->module), *function = py_text(a->function);
+    if (strncmp(module, "Actions.", 8) && strcmp(module, "MissionLib") && strncmp(module, "Bridge.", 7))
+        return false;
+    bool shown = false;
+    for (size_t i = 0; i < COUNT(ONLY_SHOWN); i++) shown = shown || !strcmp(function, ONLY_SHOWN[i]);
+    if ((!strcmp(function, "DropAndWatch") || !strcmp(function, "TargetWatch") ||
+         !strcmp(function, "LockedView")) && a->count > 1)
+        tell(TELL_CUTSCENE, 1, py_text(a->args[1]), "", "");
+    else if (!strcmp(function, "EndCutscene"))
+        tell(TELL_CUTSCENE_END, 0, "", "", "");
+    else if (!shown && strcmp(function, "DropAndWatch") && strcmp(function, "TargetWatch") &&
+             strcmp(function, "LockedView")) {
+        char what[160];
+        snprintf(what, sizeof(what), "%.80s.%.60s", module, function);
+        bc_script_story_failed(what);
+    }
+    return true;
+}
+
+static void start(action *a)
+{
+    a->state = RUNNING;
+    if (a->kind == A_SEQUENCE) {
+        for (int i = 0; i < MANY_ACTIONS; i++)
+            if (g_s.actions[i].state == BUILT && g_s.actions[i].parent == (i32)a->number)
+                g_s.actions[i].state = PENDING;
+    } else if (a->kind == A_LINE) {
+        tell(TELL_LINE, 3, a->database, a->line, a->speaker);
+        a->at = g_game_time + LINE_TAKES;
+    } else if (a->kind == A_NOTHING || shown_not_run(a)) {
+        a->state = DONE;
+    } else {
+        py_val module, function, result, given[1 + MANY_ARGS];
+        given[0] = handle_of(g_s.vm, a);
+        for (int i = 0; i < a->count; i++) given[1 + i] = a->args[i];
+        const u32 number = a->number;
+        const bool ok = py_import(g_s.vm, py_text(a->module), &module) &&
+                        py_get(g_s.vm, module, py_text(a->function), &function) &&
+                        py_call(g_s.vm, function, given, 1 + a->count, &result);
+        g_s.steps += py_steps(g_s.vm);
+        if (!ok) {
+            bc_script_story_failed(py_error(g_s.vm));
+            return;
+        }
+        /* It may have ended all of this itself. */
+        if (of_number(number) != a || a->state != RUNNING) return;
+        if (py_number(result, 0.0) == 0.0) a->state = DONE;
+        else a->at = g_game_time + ANSWER_WITHIN;
+    }
+}
+
+static bool has_more(const action *sequence)
+{
+    for (int i = 0; i < MANY_ACTIONS; i++)
+        if (g_s.actions[i].state != FREE_SLOT && g_s.actions[i].state != DONE &&
+            g_s.actions[i].parent == (i32)sequence->number)
+            return true;
+    return false;
+}
+
+static void said_done(const action *a)
+{
+    for (int i = 0; i < MANY_EVENTS; i++) {
+        if (g_s.events[i].action != a->number) continue;
+        g_s.events[i].action = 0;
+        bc_script_event_again(g_s.vm, g_s.events[i].event);
+    }
+}
+
+static void away(u32 number)
+{
+    for (int i = 0; i < MANY_ACTIONS; i++)
+        if (g_s.actions[i].state != FREE_SLOT && g_s.actions[i].parent == (i32)number)
+            away(g_s.actions[i].number);
+    g_s.actions[number % MANY_ACTIONS].state = FREE_SLOT;
+}
+
+void bc_script_story_tick(void)
+{
+    if (!g_s.on || g_s.broken) return;
+    int starts = 0;
+    g_s.steps = 0;
+    for (bool moved = true; moved && !g_s.broken;) {
+        moved = false;
+        for (int i = 0; i < MANY_ACTIONS && !g_s.broken; i++) {
+            action *a = &g_s.actions[i];
+            const action *after;
+            const state_t was = (state_t)a->state;
+            switch (was) {
+            case PENDING:
+                after = of_number((u32)a->after);
+                if (!after || after->state == DONE) {
+                    a->state = DUE;
+                    a->at = g_game_time + a->delay;
+                }
+                break;
+            case DUE:
+                if (a->at <= g_game_time && starts < STARTS_A_TICK && g_s.steps < STEPS_A_TICK) {
+                    starts++;
+                    start(a);
+                }
+                break;
+            case RUNNING:
+                if (a->kind == A_SEQUENCE ? !has_more(a) : a->at <= g_game_time) a->state = DONE;
+                break;
+            default:
+                break;
+            }
+            if (a->state != was) {
+                moved = true;
+                /* A step that ended the story is not one that happened. */
+                if (a->state == DONE && !g_s.broken) said_done(a);
+            }
+        }
+    }
+    for (int i = 0; i < MANY_ACTIONS; i++)          /* one that is over takes its parts with it */
+        if (g_s.actions[i].state == DONE && !g_s.actions[i].parent) away(g_s.actions[i].number);
+}
+
+/* --- for server_script_mission.c --- */
+
+void bc_script_story_stop(void) { memset(&g_s, 0, sizeof(g_s)); }
+
+void bc_script_story_start(py_vm *vm, const char *mission)
+{
+    bc_script_story_stop();
+    g_place_count = g_region_count = 0;
+    g_s.vm = vm;
+    g_s.on = strncmp(mission, "Multiplayer.", 12) != 0;
+}
+
+bool bc_script_story_on(void) { return g_s.on; }
+
+u32 bc_script_story_steps(void)
+{
+    const u32 steps = g_s.steps;
+    g_s.steps = 0;
+    return steps;
+}
+
+void bc_script_story_hold(py_vm *vm)
+{
+    for (int i = 0; g_s.on && i < MANY_ACTIONS; i++) {
+        const action *a = &g_s.actions[i];
+        if (a->state == FREE_SLOT || a->kind != A_SCRIPT) continue;
+        if (a->module.kind) py_hold(vm, a->module);
+        if (a->function.kind) py_hold(vm, a->function);
+        for (int j = 0; j < a->count; j++) py_hold(vm, a->args[j]);
+    }
+    for (int i = 0; g_s.on && i < MANY_EVENTS; i++)
+        if (g_s.events[i].action) py_hold(vm, g_s.events[i].event);
+}
+
+/* --- the mission's regions and the named places in them --- */
+
+static const py_type REGION;
+static const py_type PLACE;
+
+static py_val a_region(py_vm *vm, const char *name)
+{
+    int i = 0;
+    while (i < g_region_count && strcmp(g_regions[i], name)) i++;
+    if (i == g_region_count) {
+        if (i == MANY_REGIONS) return py_raise(vm, "RuntimeError", "too many regions");
+        snprintf(g_regions[g_region_count++], sizeof(g_regions[0]), "%s", name);
+    }
+    return !strcmp(g_regions[i], g_world.name) ? bc_script_the_set(vm) : py_host_obj(vm, &REGION, i, 0);
+}
+FN(region_name) { IDLE; return py_str(vm, g_regions[py_host_id(self) % MANY_REGIONS]); }
+static py_val region_attr(py_vm *vm, py_val self, const char *name)
+{
+    static const entry LIST[] = { { "GetName", region_name } };
+    return FIND(LIST);
+}
+static const py_type REGION = { "SetClass", region_attr };
+
+/* MissionLib.SetupSpaceSet("Systems.Name.Region") */
+FN(setup_region)
+{
+    IDLE;
+    const char *module = n ? py_text(arg[0]) : "", *dot = strrchr(module, '.');
+    return a_region(vm, dot ? dot + 1 : module);
+}
+
+bool bc_script_story_elsewhere(py_val set) { return py_host_type(set) == &REGION; }
+
+FN(new_place)
+{
+    IDLE;
+    if (n < 2) return py_raise(vm, "TypeError", "a place has a name and a region");
+    const char *name = py_text(arg[0]), *region = py_text(arg[1]);
+    int i = 0;
+    while (i < g_place_count && (strcmp(g_places[i].name, name) || strcmp(g_places[i].region, region))) i++;
+    if (i == MANY_PLACES) return py_raise(vm, "RuntimeError", "too many places");
+    if (i == g_place_count) g_place_count++;
+    g_places[i] = (place_t){ .fwd = { 0.0f, 1.0f, 0.0f }, .up = { 0.0f, 0.0f, 1.0f } };
+    snprintf(g_places[i].name, sizeof(g_places[i].name), "%s", name);
+    snprintf(g_places[i].region, sizeof(g_places[i].region), "%s", region);
+    return py_host_obj(vm, &PLACE, i, 0);
+}
+#define THE_PLACE place_t *p = &g_places[py_host_id(self) % MANY_PLACES]
+FN(place_put)
+{
+    IDLE; THE_PLACE;
+    if (n < 3) return py_raise(vm, "TypeError", "three numbers");
+    p->pos = (bc_vec3_t){ (f32)py_number(arg[0], 0.0), (f32)py_number(arg[1], 0.0),
+                          (f32)py_number(arg[2], 0.0) };
+    return py_none();
+}
+FN(place_align)
+{
+    IDLE; THE_PLACE;
+    const bc_vec3_t *fwd = n > 1 ? bc_script_point_of(arg[0]) : NULL;
+    const bc_vec3_t *up = n > 1 ? bc_script_point_of(arg[1]) : NULL;
+    if (!fwd || !up) return py_raise(vm, "TypeError", "two directions");
+    p->fwd = *fwd;
+    p->up = *up;
+    return py_none();
+}
+static py_val place_attr(py_vm *vm, py_val self, const char *name)
+{
+    static const entry LIST[] = {
+        { "SetTranslateXYZ", place_put }, { "AlignToVectors", place_align },
+        { "SetStatic", nothing_to_do }, { "SetNavPoint", nothing_to_do },     /* for the eye */
+        { "SetSpeed", nothing_to_do }, { "Update", nothing_to_do },
+    };
+    return FIND(LIST);
+}
+static const py_type PLACE = { "Waypoint", place_attr };
+
+bool bc_script_story_place(const char *region, const char *name,
+                           bc_vec3_t *pos, bc_vec3_t *fwd, bc_vec3_t *up)
+{
+    for (int i = 0; g_s.on && i < g_place_count; i++) {
+        if (strcmp(g_places[i].name, name) || strcmp(g_places[i].region, region)) continue;
+        *pos = g_places[i].pos;
+        *fwd = g_places[i].fwd;
+        *up = g_places[i].up;
+        return true;
+    }
+    return false;
+}
+
+py_val bc_script_story_app(py_vm *vm, const char *name)
+{
+    static const entry LIST[] = {
+        { "TGSequence_Create", new_sequence }, { "TGScriptAction_Create", new_script_action },
+        { "CharacterAction_Create", new_character_action },
+        { "CharacterClass_GetObject", get_character }, { "Game_GetCurrentPlayer", get_player },
+        { "Waypoint_Create", new_place },
+    };
+    py_val self = py_none();
+    if (!g_s.on) return nothing();
+    if (!strcmp(name, "CharacterAction")) return py_host_obj(vm, &CHARACTER_ACTION, 0, 0);
+    return FIND(LIST);
+}
+
+py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
+{
+    static const entry LIST[] = {
+        { "QueueActionToPlay", queue_action }, { "GetPlayer", get_player }, { "AddGoal", add_goal }, { "RemoveGoal", remove_goal },
+        { "SetupSpaceSet", setup_region },
+    };
+    py_val self = py_none();
+    if (!g_s.on) return nothing();
+    return FIND(LIST);
+}
+
+py_val bc_script_story_helper(py_vm *vm, const char *name)
+{
+    static const entry LIST[] = { { "PreloadShip", nothing_to_do } };    /* models are the players' */
+    py_val self = py_none();
+    if (!g_s.on) return nothing();
+    return FIND(LIST);
+}
+
+/* The game's managers load the mission's text files. */
+py_val bc_script_story_manager(py_vm *vm, const char *name)
+{
+    static const entry LIST[] = { { "Load", load_database } };
+    py_val self = py_none();
+    if (!g_s.on) return nothing();
+    return FIND(LIST);
+}

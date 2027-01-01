@@ -1,4 +1,4 @@
-# SPAWN-04: A late joiner is now told of torpedoes in flight. Held beams, tractors and pulse shots are still to be tried.
+# SPAWN-04: A late joiner is told of torpedoes and pulse shots in flight, as by the original. A held tractor beam is shown to a newcomer by neither. A held phaser beam is not tried.
 
 [All checks](../README.md) > [World, lifecycle and recovery](../categories/world-lifecycle-and-recovery.md) > SPAWN-04
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Ours did not tell a late joiner of torpedoes in flight; it does now. In a game, join during torpedo fire: the original sends the joiner 1 to 2 torpedoes (three runs), ours 1 (one run); test torpedo_object_as_the_original. To do: repeated pairs, and held beam, tractor and pulse flight (fights-life)
+Ours did not tell a late joiner of torpedoes in flight; it does now. In a game, join during torpedo fire: the original sends the joiner 1 to 2 torpedoes (three runs), ours 1 (one run); test torpedo_object_as_the_original.. 31 December, build dc22653c, farm: torpedojoin 3, three pairs: at every one of 12 joins with torpedoes in flight both servers send the newcomer 2. pulsejoin 3, three pairs: both send pulse shots when one is in flight at the join (a short flight; original 2 of 3 runs, ours 1 of 3). heldlate 1, three pairs: Alpha holds the tractor beam and the newcomer's game shows none, on both. To do: a held phaser beam (the holder's had stopped before the join)
 
 **Finding:** fixed
 

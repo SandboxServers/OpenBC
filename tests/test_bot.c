@@ -26,6 +26,7 @@
 #include <math.h>
 #include <stdlib.h>
 #ifdef _WIN32
+#   include <ws2tcpip.h>
 #   include <direct.h>
 #else
 #   include <sys/stat.h>
@@ -607,6 +608,63 @@ TEST(captains_go_for_the_other_side_only)
     ASSERT(!bot_is_enemy(&w, &base, ship, 1));
     ASSERT(bot_is_enemy(&w, &silent, ship, -1));      /* no sides: anybody */
     ASSERT(bot_is_enemy(&w, &base, station, -1));
+}
+
+/* How many acknowledgements the bot sends for one reliable message from its host. */
+static int acks_for_one(bot_client_t *c, bc_socket_t *host, u16 number)
+{
+    bc_addr_t from;
+    u8 buf[2048];
+    while (bc_socket_recv(host, &from, buf, sizeof(buf)) > 0) c->sent_ms = bc_ms_now();
+    bc_outbox_t out;
+    bc_outbox_init(&out);
+    const u8 word[1] = { 0x7E };      /* nothing the bot knows */
+    bc_addr_t bot = { 0 };
+    bot.ip = htonl(INADDR_LOOPBACK);
+    struct sockaddr_in at;
+    socklen_t len = sizeof(at);
+    getsockname(c->sock.fd, (struct sockaddr *)&at, &len);
+    bot.port = at.sin_port;
+    bc_outbox_add_reliable(&out, word, 1, number);
+    bc_outbox_flush(&out, host, &bot);
+    int acks = 0;
+    for (int tries = 0; tries < 50; tries++) {
+        Sleep(2);
+        bot_client_update(c, bc_ms_now());
+        int got;
+        while ((got = bc_socket_recv(host, &from, buf, sizeof(buf))) > 0) {
+            bc_packet_t pkt;
+            alby_cipher_decrypt(buf, (size_t)got);
+            if (!bc_transport_parse(buf, got, &pkt)) continue;
+            for (int i = 0; i < pkt.msg_count; i++)
+                acks += pkt.msgs[i].type == BC_TRANSPORT_ACK;
+        }
+    }
+    return acks;
+}
+
+TEST(a_bot_told_to_stops_acknowledging)
+{
+    bc_socket_t host;
+    ASSERT(bc_net_init());
+    ASSERT(bc_socket_open_at(&host, htonl(INADDR_LOOPBACK), 0));
+    struct sockaddr_in at;
+    socklen_t len = sizeof(at);
+    getsockname(host.fd, (struct sockaddr *)&at, &len);
+    bc_addr_t to = { 0 };
+    to.ip = htonl(INADDR_LOOPBACK);
+    to.port = at.sin_port;
+    static bot_client_t c;
+    memset(&c, 0, sizeof(c));
+    c.from_ip = to.ip;
+    c.ack_for_ms = 60000;
+    ASSERT(bot_client_open(&c, &to));
+    c.state = BOT_JOINING;                  /* past the connecting */
+    ASSERT_EQ_INT(acks_for_one(&c, &host, 0), 1);
+    c.opened_ms -= 61000;                   /* a minute on */
+    ASSERT_EQ_INT(acks_for_one(&c, &host, 1), 0);
+    bc_socket_close(&c.sock);
+    bc_socket_close(&host);
 }
 
 /* A ship that warps to another place of the map is elsewhere from the moment its warp
@@ -2503,9 +2561,14 @@ TEST(bots_answer_about_the_hosts_file)
 
     ASSERT(bc_net_init());
     ASSERT(bot_answers_load(&answers, TB_ANSWERS));
+    /* Every part switched on: the longest file there is */
     g_test_server_args[0] = "--torpedo-fix";
+    g_test_server_args[1] = "--all-systems";
+    g_test_server_args[2] = "--stations";
+    g_test_server_args[3] = "--clock-fix";
     bool up = test_server_start(&srv, TB_PORT, TB_STOCK_MANIFEST);
-    g_test_server_args[0] = NULL;
+    g_test_server_args[0] = g_test_server_args[1] = g_test_server_args[2] = NULL;
+    g_test_server_args[3] = NULL;
     ASSERT(up && at_server(&addr));
     for (int i = 0; i < 3; i++) {
         memset(&bot, 0, sizeof(bot));
@@ -2588,6 +2651,36 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
     c.ship.cloaked = true;
     ASSERT(!GOES_FOR(100.0f, 0.1f));
 #undef GOES_FOR
+}
+
+/* A ship that is docking is not gone for, and is again once it is out. */
+TEST(a_captain_leaves_a_docking_ship_alone)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bot_mind_t mind;
+    bot_mind_init(&mind, 1, 0.0f);
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    bot_contact_t c[2];
+    memset(c, 0, sizeof(c));
+    for (int i = 0; i < 2; i++) {
+        c[i].ship.object_id = bc_make_ship_id(i + 1);
+        c[i].ship.cls = s->cls;
+        c[i].ship.pos = (bc_vec3_t){ 0, 100.0f + 300.0f * (f32)i, 0 };
+        c[i].ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+        c[i].ship.up = (bc_vec3_t){ 0, 0, 1 };
+        c[i].hull = c[i].shields = 1.0f;
+        c[i].enemy = true;
+    }
+    said_t said = { 0, 0, 0 };
+    c[0].held = true;
+    const bot_contact_t *t = bot_mind_tick(&mind, s, &self, c, 2, 0.1f, hear, &said);
+    ASSERT(t && t->ship.object_id == c[1].ship.object_id);
+    c[1].held = true;
+    ASSERT(!bot_mind_tick(&mind, s, &self, c, 2, 0.1f, hear, &said));
+    c[0].held = false;                          /* out again */
+    t = bot_mind_tick(&mind, s, &self, c, 2, 0.1f, hear, &said);
+    ASSERT(t && t->ship.object_id == c[0].ship.object_id);
 }
 
 /* A captain who finishes a target leaves it only when it hides, keeps out of reach
@@ -3223,6 +3316,17 @@ TEST(a_captains_warp_reads_as_a_players)
         ASSERT(strcmp(w.ships[0].region, "warp") == 0);
         ASSERT(strcmp(w.ships[0].bound, SAME[i].region) == 0);
         ASSERT(w.ships[0].arrives[2] == 3.0f);
+
+        /* Out of warp, it is where the warp said: 0x1F tells no position, and a viewer
+         * in another place hears no updates of it. */
+        u8 out[9 + BC_MAP_NAME] = { 0x1F };
+        const u32 id = 0x4003FFFF, len = (u32)strlen(SAME[i].region) + 1u;
+        memcpy(out + 1, &id, 4);
+        memcpy(out + 5, &len, 4);
+        memcpy(out + 9, SAME[i].region, len);
+        w.ships[0].pos[0] = w.ships[0].pos[1] = w.ships[0].pos[2] = 500.0f;
+        rc_on_message(&w, out, 9 + (int)len);
+        ASSERT(w.ships[0].pos[0] == 1.0f && w.ships[0].pos[2] == 3.0f);
         rc_on_message(&w, msg, n - 8);              /* cut short: bound for nowhere */
         ASSERT(w.ships[0].bound[0] == '\0' && !w.malformed);
     }
@@ -3402,6 +3506,7 @@ TEST_MAIN_BEGIN()
     RUN(captains_divide_evenly_among_themselves);
     RUN(captains_go_for_the_other_side_only);
     RUN(captains_see_who_is_in_their_place);
+    RUN(a_bot_told_to_stops_acknowledging);
     RUN(captains_have_names_and_answer_to_them);
     RUN(a_team_goes_with_its_player);
     RUN(players_and_ships_are_known_after_hours);
@@ -3444,6 +3549,7 @@ TEST_MAIN_BEGIN()
     RUN(bots_answer_about_the_hosts_file);
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
+    RUN(a_captain_leaves_a_docking_ship_alone);
     RUN(a_captain_finishes_a_target_before_the_next);
     RUN(a_captain_fires_torpedoes_where_the_games_pilot_would);
     RUN(a_captain_flies_at_the_speed_it_drew);

@@ -1434,6 +1434,15 @@ The other thing is an old fault of the original. If you play in a window and lea
 
 > Also in: the tool that reads mods now works out the right spots on stations and a few very large ships too. An owner who serves such a mod should make its data once more. And the 82nd of our 347 checks is closed: with the shields down, phasers hurt the hull and everything in reach at every power level, as on the original. At medium and full power, ours may take a little more.
 
+## pr 290 | merged | 2026-12-31T15:26Z | Have you tried turning it off and on again?
+= If your game still runs the file of an earlier server, it now tells you so, and that a restart helps.
+
+Your game keeps our file for players until you quit. Play on one server, move to the next, and it still has the first one's copy in its head. Usually that does no harm. But we'd changed the file that morning, and a game with the old copy joined, looked at its Set Course menu, and found neither Starbase 12 nor Vesuvi in it. Nobody said a word. You'd have blamed the navigator.
+
+Now the server knows its own earlier files when it meets them. With your first ship you get one line: "If systems are missing under Set Course, quit your game and start it again." Once, not every five minutes.
+
+> Flown twice with the original game: it joined, was told, had neither place in its menu, and warped everywhere else as usual.
+
 ## pr 289 | merged | 2026-12-31T16:30Z | They've found the trigger
 = The attackers in Wave Defense, from the Remastered mod, now shoot on our server. Experimental, and off unless the owner turns scripts on. And our file for players now always cures the window that stops when you leave.
 
@@ -1475,3 +1484,88 @@ The other news is about company. Since earlier today, a host can open Starbase 1
 > Still open: when a Vor'cha attacks a Bird of Prey from behind, the Bird of Prey goes one volley sooner on our server. On the original it gets through that volley with about 1 percent of its hull left, in all four flights. On ours, it doesn't. A Sovereign under the same attack comes out alike on both.
 
 > A figure set right: this log said that leaving in a window went wrong about once in 8 to once in 32 times. We've added up all our tests. On one computer it was 6 of 108, and on two others it never happened, in 46.
+
+## pr 292 | merged | 2026-12-31T18:46Z | Turned away at the door
+= The server itself didn't change. But if a server turns you away because your game's files are different, there's now a page that says what to do.
+
+"Disconnected: File version mismatch," says your game, and names one file you've never heard of. It doesn't say what's wrong with it. It doesn't say what to do. It just puts you back in the menu to think about what you've done.
+
+Most of the time, a mod is behind it. You've got one and the server hasn't, or the other way round. "Why was I refused?", in our guide for players, now shows the message as you'll see it, and takes you through both cases. That includes a server that plays with the Remastered mod, step by step. Playing with mods is still experimental.
+
+The rest of this watch was paperwork: test flights written into the records, and a few of our own tests taught some patience with slow computers.
+
+## pr 295 | merged | 2026-12-31T23:12Z | The hull is where the hull is
+= Ships from a mod are now hit on the surface of their own model. Experimental, like everything with mods. Ships of the plain game are reckoned as before.
+
+Ask our server where a modded ship's hull was, and it used to answer: about there. It had a rough copy of the ship made of little blocks, and a shot that met a block had met the ship. With BC Remastered's ships, about one shot in twenty then damaged something other than it should have.
+
+Now the server knows the ship's real outline, every plate of it, and a shot stops where the ship starts. Weapons you can target are hit where they sit, and when one is gone, it stops firing. And Deep Space 9, which had a few odd ideas about what counts as inside, is hit in the right place by all 64 shots we measured there.
+
+We flew three pairs of whole Deathmatch rounds with the mod, one on the original's server and one on ours. Every step and every death came out the same.
+
+> Not everything does. In one scene, the Delta Flyer's torpedo launchers were down to between 0 and 11 percent on our server. On the original, they had 11 to 29 percent left. That missed the limit we'd set beforehand, and we don't know the cause yet.
+
+> Some shots of the Cardassian outpost and the Krenim timeship still start a little off their place.
+
+## pr 298 | merged | 2026-12-31T23:19Z | Write your own orders
+= A new tool turns small mission scripts of our own into the form our server can run. You won't see it in the game.
+
+Our server can run a mission's script, but only one that's already been packed the way the original packs them. Until now that took a copy of the game. Now we have a small tool of our own for it.
+
+It doesn't speak the whole language. When you ask for something it doesn't know, it says so and stops. We've had officers who could learn from that.
+
+## pr 297 | merged | 2027-01-01T00:04Z | Choose your enemies
+= A host can now say which ships the computer captains fly. With a mod, captains can fly the mod's ships and fight with them from the first minute.
+
+Want an evening of nothing but Galaxies and Warbirds? Write those two into the server's settings, as `captain_ships`, and that's all the captains get. Each one draws from your list every time they come back. Say nothing and they pick as they always have. Name a ship the server has never heard of and it won't start, but it will tell you which name it was.
+
+Captains also find their way around a mod's ships now. They used to need a while to work out how such a ship reports its damage. Now they know when they board.
+
+We tried it with BC Remastered, which is still experimental: one player, eight captains, eight minutes, 24 ships lost. The server didn't crash. We can't say the same for the ships.
+
+> That fight was flown without a picture, so nobody has watched one yet. That comes next.
+
+## pr 312 313 314 316 318 | merged | 2027-01-01T00:13Z | The bridge gets its own inspection
+= Mission control, this very place, does less work for nothing and tells more. The servers didn't change.
+
+The board you're reading had a secret. One of its lists, the one that finds two people changing the same piece of code, hadn't been finished once since we last started the board. Each time something new came in, it threw everything away and began again. Something always came in. That kept a processor and a half busy without a break.
+
+Now it remembers what it has read. The first look takes a few minutes, and after that it's mostly seconds.
+
+The event log is back, too. It stood empty on this page while change after change came in, because our own reports had taken all the seats. And the board now speaks up when our long test matches fly a version that's a day old. It had something to say about that at once.
+
+Every open change now says what it's waiting for, and who's waiting for it. And a test computer that's switched off because somebody switched it off is no longer reported as lost in space.
+
+> For those who like the engine room: the computers' page now shows the seats for test flights with a picture, used and free. Few machines can do those, so an empty one is worth seeing.
+
+## pr 293 | merged | 2027-01-01T01:02Z | Permission to dock
+= You can dock at Starbase 12 in multiplayer now, as in the campaign, and come out repaired. It's there on servers whose host has turned the stations on.
+
+On the day we put Starbase 12 on the map, we had to tell you that the Dock button stays off, and that you'd have to live with the scratches. That was this morning.
+
+Now you open the helm menu, press Dock, and your ship flies itself in. Commander Graff has a room there and you get to see it. Then you're flown out again, with your hull, systems and shields mended, your batteries full, and torpedoes back in the racks. Everybody else sees the repaired ship too, because the server does the repairs.
+
+There's one rule, and Graff is strict about it: no repairs in the middle of a fight. The station waits until nobody has hit you for ten seconds, and until you haven't fired for ten seconds either. Turning up with a pack of Warbirds behind you and asking for a quick polish won't work. The chat tells you so.
+
+We did what you'd do. We pressed Dock three times in a row. We sent in two ships at once. We blew up the station with a ship on its way in, which is no way to thank anybody. We left the game halfway and came back. All of that was flown with original games.
+
+> For hosts: it needs `--stations` together with `--all-systems`. For players: if your game already ran an older copy of our file, restart it once, or there's no docking.
+
+> The computer captains are told to leave a docking ship alone and to come back for it afterwards. Our tests say they do, but we haven't seen it in a flight yet.
+
+> Also in: the original doesn't tell the others when you first switch your shields or your tractor beam in a new ship. A host can now mend that, and it's off unless they do. And games in a window have one reason less to stop: the distance check no longer trips over a ship that's gone.
+
+## pr 304 294 296 301 305 307 308 309 310 311 320 322 324 | merged | 2027-01-01T01:06Z | The night shift
+= Nothing new to play. Thirteen small changes around the edges: pages put right, records brought up to date, and a tidier test lab.
+
+Not every watch has an invasion in it. This one had a broom.
+
+Twenty of our guide pages were read again beside the code they describe. Twelve had something wrong or missing. One said that eight players was the most a server takes. It's 16. Another said that a missing ship file is quietly skipped. It isn't: the server stops and says so.
+
+Three questions came off our list for good, because no player can ever ask them. The Cardassian freighter, its weapon, and one of the torpedoes are in the game's files, but no menu in multiplayer leads to them. Another was answered: the last stage of joining we hadn't compared, the screen you stare at while your files are checked, looks the same on both servers. That makes 86 of 347.
+
+And the lab learned some manners. On some of our machines it used to pull the plug on a test server after each flight. Now it asks, and the server says goodbye properly. Before that, we couldn't tell an ordinary end from a real silence.
+
+> One of these changes broke one of our own tools, and another mended it within the hour. Both are in this list. We don't hide the broom closet.
+
+Happy New Year from the bridge.

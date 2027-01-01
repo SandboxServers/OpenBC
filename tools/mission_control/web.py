@@ -79,6 +79,8 @@ def public(snap):
         keep = ('id', 'name', 'short', 'stream', 'alive', 'status', 'status_since', 'started', 'last', 'agents',
                 'model', 'tokens', 'tokens_hour', 'activity')
         out['sessions'] = [{k: s[k] for k in keep if k in s} for s in out['sessions']]
+    if out.get('pulls'):                            # what one says it waits for may name people: only that it says so goes out
+        out['pulls'] = dict(out['pulls'], pulls=[dict(p, says=bool(p.get('says'))) for p in out['pulls']['pulls']])
     if out.get('findings') is not None:
         out['findings'] = []
     if out.get('games'):
@@ -110,9 +112,9 @@ def public(snap):
     out = scrub(out)
     for m, full in zip((out.get('farm') or {}).get('machines', []), (snap.get('farm') or {}).get('machines', [])):
         if full.get('by_hand'):
-            m['by_hand'] = {'since': full['by_hand'].get('since', 0), 'why': ''}
+            m['by_hand'] = {'since': full['by_hand'].get('since', 0), 'why': '', 'only': bool(full['by_hand'].get('only'))}
         if full.get('by_hand') or full.get('paused'):   # the scheduler repeats the reason here
-            m['waits'] = 'paused by hand' if full.get('by_hand') else 'takes no new work'
+            m['waits'] = 'off on purpose' if full.get('by_hand') else 'takes no new work'
             m['paused'] = full.get('paused') and 'takes no new work'
     return out
 

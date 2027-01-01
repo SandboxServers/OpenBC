@@ -402,7 +402,12 @@ RC_FN void rc_arrival(rc_world_t *w, rc_rd_t *r)
         char ch = (char)rc_u8(r);
         if (i < sizeof(region) - 1) region[i] = ch;
     }
-    if (!r->bad && s) memcpy(s->region, region, sizeof(region));
+    if (r->bad || !s) return;
+    /* 0x1F tells no position, and from another place no updates come: where the warp
+     * said it comes out is where it is, until one does. */
+    if (strcmp(s->region, "warp") == 0 && s->bound[0] && strcmp(s->bound, region) == 0)
+        for (int i = 0; i < 3; i++) s->pos[i] = s->base[i] = s->arrives[i];
+    memcpy(s->region, region, sizeof(region));
 }
 
 /* Whether a ship is in another place than the one with this name, where the viewer is.

@@ -9,9 +9,10 @@ except on a server with the single-player systems, which [can't be played withou
 | Torpedoes | After a few thousand torpedoes and pulse shots have flown, Bridge Commander can close without a word. | `--torpedo-fix` |
 | Round clock | After changes of map, the countdown on your screen races. | `--clock-fix`, which brings the torpedo part too |
 | Single-player systems | Not a mend: it puts the single-player game's star systems into your Set Course menu. | `--all-systems`, with `--torpedo-fix` |
-| Stations | Not a mend: it adds the Starbase 12 and Vesuvi systems with their stations. | `--stations`, with `--all-systems` |
+| Stations | Not a mend: it adds the Starbase 12 and Vesuvi systems with their stations, and [docking at Starbase 12](#docking-at-starbase-12). | `--stations`, with `--all-systems` |
 
-They come in the same file and the same box, so you're asked once. Neither part has been tried with any mod yet.
+They come in the same file and the same box, so you're asked once. With BC Remastered and Orion Delta, the torpedo part has been tried once each
+and helped; the round clock part hasn't been tried with a mod.
 
 ## The box you see when you join
 
@@ -46,6 +47,56 @@ again.
 The reason: in our tests, a game without the file, beside one with it that warped from system to system, stopped for
 good in two runs of three. The third showed a ship without a name.
 
+## Docking at Starbase 12
+
+On a server with stations, you can dock at Starbase 12 to be repaired and restocked. It's the single-player game's own
+docking.
+
+*Flown with stock games: docking, being refused under fire, your ship destroyed or the round ending while you dock, a
+destroyed station, damaged side impulse engines, two ships at once, and a poor connection. Not yet flown: computer captains
+holding fire.*
+
+1. Choose Starbase 12 under **Set Course** and go there.
+2. At the helm menu, choose **Dock**. You don't need to be near the station or on a certain side.
+
+The game then takes over: an outside camera shows your ship fly in, Commander Graff's room fills the screen with a short
+greeting in subtitles, your ship flies out, and your panels come back. You can't steer or call it off until it ends.
+Your ship then coasts at slow impulse until you take over, for example with **All Stop**. A large ship is drawn smaller
+on your own screen while it's inside.
+
+| You get | Who fills it |
+|---|---|
+| Hull and every system, destroyed ones too, all six shields and both batteries | The server, so everybody sees it |
+| Torpedoes of every type and in the tubes, phaser and pulse charge, probes, and the holes in your hull as you see them | Your own game |
+
+Your crew isn't restored.
+
+**Switch your cloak off before you dock.** While you're cloaked, or have asked to cloak, the starbase neither repairs
+you nor says why. That holds even with a damaged cloaking device, as long as it's still switched on.
+
+**You aren't repaired while you're under fire.** If your hull, a system or a shield was hurt, or you fired, in the 10
+seconds before you stop at the dock, the chat says `Starbase 12: no repairs while you are under fire`. Graff still
+greets you, your torpedoes are still filled, and you leave unrepaired. If you leave before the 10 seconds are over, you're still damaged: wait, then dock again. When the
+repair happens, the chat says `Starbase 12: your ship is repaired`.
+
+The station fires back at a ship that has shot at it, also one that wants to dock. You aren't repaired until 10 seconds
+after its last hit.
+
+[Computer captains](../how-it-works/bots.md#captains-the-server-runs-itself), where the host runs them, can shoot at you
+while you fly in. From the moment you're at the dock, they leave your ship alone if it hasn't been hit and you haven't
+fired for 10 seconds, until you leave or fire, for at most 90 seconds a visit. Other players can always fire.
+
+If your ship is destroyed, or the round ends, while you dock, your next ship starts as usual and can dock again.
+
+Other players see your ship jump, fly in and fly out, and their displays show it whole again. Holes in your hull stay on
+their screens until your next ship. Someone who joins later doesn't see them.
+
+Two ships can dock at once, and ships don't collide at the dock. The station belongs to no side. If it's destroyed, it
+repairs nobody until the next round. If that happens just before you choose **Dock**, you still get the docking flight
+and your torpedoes, but no repair.
+
+If your game has an older copy of the file, take the new one and restart your game once.
+
 ## The torpedo part
 
 **It puts the crash off a long way. It isn't shown to cure it.** We tested version 1 of the file three times, for about an hour,
@@ -53,6 +104,9 @@ with stock games and a test server flying 64 computer captains, the games' windo
 
 - A game without the file closed after 8 to 9 minutes, all three times.
 - All six games with the file were still running at the end of the hour.
+- Later, in three-hour Deathmatch games with one stock game among seven computer captains: without the file, a game
+  stopped after 69 to 85 minutes of constant fighting, all seven times. With the file, all four games were still
+  running after three hours.
 - The game closes when an internal count, about 10,000 in these tests, runs out. With the file, each new ship of yours
   still took about 50 to 150 of it.
 
