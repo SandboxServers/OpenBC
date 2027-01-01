@@ -28,7 +28,7 @@ import wire
 
 LEASE = 90          # seconds without a word after which a job is given to somebody else
 LOST = 2            # times a job may be lost that way before it has failed
-ROOM_WARN, ROOM_STOP = 40e9, 15e9    # free on a drive recordings go to: said, and nothing more taken
+ROOM_WARN, ROOM_STOP = 40e9, 25e9    # free on a drive recordings go to: said, and nothing more taken
 WORKER_FLOOR = 10e9     # bytes a flying machine is to keep free once all it flies is recorded
 RECORDING = 2e9         # what a recording is taken to need when none of its kind is here
 MEASURED = 600          # seconds a measured size of a kind holds
@@ -115,6 +115,7 @@ class Farm(lane.SchedulerLane):
         self.folder = os.path.abspath(folder)
         self.store = wire.Store(self.path("store"))
         self.old_helpers = {}       # programs bundle: whether its helper is too old
+        self.holding_tools = {}     # tools mark: can they hold the original's server
         self.lock = threading.Lock()
         self.guard = wire.Guard()
         self.log = log
@@ -537,6 +538,23 @@ class Farm(lane.SchedulerLane):
                 return False        # nothing to tell it by
         return self.old_helpers[mark]
 
+    def cannot_hold(self, worker, job):
+        """A machine that holds the original's server does it by the job's own tools, and
+        tools from before that would simply fly unheld."""
+        if not (self.machines.get(worker, {}).get("holds server") and job.get("draw")
+                and job.get("server") == "stock"):
+            return False
+        mark = job.get("tools")
+        if mark not in self.holding_tools:
+            try:
+                with open(self.store.bundle_path(mark), "rb") as f:
+                    lab = wire.manifest(f.read(), mark).get("tools/stock_lab.py")
+                with open(self.store.blob(lab[0]), "rb") as f:
+                    self.holding_tools[mark] = b"OPENBC_HOST_PICTURES" in f.read()
+            except (OSError, ValueError, TypeError):
+                return False        # nothing to tell it by
+        return not self.holding_tools[mark]
+
     def system_suits(self, worker, record):
         """Whether the machine's system begins as the job wishes, where it wishes one:
         "Windows-10", "Windows-11", "Windows-2022Server" or so."""
@@ -575,6 +593,9 @@ class Farm(lane.SchedulerLane):
         if self.cannot_start(worker, job):
             return "openbc-clock.dll of these programs is from before 1079ac0 and starts " \
                 "no game under a service account: rebuild the helper"
+        if self.cannot_hold(worker, job):
+            return "it holds the original's server, which these tools cannot: file from a " \
+                "tree with 32cc26a4 (server_pictures) or later"
         return ""
 
     def stuck(self, record, now=None, paused=None):
@@ -654,6 +675,7 @@ class Farm(lane.SchedulerLane):
                 or not self.holds(worker, record["job"])
                 or not self.may_take(worker, record)
                 or self.cannot_start(worker, record["job"])
+                or self.cannot_hold(worker, record["job"])
                 or not self.system_suits(worker, record)
                 or (record.get("grouped") not in (None, worker)
                     and self.alive(record["grouped"], now)))
@@ -868,6 +890,7 @@ class Farm(lane.SchedulerLane):
                 if isinstance(mods, list) else []
             machine["checks"] = said.get("checks") is True   # it flies the client checks
             machine["drawn checks"] = said.get("drawn checks") is True
+            machine["holds server"] = said.get("holds server") is True
             machine["info"] = {k: v for k, v in said.get("info", {}).items() if k != "computer"}
             machine["fields"] = said.get("fields") or FIRST_FIELDS
             # What it flies and what it has flown and not yet handed over.
