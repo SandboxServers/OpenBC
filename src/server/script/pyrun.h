@@ -44,8 +44,9 @@ typedef struct {
     char *(*list)(void *ctx, const char *path);
     /* Whether "AI/PlainAI/Stay" is a script there; the host's own question, no script's. NULL: maybe */
     bool  (*there)(void *ctx, const char *path);
-    /* While it is on, a file that is not known is not there either, and nothing is made of it. May be NULL */
-    void  (*pass_over)(void *ctx, bool on);
+    /* While it is on, a file that is not known is not there either, and nothing is made of it.
+     * Gives the first one passed over since it was last switched on, or NULL. May be NULL */
+    const char *(*pass_over)(void *ctx, bool on);
     void  (*say)(void *ctx, const char *line);  /* what a script prints */
     void  *ctx;
     u32    steps;                               /* a call may take, 0: 10 million */

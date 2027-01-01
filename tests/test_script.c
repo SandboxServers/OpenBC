@@ -626,6 +626,7 @@ TEST(the_server_takes_no_source)
 typedef struct { const char *path; char text[2048]; size_t len; bool there, listed; } on_disk;
 static on_disk g_disk[8];
 static char g_why[600];
+static char g_passed[200];      /* the first of them */
 static int g_passing;            /* unknown files passed over: in the first call, 2: and a call after it */
 
 static on_disk *disk(const char *path)
@@ -706,7 +707,10 @@ static int go(bool any, int *unknown)
             py_keep(vm, "go", g);
             py_call(vm, g, NULL, 0, &r);
         }
-        if (g_passing) h.pass_over(h.ctx, false);
+        if (g_passing) {
+            const char *passed = h.pass_over(h.ctx, false);
+            snprintf(g_passed, sizeof(g_passed), "%s", passed ? passed : "");
+        }
         if (g_passing == 2 && g.kind) py_call(vm, g, NULL, 0, &r);
         wrong = script_files_fix(f);
         if (wrong) snprintf(g_why, sizeof(g_why), "%s", wrong);
@@ -851,8 +855,9 @@ TEST(unknown_files_can_be_passed_over)
     d->len = compiled("v = 3\n", WHEN, d->text, sizeof(d->text));
     g_passing = 1;
     const int passed = go(false, &unknown);
-    const bool not_there = strstr(g_why, "No module named late") != NULL;
+    const bool not_there = strstr(g_why, "No module named late") != NULL && !strcmp(g_passed, "late.pyc");
     const int asked = go(true, NULL);
+    const bool none = !g_passed[0];
     g_passing = 2;                              /* and whoever asks for it later hears of it */
     const int later = go(false, NULL);
     const bool named = strstr(g_why, "late.pyc is changed") != NULL;
@@ -865,6 +870,7 @@ TEST(unknown_files_can_be_passed_over)
     ASSERT_EQ_INT(passed, -1);
     ASSERT(not_there && unknown == 0);
     ASSERT_EQ_INT(asked, 43);
+    ASSERT(none);
     ASSERT_EQ_INT(later, 0);
     ASSERT(named);
     ASSERT_EQ_INT(source, -1);

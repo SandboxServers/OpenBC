@@ -56,6 +56,7 @@ struct script_files {
     char *why, late[500];                       /* late: what is said after the start's check */
     size_t room;
     bool passing;                               /* an unknown file is as good as not there */
+    char passed[NAME_ROOM];                     /* the first of those */
     bool wrong;                                 /* late says why it must not start */
 };
 
@@ -486,6 +487,11 @@ static void wrong(script_files *f, const char *fmt, ...)
     va_end(ap);
 }
 
+static void pass(script_files *f, const char *path)
+{
+    if (!f->passed[0]) snprintf(f->passed, sizeof(f->passed), "%s", path);
+}
+
 /* A file a script asks for as it is imported or first called. Until the server has started it
  * is read then, and held against the list like the others. */
 static const one *asked_for(script_files *f, const char *path)
@@ -498,6 +504,7 @@ static const one *asked_for(script_files *f, const char *path)
     o->known = f->best >= 0 && in_mod(f, f->best, o) == 1;
     if (o->known) return o;
     if (f->passing && !f->any) {                /* whoever asks later hears of it */
+        pass(f, path);
         f->bytes -= o->len;
         free(o->text);
         o->text = NULL;
@@ -525,7 +532,10 @@ static char *give(void *ctx, const char *path, size_t *len, u32 *when)
         snprintf(made, sizeof(made), "%.*sc", NAME_ROOM - 1, path);
         const one *c = held(f, made);
         if (!c) c = asked_for(f, made);
-        if (!c && f->passing && !f->any) return NULL;
+        if (!c && f->passing && !f->any) {
+            pass(f, path);
+            return NULL;
+        }
         if (!c) wrong(f, PLAY_ONCE, path);
         if (c && c->known && o->known) return NULL;
     }
@@ -619,7 +629,11 @@ static char *names_in(void *ctx, const char *path)
             free(all.name[i]);
         }
         free(all.name);
-        if (passed) { free(text); return NULL; }
+        if (passed) {
+            pass(f, folder);
+            free(text);
+            return NULL;
+        }
         if (!text) return NULL;
         memcpy(f->seen[at].path, folder, sizeof(folder));
         f->seen[at].names = text;
@@ -670,10 +684,12 @@ const char *script_files_fix(script_files *f)
     return f->wrong ? f->late : NULL;
 }
 
-static void pass_over(void *ctx, bool on)
+static const char *pass_over(void *ctx, bool on)
 {
     script_files *f = ctx;
     f->passing = on;
+    if (on) f->passed[0] = '\0';
+    return f->passed[0] ? f->passed : NULL;
 }
 
 void script_files_host(script_files *f, py_host *host)

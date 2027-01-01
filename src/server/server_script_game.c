@@ -800,12 +800,13 @@ static void load_mission(const py_host *host)
     for (size_t i = 0; i < sizeof(LEFT_OUT) / sizeof(LEFT_OUT[0]); i++)
         py_keep(g_run.vm, LEFT_OUT[i], py_module(g_run.vm, LEFT_OUT[i], &EMPTY));
     if (host->pass_over) host->pass_over(host->ctx, true);
-    if (!py_import(g_run.vm, g_map_name, &in)) {
-        const char *e = py_error(g_run.vm);     /* without the script at all there is nothing to miss */
-        bc_log(strstr(e, "No module named") ? LOG_DEBUG : LOG_INFO, "init",
-               "The hits have of %s what comes before: %s", g_map_name, e);
-    }
-    if (host->pass_over) host->pass_over(host->ctx, false);
+    const bool whole = py_import(g_run.vm, g_map_name, &in);
+    const char *passed = host->pass_over ? host->pass_over(host->ctx, false) : NULL;
+    if (passed)
+        LOG_INFO("init", "scripts/%s is not a known file, so the weapons' scripts go without what %s "
+                 "chooses at its start", passed, g_map_name);
+    else if (!whole)
+        LOG_DEBUG("init", "The hits have of %s what comes before: %s", g_map_name, py_error(g_run.vm));
 }
 
 bool bc_script_game_start(const py_host *host, char *why, size_t room)
