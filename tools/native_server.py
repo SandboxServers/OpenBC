@@ -67,6 +67,7 @@ class Server:
         self.unix, self.run, self.returncode = unix, run, None
         self.pid_file = os.path.join(folder, "server.pid")
         self.done_file = os.path.join(folder, "server.ended")
+        self.asked_file = os.path.join(folder, "server.asked")
         self.folder = folder
         bot = os.path.join(os.path.dirname(exe), "openbc-bot")
         command = " ".join(shlex.quote(x) for x in
@@ -82,9 +83,10 @@ class Server:
             "sleep 10; n=$((n+1)); done; kill $server 2>/dev/null ) >/dev/null 2>&1 &",
             "wait $server",
             "rc=$?",
-            # bash 3.2 on macOS reports 143 when a background job gets SIGTERM, even if the
-            # server handles it; a directed stop is still success for the launcher.
-            "case $rc in 143|130) rc=0 ;; esac",
+            # bash 3.2 on macOS reports 143 when a background job gets SIGTERM; only the
+            # launcher's own term/kill scripts touch server.asked before signaling.
+            f"if [ -f {shlex.quote(unix(self.asked_file))} ]; then "
+            "case $rc in 143|130) rc=0 ;; esac; fi",
             f"echo $rc > {shlex.quote(unix(self.done_file))}"])
         run(script)
         end = time.monotonic() + STARTS
@@ -126,7 +128,10 @@ class Server:
 
     def signal(self, name):
         if self.poll() is None:
-            self.run(self.script(f"{name.lower()}.sh", [f"kill -{name} {self.pid}"]))
+            self.run(self.script(f"{name.lower()}.sh", [
+                f"touch {shlex.quote(self.unix(self.asked_file))}",
+                f"kill -{name} {self.pid}",
+            ]))
 
     def terminate(self):
         self.signal("TERM")

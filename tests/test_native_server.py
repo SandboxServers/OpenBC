@@ -90,6 +90,27 @@ class NativeServer(unittest.TestCase):
             with open(out) as f:
                 self.assertEqual(f.read().split("\n")[:2], ["options: -p 22101", "stopped"])
 
+    @unittest.skipIf(os.name == "nt", "needs /bin/sh")
+    def test_a_stop_from_elsewhere_is_not_success(self):
+        FAKE_FAIL = """#!/bin/sh
+echo "options: $*"
+while :; do sleep 1 & wait $!; done
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "openbc-server")
+            with open(path, "w", encoding="ascii", newline="\n") as f:
+                f.write(FAKE_FAIL)
+            out = os.path.join(folder, "server.out")
+            server = native_server.Server(path, ["-p", "22102"], out, folder, folder,
+                                          unix=lambda p: p, run=sh)
+            for _ in range(50):
+                if os.path.getsize(out) > 0:
+                    break
+                time.sleep(0.02)
+            os.kill(server.pid, 15)
+            self.assertEqual(server.wait(10), 143)
+            self.assertFalse(os.path.exists(server.asked_file))
+
 
 if __name__ == "__main__":
     result = unittest.main(exit=False).result
