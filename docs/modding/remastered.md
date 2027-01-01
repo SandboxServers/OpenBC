@@ -27,18 +27,19 @@ team2_ships = ["Warbird", "BirdOfPrey"]
 **Set a time limit.** Only the clock ends a round of this mode. The mod shows a kill limit too, but nothing in it ever
 looks at it. That is so on the original server as well, and we leave it as the mod has it.
 
-**Play it full screen.** At the end of a round the mod's own menu script makes an error in every player's game, on the
-original server too. A game in a window then stands still, with a script console open. As we read it, a full-screen game
-writes the error down and goes on; we haven't tried that yet.
+**Tell your players to play it full screen.** When a round ends, the mod's own menu script fails in every player's game,
+with the original server as with ours. A game in a window stops there for good, with an error console open; we saw it
+on both servers. A full-screen game should go on, but we have only read that, not tried it. We don't change the
+mod's script, so a player whose game stopped has to close it and join again.
 
 ## What was compared
 
 Stock games with the mod, on the original server and on ours. Battles were flown by the lab's test pilot, mostly two
-players on one map. Some runs used builds that aren't on the main branch yet.
+players on one map. Some runs used earlier builds.
 
 | Part | What was seen |
 |---|---|
-| Whole Deathmatch rounds, twelve pairs | In nine, every death, respawn, leaving and coming back, the end by score and the restart matched; in the other three one server fitted in a kill more. The three newest pairs, on a build that isn't on the main branch yet, agreed in every step. Points at the end can differ, mostly by which shield is hit first. |
+| Whole Deathmatch rounds, twelve pairs | In nine, every death, respawn, leaving and coming back, the end by score and the restart matched; in the other three one server fitted in a kill more. The three newest pairs agreed in every step. Points at the end can differ, mostly by which shield is hit first. |
 | Ships | The figures of 99 ships, read off an original server with the mod, match; 96 sizes are exact. |
 | Maps | Besides the one the rounds were flown on: one fight on each server on each of the game's other eight maps and the mod's seven new ones. Hull, shields and kills came out the same, apart from what a ram breaks off. |
 | Team Deathmatch, Federation and Starbase Assault | Three pairs of games each: start, sides, ship list, scores, end of round and restart alike. Compared much less than Deathmatch; what the starbase's guns do wasn't compared. |
@@ -50,8 +51,8 @@ players on one map. Some runs used builds that aren't on the main branch yet.
 | What | Where |
 |---|---|
 | Phasers take a little more off a shield than on the original, about 4 % on average, so some ships die a little sooner. The plain game has this too. | All ships |
-| Some weapon groups that the original lets you shoot away can't be hit, so those weapons keep working. Seen on the Danubes and the Delta Flyer. | Eleven ships: both Danubes, Founder, Deep Space Nine, the Borg cubes, sphere, diamond and rectangle, the Delta Flyer |
-| Some shots start in the wrong place, by at most 1.6 units, which can change which system they hit. | Deep Space Nine, the Cardassian starbase and outpost, the Krenim timeship |
+| The torpedo launchers are lost somewhat earlier than on the original. Why isn't known yet. | Delta Flyer |
+| Some shots start up to half a unit away from where they do on the original. | The Cardassian outpost, the Krenim timeship |
 | In AI Deathmatch the computer ships come back with every round. On the original no new ones come. One left over from the round before stays on the server alone: the players don't see it, and the player of the other side loses shields and hull to it ([DIFF-43](../validation/deliberate-differences.md)). | AI Deathmatch |
 | The Borg rectangle's steering pulse bolts always hit; the original loses some of them. Kept on purpose ([DIFF-26](../validation/deliberate-differences.md)). | Borg rectangle |
 
@@ -79,7 +80,9 @@ the one we tested further. It happens as the first film starts. Open `options.cf
 
 To undo it, delete the copies and rename the large files back. We tried this twice on one laptop, as far as the main menu
 for five minutes each, without a crash, where that laptop had crashed six times out of six. No round has been played that
-way yet. Don't use 1600x900: the mod lacks an icon file for it, and the game crashed both times we tried.
+way yet. The small films look coarser, and the names in the credits come late. The server doesn't check these files. The
+campaign's closing films, `FinalLose`, `FinalLose2`, `FinalLose3` and `FinalWin`, also come in large versions; the same
+swap should help for them, untested. Don't use 1600x900: the mod lacks an icon file for it, and the game crashed both times we tried.
 
 Use a separate copy of the game and keep the way back in [the overview](README.md#keep-a-way-back). To check your own
 setup, follow [prove a modded battle](validation.md).
