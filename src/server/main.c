@@ -1792,9 +1792,7 @@ int main(int argc, char **argv)
                     bc_combat_charge_step(&p->ship, cls, 1.0f, cannons_dt);
 
                     /* Cloak state machine (energy-failure auto-decloak) */
-                    f32 clk_eff = bc_powered_efficiency(&p->ship, cls, "cloak");
-                    int shields = bc_cloak_step(&p->ship, cls, clk_eff, dt);
-                    if (shields) bc_cloak_switches_shields(&p->ship, cls, shields > 0);
+                    bc_cloak_run(i, cls, dt);
 
                     /* Repair, three times a second like the weapons: a ship that burns is
                      * hurt all the time, and would be repaired and reported as often.

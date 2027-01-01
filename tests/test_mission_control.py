@@ -1283,6 +1283,26 @@ class Reading(unittest.TestCase):
             self.assertEqual((got['per_hour'][-1], got['hour_modded']), ([3, 0], 2))
             self.assertEqual([j['modded'] for j in got['queues'][0]['jobs']], [True, False, True])
 
+    def test_what_became_of_a_job(self):
+        """The scheduler says "failed" of everything that did not end well; only its note tells them apart."""
+        says = lambda note, rc=None, **more: flights.ending(dict({'state': 'failed', 'note': note, 'rc': rc}, **more))
+        for note, how in (('cancelled', 'off'), ("refused: its pilot ab is not the references' cd: submit", 'refused'), ('Refused: the tools have no such scene, not x 1 ab', 'refused'),
+                          ('refused: no such job', 'refused'), ('broken off: it was told to end, and did not end by itself', 'cut'), ('broken off: the worker was restarted', 'cut'),
+                          ('broken off: less than 15 GB free', 'cut'), ('alpha was not heard from', 'cut'), ('broken off: the server ended with 3221225477', 'bad'),
+                          ('broken off: 20 joins failed one after another', 'bad'), ('machine too slow: did not keep up', 'bad'), ('ended after too long', 'bad'), ('', 'bad')):
+            self.assertEqual(says(note)[0], how, note)
+        self.assertEqual((says('', 4), says('', 1)), (('bad', 'a game hung'), ('bad', 'the lab’s program ended with code 1')))
+        secret = "broken off: PermissionError: [Errno 13] Permission denied: 'Q:/some/place'"
+        self.assertEqual(says(secret), ('bad', 'a fault of the lab’s own'))       # everybody may read the reason
+        self.assertIsNone(says('', state='queued'))
+        self.assertEqual(says('the hours are up', 0, state='done'), ('done', ''))
+        job = {'state': 'failed', 'note': 'cancelled', 'ended': NOW - 9, 'runner': 'scene'}
+        refused = dict(job, note='refused: its pilot ab', ended=None, submitted=NOW - 50)
+        jobs = [job, job, refused, dict(job, note=''), dict(job, state='done', note=''), dict(job, ended=NOW - 90000), dict(job, state='queued', ended=None)]
+        self.assertEqual(flights.endings(jobs, NOW), {'count': {'done': 1, 'bad': 1, 'cut': 0, 'refused': 1, 'off': 2},
+                         'why': [['bad', 'no reason on record', 1], ['refused', 'its pilot isn’t the one the comparisons use', 1], ['off', 'called off', 2]]})
+        self.assertEqual([j['state'] for j in flights.ended_jobs(jobs + [dict(job, note='alpha was not heard from')])], ['failed', 'done'])
+
     def test_every_fight_that_ended_is_counted_once(self):
         """The scheduler's recordings may lie outside the trees, so its list is what counts for them."""
         with tempfile.TemporaryDirectory() as d:
@@ -1305,7 +1325,8 @@ class Reading(unittest.TestCase):
             of.ends = {'/t/fights-a/x1-ram-ours-r2': (now - 90, 60, False, False), '/t/fights-b/x2-ram-ours': (now - 85, 60, False, False), '/t/fights-a/by-hand': (now - 80, 60, False, False)}
             got = of.look({}, [])
             self.assertEqual((got['per_hour'][-1], got['on_record']), ([3, 1], 4))        # x2 of another folder is another fight
-            self.assertEqual([j['state'] for j in got['queues'][0]['jobs']], ['done', 'bad', 'bad', 'run', 'wait'])
+            self.assertEqual([j['state'] for j in got['queues'][0]['jobs']], ['done', 'bad', 'off', 'run', 'wait'])
+            self.assertEqual(got['day_jobs']['count'], {'done': 2, 'bad': 1, 'cut': 0, 'refused': 0, 'off': 1})      # the long match is a job too
             self.assertEqual(got['hour_kinds'], {'accelerated': 1, '': 2})      # those by hand have no run.json
             self.assertEqual([j['kind'] for j in got['queues'][0]['jobs']][1:], ['drawn', 'headless', 'headless', 'headless'])
             m = machines.farm(c)['machines'][0]

@@ -596,8 +596,22 @@ def where_it_stands(game, folder):
 
 
 STANDS_STILL = 8.0      # seconds without a word from a game that reports every second
+HUNG = 15.0             # a game silent this long when the scene ends has hung
 LOOKS = 2               # so often one game is looked into: a look takes half a minute
 one_look = threading.Lock()
+
+
+def silent(games, over=HUNG):
+    """The players' games still running that have said nothing for that long: hung."""
+    found = []
+    for g in games:
+        try:
+            still = time.time() - os.path.getmtime(os.path.join(g.folder, "pilot.cfg"))
+        except OSError:
+            continue
+        if g.role != "dedi" and g.process and g.process.poll() is None and still > over:
+            found.append(g.role)
+    return found
 
 
 def look_when_still(name, game, folder, over, nap=1.0):
@@ -615,6 +629,20 @@ def look_when_still(name, game, folder, over, nap=1.0):
             with open(os.path.join(folder, "hang.txt"), "a", encoding="utf-8") as out:
                 out.write(f"{name} has said nothing for {still:.0f} s\n")
             where_it_stands(game, folder)
+
+
+def games_crashed(left, games, sides=(), fell=None):
+    """Crash reports of a run: of the games gone before it ended (left) and of those
+    still there, and one for each watched game (sides, asked of fell by name) that fell
+    without writing one. None if a report cannot be read: run()'s finally calls this
+    before it closes the games, and must get there."""
+    try:
+        unwritten = sum(1 for name, g in dict(sides).items()
+                        if fell and not g.crashes() and fell(name))
+        return sum(left) + sum(g.crashes() for g in games) + unwritten
+    except OSError as error:
+        print(f"the crash reports cannot be read: {error!r}")
+        return None
 
 
 def run(a):
@@ -948,6 +976,10 @@ def run(a):
         return None
 
     crowds, bots = [], []   # bots: who sat in Beta's seat, the last one now
+    sides = {}              # the games being watched, by name
+    fell = None             # for a scene that watches for a crash: did that game fall?
+    if setup.get("crash_stack"):
+        fell = lambda name: stock_crash.fell(a.out, name)
     try:
         if a.server == "ours":
             # The scene's "host" steps: ours reads them from a file, as a bot seat does.
@@ -1385,9 +1417,7 @@ def run(a):
             done.append(step)
             print(f"{what}: {answer}")
         # a watched game that fell wrote no report: the debugger had the fault first
-        unwritten = sum(1 for name, g in sides.items() if setup.get("crash_stack")
-                        and not g.crashes() and stock_crash.fell(a.out, name))
-        crashes = sum(left) + sum(g.crashes() for g in games) + unwritten
+        crashes = games_crashed(left, games, sides, fell)
         print(f"{crashes} crash reports")
         # A report names where the game fell: kept with the run, the folder is used again.
         for n, g in enumerate(games):
@@ -1402,7 +1432,8 @@ def run(a):
             about["server stopped"] = bool(
                 programs and a.server == "ours" and programs[0].poll() is not None
                 or any(g.role == "dedi" and g.process.poll() is not None for g in games))
-            about["games crashed"] = crashes
+            about["games crashed"] = games_crashed(left, games, sides, fell)
+            about["games hung"] = silent(games)
         # First the orders still to come: none may reach a game that is closing.
         stopped = tear_down(pending, games, programs, links)
         how = [p.how for p in programs if getattr(p, "how", None)]
@@ -3526,6 +3557,9 @@ def main():
     for port in [a.port] + ([a.port + 500] if linked else []):
         stock_lab.refuse_port(port, a.launcher)
     about = run(a)
+    if about.get("games hung"):       # 4: a game hung; failed, and not flown again
+        print("HUNG: " + ", ".join(about["games hung"]))
+        return 4
     # 3: a run at speed that does not count and another flight might, for whoever
     # flies it to fly it again
     if about["speed"] and not limit_for(about)[1] and \

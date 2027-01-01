@@ -3808,6 +3808,33 @@ TEST(who_comes_back_has_what_was_earned_meanwhile)
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
 }
 
+TEST(two_who_come_back_together_hear_of_each_other)
+{
+    (void)damage_and_leave("Gone");         /* seat 3 plays on */
+    bc_player_id_take(&g_player_ids, 2, 0);
+    g_peers.peers[2].state = PEER_CHECKSUMMING;
+    g_peers.peers[3].state = PEER_CHECKSUMMING;
+    memset(g_player_deaths, 0, sizeof(g_player_deaths));
+    g_player_deaths[3] = 1;                 /* restored before either is in */
+
+    g_peers.peers[2].state = PEER_IN_GAME;
+    bc_send_late_join_state(2, false);      /* seat 3 is left out of this */
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+
+    g_peers.peers[3].state = PEER_IN_GAME;
+    bc_send_late_join_state(3, false);
+    ASSERT_EQ(told_of(2, BC_MSG_SCORE), 1);
+
+    /* one without a score says nothing to the others */
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+    memset(g_player_deaths, 0, sizeof(g_player_deaths));
+    g_player_kills[2] = g_player_scores[2] = 0;
+    bc_send_late_join_state(2, false);
+    ASSERT_EQ(told_of(3, BC_MSG_SCORE), 0);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+}
+
 /* A game that says it has died and names a killer (no stock one does): the named player
  * has the kill only with a hit of theirs on that ship in our own record. */
 static int reported_kill(f32 hit)
@@ -3835,6 +3862,37 @@ TEST(a_reported_death_gives_a_kill_only_for_a_hit_we_saw)
     memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
     ASSERT_EQ_INT(untouched, 10);
     ASSERT_EQ_INT(hit, 11);
+}
+
+/* The same report, but naming ANOTHER player's ship as the victim: the guard that a
+ * report may only be about the sender's own ship drops it, so that ship stays and no
+ * death or kill is recorded -- even when the sender has a real hit of its own on it. */
+TEST(a_reported_death_of_anothers_ship_is_ignored)
+{
+    one_ship();
+    teams();
+    g_team_mode = false;
+    const i32 me = bc_player_id_take(&g_player_ids, 1, 0);
+    bc_player_id_take(&g_player_ids, 2, 0);
+    g_peers.peers[1].ship.object_id = bc_make_ship_id(0);   /* the sender's own ship */
+    bc_peer_t *victim = &g_peers.peers[2];                  /* another player's ship */
+    victim->state = PEER_IN_GAME;
+    victim->has_ship = true;
+    victim->ship.alive = true;
+    victim->ship.object_id = bc_make_ship_id(1);
+    memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    g_damage_ledger[2][1].hull_damage = 100.0f;    /* the sender even has a real hit on it */
+    g_player_kills[1] = g_player_deaths[2] = 0;
+    u8 msg[64];
+    /* Sent as slot 1, but naming slot 2's ship as the victim and slot 1 as the killer. */
+    const int len = bc_build_python_exploding_event(msg, sizeof(msg), 0,
+                                                    victim->ship.object_id, me, 1.0f);
+    bc_handle_payload(1, msg, len);
+    memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    ASSERT(g_peers.peers[2].ship.alive);       /* the other ship is untouched */
+    ASSERT(g_peers.peers[2].has_ship);
+    ASSERT_EQ_INT(g_player_deaths[2], 0);      /* no death recorded for it */
+    ASSERT_EQ_INT(g_player_kills[1], 0);       /* and no kill manufactured */
 }
 
 /* A score is kept under the name as it was written. Nothing else says who is back, so
@@ -5780,6 +5838,173 @@ TEST(without_the_guard_fire_orders_go_on_as_on_the_original)
     g_warp_beam_guard = true;
 }
 
+/* The original's ship is invincible from 1 s into a warp until the arrival is over. */
+static f32 hundredth_of_hull(const bc_ship_class_t *cls)
+{
+    return cls->subsystems[bc_ship_hull_index(cls)].max_condition * 0.01f;
+}
+
+static void strike(bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    bc_combat_apply_damage(ship, cls, 1.0e7f, 100.0f, ship->pos, true, 100.0f);
+}
+
+static void ram(bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    const bc_vec3_t front = { 0.0f, 1.0f, 0.0f };
+    bc_combat_apply_collision(ship, cls, 1.0e9f, &front, 1);
+}
+
+static void self_destructs(int slot)
+{
+    u8 msg[1] = { BC_OP_HOST_MSG };
+    bc_handle_payload(slot, msg, 1);
+}
+
+static void goes_by(int slot, f32 seconds)
+{
+    for (f32 t = 0.0f; t < seconds - 0.001f; t += 0.5f) bc_world_step(slot, 0.5f);
+}
+
+TEST(a_warping_ship_is_not_destroyed_by_shots_or_a_collision)
+{
+    three_in_a_fight();
+    ASSERT(g_registry_loaded);
+    bc_ship_state_t *ship = &g_peers.peers[2].ship;
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, 0);
+    warps(2);
+    goes_by(2, 1.0f);
+    strike(ship, cls);                          /* a shot that was on its way */
+    ASSERT(ship->alive);
+    ASSERT(fabsf(ship->hull_hp - hundredth_of_hull(cls)) < 0.01f);
+    ram(ship, cls);
+    ASSERT(ship->alive);
+    ASSERT(ship->hull_hp > 0.0f);
+
+    /* A hull already under a hundredth: a hit that would end it lifts it to one, as the
+     * original's does (0.19% to 1.00%), and a smaller one takes it under again. */
+    const f32 floor = hundredth_of_hull(cls);
+    bc_ship_set_hull_hp(ship, cls, floor * 0.19f);
+    strike(ship, cls);
+    ASSERT(ship->alive);
+    ASSERT(fabsf(ship->hull_hp - floor) < 0.01f);
+    bc_combat_apply_burn(ship, cls, 1.0e7f, floor * 0.67f);
+    ASSERT(ship->alive);
+    ASSERT(fabsf(ship->hull_hp - floor * 0.33f) < 0.01f);
+
+    /* It ends with our own warp: a repeated order does not make it longer. */
+    for (int i = 0; i < 3; i++) {
+        goes_by(2, 2.0f);
+        warps(2);
+    }
+    goes_by(2, 4.0f);                           /* 11 s: warp and arrival are over */
+    ASSERT(ship->place != BC_PLACE_WARPING);
+    ASSERT(ship->arriving <= 0.0f);
+    strike(ship, cls);
+    ASSERT(!ship->alive);
+    memset(&g_world, 0, sizeof(g_world));
+}
+
+TEST(self_destruct_in_a_warp_does_not_kill)
+{
+    three_in_a_fight();
+    ASSERT(g_registry_loaded);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, 0);
+    bc_ship_state_t *ship = &g_peers.peers[2].ship;
+    const f32 whole = ship->hull_hp;
+
+    warps(2);                                   /* in the warp set: nothing */
+    goes_by(2, 4.0f);
+    self_destructs(2);
+    ASSERT(ship->alive);
+    ASSERT(g_peers.peers[2].has_ship);
+    ASSERT(ship->hull_hp == whole);
+
+    ship = &g_peers.peers[1].ship;              /* not yet in it: a hundredth */
+    warps(1);
+    goes_by(1, 1.5f);
+    self_destructs(1);
+    ASSERT(ship->alive);
+    ASSERT(fabsf(ship->hull_hp - hundredth_of_hull(cls)) < 0.01f);
+
+    ship = &g_peers.peers[3].ship;              /* just arrived: a hundredth */
+    warps(3);
+    goes_by(3, 9.0f);
+    ASSERT(ship->place != BC_PLACE_WARPING);
+    self_destructs(3);
+    ASSERT(ship->alive);
+    ASSERT(fabsf(ship->hull_hp - hundredth_of_hull(cls)) < 0.01f);
+
+    goes_by(3, 3.0f);                           /* the warp is over: as ever */
+    self_destructs(3);
+    ASSERT(!g_peers.peers[3].ship.alive);
+    memset(&g_world, 0, sizeof(g_world));
+}
+
+/* The first moment, in seconds from the order, at which a strike kills again: 0 if one
+ * kills at once, which is then followed by the first moment after the protection. */
+static f32 dies_again_after(bc_ship_state_t ship, const bc_ship_class_t *cls,
+                            f32 warp_time, bool again_while_on_the_way)
+{
+    bc_ship_warp(&ship, 1, warp_time);
+    bool was_safe = false;
+    for (int step = 0; step < 2000; step++) {
+        bc_ship_state_t struck = ship;
+        strike(&struck, cls);
+        if (!struck.alive && was_safe) return (f32)step * 0.05f;
+        if (struck.alive) was_safe = true;
+        bc_ship_warp_tick(&ship, 0.05f);
+        if (again_while_on_the_way && step % 40 == 39 && ship.place == BC_PLACE_WARPING)
+            bc_ship_warp(&ship, 1, warp_time);
+    }
+    return -1.0f;
+}
+
+TEST(a_ship_can_die_again_when_its_arrival_is_over)
+{
+    three_in_a_fight();
+    ASSERT(g_registry_loaded);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, 0);
+    const bc_ship_state_t ship = g_peers.peers[2].ship;
+
+    bc_ship_state_t early = ship;               /* the first second: as ever */
+    bc_ship_warp(&early, 1, 5.0f);
+    bc_ship_warp_tick(&early, 0.5f);
+    strike(&early, cls);
+    ASSERT(!early.alive);
+
+    /* Warp time and 3.55 s on the way, then 2 s of arrival. */
+    ASSERT(fabsf(dies_again_after(ship, cls, 0.0f, false) - 5.55f) < 0.15f);
+    ASSERT(fabsf(dies_again_after(ship, cls, 5.0f, false) - 10.55f) < 0.15f);
+    ASSERT(fabsf(dies_again_after(ship, cls, 30.0f, false) - 35.55f) < 0.15f);
+    ASSERT(fabsf(dies_again_after(ship, cls, 5.0f, true) - 10.55f) < 0.15f);
+    memset(&g_world, 0, sizeof(g_world));
+}
+
+TEST(who_leaves_in_a_warp_still_loses_the_ship)
+{
+    three_in_a_fight();
+    ASSERT(g_registry_loaded);
+    warps(2);
+    bc_lose_leaving_ship(2);
+    ASSERT(!g_peers.peers[2].ship.alive);
+    memset(&g_world, 0, sizeof(g_world));
+}
+
+TEST(a_new_round_ends_a_warps_protection)
+{
+    three_in_a_fight();
+    ASSERT(g_registry_loaded);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, 0);
+    bc_ship_state_t *ship = &g_peers.peers[2].ship;
+    warps(2);
+    goes_by(2, 2.0f);
+    bc_ship_init(ship, cls, 0, bc_make_ship_id(1), 2, 0);   /* the next round's ship */
+    strike(ship, cls);
+    ASSERT(!ship->alive);
+    memset(&g_world, 0, sizeof(g_world));
+}
+
 TEST_MAIN_BEGIN()
     RUN(the_scores_go_in_the_order_of_the_originals_script);
     RUN(a_new_round_waits_for_a_ship_in_warp);
@@ -5792,6 +6017,7 @@ TEST_MAIN_BEGIN()
     RUN(what_happens_before_a_held_end_arrives_counts_for_nothing);
     RUN(the_second_of_two_kills_at_the_limit_counts_and_says_the_end_again);
     RUN(a_reported_death_gives_a_kill_only_for_a_hit_we_saw);
+    RUN(a_reported_death_of_anothers_ship_is_ignored);
     RUN(other_capitals_do_not_take_over_a_score);
     RUN(holes_are_sent_and_the_oldest_give_way);
     RUN(starbase_picks_only_targets_its_sensors_show);
@@ -5893,6 +6119,7 @@ TEST_MAIN_BEGIN()
     RUN(no_ship_is_taken_from_a_player_who_could_not_be_told);
     RUN(who_has_left_is_still_credited);
     RUN(who_comes_back_has_what_was_earned_meanwhile);
+    RUN(two_who_come_back_together_hear_of_each_other);
     RUN(more_contributors_than_one_message_takes_are_all_told);
     RUN(who_has_left_can_reach_the_score_limit);
     RUN(a_leavers_points_count_for_one_team);
@@ -5941,4 +6168,9 @@ TEST_MAIN_BEGIN()
     RUN(an_early_switch_is_told_back);
     RUN(no_order_to_fire_from_or_at_a_warping_ship_goes_on);
     RUN(without_the_guard_fire_orders_go_on_as_on_the_original);
+    RUN(a_warping_ship_is_not_destroyed_by_shots_or_a_collision);
+    RUN(self_destruct_in_a_warp_does_not_kill);
+    RUN(a_ship_can_die_again_when_its_arrival_is_over);
+    RUN(who_leaves_in_a_warp_still_loses_the_ship);
+    RUN(a_new_round_ends_a_warps_protection);
 TEST_MAIN_END()

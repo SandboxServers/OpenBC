@@ -157,4 +157,20 @@ void bc_helm_step(bc_ship_state_t *ship, bc_helm_t *helm, bc_helm_limits_t can,
     } else spin_step(ship, helm, dt);
     ship->speed = bc_vec3_len(ship->vel);
     if (bc_vec3_dot(ship->fwd, along) < 0.0f) ship->speed = -ship->speed;
+    /* Never let a NaN or infinity survive a step: it would be stored and sent to every
+     * player, and poison the server's own distance and facing tests. A script can hand
+     * the helm a way or a spin that is not a real number (a point that overflowed a Scale,
+     * then a Subtract), and the turn and thrust math has no bound of its own. If a step
+     * turns one out, hold the ship at the last place and heading the player was told of and
+     * stop it, as the follow tick does. Ordinary play never trips this. */
+    if (!bc_vec3_finite(ship->pos) || !bc_vec3_finite(ship->vel) || !bc_vec3_finite(ship->spin) ||
+        !bc_vec3_finite(ship->fwd) || !bc_vec3_finite(ship->up) || !isfinite(ship->speed)) {
+        ship->pos = ship->told.pos;
+        ship->fwd = ship->told.fwd;
+        ship->up = ship->told.up;
+        ship->vel = ship->accel = ship->spin = NONE;
+        ship->speed = 0.0f;
+        helm->along = helm->spin = helm->spin_from = helm->spin_to = NONE;
+        helm->spin_for = 0.0f;
+    }
 }
