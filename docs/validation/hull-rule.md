@@ -24,7 +24,8 @@ in progress; HULL-cardfreighter is excluded already (no player can choose it).
 
 A thing that happens on neither server proves nothing. In the original's three runs each weapon
 group fires, each of the six faces is hit and drops, the volley with shields off lands on the hull,
-the ship dies and the next one appears, and each ability below does what it does. Where the
+a damaged part
+regains condition, the ship dies and the next one appears, and each ability below does what it does. Where the
 original does not show it, that part of the row stays open.
 
 | Part of the check | Scene | Ours passes if |
@@ -47,6 +48,16 @@ not widened away.
 
 ## A part that cannot be read in a run that did its steps
 
-Such a run is never replaced, and its other readings count. The part it cannot give is judged on
-the other runs where at least three of the original's and three of ours give it, and the row names the run.
-Otherwise one more pair is flown and every run so far stays.
+`stock_controls.py --compare` skips a reading that the paired run or a `--scatter` run lacks, marks
+the step unclear with a line that names the reading and the run, and grades the step's other
+readings as usual. (A gap in an `--again` run marks nothing.) So:
+
+- The run is never replaced. One more pair is flown and every run stays: four pairs, each compared
+  with the three other original runs as `--scatter` and the three other of ours as `--again`. All
+  four, the extra one included, have to match as above.
+- The run's other readings are judged in those comparisons. A step that is unclear only by the line
+  naming that reading and that run does not stop a match; any other unclear line or difference does.
+- The missing reading is judged by comparing the three pairs that give it, the run's own pair left
+  out, each with the two other of them as `--scatter` and `--again`. None may show a difference or
+  an unclear in it.
+- Where more than one run lacks a reading, pairs are added the same way until three pairs give it.
