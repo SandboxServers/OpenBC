@@ -2998,6 +2998,17 @@ void bc_cloak_switches_shields(bc_ship_state_t *ship, const bc_ship_class_t *cls
     if (bc_ship_switch_system(ship, cls, id, on) >= 0) announce_switch(id, on);
 }
 
+/* Cloaks and decloaks, one tick of it. A ship of the server's has no owner to say that it
+ * came out of its cloak for want of power. */
+void bc_cloak_run(int slot, const bc_ship_class_t *cls, f32 dt)
+{
+    bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    int shields = bc_cloak_step(ship, cls, bc_powered_efficiency(ship, cls, "cloak"), dt);
+    if (shields) bc_cloak_switches_shields(ship, cls, shields > 0);
+    if (slot >= BC_BASE_SLOT && ship->cloak_state == BC_CLOAK_DECLOAKING && !ship->cloak_waiting)
+        ship->cloak_requested = false;
+}
+
 /* Follow the owner's cloak bit. Stock clients report cloaking only this way. */
 static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
                               const bc_ship_class_t *cls,
