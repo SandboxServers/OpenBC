@@ -1,7 +1,7 @@
 [
  {
-  "version": 1,
-  "about": "ORD-02, ORD-04: the orders of the scene salvos with an Akira as the shooter. Rule, set before flying: 3 runs a side, per fire order the number launched and the tubes left ready are alike if ours stay within what the original's runs give; way at launch within 5 degrees.",
+  "version": 2,
+  "about": "ORD-02, ORD-04: the orders of the scene salvos with an Akira as the shooter. Rule, set before flying: 3 runs a side, per fire order the number launched and the tubes left ready are alike if ours stay within what the original's runs give; way at launch within 5 degrees. Version 2: the trigger held 3 s of game time by the shooter's own game, as the held time of version 1 was not controlled.",
   "setup": {
    "mission": "Mission1",
    "map": 3,
@@ -49,31 +49,17 @@
     "events": []
    },
    {
-    "do": "fire secondary 1",
-    "watch": 1,
+    "do": "volley torpedoes 3",
+    "watch": 5,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
-    "do": "fire secondary 0",
-    "watch": 0,
+    "do": "volley torpedoes 3",
+    "watch": 5,
     "answer": "done",
     "look": "",
-    "events": []
-   },
-   {
-    "do": "fire secondary 1",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "fire secondary 0",
-    "watch": 3,
-    "answer": "done",
-    "look": "hurt",
     "events": []
    },
    {
@@ -91,31 +77,17 @@
     "events": []
    },
    {
-    "do": "fire secondary 1",
-    "watch": 1,
+    "do": "volley torpedoes 3",
+    "watch": 5,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
-    "do": "fire secondary 0",
-    "watch": 0,
+    "do": "volley torpedoes 3",
+    "watch": 5,
     "answer": "done",
     "look": "",
-    "events": []
-   },
-   {
-    "do": "fire secondary 1",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "fire secondary 0",
-    "watch": 3,
-    "answer": "done",
-    "look": "hurt",
     "events": []
    },
    {
@@ -133,31 +105,17 @@
     "events": []
    },
    {
-    "do": "fire secondary 1",
-    "watch": 1,
+    "do": "volley torpedoes 3",
+    "watch": 5,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
-    "do": "fire secondary 0",
-    "watch": 0,
+    "do": "volley torpedoes 3",
+    "watch": 5,
     "answer": "done",
     "look": "",
-    "events": []
-   },
-   {
-    "do": "fire secondary 1",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "fire secondary 0",
-    "watch": 3,
-    "answer": "done",
-    "look": "hurt",
     "events": []
    },
    {
@@ -182,17 +140,10 @@
     "events": []
    },
    {
-    "do": "fire secondary 1",
-    "watch": 1,
+    "do": "volley torpedoes 3",
+    "watch": 5,
     "answer": "done",
     "look": "",
-    "events": []
-   },
-   {
-    "do": "fire secondary 0",
-    "watch": 3,
-    "answer": "done",
-    "look": "hurt",
     "events": []
    },
    {
@@ -233,17 +184,10 @@
     ]
    },
    {
-    "do": "fire secondary 1",
-    "watch": 1,
+    "do": "volley torpedoes 3",
+    "watch": 5,
     "answer": "done",
     "look": "",
-    "events": []
-   },
-   {
-    "do": "fire secondary 0",
-    "watch": 3,
-    "answer": "done",
-    "look": "hurt",
     "events": []
    },
    {
@@ -261,17 +205,10 @@
     "events": []
    },
    {
-    "do": "fire secondary 1",
-    "watch": 1,
+    "do": "volley torpedoes 3",
+    "watch": 5,
     "answer": "done",
     "look": "",
-    "events": []
-   },
-   {
-    "do": "fire secondary 0",
-    "watch": 3,
-    "answer": "done",
-    "look": "hurt",
     "events": []
    },
    {

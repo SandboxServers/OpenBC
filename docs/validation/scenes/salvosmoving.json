@@ -1,7 +1,7 @@
 [
  {
-  "version": 1,
-  "about": "ORD-04: a Sovereign fires its torpedoes while it flies (without a target, then at a ship ahead), and at a ship crossing ahead from the left. Rule, set before flying: 3 runs a side; without a target the way and speed of the torpedoes within 5 degrees and 5 % of the original's; at the crossing ship the way at launch within 5 degrees, and the share of torpedoes that take a shield or hull off it within what the original's runs give, widened by one torpedo.",
+  "version": 2,
+  "about": "ORD-04: a Sovereign fires its torpedoes while it flies (without a target, then at a ship ahead), and at a ship crossing ahead from the left. Rule, set before flying: 3 runs a side; without a target the way and speed of the torpedoes within 5 degrees and 5 % of the original's; at the crossing ship the way at launch within 5 degrees, and the share of torpedoes that take a shield or hull off it within what the original's runs give, widened by one torpedo. Version 2: the trigger held 3 s of game time by the shooter's own game, as the held time of version 1 was not controlled.",
   "setup": {
    "mission": "Mission1",
    "map": 3,
@@ -61,15 +61,8 @@
     "events": []
    },
    {
-    "do": "fire secondary 1",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "fire secondary 0",
-    "watch": 1,
+    "do": "volley torpedoes 3",
+    "watch": 5,
     "answer": "done",
     "look": "",
     "events": []
@@ -110,15 +103,8 @@
     "events": []
    },
    {
-    "do": "fire secondary 1",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "fire secondary 0",
-    "watch": 1,
+    "do": "volley torpedoes 3",
+    "watch": 5,
     "answer": "done",
     "look": "",
     "events": []
@@ -166,15 +152,8 @@
     "events": []
    },
    {
-    "do": "fire secondary 1",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "fire secondary 0",
-    "watch": 1,
+    "do": "volley torpedoes 3",
+    "watch": 5,
     "answer": "done",
     "look": "",
     "events": []
@@ -208,15 +187,8 @@
     "events": []
    },
    {
-    "do": "fire secondary 1",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "fire secondary 0",
-    "watch": 1,
+    "do": "volley torpedoes 3",
+    "watch": 5,
     "answer": "done",
     "look": "",
     "events": []
