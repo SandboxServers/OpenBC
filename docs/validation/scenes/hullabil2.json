@@ -1,6 +1,6 @@
 [
  {
-  "version": 3,
+  "version": 4,
   "about": "HULL-*: warbird, marauder, keldon, cardhybrid, kessokheavy, kessoklight, shuttle. Each in turn is Beta: tractor on a target ahead, fly with it, off; cloak and decloak; whichever it has (docs/validation/hull-rule.md).",
   "setup": {
    "mission": "Mission1",
@@ -57,7 +57,7 @@
     "events": []
    },
    {
-    "do": "beta beside Alpha 0 -22 0",
+    "do": "beta beside Alpha 0 -15 0",
     "watch": 2,
     "answer": "done",
     "look": "",
@@ -78,7 +78,14 @@
     "events": []
    },
    {
-    "do": "beta tractor 0",
+    "do": "beta tractorheard",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tractor 1",
     "watch": 1,
     "answer": "done",
     "look": "",
@@ -86,13 +93,27 @@
    },
    {
     "do": "beta tow 1",
-    "watch": 4,
+    "watch": 5,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
-    "do": "beta fly 15",
+    "do": "beta fly 40",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta turn 0 0 40",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta turn 0 0 0",
     "watch": 4,
     "answer": "done",
     "look": "",
@@ -100,14 +121,14 @@
    },
    {
     "do": "beta fly 0",
-    "watch": 5,
+    "watch": 10,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
     "do": "beta tow 0",
-    "watch": 3,
+    "watch": 8,
     "answer": "done",
     "look": "",
     "events": []
@@ -162,7 +183,7 @@
     "events": []
    },
    {
-    "do": "beta beside Alpha 0 -22 0",
+    "do": "beta beside Alpha 0 -15 0",
     "watch": 2,
     "answer": "done",
     "look": "",
@@ -183,7 +204,14 @@
     "events": []
    },
    {
-    "do": "beta tractor 0",
+    "do": "beta tractorheard",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tractor 1",
     "watch": 1,
     "answer": "done",
     "look": "",
@@ -191,13 +219,27 @@
    },
    {
     "do": "beta tow 1",
-    "watch": 4,
+    "watch": 5,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
-    "do": "beta fly 15",
+    "do": "beta fly 40",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta turn 0 0 40",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta turn 0 0 0",
     "watch": 4,
     "answer": "done",
     "look": "",
@@ -205,14 +247,14 @@
    },
    {
     "do": "beta fly 0",
-    "watch": 5,
+    "watch": 10,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
     "do": "beta tow 0",
-    "watch": 3,
+    "watch": 8,
     "answer": "done",
     "look": "",
     "events": []
@@ -253,7 +295,7 @@
     "events": []
    },
    {
-    "do": "beta beside Alpha 0 -22 0",
+    "do": "beta beside Alpha 0 -15 0",
     "watch": 2,
     "answer": "done",
     "look": "",
@@ -274,7 +316,14 @@
     "events": []
    },
    {
-    "do": "beta tractor 0",
+    "do": "beta tractorheard",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tractor 1",
     "watch": 1,
     "answer": "done",
     "look": "",
@@ -282,13 +331,27 @@
    },
    {
     "do": "beta tow 1",
-    "watch": 4,
+    "watch": 5,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
-    "do": "beta fly 15",
+    "do": "beta fly 40",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta turn 0 0 40",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta turn 0 0 0",
     "watch": 4,
     "answer": "done",
     "look": "",
@@ -296,14 +359,14 @@
    },
    {
     "do": "beta fly 0",
-    "watch": 5,
+    "watch": 10,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
     "do": "beta tow 0",
-    "watch": 3,
+    "watch": 8,
     "answer": "done",
     "look": "",
     "events": []
@@ -344,7 +407,7 @@
     "events": []
    },
    {
-    "do": "beta beside Alpha 0 -22 0",
+    "do": "beta beside Alpha 0 -15 0",
     "watch": 2,
     "answer": "done",
     "look": "",
@@ -365,7 +428,14 @@
     "events": []
    },
    {
-    "do": "beta tractor 0",
+    "do": "beta tractorheard",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tractor 1",
     "watch": 1,
     "answer": "done",
     "look": "",
@@ -373,13 +443,27 @@
    },
    {
     "do": "beta tow 1",
-    "watch": 4,
+    "watch": 5,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
-    "do": "beta fly 15",
+    "do": "beta fly 40",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta turn 0 0 40",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta turn 0 0 0",
     "watch": 4,
     "answer": "done",
     "look": "",
@@ -387,14 +471,14 @@
    },
    {
     "do": "beta fly 0",
-    "watch": 5,
+    "watch": 10,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
     "do": "beta tow 0",
-    "watch": 3,
+    "watch": 8,
     "answer": "done",
     "look": "",
     "events": []
@@ -435,7 +519,7 @@
     "events": []
    },
    {
-    "do": "beta beside Alpha 0 -22 0",
+    "do": "beta beside Alpha 0 -15 0",
     "watch": 2,
     "answer": "done",
     "look": "",
@@ -505,7 +589,7 @@
     "events": []
    },
    {
-    "do": "beta beside Alpha 0 -22 0",
+    "do": "beta beside Alpha 0 -15 0",
     "watch": 2,
     "answer": "done",
     "look": "",
@@ -575,7 +659,7 @@
     "events": []
    },
    {
-    "do": "beta beside Alpha 0 -22 0",
+    "do": "beta beside Alpha 0 -15 0",
     "watch": 2,
     "answer": "done",
     "look": "",
@@ -596,7 +680,14 @@
     "events": []
    },
    {
-    "do": "beta tractor 0",
+    "do": "beta tractorheard",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tractor 1",
     "watch": 1,
     "answer": "done",
     "look": "",
@@ -604,13 +695,27 @@
    },
    {
     "do": "beta tow 1",
-    "watch": 4,
+    "watch": 5,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
-    "do": "beta fly 15",
+    "do": "beta fly 40",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta turn 0 0 40",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta turn 0 0 0",
     "watch": 4,
     "answer": "done",
     "look": "",
@@ -618,14 +723,14 @@
    },
    {
     "do": "beta fly 0",
-    "watch": 5,
+    "watch": 10,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
     "do": "beta tow 0",
-    "watch": 3,
+    "watch": 8,
     "answer": "done",
     "look": "",
     "events": []
