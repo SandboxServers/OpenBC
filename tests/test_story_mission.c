@@ -56,7 +56,15 @@ static const char CAMPAIGN[] =
     "\tat = App.Waypoint_Create('GuardStart', 'Here', None)\n"
     "\tat.SetTranslateXYZ(150.0, 250.0, 20.0)\n"
     "\tat.Update(0)\n"
-    "\tloadspacehelper.CreateShip('Galor', here, 'Guard', 'GuardStart')\n"
+    "\tif App.AT_TWO != 1 or App.Game.HARD != 2: raise ValueError\n"
+    "\tMissionLib.SetupFriendlyFire()\n"
+    "\ttargets = App.ObjectGroupWithInfo()\n"
+    "\ttargets['Guard'] = {'Priority': 1.0}\n"
+    "\tif not targets.IsNameInGroup('Guard'): raise ValueError\n"
+    "\tguard = loadspacehelper.CreateShip('Galor', here, 'Guard', 'GuardStart')\n"
+    "\tguard.SetInvincible(1)\n"
+    "\tguard.SetSplashDamage(0.0, 1.0)\n"
+    "\tMissionLib.MakeSubsystemsInvincible(None)\n"
     "\tloadspacehelper.CreateShip('Galor', away, 'Elsewhere', 'GuardStart')\n";
 static const char *g_mission = MISSION_NAME;
 enum { STORY = 0x60, LINE = 1, GOAL_ADD, GOAL_DONE, CUTSCENE, CUTSCENE_END, WORDS };

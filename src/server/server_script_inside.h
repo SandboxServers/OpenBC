@@ -256,10 +256,11 @@ const char *bc_script_story_region_of(py_val set);
 bool   bc_script_story_place(const char *region, const char *name,
                              bc_vec3_t *pos, bc_vec3_t *fwd, bc_vec3_t *up);
 /* A rule of the single player's the mission goes on without, said once: the written list */
-enum { STORY_FRIENDLY_FIRE, STORY_WARP, STORY_VIEWSCREEN };
+enum { STORY_FRIENDLY_FIRE, STORY_WARP, STORY_VIEWSCREEN, STORY_INVINCIBLE, STORY_SPLASH, STORY_PRIORITY };
 void   bc_script_story_left_out(int what);
 void   bc_script_story_failed(const char *what);    /* it needs that: the round ends */
 py_val bc_script_story_app(py_vm *vm, const char *name);
+py_val bc_script_story_ship(py_vm *vm, const char *name);     /* a ship's */
 py_val bc_script_story_mission_lib(py_vm *vm, const char *name);
 py_val bc_script_story_manager(py_vm *vm, const char *name);
 py_val bc_script_story_mission(py_vm *vm, const char *name);   /* the mission's own */

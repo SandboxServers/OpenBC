@@ -26,5 +26,8 @@ A mission goes on without these. The server's log names each one when it happens
 | friendly fire limits | Nobody is warned for shooting friends, and it never loses the mission. |
 | warping to other regions | You stay where the map is. What the mission keeps elsewhere does not happen. |
 | the viewscreen | A caller is heard and not seen. |
+| ships that cannot be hurt | Those the mission protects can be damaged and destroyed, so it can go wrong in ways the original cannot. |
+| a ship's explosion, as the mission sets it | The explosion hurts those near it as any other does. |
+| which targets the mission wants its ships to prefer | Enemy and allied ships may go after another target than in the original. |
 
 **Anything else the server lacks stops the mission**, and the game and the log say what it was. So a mission that keeps running lacks nothing but what is listed here.

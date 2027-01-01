@@ -683,6 +683,15 @@ FN(setup_character)
     const int i = name_number(g_s.names[0], MANY_NAMES, sizeof(g_s.names[0]), dot ? dot + 1 : module);
     return i < 0 ? py_none() : py_host_obj(vm, &CHARACTER, i, 0);
 }
+/* App.Game's difficulties. Game_GetDifficulty() says medium. */
+static py_val difficulties(py_vm *vm, py_val self, const char *name)
+{
+    (void)vm; (void)self;
+    return !strcmp(name, "EASY") ? py_int(0) : !strcmp(name, "MEDIUM") ? py_int(1)
+         : !strcmp(name, "HARD") ? py_int(2) : nothing();
+}
+static const py_type DIFFICULTIES = { "Game", difficulties };
+
 py_val bc_script_story_app(py_vm *vm, const char *name)
 {
     static const entry LIST[] = {
@@ -694,15 +703,23 @@ py_val bc_script_story_app(py_vm *vm, const char *name)
     py_val self = py_none();
     if (!g_s.on) return nothing();
     if (!strcmp(name, "CharacterAction")) return py_host_obj(vm, &CHARACTER_ACTION, 0, 0);
+    if (!strcmp(name, "Game")) return py_host_obj(vm, &DIFFICULTIES, 0, 0);
+    static const char *const TYPES[] = { "AT_ONE", "AT_TWO", "AT_THREE", "AT_FOUR" };
+    for (int i = 0; i < 4; i++)
+        if (!strcmp(name, TYPES[i])) return py_int(i);   /* a ship's torpedo types, in order */
     return FIND(LIST);
 }
+
+FN(friendly_fire) { IDLE; bc_script_story_left_out(STORY_FRIENDLY_FIRE); return py_none(); }
+FN(protect) { IDLE; if (!n || whole(arg, n, n - 1)) bc_script_story_left_out(STORY_INVINCIBLE); return py_none(); }
+FN(splash) { IDLE; bc_script_story_left_out(STORY_SPLASH); return py_none(); }
 
 py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
 {
     static const entry LIST[] = {
         { "QueueActionToPlay", queue_action }, { "GetPlayer", get_player }, { "AddGoal", add_goal }, { "RemoveGoal", remove_goal },
         { "SetupSpaceSet", setup_region }, { "SetupBridgeSet", setup_bridge_set },
-        { "SetupCharacter", setup_character }, { "CreatePlayerShip", create_player_ship },
+        { "SetupCharacter", setup_character }, { "CreatePlayerShip", create_player_ship }, { "MakeSubsystemsInvincible", protect }, { "SetupFriendlyFire", friendly_fire },
     };
     py_val self = py_none();
     if (!g_s.on) return nothing();
@@ -755,6 +772,9 @@ static const char *const LEFT_OUT[] = {     /* in STORY_...'s order; docs/host/c
     "friendly fire limits (nobody is warned for shooting friends, and it never loses the mission)",
     "warping to other regions (what the mission keeps elsewhere does not happen)",
     "the viewscreen (a caller is heard and not seen)",
+    "ships that cannot be hurt (those the mission protects can be damaged and destroyed)",
+    "what a ship's explosion does to those near it, as the mission sets it",
+    "which targets the mission wants its ships to prefer",
 };
 void bc_script_story_left_out(int what)
 {
@@ -762,7 +782,14 @@ void bc_script_story_left_out(int what)
         LOG_WARN("script", "The story goes on without %s: the server does not have it", LEFT_OUT[what]);
     g_s.left_out |= 1u << what;
 }
-FN(friendly_fire) { IDLE; bc_script_story_left_out(STORY_FRIENDLY_FIRE); return py_none(); }
+
+py_val bc_script_story_ship(py_vm *vm, const char *name)
+{
+    static const entry LIST[] = { { "SetInvincible", protect }, { "SetSplashDamage", splash } };
+    py_val self = py_none();
+    if (!g_s.on) return nothing();
+    return FIND(LIST);
+}
 
 py_val bc_script_story_manager(py_vm *vm, const char *name)
 {
