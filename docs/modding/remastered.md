@@ -52,5 +52,14 @@ installation brings it, the mod's download doesn't. We saw this once, and the ga
 the one we tested further. It happens as the first film starts. Open `options.cfg` in the game's folder and set
 `Display Width|1280` and `Display Height|720`. With that it started, both times we tried. It doesn't happen on every PC.
 
+**To keep 1920x1080 full screen**, put the small films in place of three large ones. In the game's `data/Movies` folder:
+
+1. Rename `BCLogo1080.bik`, `Opening1080.bik` and `Back1080.bik`, for example by adding `.large` to each name.
+2. Copy `BCLogo480.bik`, `Opening480.bik` and `Back480.bik`, and give the copies the three names you just freed.
+
+To undo it, delete the copies and rename the large files back. We tried this twice on one laptop, as far as the main menu
+for five minutes each, without a crash, where that laptop had crashed six times out of six. No round has been played that
+way yet. Don't use 1600x900: the mod lacks an icon file for it, and the game crashed both times we tried.
+
 Use a separate copy of the game and keep the way back in [the overview](README.md#keep-a-way-back). To check your own
 setup, follow [prove a modded battle](validation.md).
