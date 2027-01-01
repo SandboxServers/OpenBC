@@ -5823,6 +5823,17 @@ TEST(a_warping_ship_is_not_destroyed_by_shots_or_a_collision)
     ASSERT(ship->alive);
     ASSERT(ship->hull_hp > 0.0f);
 
+    /* A hull already under a hundredth: a hit that would end it lifts it to one, as the
+     * original's does (0.19% to 1.00%), and a smaller one takes it under again. */
+    const f32 floor = hundredth_of_hull(cls);
+    bc_ship_set_hull_hp(ship, cls, floor * 0.19f);
+    strike(ship, cls);
+    ASSERT(ship->alive);
+    ASSERT(fabsf(ship->hull_hp - floor) < 0.01f);
+    bc_combat_apply_burn(ship, cls, 1.0e7f, floor * 0.67f);
+    ASSERT(ship->alive);
+    ASSERT(fabsf(ship->hull_hp - floor * 0.33f) < 0.01f);
+
     /* It ends with our own warp: a repeated order does not make it longer. */
     for (int i = 0; i < 3; i++) {
         goes_by(2, 2.0f);
