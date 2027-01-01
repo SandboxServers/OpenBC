@@ -6,7 +6,8 @@ players it is leaving before it closes.
 For a host: read the lines at start. They say whether players' files are checked and whether the server referees
 damage.
 
-Read at commit `b05ba09f`. Read, not run. Numbers and order checked against ed287389. The code is [main.c](../../../src/server/main.c).
+Read at commit `b05ba09f`. Read, not run. Numbers and order checked against ed287389; what has changed since was read at
+`7fba138b`. The code is [main.c](../../../src/server/main.c).
 
 ## Where it looks
 
@@ -21,8 +22,8 @@ Files are looked for in the folder the server is started from, not the program's
 2. The settings file is read. A file that was asked for must exist; a refused file stops the start.
 3. The log is opened, and the console and telemetry started.
 4. Manifest, then ship data, then the map.
-5. Track and recording files, the network, the ban list, the game port, the local search port.
-6. Master servers, signal handling, the start banner, the server's ships, modules.
+5. Track and recording files, the network, the ban list, the game port, remote administration, the local search port.
+6. Master servers, signal handling, the start banner, the server's ships, modules, computer captains.
 7. The game loop.
 
 ## Stops or goes on
@@ -42,6 +43,9 @@ Files are looked for in the folder the server is started from, not the program's
 | Game port taken | Stops |
 | Local search port taken | Goes on with a warning |
 | A module fails to load | Stops |
+| `--rcon` without a usable secret, or its port cannot be had | Stops |
+| A mission run from a mod's script, without `--scripts` | Stops |
+| The computer captains cannot be started | Goes on with a warning |
 
 "Goes on" is the cases to watch: the server runs, but is not the server you may have meant.
 
@@ -49,7 +53,8 @@ Some settings are accepted and have no effect; the server warns about them.
 
 ## The end
 
-Ctrl+C, the termination signal, a hang-up or closing the console window ends the loop. Then:
+Ctrl+C, the termination signal, a hang-up, closing the console window or the owner's `shutdown` command ends the loop.
+Then:
 
 1. Modules are stopped and the session summary is written.
 2. Master servers are told.
