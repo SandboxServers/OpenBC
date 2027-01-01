@@ -117,6 +117,26 @@ TEST(a_modem_in_a_full_game_gets_fewer)
     ASSERT(abs(updates_in_ten_seconds(0.125f, 80.0f) - 80) <= 1);
 }
 
+TEST(a_late_viewer_tick_keeps_the_base_phase)
+{
+    bc_viewer_record_t rec = {0};
+    const f32 base = bc_viewer_base_interval(5, true);
+    const f32 interval = bc_viewer_interval(base, 300.0f);
+
+    ASSERT(bc_viewer_due(&rec, 10.0f, base, interval));
+    rec.told = true;
+
+    /* Miss 10.625 and 11.250. Send once on return, with no backlog. */
+    ASSERT(bc_viewer_due(&rec, 11.46875f, base, interval));
+    ASSERT(!bc_viewer_due(&rec, 11.46875f, base, interval));
+
+    /* The last 125 ms boundary was 11.375. Five steps later is 12.0. */
+    ASSERT(!bc_viewer_due(&rec, 11.96875f, base, interval));
+    ASSERT(bc_viewer_due(&rec, 12.0f, base, interval));
+    ASSERT(!bc_viewer_due(&rec, 12.59375f, base, interval));
+    ASSERT(bc_viewer_due(&rec, 12.625f, base, interval));
+}
+
 /* The ship flies out from 80 units to 400 and back, past every limit both ways. lose:
  * every so many-th update is lost, 0 for none. Returns the longest time, in seconds,
  * the ship was drawn in a wrong place after an update; -1 if it went wrong otherwise. */
@@ -576,6 +596,7 @@ TEST_MAIN_BEGIN()
     RUN(far_ships_come_less_often);
     RUN(the_limits_are_170_228_and_343);
     RUN(a_modem_in_a_full_game_gets_fewer);
+    RUN(a_late_viewer_tick_keeps_the_base_phase);
     RUN(positions_stay_right_across_the_limits);
     RUN(lost_updates_are_made_good);
     RUN(each_viewer_has_its_own_turn);
