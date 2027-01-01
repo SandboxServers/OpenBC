@@ -255,13 +255,23 @@ void bc_gunnery_stop(bc_gunnery_t *g, int slot)
     if (len > 0) bc_send_to_all(msg, len, true);
 }
 
+/* In a campaign mission a computer ship's beam ends where one of the two warps away; forgotten
+ * here, so that the order which comes again starts it again. */
+static bool left_behind(int slot, i32 target_id)
+{
+    for (int i = 1; bc_script_story_on() && i < bc_ship_slots(); i++)
+        if (g_peers.peers[i].has_ship && g_peers.peers[i].ship.object_id == target_id)
+            return !bc_same_place(&g_peers.peers[slot].ship, &g_peers.peers[i].ship);
+    return false;
+}
+
 void bc_gunnery_tick(bc_gunnery_t *g, int slot, f32 dt)
 {
     /* A cannon cools down whether there is anybody to fire at or not. */
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) g->cool[bank] -= dt;
     int kept = 0;
     for (int i = 0; i < g->count; i++)
-        if (can_be_aimed_at(g->targets[i])) {
+        if (can_be_aimed_at(g->targets[i]) && !left_behind(slot, g->targets[i])) {
             g->targets[kept] = g->targets[i];
             g->points[kept] = g->points[i];
             g->told[kept++] = g->told[i];

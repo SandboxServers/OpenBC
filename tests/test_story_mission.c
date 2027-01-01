@@ -1,6 +1,7 @@
 /* A story mission that the server runs, from its first captain to the round's end: the made-up
  * one in tests/fixtures/story, with the server's own code around it and the stock ships. What a
  * game is to show is a message [0x60][kind u8][count u8] then count x [len u8][text]. */
+#include "server/server_gunnery.h"
 #include "test_util.h"
 #include "script_compiler.h"
 #include "openbc/server_handshake.h"
@@ -453,6 +454,10 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     ASSERT_EQ_INT(0, slot_of("Struck"));
     const i32 fled = g_peers.peers[guard].ship.object_id;
     ASSERT(bc_server_beam(1, 0x321, fled));             /* a captain holds a beam on it */
+    bc_gunnery_t guns;                                  /* and a computer ship its own */
+    memset(&guns, 0, sizeof(guns));
+    bc_gunnery_add(&guns, docked, fled);
+    ASSERT_EQ_INT(1, guns.count);
     forget();
     shoot_down(guard, 1, 20.0f);
     time_goes(0.5f);
@@ -473,6 +478,8 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     ASSERT(g_peers.peers[guard].ship.pos.x > 39.0f && g_peers.peers[guard].ship.pos.x < 41.0f);
     ASSERT(has_op(1, BC_OP_ENTER_SET));
     ASSERT(has_op(2, g_peers.peers[guard].spawn_payload[0]));
+    bc_gunnery_tick(&guns, docked, 0.1f);               /* forgotten, so it can start anew */
+    ASSERT_EQ_INT(0, guns.count);
     /* Who joins is told the map as with no script, and nothing of the story stops at it. */
     forget();
     ASSERT(bc_script_mission_tell(2, 1, 8, -1, 0));

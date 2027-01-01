@@ -451,6 +451,7 @@ TEST(a_computer_ship_warps_and_what_follows_waits_for_its_arrival)
     s->id = 7000;
     s->slot = 20;
     g_peers.peers[20].ship.alive = true;
+    g_peers.peers[20].ship.object_id = 7000;
     g_warped[0] = 0;
     ASSERT(run("flee"));
     pass_seconds(0.5f);
@@ -473,6 +474,7 @@ TEST(a_warp_takes_a_sensible_time_whatever_the_mission_asks)
         s->id = 7000;
         s->slot = 20;
         g_peers.peers[20].ship.alive = true;
+        g_peers.peers[20].ship.object_id = 7000;
         g_warped[0] = 0;
         ASSERT(run(ASKED[i]));
         pass_seconds(0.5f);

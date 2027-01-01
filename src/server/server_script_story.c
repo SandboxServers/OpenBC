@@ -505,16 +505,29 @@ static bool shown_not_run(const action *a)
     return true;
 }
 
+/* Where the players are: the lead captain's ship says, whatever the server's map calls it. */
+static int players_place(void)
+{
+    const bc_script_ship_t *lead = players_ship();
+    if (!lead || !g_peers.peers[lead->slot].has_ship) return 0;
+    const bc_ship_state_t *ship = &g_peers.peers[lead->slot].ship;
+    const int place = ship->place == BC_PLACE_WARPING ? ship->warp_to : ship->place;
+    return place < BC_MAX_PLACES ? place : 0;
+}
+/* the ship, unless it has burned out and its seat is another's by now */
+static bool still_there(const bc_script_ship_t *s)
+{
+    return s && g_peers.peers[s->slot].ship.alive && g_peers.peers[s->slot].ship.object_id == s->id;
+}
 /* A computer ship's warp: where the mission put a place of that name, else where it is. */
 static bool start_warp(action *a)
 {
     const bc_script_ship_t *s = bc_script_ship_by_id(a->ship);
-    if (!s || s->player > 0) return false;      /* a player's own game warps their ship */
+    if (!still_there(s) || s->player > 0) return false;     /* a player's own game warps their ship */
     const bc_ship_state_t *ship = &g_peers.peers[s->slot].ship;
     const char *dot = strrchr(a->database, '.'), *region = dot ? dot + 1 : a->database;
     /* the players' region is where their ship is, whatever the server's map calls it */
-    const int to = !strcmp(region, g_s.region) && g_peers.peers[g_s.lead].has_ship
-                 ? g_peers.peers[g_s.lead].ship.place : -1;
+    const int to = !strcmp(region, g_s.region) ? players_place() : -1;
     bc_vec3_t at = ship->pos, fwd = ship->fwd, up = ship->up;
     bc_script_story_place(region, a->line, &at, &fwd, &up);
     return bc_server_warp_ship(s->slot, a->database, to, at, fwd, up, a->delay_warp);
@@ -522,7 +535,7 @@ static bool start_warp(action *a)
 static bool on_its_way(i32 id)
 {
     const bc_script_ship_t *s = bc_script_ship_by_id(id);
-    return s && g_peers.peers[s->slot].ship.alive && g_peers.peers[s->slot].ship.place == BC_PLACE_WARPING;
+    return still_there(s) && g_peers.peers[s->slot].ship.place == BC_PLACE_WARPING;
 }
 
 static void start(action *a)
