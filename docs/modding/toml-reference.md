@@ -1,9 +1,8 @@
 # TOML Configuration Reference
 
-> **Status: Partly built** (checked 2026-12-29). `server.toml` and `[[modules]]` with a `dll` are real. Read and then
-> ignored, with a warning where a file sets one to something else: `mode_file`,
-> `mod_packs`, `difficulty`, `respawn_time`. Not built: Lua modules, game mode and mission files,
-> mod manifests, event handlers in TOML and the stock modules with their settings.
+> The server loads native and Lua modules, mode files and mode or mission handler bindings.
+> Scoring remains in the server. The stock module examples below describe future extractions
+> except for chat and protocol. Mission settings beyond handlers are planned for #138.
 
 Complete reference for all TOML configuration files used by OpenBC.
 
@@ -60,6 +59,7 @@ friendly_fire_warning_points = 100.0   # FF damage that fires a one-shot warning
 difficulty = 1              # 0=Easy, 1=Normal, 2=Hard
 respawn_time = 10           # Seconds before respawn
 mode_file = ""              # Optional game mode TOML file
+mission_file = ""           # Optional additional handler bindings
 team1_ships = ["Galaxy"]    # Ships nobody flies on each side, in a mission that has them
 team2_ships = ["Warbird"]
 
@@ -133,7 +133,16 @@ bonus_points = 500
 
 ## Game Mode Definitions
 
-Game modes are TOML files that define match rules and event handler bindings. Referenced from `server.toml` via `game.mode_file`.
+Select a file with `game.mode_file`. An explicit `-m` wins. With vanilla data the three
+standard deathmatch missions load their corresponding files when present. A custom data
+registry keeps its JSON definitions unless an explicit mode file is selected. Mission5
+continues to use the existing registry. Paths are relative to the working directory.
+
+Explicit server and CLI limits override mode defaults, including an explicit `-1` for
+unlimited play. Positive limits must fit the range 1–254. A mode can override
+`collision_damage` and `friendly_fire` before CLI switches take precedence. The latter
+has no gameplay effect. The stock files use empty handler lists because scoring is still
+built in. The example below assumes a separate scoring module has been loaded.
 
 ### File Location
 
@@ -181,11 +190,16 @@ priority = 100
 |-------|------|----------|-------------|
 | `name` | string | Yes | Display name |
 | `description` | string | No | Mode description |
+| `script` | string | No | Mission script name up to 63 bytes. Uses the configured map if omitted. |
+| `short_name` | string | No | Server list abbreviation |
+| `side0_faction` | string | No | Team zero faction for computer captains |
+| `starbase` | int | No | Registry species defended by the first team |
+| `spectators`, `by_script` | bool | No | Spectator byte and mod script rules, as in JSON modes |
 | `teams` | bool | No | Enable teams (default: false) |
 | `team_count` | int | No | Number of teams (0 = FFA) |
 | `default_frag_limit` | int | No | Default frag limit |
 | `default_time_limit` | int | No | Default time limit (minutes) |
-| `respawn_time` | int | No | Respawn delay in seconds |
+| `respawn_time` | int | No | Reserved. No gameplay effect yet. |
 
 ### Handler Binding Fields
 
@@ -195,10 +209,11 @@ priority = 100
 | `module` | string | Yes | Module name |
 | `handler` | string | Yes | Handler function name within the module |
 | `priority` | int | No | Priority (default: 50; lower = runs first) |
+| `optional` | bool | No | Skip an absent module. A missing function in a loaded module remains an error. |
 
 ## Mission Definitions
 
-Missions define specific match configurations. They reference a game mode and can override settings.
+Only the `[[handlers]]` entries in `game.mission_file` are active. Other mission fields below describe the planned format.
 
 ### File Location
 
@@ -287,7 +302,32 @@ handler = "on_ffa_kill"      # Function name in the module
 priority = 50                # Execution priority (0-255)
 ```
 
-These bindings tell the engine to call the named function in the named module when the event fires. The module must export the handler function.
+The loader registers up to 64 bindings per file in mode then mission order. Equal priorities
+preserve that order. Duplicate event, module and handler triples are errors. Native modules
+export `OBC_MODULE_EXPORT obc_event_handler_fn obc_find_handler(const char *name)`.
+Return a typed callback for known names and NULL for everything else. Lua modules define
+a global function with the configured name. See the [Lua guide](lua-scripting-guide.md).
+
+A local macOS build can load both DLLs using the following settings. Use `.so` on Linux,
+`.dll` on Windows and omit `build/` in a release archive.
+
+```toml
+[[modules]]
+name = "protocol"
+dll = "build/modules/protocol.dylib"
+
+[[modules]]
+name = "chat"
+dll = "build/modules/chat.dylib"
+[modules.config]
+team_chat_enabled = true
+max_message_length = 256
+```
+
+The chat module limits text in bytes and sends team messages only to ships on the
+sender’s assigned team, even when the sender has no ship. In a team game a sender
+without a team cannot send team messages through this module. Without the chat
+module the server keeps its [stock relay rules](../protocol/rounds.md).
 
 ## Stock Module Configuration
 

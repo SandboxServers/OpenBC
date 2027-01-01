@@ -1,9 +1,9 @@
 # Lua Scripting Guide
 
-> **Status: Planned, not built** (checked 2026-12-29). The server has no Lua. A module with only a `lua =` line is
-> skipped, with a line in the log.
-
-Lua scripts provide a sandboxed scripting tier for OpenBC mods. They run in a Lua 5.4 environment with access to a subset of the engine API through the `obc` global table.
+Each module runs in its own Lua 5.4 state. The loader accepts text scripts with a
+16 MiB allocator limit and one million VM instructions per load or handler call.
+These are resource limits for trusted mods. They do not bound wall time in native
+libraries. The engine API and examples under the planned API section await #135.
 
 ## Loading a Lua Module
 
@@ -18,9 +18,33 @@ bonus_points = 500
 overtime_enabled = true
 ```
 
-The engine loads the script, executes it in a sandboxed Lua state, and registers any event handlers it defines.
+Bind a global function by name in the selected mode or mission file.
 
-## The `obc` API
+```toml
+[[handlers]]
+event = "chat"
+module = "my_rules"
+handler = "filter"
+priority = 50
+```
+
+```lua
+function filter(ctx)
+    if ctx.sender_slot == 1 then
+        ctx.suppress_relay = true
+    end
+end
+```
+
+The context contains `event_name`, `sender_slot`, `cancelled` and `suppress_relay`.
+Only a successful call that sets a flag to boolean true can latch it. Errors are
+logged and do not apply partial flag changes. Global functions are resolved at
+load and looked up again on each call. The runtime provides base, table, math,
+UTF-8, string operations without pattern search or bytecode dumping, and coroutine
+inspection. It omits file and OS access, debug, packages, dynamic loaders, protected
+calls, metatable access, garbage collection controls, print and warn.
+
+## Planned `obc` API
 
 All engine interaction goes through the `obc` global table:
 

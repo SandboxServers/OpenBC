@@ -60,7 +60,8 @@
 | `friendly_fire_warning_points` | `100.0` | number | In `warning` and `strict`, team damage that brings a warning. 0 or less turns it off. | none |
 | `difficulty` | `1` | 0 to 2 | Not used yet. | none |
 | `respawn_time` | `10` | 0 to 3600 | Not used yet. | none |
-| `mode_file` | `""` | path | Not used yet. | none |
+| `mode_file` | `""` | path | [TOML game mode and handlers](../modding/toml-reference.md#game-mode-definitions). | `-m` overrides |
+| `mission_file` | `""` | path | Additional mission handler bindings. | none |
 | `team1_ships` | `[]` | list of ships' names | The ships nobody flies on the first side, up to 16, in a mod's mission whose host picks them: BC Remastered's AI Deathmatch (`Multiplayer.Episode.Mission4.Mission4`). Names as in the mod's data, `["Galaxy", "Warbird"]`; the same name twice makes two. Empty means Galaxy and Sovereign, as far as the mod has them. A name the data doesn't have stops the start. Every round begins with these ships. In that mode only `time_limit` ends a round: the mod has a `frag_limit` there, too, but nothing in it ever looks at it. | none |
 | `team2_ships` | `[]` | list of ships' names | The same for the second side. Empty means Warbird and BirdOfPrey. | none |
 
@@ -129,10 +130,10 @@ Each `[[modules]]` section loads one module, up to 16. See [Module guide](../mod
 |---|---|---|---|
 | `name` | `""` | text | The module's name. |
 | `dll` | `""` | relative path | Native library to load: `.dll` on Windows, `.so` on Linux, `.dylib` on macOS. No `..`. |
-| `lua` | `""` | relative path | Lua modules aren't built yet. An entry with only `lua` is skipped. |
+| `lua` | `""` | relative path | A Lua 5.4 text module in its own state. Use a relative `.lua` path without `..`. |
 | `config` | `{}` | table, up to 32 keys | Settings the module reads. |
 
-A module that can't be loaded, or has neither `dll` nor `lua`, stops the server.
+Each module needs a unique name and exactly one of `dll` or `lua`. Failure to load stops startup.
 
 ## Which wins
 
