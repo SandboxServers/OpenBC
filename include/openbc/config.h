@@ -78,6 +78,7 @@ typedef struct {
     int  frag_limit;          /* Tens of thousands of points; -1 = no limit */
     bool collision_damage;
     bool clear_wrecks;          /* see --keep-wrecks */
+    bool mend_first_switch;     /* see --mend-first-switch */
     bool fresh_music;           /* see --no-fresh-music */
     bool torpedo_fix;           /* see --torpedo-fix */
     char shot_record[200];      /* see --shot-record */

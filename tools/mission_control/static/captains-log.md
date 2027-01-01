@@ -1538,8 +1538,25 @@ Every open change now says what it's waiting for, and who's waiting for it. And 
 
 > For those who like the engine room: the computers' page now shows the seats for test flights with a picture, used and free. Few machines can do those, so an empty one is worth seeing.
 
-## pr 304 294 296 301 305 307 308 309 310 311 320 | merged | 2027-01-01T00:44Z | The night shift
-= Nothing new to play. Eleven small changes around the edges: pages put right, records brought up to date, and a tidier test lab.
+## pr 293 | merged | 2027-01-01T01:02Z | Permission to dock
+= You can dock at Starbase 12 in multiplayer now, as in the campaign, and come out repaired. It's there on servers whose host has turned the stations on.
+
+On the day we put Starbase 12 on the map, we had to tell you that the Dock button stays off, and that you'd have to live with the scratches. That was this morning.
+
+Now you open the helm menu, press Dock, and your ship flies itself in. Commander Graff has a room there and you get to see it. Then you're flown out again, with your hull, systems and shields mended, your batteries full, and torpedoes back in the racks. Everybody else sees the repaired ship too, because the server does the repairs.
+
+There's one rule, and Graff is strict about it: no repairs in the middle of a fight. The station waits until nobody has hit you for ten seconds, and until you haven't fired for ten seconds either. Turning up with a pack of Warbirds behind you and asking for a quick polish won't work. The chat tells you so.
+
+We did what you'd do. We pressed Dock three times in a row. We sent in two ships at once. We blew up the station with a ship on its way in, which is no way to thank anybody. We left the game halfway and came back. All of that was flown with original games.
+
+> For hosts: it needs `--stations` together with `--all-systems`. For players: if your game already ran an older copy of our file, restart it once, or there's no docking.
+
+> The computer captains are told to leave a docking ship alone and to come back for it afterwards. Our tests say they do, but we haven't seen it in a flight yet.
+
+> Also in: the original doesn't tell the others when you first switch your shields or your tractor beam in a new ship. A host can now mend that, and it's off unless they do. And games in a window have one reason less to stop: the distance check no longer trips over a ship that's gone.
+
+## pr 304 294 296 301 305 307 308 309 310 311 320 322 324 | merged | 2027-01-01T01:06Z | The night shift
+= Nothing new to play. Thirteen small changes around the edges: pages put right, records brought up to date, and a tidier test lab.
 
 Not every watch has an invasion in it. This one had a broom.
 

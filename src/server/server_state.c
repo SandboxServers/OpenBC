@@ -58,6 +58,7 @@ bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE] = {
 /* Game settings */
 bool        g_collision_dmg = true;
 bool        g_clear_wrecks = true;
+bool        g_mend_first_switch = false;
 bool        g_fresh_music = true;
 u32 g_warn_at[2] = { 2000, 2600 };
 bool        g_all_maps = false;

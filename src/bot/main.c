@@ -259,6 +259,7 @@ static const rc_ship_t *pick_target(const bot_t *b)
             if (bot_same_word(s->name, b->target)) return s;
             continue;
         }
+        if (bot_client_holds(&b->net, s->id)) continue;
         /* s->team is the create message's byte, the player's number. */
         if (s->team == b->follow_id) return s;
         const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, s->species);
@@ -835,6 +836,7 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         for (int f = 0; f < 6; f++) sum += (f32)s->shields[f];
         c->shields = s->shields_seen ? sum / (6.0f * 255.0f) : 1.0f;
         c->enemy = bot_is_enemy(&b->world, s, at.cls, b->team);
+        c->held = bot_client_holds(&b->net, s->id);
     }
     health_table(me, b->ship.cls, &hull);
     self.hull = hull >= 0.0f ? hull / 100.0f : -1.0f;
