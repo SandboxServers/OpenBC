@@ -2201,6 +2201,14 @@ def Act(pShip, sWhat, lArgs):
         if pSystem is None:
             return "no such system"
         pSystem.SetPowerPercentageWanted(string.atof(lArgs[1]) / 100.0)
+    elif sWhat == "switch":             # NAME 0 or 1; no key does it for every system
+        pSystem = App.PoweredSubsystem_Cast(Named(pShip, lArgs[0]))
+        if pSystem is None:
+            return "no such system"
+        if string.atoi(lArgs[1]):
+            pSystem.TurnOn()
+        else:
+            pSystem.TurnOff()
     elif sWhat == "phasers":
         pShip.GetPhaserSystem().SetPowerLevel(string.atoi(lArgs[0]))
     elif sWhat == "ammo":

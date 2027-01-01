@@ -36,7 +36,9 @@ A recorded stock connect with no password had this length, 15. The project's tes
    ([`bc_password_matches`](../../src/server/network/access.c)).
 3. **Reconnecting too fast.** An address that left less than 2 seconds ago is ignored with no answer. The client asks
    again. This is our rule.
-4. **Server full.** No seat is left.
+4. **Too many joins at once.** One address may have 4 unfinished joins (checking files or waiting for a round); a
+   further one is ignored with no answer. The server's own computer is exempt. This is our rule.
+5. **Server full.** No seat is left.
 
 A banned or wrong-password client gets an acknowledgement and a boot (`0x04`) with player number `0xFF`. A client
 refused for a full server first gets a connect answer with a temporary number (111 and up), then the boot. Boot
@@ -60,7 +62,7 @@ out; the player waits, gets the one-byte `0x02` about every 5 seconds, and is bo
 | Number | Range | Where it appears |
 |---|---|---|
 | Seat | 1 to the number of player seats (16 at most); settings send `seat - 1` | Settings, object IDs, the second byte of a ship's create |
-| Player number | 1 is the server, 2 to 110 players, 111 and up refused guests | Byte 0 of the client's packets, chat, scores, identity, the third byte of a ship's create |
+| Player number | 1 is the server, 2 to 94 players, 95 to 110 players [asked their name at a full server](#connecting-again), 111 and up refused guests | Byte 0 of the client's packets, chat, scores, identity, the third byte of a ship's create |
 | Object ID | `0x3FFFFFFF + (seat - 1) * 0x40000` and up | Ships, their systems, torpedoes |
 
 A player number goes to the next free one after the last given out, and a number that was just left isn't given out
@@ -103,7 +105,8 @@ A line on which the server has sent nothing for 5 seconds gets the single byte `
 body. It applies from the lobby on. Never send `00 02`: an original game reads it as a broken length and crashes
 (comment in [`bc_outbox_add_keepalive`](../../src/server/network/transport.c)). Identity isn't echoed again.
 
-A player who is silent for 45 seconds is dropped. Any packet from them counts.
+A player who is silent for 45 seconds is dropped (60 before the first file answer where a mod is played). Any packet
+from them counts. A join has [time limits of its own](departure.md#four-ways-out).
 
 ## Connecting again
 
@@ -115,10 +118,11 @@ repeat and is only acknowledged. Tests: `player_who_comes_again_replaces_the_old
 A game that is started again comes from a **new port**. Its old seat is its own if it was sent from the same address,
 said the same address of its own, has been silent for 15 seconds and has the **same name**, written the same way (as a kept score is). Then the old
 player leaves as anybody does, before the newcomer is there, and the score goes with the name; the ship doesn't. A
-player who is talking, or has another name, is never touched. The name comes only after the seat, so a full server
-that may be asked this way seats the newcomer one beyond the limit until the name is in, and sends them away as
-"server full" if it is another's. With every seat the server can have taken, it can't, and the old seat's 45 seconds
-run out. Tests: in [`test_server_door.c`](../../tests/test_server_door.c) and
+player who is talking, or has another name, is never touched. A full server that has such a silent seat from that
+address answers the connect without giving a seat, under a number from 95 up, and waits 2 seconds for the name. If it is
+the silent player's, that player leaves and the caller is seated under the number it has; if it is another, or none
+comes, the caller is booted as "server full". Code: [`bc_door_ask_name`, `bc_door_caller`](../../src/server/server_door.c).
+Tests: in [`test_server_door.c`](../../tests/test_server_door.c) and
 `a_silent_player_coming_back_leaves_before_they_arrive`.
 
 ## Checks

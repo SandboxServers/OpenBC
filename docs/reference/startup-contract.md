@@ -18,7 +18,7 @@ Read from [`main.c`](../../src/server/main.c) (`main`) and [`config.c`](../../sr
 | 5 | Console and telemetry start. | Warns. |
 | 6 | The manifest is found and loaded. | Stops if it's named or found and can't load, or there are several and no `--no-checksum`. |
 | 7 | Ship data and the map are loaded. | Stops if there's no ship data, or no manifest without `--no-checksum`. Stops on bad data, several sets, a damaged map, a map number with no map or an unknown mission. Warns on a missing map file. |
-| | The mission's rules and, with `--scripts`, the modded game's scripts are read. | Stops on a mission the data says nothing usable about, one that needs `--scripts` without it, or a script that isn't known. |
+| | The mission's rules and, with `--scripts`, the modded game's scripts are read. | Stops on a mission the data says nothing usable about, one that needs `--scripts` without it, a [`captain_ships`](server-toml.md) list the captains can't fly, or a script that isn't known. |
 | | Options that need each other, and the list of maps, are checked. | Stops. |
 | 8 | Track and record files are opened. | Stops. |
 | 9 | Networking starts and the ban list is read. | Stops if a named ban list can't be read. |

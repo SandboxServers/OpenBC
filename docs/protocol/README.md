@@ -33,8 +33,9 @@ they disagree, go by the code.
   byte, **even when other bytes were written in between**, up to five. The top three bits hold how many there are and
   the low five hold the values ([`bc_buf_write_bit`](../../src/shared/protocol/buffer.c)).
 - **cf16** is a 16-bit logarithmic number: 1 sign bit, 3 bits of decade, 12 bits of mantissa. **cv3** is a direction in
-  3 signed bytes, each axis divided by 127. **cv4** is a cv3 followed by a cf16 length, 5 bytes. See
-  [`bc_cf16_encode`, `bc_buf_write_cv3` and `bc_buf_write_cv4`](../../src/shared/protocol/buffer.c).
+  3 signed bytes, each axis divided by 127 and the three then brought back to length 1. **cv4** is the same 3 bytes
+  followed by a cf16 length, 5 bytes; its axes are divided by 127 and multiplied by the length, and **not** brought to
+  length 1. See [`bc_cf16_encode`, `bc_expand_direction` and `bc_buf_read_cv4`](../../src/shared/protocol/buffer.c).
 - The first byte of a game message is its **opcode**. Names are in
   [`opcodes.h`](../../include/openbc/opcodes.h).
 

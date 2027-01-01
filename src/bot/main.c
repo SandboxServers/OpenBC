@@ -526,7 +526,8 @@ static bool in_bounds(bc_vec3_t at)
            fabsf(at.z) < BC_POS_LIMIT;
 }
 
-/* A free spot near one of the people in a place. */
+/* A free spot near one of the people in a place: clear of the planets and rocks, of the
+ * ships there and of a station's hull. */
 static bool spot_near(bot_t *b, const bc_ship_class_t *cls, int place, bc_vec3_t *spot)
 {
     const rc_ship_t *there[RC_MAX_SHIPS];
@@ -537,6 +538,12 @@ static bool spot_near(bot_t *b, const bc_ship_class_t *cls, int place, bc_vec3_t
     if (!count) return false;
     const rc_ship_t *who = there[bot_mind_roll(&b->mind, count)];
     const f32 *at = strcmp(who->region, "warp") == 0 ? who->arrives : who->pos;
+    const u32 now = bc_ms_now();
+    bot_obstacle_t ships[RC_MAX_SHIPS];
+    int n = 0;
+    for (int i = 0; i < RC_MAX_SHIPS; i++)
+        if (b->world.ships[i].present && place_of(&b->world.ships[i], false) == place)
+            ships[n++] = as_obstacle(b, &b->world.ships[i], now);
     for (int i = 0; i < 100; i++) {
         const bc_vec3_t way = {
             (f32)(bot_mind_roll(&b->mind, 201) - 100), (f32)(bot_mind_roll(&b->mind, 201) - 100),
@@ -544,7 +551,8 @@ static bool spot_near(bot_t *b, const bc_ship_class_t *cls, int place, bc_vec3_t
         const f32 away = (f32)(NEAR_LEAST + bot_mind_roll(&b->mind, NEAR_MOST - NEAR_LEAST));
         *spot = bc_vec3_add((bc_vec3_t){ at[0], at[1], at[2] },
                             bc_vec3_scale(bc_vec3_normalize(way), away));
-        if (in_bounds(*spot) && bc_world_is_free(&g_map, (u8)place, *spot, cls->radius))
+        if (in_bounds(*spot) && bc_world_is_free(&g_map, (u8)place, *spot, cls->radius) &&
+            bot_start_free(*spot, bot_hull_reach(cls), ships, n))
             return true;
     }
     return false;
