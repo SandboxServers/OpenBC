@@ -37,7 +37,7 @@ A player who was refused during the file check never gets this far; see [Why was
 ## Fix it
 
 - **The player's game has been changed:** join with an unchanged copy of the game. Keep one for that.
-- **Everybody uses the same mod:** mods are experimental. See [Compatibility](compatibility.md#mods).
+- **Everybody uses the same mod:** see which mods work in [Compatibility](compatibility.md#mods).
 
 Keep the file check on. Turning it off doesn't make the server accept the ship.
 

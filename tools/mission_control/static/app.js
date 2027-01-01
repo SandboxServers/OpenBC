@@ -98,13 +98,33 @@ function spark(values, cls, label, bad) {
 function seatsOf(m) {
   const s = m.name === 'this-pc' && S.flights?.slots, mine = s ? jobs().filter(j => j.machine === 'this-pc') : [], fly = mine.filter(j => j.state === 'run'), late = jobs().filter(j => j.state === 'late' && j.machine === m.name).length;
   const on = s ? fly.length : Math.max(0, (m.flying || 0) - late), next = s ? mine.filter(j => j.note === 'next there').length : m.next || 0, drawn = fly.filter(j => j.kind === 'drawn').length;
-  return {on, of: Math.max(on, m.slots ?? (s ? s.drawn.limit + s.undrawn.limit : 0)), more: [drawn && `${drawn} of them drawn`, next && `${next} next`, m.home && `${m.home} ended, recording on its way`, late && `${late} should be over`].filter(Boolean).join(', ')};
+  // Elsewhere the drawn ones have seats of their own beside the others.
+  if (!s && m.drawn && (m.drawn.of || m.drawn.on)) { const rest = Math.max(0, on - m.drawn.on); return {...seatsMore(m, next, 0, late), on: rest, of: Math.max(rest, m.slots ?? 0), drawn: m.drawn}; }
+  return {on, of: Math.max(on, m.slots ?? (s ? s.drawn.limit + s.undrawn.limit : 0)), ...seatsMore(m, next, drawn, late)};
+}
+function seatsMore(m, next, drawn, late) {
+  return {more: [drawn && `${drawn} of them drawn`, next && `${next} next`, m.home && `${m.home} ended, recording on its way`, late && `${late} should be over`].filter(Boolean).join(', ')};
+}
+// The seats as cells: those without a picture, then the drawn ones with their word.
+function seatCells(h, camp) {
+  const plain = h.of || !h.drawn ? `${cells(h.on, h.of, camp)} <span class="num dim">${h.on}/${h.of ?? '?'}</span>` : camp ? cells(0, 0, camp) : '';
+  return plain + (h.drawn ? ` ${cells(h.drawn.on, h.drawn.of ?? h.drawn.on)} <span class="num dim">${h.drawn.on}/${h.drawn.of ?? '?'} drawn</span>` : '');
+}
+// Drawn seats that stand free while drawn fights wait: a hint, as few machines can draw.
+function drawnHint() {
+  const free = (S.farm?.machines || []).filter(m => now() - m.heard < 180 && m.drawn?.of > m.drawn?.on), wait = jobs().filter(j => j.kind === 'drawn' && j.state === 'wait' && j.note !== 'next there').length;
+  if (!free.length || !wait || staleFarm()) return '';
+  const n = free.reduce((a, m) => a + m.drawn.of - m.drawn.on, 0);
+  return `<p class="note">${plural(n, 'drawn seat stands', 'drawn seats stand')} free (${free.map(m => esc(m.name) + (m.by_hand || m.paused ? ', paused' : '')).join('; ')}) while ${plural(wait, 'drawn flight waits', 'drawn flights wait')}.</p>`;
 }
 // How old the farm's figures are, when the scheduler has stopped writing them (alarms.py says the same). 0: they are fresh.
 const staleFarm = () => S.farm?.written && now() - S.farm.written > 120 ? now() - S.farm.written : 0;
 const staleLine = () => staleFarm() ? `<p class="bad">▲ The figures of the test machines stand still: they are ${dur(staleFarm())} old. Flights may go on.</p>` : '';
 // Seconds since any machine was heard, when all are silent though the scheduler runs (alarms.py says the same).
-const silentFarm = () => { const l = (S.farm?.machines || []).map(m => now() - m.heard); return l.length > 1 && Math.min(...l) > 120 && now() - S.farm.written < 120 ? Math.min(...l) : 0; };
+// Off on purpose: paused by hand, lent to no one, and nothing of ours still flies there (alarms.py says the same).
+const isOff = m => !!m.by_hand && !m.by_hand.only && !m.flying && !m.campaign.live;
+const heldWord = m => m.by_hand.only ? 'lent for one piece of work' : isOff(m) ? 'off on purpose' : 'takes nothing new, finishes what flies';
+const silentFarm = () => { const l = (S.farm?.machines || []).filter(m => !isOff(m)).map(m => now() - m.heard); return l.length > 1 && Math.min(...l) > 120 && now() - S.farm.written < 120 ? Math.min(...l) : 0; };
 // A total by how the fights are flown, a line each. What nobody said is a line of its own, so that they add up.
 const modTag = x => x.modded ? ' <span class="warn">modded</span>' : '';
 const kindLines = by => !by ? '' : ['drawn', 'headless', 'accelerated', ''].filter(k => k || by[k]).map(k => `<span class="kind"><i class="num">${by[k] || 0}</i> ${k || 'not known'}</span>`).join('');
@@ -141,21 +161,22 @@ function capPanel() {
   let body = `<div class="sum kinds"><div class="stat"><b class="num">${flying}</b><span>flying</span></div>${after ? `<div class="stat"><b class="num">${after}</b><span>ended or overdue, recording not here</span></div>` : ''}<div class="stat"><b class="num">${queued.length}</b><span>waiting</span>${kindLines(waits)}</div>
     <div class="stat"><b class="num">${f.on_record ? hour[0] : '–'}</b><span>ended, last hour</span>${f.on_record ? kindLines(f.hour_kinds) : ''}</div><div class="stat" style="flex:1;min-width:120px">${spark(f.per_hour.map(h => h[0]), 'g', `flights ended per hour over 24 hours: ${day} good, ${broke} broken`, f.per_hour.map(h => h[1]))}<span>${f.on_record ? `${day} in 24 h, ${broke ? `<span class="${broke * 10 > day ? 'bad' : ''}">${broke} broke</span>` : 'none broke'}` : 'recordings not read yet'}</span></div></div>`;
   // One line a seat group. "Nothing is queued" is said once for all, not on every line.
-  const row = (name, on, of, camp, why) => `<div class="cap"><span class="one" title="${esc(name)}">${esc(name)}</span><span class="seats">${cells(on, of, camp)} <span class="num dim">${on}/${of ?? '?'}</span></span>${why ? `<span class="why dim">${why}</span>` : ''}</div>`;
-  const idle = [];
+  const row = (name, h, camp, why) => `<div class="cap"><span class="one" title="${esc(name)}">${esc(name)}</span><span class="seats">${seatCells(h, camp)}</span>${why ? `<span class="why dim">${why}</span>` : ''}</div>`;
+  const idle = [], away = [];
   body += staleLine();
   if (silentFarm()) body += `<p class="bad">▲ The scheduler hands out nothing: no machine has had an answer for ${dur(silentFarm())}.</p>`;
-  if (!S.farm?.machines.some(m => m.name === 'this-pc')) { const h = seatsOf({name: 'this-pc'}); if (h.on || !S.farm) body += row('here', h.on, h.of, false, h.more); }
+  if (!S.farm?.machines.some(m => m.name === 'this-pc')) { const h = seatsOf({name: 'this-pc'}); if (h.on || !S.farm) body += row('here', h, false, h.more); }
   for (const m of S.farm?.machines || []) {
     if (silentFarm()) break;
-    const h = seatsOf(m), lost = !staleFarm() && now() - m.heard > 180, camp = m.campaign.live;
-    if (!lost && !h.of && !camp) continue;
-    let why = lost ? `<span class="bad">▲ not heard from for ${ago(m.heard)}</span>` : m.by_hand ? `<span class="warn">‖ paused by hand</span>` : m.paused ? `<span class="warn">‖ ${esc(m.paused)}</span>`
-      : h.on >= h.of ? '' : esc(m.waits || '');
+    const h = seatsOf(m), lost = !staleFarm() && !isOff(m) && now() - m.heard > 180, camp = m.campaign.live;
+    if (isOff(m)) { away.push(m.name); continue; }
+    if (!lost && !h.of && !h.drawn && !camp) continue;
+    let why = lost ? `<span class="bad">▲ not heard from for ${ago(m.heard)}</span>` : m.by_hand ? `‖ ${heldWord(m)}` : m.paused ? `<span class="warn">‖ ${esc(m.paused)}</span>`
+      : h.on >= h.of && !(h.drawn?.of > h.drawn?.on) ? '' : esc(m.waits || '');
     if (why === 'nothing is queued') { idle.push(m.name); why = ''; }
     if (!lost) why = [h.more, why].filter(Boolean).join(' · ');
     const name = m.name === 'this-pc' ? 'here' : m.name;
-    body += lost ? `<div class="cap"><span class="one bad">${esc(name)}</span><span class="bad">▲ lost, ${h.of} seats</span><span class="why">${why}</span></div>` : row(name, h.on, h.of, camp, why);
+    body += lost ? `<div class="cap"><span class="one bad">${esc(name)}</span><span class="bad">▲ lost, ${h.of + (h.drawn?.of || 0)} seats</span><span class="why">${why}</span></div>` : row(name, h, camp, why);
   }
   body += homeLines();
   if (S.campaign?.held) body += `<p class="note warn">‖ The pairs campaign is held, so it queues nothing here. ${btn('release', 'pairs_campaign', {on: true})}</p>`;
@@ -163,8 +184,10 @@ function capPanel() {
   if (mods.length) body += `<p class="note"><span class="warn">With a mod:</span> ${mods.map(([n, w]) => `${n} ${w}`).join(' · ')}. Counted above, but never as proof about the stock game.</p>`;
   const room = S.farm?.room;
   if (room?.state) body += `<p class="${room.state === 'stop' ? 'bad' : 'note'}">Drive ${esc(room.drive)} has ${esc(room['free gb'])} GB free: ${room.state === 'stop' ? 'no recording is taken and no fight starts' : 'below 15 GB no recording is taken and no fight starts'}</p>`;
+  body += drawnHint();
   body += stuckLines(S.farm?.stuck || []);
   if (idle.length) body += `<p class="dim note">Empty seats on ${idle.length === 1 ? esc(idle[0]) : idle.length + ' machines'}: nothing is queued for them.</p>`;
+  if (away.length) body += `<p class="dim note">Off on purpose: ${away.map(n => n === 'this-pc' ? 'here' : esc(n)).join(', ')}.</p>`;
   body += '<p class="faint note">Drawn: the game shows its picture. Headless: no picture, normal speed. Accelerated: no picture, faster than normal.</p>';
   if (!S.farm) body += '<p class="quiet">No scheduler is set up.</p>';
   else body += '<p class="faint note">Filled: a test fight. Outlined: a long campaign session.</p>';
@@ -296,14 +319,14 @@ let causes = null;
 function clashPanel() {
   const c = S.clashes;
   if (!c) return panel('', 'Same function, two branches', 'clashes', 'Not read yet.');
-  const row = p => det('clash:' + p.branches.join('|'), 'fold', `<span><b>${esc(p.branches[0])}</b> and <b>${esc(p.branches[1])}</b><span class="why" style="display:block">${p.functions.length === 1 ? esc(p.functions[0].name) : `${p.functions.length} functions`} · ${!p.tried ? 'a trial merge was not possible' : p.stuck.length ? 'git cannot merge this by itself' : 'git would merge this without asking'}</span></span>`,
+  const row = p => det('clash:' + p.branches.join('|'), 'fold', `<span><b>${esc(p.branches[0])}</b> and <b>${esc(p.branches[1])}</b><span class="why" style="display:block">${p.functions.length === 1 ? esc(p.functions[0].name) : `${p.functions.length} functions`} · ${p.waits ? 'the trial merge is still to come' : !p.tried ? 'no trial merge' : p.stuck.length ? 'git cannot merge this by itself' : 'git would merge this without asking'}</span></span>`,
     p.functions.map(f => `<p>${esc(f.name)} <span class="faint">${esc(f.file)}</span></p>`).join(''));
-  const live = c.pairs.filter(p => p.live), old = c.pairs.filter(p => p.superseded.length), rest = c.pairs.filter(p => !p.live && !p.superseded.length);
-  return panel('', `Same function, two branches${live.length ? ' · ' + live.length : ''}`, 'clashes',
-    (live.map(row).join('') || '<p>No two branches in work change the same function.</p>')
-    + (rest.length ? det('clash:rest', 'fold', `<span>${rest.length} more with a branch nobody has open</span>`, rest.map(row).join('')) : '')
-    + (old.length ? det('clash:old', 'fold', `<span>${old.length} superseded</span>`, old.map(p => `<p><b>${esc(p.superseded.join(' and '))}</b>: all its code is in main or ${esc(c.since)} already</p>`).join('')) : '')
-    + `<p class="dim">From ${c.looked} branches of the last three days, committed work only, beyond ${esc(c.since)}.</p>`);
+  const live = c.pairs.filter(p => p.live), rest = c.pairs.filter(p => !p.live && !p.superseded.length), n = c.count, first = (l, all) => l.length < all ? `<p class="dim">The newest ${l.length} of ${all}.</p>` : '';
+  return panel('', `Same function, two branches${n.live ? ' · ' + n.live : ''}`, 'clashes',
+    first(live, n.live) + (live.slice(0, 8).map(row).join('') + (live.length > 8 ? det('clash:live', 'fold', `<span>${live.length - 8} more in work</span>`, live.slice(8).map(row).join('')) : '') || '<p>No two branches in work change the same function.</p>')
+    + (rest.length ? det('clash:rest', 'fold', `<span>${n.quiet} with a branch nobody works on now</span>`, first(rest, n.quiet) + rest.map(row).join('')) : '')
+    + (c.old.length ? det('clash:old', 'fold', `<span>${plural(c.old.length, 'branch', 'branches')} superseded</span>`, `<p>All their code is in main or ${esc(c.since)} already: ${c.old.map(esc).join(', ')}</p>`) : '')
+    + `<p class="dim">From ${c.looked} branches of the last three days, committed work only, beyond ${esc(c.since)}. In work: open in a folder, and changed within a day. Only the newest of those are merged on trial.</p>`);
 }
 
 function wrongPanel() {
@@ -358,6 +381,7 @@ function standingPanel() {
   const look = b && [b.old && `${b.old} ${b.old === 1 ? 'needs' : 'need'} another look, because code ${b.old === 1 ? 'it judges' : 'they judge'} is different there. That doesn’t mean ${b.old === 1 ? 'it’s' : 'they’re'} broken.`,
     b.differs && `<b class="warn">${b.differs} no longer ${b.differs === 1 ? 'matches' : 'match'} the original.</b>`, b.unknown && `For ${b.unknown}, the record names no build.`, b.unsaid && `${b.unsaid} ${b.unsaid === 1 ? 'is' : 'are'} not worked out yet.`].filter(Boolean).join(' ');
   return panel('', title, 'standing', `<p>${b ? `<b>${r.closed} of ${r.checks} checks have been shown once. ${b.holding} of them still ${b.holding === 1 ? 'holds' : 'hold'} for ${name(b)}.</b> ${look}` : `<b>${r.closed} of ${r.checks} checks have been shown once.</b> How many still hold is being worked out; that takes some minutes.`}</p>
+    ${r.failed && o ? `<p class="warn">▲ The last try to work this out again failed (${esc(r.failed)}). The numbers here, for whichever build, rest on the last try that worked: ${r.newest ? `with main at ${esc(r.newest.commit)}, ` : ''}${new Date(o.made * 1000).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}.</p>` : ''}
     ${r.wrong ? `<p class="warn">The file that names the frozen build ${esc(r.wrong)}, so this starts with main’s newest version.</p>` : ''}
     <div class="sum"><div class="stat"><b class="num">${r.closed}</b><span>shown once, on some build</span></div><div class="stat"><b class="num">${b ? b.holding : sure(null)}</b><span>still hold for this build</span></div></div>
     ${builds.length > 1 ? `<div class="pick" role="group" aria-label="Which build?"><span class="dim">Which build?</span>${builds.map(x => `<button type="button" data-build="${esc(x.commit)}" data-f="build:${esc(x.commit)}" aria-pressed="${x === b}"${x.title ? ` title="${esc(x.title)}"` : ''}>${short(x)}</button>`).join('')}</div>` : ''}
@@ -373,12 +397,18 @@ function standingPanel() {
       <tr><td class="num">${o.screen.length}</td><td>by a flight that needs a drawn screen${o.screen.length ? ': ' + links(o.screen) : ''}</td></tr>
       <tr><td class="num">${o.proof.length}</td><td>by a flight, once flying it without a picture is proven to be the same${o.proof.length ? ': ' + links(o.proof) : ''}</td></tr>
       <tr><td class="num">${o.waiting - o.alone.length - o.screen.length - o.proof.length}</td><td>no automatic way on record; many can be flown unattended, but not judged and written down by one command</td></tr></tbody></table>`) : ''}
-    <p class="faint">Worked out ${o ? `${age(o.made)} ago` : 'not yet'}${old ? `, when ${r.frozen ? 'the frozen build' : 'main'} was ${esc(o.commit)}; it’s ${esc(want)} by now` : r.newest && r.newest.commit !== r.commit ? `; main is at ${esc(r.commit)} by now` : ''}${r.making ? ', being worked out again' : ''}${r.failed ? `. <span class="warn">The last try failed: ${esc(r.failed)}</span>` : ''}.</p>`);
+    <p class="faint">Worked out ${o ? `${age(o.made)} ago` : 'not yet'}${old ? `, when ${r.frozen ? 'the frozen build' : 'main'} was ${esc(o.commit)}; it’s ${esc(want)} by now` : r.newest && r.newest.commit !== r.commit ? `; main is at ${esc(r.commit)} by now` : ''}${r.making ? ', being worked out again' : ''}${r.failed && !o ? `. <span class="warn">The last try failed: ${esc(r.failed)}</span>` : ''}.</p>`);
 }
 function prRow(p) {
   const state = p.state !== 'open' ? `<span class="tag">${esc(p.state)}</span>` : p.failed.length ? '<span class="tag bad">▲ failing</span>'
-    : p.waits.length ? '<span class="tag">waits</span>' : '<span class="tag warn">ready to merge</span>';
-  return `<div class="row"><span class="num">#${p.number}</span><span class="grow"><div class="two">${esc(p.title)}</div>${p.waits.length ? `<div class="dim two">${esc(p.waits.join(' · '))}</div>` : ''}</span>${state}</div>`;
+    : p.waits.length || p.says ? '<span class="tag">waits</span>' : '<span class="tag warn">ready to merge</span>';
+  const open = p.state === 'open', nums = l => l.map(n => '#' + n).join(', '), at = Date.parse(p.updated) / 1000, quiet = open && at ? now() - at : 0;
+  // Its own word first; then what GitHub knows. At home the word itself, on the public page only which others it names.
+  const word = !open ? '' : typeof p.says === 'string' && p.says ? `waits for ${esc(p.says)}` : p.on?.length ? `waits for ${nums(p.on)}` : p.says ? 'waits for something it names' : '';
+  const lines = [word && `<b>${word}</b>${p.past?.length ? ` <span class="warn">(${nums(p.past)} ${p.past.length === 1 ? 'is' : 'are'} no longer open)</span>` : ''}`,
+    p.waits.length && esc(p.waits.join(' · ')) + (open && !word && p.waits.some(w => !/builds? running$/.test(w)) ? ' <span class="faint">· doesn’t say for whom</span>' : ''),
+    p.holds_up?.length && `<b class="warn">holds up ${nums(p.holds_up)}</b>`].filter(Boolean);
+  return `<div class="row"><span class="num">#${p.number}</span><span class="grow"><div class="two">${esc(p.title)}</div>${lines.map(l => `<div class="dim two">${l}</div>`).join('')}</span>${state}${quiet ? `<span class="num ${quiet > 6 * 3600 ? 'warn' : 'faint'}" title="since it last changed">${age(at)}</span>` : ''}</div>`;
 }
 function codePanel() {
   const open = (S.pulls?.pulls || []).filter(p => p.state === 'open'), un = S.unshipped || [];
@@ -422,6 +452,7 @@ function gamesPanel() {
   };
   return panel('', 'Public games', 'games', one(list[0]) + (list.length > 1 ? det('games', '', `Games before · ${list.length - 1}`, list.slice(1).map(one).join('')) : ''));
 }
+const serverName = s => s.server === 'ours' ? 'OpenBC' : s.server ? 'original' : 'server not known yet';
 function campaignView() {
   const b = S.scoreboard;
   if (!b && S.starting?.length) return gamesPanel() + panel('', 'Campaign', 'scoreboard', '<p class="quiet">Not read yet.</p>');
@@ -437,7 +468,7 @@ function campaignView() {
     const stale = s.age < 0 ? 'its logs could not be fetched' : s.age > 240 ? `numbers are ${dur(s.age)} old` : '';
     const lead = c ? Object.entries(c.who).filter(x => x[1].kills).sort((a, z) => z[1].kills - a[1].kills).slice(0, 3).map(x => `${esc(x[0])} ${x[1].kills}–${x[1].losses}`).join(', ') : '';
     const feed = c ? c.feed.slice(-3).reverse().map(f => `<div class="row dim"><span class="grow">${f.by ? `<b>${esc(f.by)}</b> destroyed ${esc(f.lost)}` : `${esc(f.lost)} was destroyed`}${f.lost_ship ? ` (${esc(f.lost_ship)})` : ''}</span></div>`).join('') : '';
-    return `<section><h2><span>${esc(s.host)} · ${s.server === 'ours' ? 'OpenBC' : 'original'}</span><span class="age ${stale ? 'stale' : ''}">${stale || (s.hours ? `${dur(s.flown)} of ${s.hours} h` : 'just started')}</span></h2>
+    return `<section><h2><span>${esc(s.host)} · ${serverName(s)}</span><span class="age ${stale ? 'stale' : ''}">${stale || (s.hours ? `${dur(s.flown)} of ${s.hours} h` : 'just started')}</span></h2>
       <div class="bar"><i class="doing" style="width:${tot ? Math.min(100, 100 * s.flown / tot) : 0}%"></i></div>
       ${s.findings ? `<p class="warn">✕ ${s.findings} to look at</p>` : ''}
       ${m ? `<div class="sum">${stat(N(m.losses), 'destroyed')}${c.shots ? stat(N(m.torpedoes), 'torpedoes') + stat(pct(m.hits, m.torpedoes + m.bolts), 'hit') : stat(N(m.flights), 'ships flown') + stat(N(m.joins), 'joins')}</div>` : '<p class="quiet">No log from there yet.</p>'}
@@ -451,12 +482,13 @@ function campaignView() {
   const perHour = (m, k) => m.time > 600 ? ((m[k] || 0) * 3600 / m.time).toFixed(1) : '–';
   const weapons = Object.entries(addUp(ours, c => c.weapon)).sort((a, z) => z[1] - a[1]);
   const wsum = weapons.reduce((a, w) => a + w[1], 0);
-  const ended = b.sessions.filter(s => !s.up).slice(0, 25).map(s => [`${esc(s.host)} ${s.number} <span class="faint">${s.server === 'ours' ? 'OpenBC' : 'original'}</span>`, s.server_end === 'lasted' ? `lasted all ${s.hours ? s.hours + ' h' : dur(s.flown)}` : `${serverEnd(s)}<br><span class="faint">after ${dur(s.flown)}${s.hours ? ` of ${s.hours} h` : ''}</span>`, gamesEnd(s) + (s.findings ? `<br><span class="faint">${s.findings} to look at</span>` : '')]);
+  const other = b.sessions.filter(s => s.server && s.asked && s.asked !== s.server).length;
+  const ended = b.sessions.filter(s => !s.up).slice(0, 25).map(s => [`${esc(s.host)} ${s.number} <span class="faint">${serverName(s)}</span>`, s.server_end === 'lasted' ? `lasted all ${s.hours ? s.hours + ' h' : dur(s.flown)}` : `${serverEnd(s)}<br><span class="faint">after ${dur(s.flown)}${s.hours ? ` of ${s.hours} h` : ''}</span>`, gamesEnd(s) + (s.findings ? `<br><span class="faint">${s.findings} to look at</span>` : '')]);
   return `<div class="stack">${gamesPanel()}${panel('', 'Campaign, all sessions', 'scoreboard', sum)}<div class="cards">${live}</div><div class="grid2">
     <div class="stack">${panel('', 'Ships, on the OpenBC server', null, table(['ship', 'kills', 'losses', 'per loss', 'flown', 'shots hit', 'damage a flight'], ships))}${panel('', 'Records', null, table(['', '', 'who'], records))}</div>
     <div class="stack">${panel('', 'Both servers, per hour flown', null, table(['', 'OpenBC', 'original'], [['Ships destroyed', perHour(n, 'losses'), perHour(o, 'losses')], ['Ships flown', perHour(n, 'flights'), perHour(o, 'flights')], ['Joins', perHour(n, 'joins'), perHour(o, 'joins')], ['Hours flown', (n.time / 3600).toFixed(1), (o.time / 3600).toFixed(1)]]) + '<p class="note faint">Rough: the original does not count losses of the watching player’s ship.</p>')}
       ${panel('', 'What destroyed them', null, table(['', 'ships', 'share'], weapons.map(([k, v]) => [esc(k), v, pct(v, wsum)])))}
-      ${panel('', 'Sessions that have ended', null, table(['session', 'server', 'watchers'], ended) + '<p class="note faint">A watcher is a real copy of the game that looks on. It can be lost while the server flies on, so the two are told apart.</p>')}</div></div></div>`;
+      ${panel('', 'Sessions that have ended', null, table(['session', 'server', 'watchers'], ended) + `<p class="note faint">A watcher is a real copy of the game that looks on. It can be lost while the server flies on, so the two are told apart. The server is the one that really ran, by the session’s own record${other ? `; for ${other} of the ${b.sessions.length}, the scheduler’s job had named the other one` : ''}.</p>`)}</div></div></div>`;
 }
 
 /* ---------- builds ---------- */
@@ -541,11 +573,11 @@ const VIEW = {
   fleet: () => {
     const c = S.campaign || {};
     const machines = (S.farm?.machines || []).map(m => {
-      const live = m.campaign.live, last = m.campaign.last, h = seatsOf(m), lost = !silentFarm() && !staleFarm() && now() - m.heard > 180;
-      return det('m:' + m.name, `sess ${lost ? 'stuck' : ''}`, `<span class="g">${lost ? '▲' : m.by_hand || m.paused ? '‖' : h.on || live ? '●' : '○'}</span><span class="name one">${esc(m.name)}</span><span class="strip">${lost ? '<span class="bad">not heard from</span>' : cells(h.on, h.of, live)}</span>
-          <span class="now dim">${live ? `campaign ${live.hours ? `${dur(live.flown || 0)} of ${live.hours} h${live.findings ? `, <span class="warn">${live.findings} to look at</span>` : ''}` : 'just started'} · ` : ''}${h.on} flying${h.more ? `, ${h.more}` : ''} · ${m.done_day} fights in 24 h${m.failed_day ? `, <span class="${m.failed_day * 4 > m.done_day ? 'bad' : ''}">${m.failed_day} failed</span>` : ''}</span><span class="age num">${age(m.heard)}</span>`,
+      const live = m.campaign.live, last = m.campaign.last, h = seatsOf(m), off = isOff(m), lost = !off && !silentFarm() && !staleFarm() && now() - m.heard > 180;
+      return det('m:' + m.name, `sess ${lost ? 'stuck' : ''}`, `<span class="g">${lost ? '▲' : m.by_hand || m.paused ? '‖' : h.on || live ? '●' : '○'}</span><span class="name one">${esc(m.name)}</span><span class="strip">${lost ? '<span class="bad">not heard from</span>' : off ? '<span class="dim">off on purpose</span>' : seatCells(h, live)}</span>
+          <span class="now dim">${live ? `campaign ${live.hours ? `${dur(live.flown || 0)} of ${live.hours} h${live.findings ? `, <span class="warn">${live.findings} to look at</span>` : ''}` : 'just started'} · ` : ''}${h.on + (h.drawn?.on || 0)} flying${h.more ? `, ${h.more}` : ''} · ${m.done_day} fights in 24 h${m.failed_day ? `, <span class="${m.failed_day * 4 > m.done_day ? 'bad' : ''}">${m.failed_day} failed</span>` : ''}</span><span class="age num">${age(m.heard)}</span>`,
         `<div class="dim">${m.system ? esc(m.system) + ' · ' : ''}${esc(m.cpus)} processors · ${Math.round((m.memory_mb || 0) / 1024)} GB memory free · ${Math.round(m.disk_gb || 0)} GB disk free · up ${dur((m.uptime_h || 0) * 3600)}<br>
-          trusted for speed: ${esc(m.trusted.join(', ')) || 'none yet (gets only jobs sent to it by name)'}<br>${esc(m.waits)}${m.by_hand ? `<br>paused by hand: ${esc(m.by_hand.why)}` : ''}
+          trusted for speed: ${esc(m.trusted.join(', ')) || 'none yet (gets only jobs sent to it by name)'}${m.by_hand ? '' : '<br>' + esc(m.waits)}${m.by_hand ? `<br>${heldWord(m)}, for ${dur(now() - m.by_hand.since)}${m.by_hand.why ? ': ' + esc(m.by_hand.why) : ''}` : ''}
           ${live ? `<br>campaign ${esc(live.name)}, build ${esc(live.build)}: ${live.joins ?? 0} joins, ${live.deaths ?? 0} deaths` : ''}${last ? `<br>last campaign session ended ${ago(last.ended)} ago${last.note ? ': ' + esc(last.note) : ''}` : ''}</div>
         <div class="opts">${m.by_hand ? btn('resume', 'machine_pause', {machine: m.name, on: false, why: ''}) : btn('pause', 'machine_pause', {machine: m.name, on: true, why: 'paused by hand'}, `Give ${esc(m.name)} nothing new? What runs there finishes.`)}
           ${m.campaign.on ? btn('campaign off', 'campaign_host', {machine: m.name, on: false}, `Stop the campaign on ${esc(m.name)} after its present session?`) : btn('campaign on', 'campaign_host', {machine: m.name, on: true}, `Start campaign sessions on ${esc(m.name)}?`)}</div>`);
@@ -570,13 +602,14 @@ const VIEW = {
     const un = [...only, ...(S.unshipped || []).filter(b => !b.unpushed)].map(b => `<tr><td class="full"><b>${esc(b.name)}</b><div class="faint">${esc(b.tree)}${b.holds.length ? ` · holds also ${esc(b.holds.join(', '))}` : ''}</div></td><td class="num">${b.commits}</td><td class="num">${b.unpushed ? `<span class="warn">${b.unpushed} not pushed</span>` : 'pushed'}</td><td class="num">${age(b.at)}</td></tr>`).join('');
     const all = S.pulls?.pulls || [], done = all.filter(p => p.state !== 'open');
     const pulls = all.filter(p => p.state === 'open').map(p => prRow(p) + (p.holds.length ? det('holds:' + p.number, 'faint', `holds ${p.holds.length} branch${p.holds.length === 1 ? '' : 'es'} ▸`, esc(p.holds.join(', '))) : '')).join('')
-      + det('donepulls', '', `<div class="row dim">${done.length} merged or closed lately ▸</div>`, done.map(prRow).join(''));
+      + det('donepulls', '', `<div class="row dim">${done.length} merged or closed lately ▸</div>`, done.map(prRow).join(''))
+      + '<p class="dim">Those that hold up others come first. What one waits for is its own word, the line “Waits for:” in its text; below it stands what GitHub knows. The time is since it last changed.</p>';
     const l = S.lanes || {held: [], waiting: [], builds: []};
     const lanes = l.held.map((h, i) => `<div class="row"><span class="grow">lane ${i + 1}: ${h.who ? `<b>${esc(h.who)}</b>` : '<span class="dim">free</span>'}</span>${h.who ? age(h.since) : ''}</div>`).join('')
       + l.waiting.map(w => `<div class="row dim"><span class="grow">waits: ${esc(w.who)}</span>${age(w.since)}</div>`).join('')
       + `<div class="row dim"><span class="grow">${l.builds.length} turns in the last day, typically ${dur([...l.builds].map(b => b.end - b.start).sort((a, b) => a - b)[l.builds.length >> 1] || 0)}</span></div>`;
-    if (!me.signed_in) return `<div class="grid2">${panel('', 'Pull requests', 'pulls', pulls)}${panel('', `Build lanes of ${HERE()}`, 'lanes', lanes)}</div>${me.public ? '' : signText('the branches')}`;
-    return `<div class="grid2"><div class="stack">${clashPanel()}${panel('', 'Pull requests', 'pulls', pulls)}${panel('', `Build lanes of ${HERE()}`, 'lanes', lanes)}</div>
+    if (!me.signed_in) return `<div class="grid2">${panel('', 'Pull requests: who waits for whom', 'pulls', pulls)}${panel('', `Build lanes of ${HERE()}`, 'lanes', lanes)}</div>${me.public ? '' : signText('the branches')}`;
+    return `<div class="grid2"><div class="stack">${clashPanel()}${panel('', 'Pull requests: who waits for whom', 'pulls', pulls)}${panel('', `Build lanes of ${HERE()}`, 'lanes', lanes)}</div>
       ${panel('', 'In no pull request and not in main (last 4 days)', 'unshipped', `<p class="note ${only.length ? 'warn' : 'dim'}">${only.length ? `${only.length} branches have commits that only ${HERE()} has` : 'Everything here is pushed'}</p><div class="scroll"><table><thead><tr><th>branch</th><th>commits</th><th></th><th>last</th></tr></thead><tbody>${un}</tbody></table></div>`)}</div>`;
   },
   progress: () => {

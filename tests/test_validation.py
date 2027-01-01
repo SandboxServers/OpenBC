@@ -365,6 +365,15 @@ def main():
     results.append(("a difference on purpose is not told as one not fixed",
                     "X-77" in purpose and validation.FINDINGS["seen"] not in page, page))
     results += [(name, ok, "") for name, ok in rule_cases()]
+    with tempfile.TemporaryDirectory() as docs:
+        os.mkdir(os.path.join(docs, "scenes"))
+        for path, text in (("scenes.json", '{"old": [1]}'), (os.path.join("scenes", "new.json"), "[2]"),
+                           (os.path.join("scenes", "old.json"), "[3]")):
+            with open(os.path.join(docs, path), "w", encoding="utf-8") as f:
+                f.write(text)
+        read, twice = scenes.read(docs)
+        results.append(("a scene with a file of its own is read, one in both places is told",
+                        read == {"old": [1], "new": [2]} and twice == ["old"], (read, twice)))
     for name, ok, found in results:
         print("ok  " if ok else "FAIL", name, "" if ok else found)
     good = sum(ok for _, ok, _ in results)

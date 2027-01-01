@@ -196,6 +196,19 @@ class Evidence:
         except subprocess.CalledProcessError:
             return ''                       # older records lack some of these
 
+    def scene_files(self, commit):
+        """The scenes with a file of their own: {name: versions}."""
+        out = run(['git', 'ls-tree', '--name-only', commit, f'{FOLDER}scenes/'], self.config.repo)
+        found = {}
+        for path in out.splitlines():
+            if path.endswith('.json'):
+                name = path.rsplit('/', 1)[1][:-len('.json')]
+                try:
+                    found[name] = json.loads(self.text(commit, f'scenes/{name}.json'))
+                except ValueError:
+                    pass
+        return found
+
     def load(self, ref, rows, main_rows):
         """Read what belongs to these records, once for each commit of them."""
         commit = run(['git', 'rev-parse', ref], self.config.repo).strip()
@@ -220,6 +233,7 @@ class Evidence:
             scenes = json.loads(self.text(commit, 'scenes.json') or '{}')
         except ValueError:
             scenes = {}
+        scenes = {**self.scene_files(commit), **scenes}
         reference = re.search(r'https://github\.com/[^)\s]+/blob/[0-9a-f]{40}/src/game/', self.text(commit, 'CHECKLIST.md'))
         closures, standing = rows_of(self.text(commit, 'closures.csv')), rows_of(self.text(commit, 'standing.csv'))
         there = run(['git', 'ls-tree', '-r', '--name-only', commit, FOLDER + 'pages/'], self.config.repo).split()

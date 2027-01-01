@@ -431,6 +431,23 @@ def a_battery_is_run_empty_under_the_cloak():
             and count.n["emptied"] == 1)
 
 
+def a_report_that_cannot_be_copied_still_gives_the_seat_back():
+    given = []
+    watcher = long_run.Watcher.__new__(long_run.Watcher)
+    watcher.game = argparse.Namespace(__exit__=lambda *_: None)
+    watcher.slot = (argparse.Namespace(give=given.append), 3)
+
+    def refused():
+        raise PermissionError("the report is locked")
+
+    watcher.keep_report = refused
+    try:
+        watcher.leave()
+    except PermissionError:
+        pass
+    return given == [3] and watcher.slot is None
+
+
 def a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one():
     a = argparse.Namespace(siege=True, seed=1, finish=False)
     attacker = long_run.captain_flying(a, 0, 1)
@@ -724,6 +741,8 @@ def main():
              a_break_in_the_wait_for_a_held_watcher_still_closes()),
             ("a siege fires all it has, and no limit is -1",
              a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one()),
+            ("a report that cannot be copied still gives the seat back",
+             a_report_that_cannot_be_copied_still_gives_the_seat_back()),
             ("a seat that never got in", a_seat_that_never_got_in_is_seen()),
             ("a cut score line is read from its tables", a_cut_score_line_is_read_from_its_tables()),
             ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs()),

@@ -793,6 +793,7 @@ static f32 shield_level(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
 static f32 shield_weapon(bc_ship_state_t *target, const bc_ship_class_t *cls,
                          f32 damage, int facing)
 {
+    if (damage > 0.0f) target->hits++;
     f32 max = cls->shield_hp[facing];
     if (max <= 0.0f || !weapons_meet_shields(target, cls)) return damage;
 
@@ -817,6 +818,7 @@ static f32 absorb_shields(bc_ship_state_t *target, const bc_ship_class_t *cls,
                           f32 damage,
                           int facing, bool area_effect)
 {
+    if (damage > 0.0f) target->hits++;
     if (!shields_up(target, cls)) return damage;
 
     int first = area_effect ? 0 : facing;
@@ -848,6 +850,7 @@ static f32 hurt_ship(bc_ship_state_t *target, const bc_ship_class_t *cls,
                      f32 damage, f32 damage_radius, bc_vec3_t local_impact,
                      f32 search_radius)
 {
+    if (damage > 0.0f) target->hits++;
     if (damage <= 0.0f) return 0.0f;
 
     int hull = bc_ship_hull_index(cls);
@@ -875,6 +878,7 @@ static bool hurtable(const bc_ship_state_t *ship)
 bool bc_combat_apply_burn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                           f32 shields, f32 hull)
 {
+    if (shields > 0.0f || hull > 0.0f) ship->hits++;
     bool open = !shields_up(ship, cls);
     for (int i = 0; !open && i < BC_MAX_SHIELD_FACINGS; i++)
         lose_health(&ship->shield_hp[i], shields);
