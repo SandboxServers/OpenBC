@@ -79,8 +79,11 @@ static char *read_all(const char *path, size_t most, size_t *len, u32 *when)
     *len = text ? fread(text, 1, most + 1, in) : 0;     /* one more than allowed: too long */
     if (when) *when = (u32)st.st_mtime;
     fclose(in);
-    if (text) text[*len <= most ? *len : most] = '\0';
-    return text;
+    if (!text) return NULL;
+    const size_t end = *len <= most ? *len : most;
+    text[end] = '\0';
+    char *fits = realloc(text, end + 1);        /* it is kept, and most files are small */
+    return fits ? fits : text;
 }
 
 /* --- the list --- */
