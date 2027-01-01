@@ -147,6 +147,12 @@ is taken from the validation tables' history, the findings and the page's own lo
 `repeats`. A cause's `stream` (who has it) and `state` (one short sentence) are shown where that list
 gives them, else "nobody named yet".
 
+## How a flight ended
+
+An exit code says only that the lab's program got through. `outcomes.py` reads each recording of the last day once and says whether
+a game or the server crashed, a game hung, or an order found no ship, so that the scene missed what it was for. A hang is what the lab wrote
+(`games hung` in run.json); in older recordings three signs have to agree. What else a scene may have missed only the scene knows: it isn't told.
+
 ## Which flights everybody may see
 
 Any server can be pointed at the telemetry store, with people on it. The public page tells of the lab's own flights
