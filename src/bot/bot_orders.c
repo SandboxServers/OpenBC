@@ -1,4 +1,5 @@
 #include "bot/bot_orders.h"
+#include "openbc/telemetry.h"
 
 #include "openbc/buffer.h"
 #include "openbc/game_builders.h"
@@ -143,7 +144,7 @@ static bool number(const char *word, f32 *out)
     return end != word && *end == '\0' && isfinite(*out);
 }
 
-bool bot_orders_do(bot_orders_t *o, bot_ship_t *s, const char *words,
+static bool do_order(bot_orders_t *o, bot_ship_t *s, const char *words,
                    const bot_seen_t *seen, int count, i32 sender,
                    bot_emit_fn emit, void *ctx)
 {
@@ -245,6 +246,22 @@ bool bot_orders_do(bot_orders_t *o, bot_ship_t *s, const char *words,
         return true;
     }
     return false;
+}
+
+/* The verb alone: what follows it names ships and players, and a chat line is a
+ * player's own words. */
+bool bot_orders_do(bot_orders_t *o, bot_ship_t *s, const char *words,
+                   const bot_seen_t *seen, int count, i32 sender,
+                   bot_emit_fn emit, void *ctx)
+{
+    const bool done = do_order(o, s, words, seen, count, sender, emit, ctx);
+    if (bc_tel_on) {
+        char verb[16] = "";
+        sscanf(words, "%15s", verb);
+        TEL("bot.order", -1, TEL_N("object", s->st.object_id), TEL_DATA("verb", verb),
+            TEL_N("done", done));
+    }
+    return done;
 }
 
 void bot_orders_tick(bot_orders_t *o, bot_ship_t *s, const bot_seen_t *seen, int count,

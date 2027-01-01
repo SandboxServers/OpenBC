@@ -1,4 +1,5 @@
 #include "bot/bot_ship.h"
+#include "openbc/telemetry.h"
 
 #include "openbc/ship_power.h"
 #include "openbc/ship_state.h"
@@ -508,6 +509,9 @@ void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count)
                                                  bc_vec3_scale(to, 0.7f)));
         s->dodge_ahead = bc_vec3_dot(s->st.fwd, to) > 0.5f;
     }
+    if (s->dodging != was)
+        TEL("bot.dodge", -1, TEL_N("object", s->st.object_id), TEL_N("on", s->dodging),
+            TEL_N("gap", nearest));
 }
 
 void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt)
@@ -836,6 +840,7 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
         change = bc_vec3_scale(bc_vec3_sub(other->vel, vel), share);
     }
     if (!is_place(change)) return false;    /* the other's figures are no numbers */
+    const bool was_touching = *touching;
     /* The blow is the engines' to take back. The easing apart of two ships that still
      * overlap is not: it is smaller than what they take back each tick, and a ship would
      * stay in the other and be ground to pieces. */
@@ -850,6 +855,8 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     hit->force = s->cls->mass * bc_vec3_len(change) * told;
     hit->toward = toward;
     hit->reach = far;
+    if (!was_touching)          /* one row as they meet, not one each tick of it */
+        TEL("bot.bump", -1, TEL_N("object", s->st.object_id), TEL_N("force", hit->force));
     return true;
 }
 
@@ -1033,6 +1040,7 @@ static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
         emit_firing(group, NULL, -1, emit, ctx);
         bc_combat_phaser_release(&s->st, NULL, NULL, NULL);
         s->holding = false;
+        TEL("bot.fire", -1, TEL_N("object", s->st.object_id), TEL_DATA("weapon", "phasers_off"));
     }
     if (!target) return;
 
@@ -1054,11 +1062,14 @@ static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
         s->holding = true;
         s->dry_sec = 0.0f;
         s->phasers_held++;
+        TEL("bot.fire", -1, TEL_N("object", s->st.object_id), TEL_DATA("weapon", "phasers_on"),
+            TEL_N("target", target->object_id));
     } else if (s->holding && (lit ? (s->dry_sec = 0.0f) > 0.0f
                                   : (s->dry_sec += dt) >= s->trigger_sec)) {
         emit_firing(group, NULL, -1, emit, ctx);
         bc_combat_phaser_release(&s->st, NULL, NULL, NULL);
         s->holding = false;
+        TEL("bot.fire", -1, TEL_N("object", s->st.object_id), TEL_DATA("weapon", "phasers_off"));
     }
 }
 
@@ -1224,6 +1235,9 @@ static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
         s->tube_last = tube;
         s->in_volley = true;
         s->torpedoes_fired++;
+        TEL("bot.fire", -1, TEL_N("object", s->st.object_id), TEL_DATA("weapon", "torpedo"),
+            TEL_N("target", target->object_id), TEL_N("tube", tube),
+            TEL_N("left", s->store[s->st.torpedo_type]));
         return;
     }
     if (!waiting) s->in_volley = false;
@@ -1300,6 +1314,8 @@ static void fire_pulses(bot_ship_t *s, const bot_target_t *target,
                                                 ss->discharge_rate);
         s->pulse_fired[i] = s->weapon_time;
         s->pulse_last = k;
+        TEL("bot.fire", -1, TEL_N("object", s->st.object_id), TEL_DATA("weapon", "pulse"),
+            TEL_N("target", target->object_id), TEL_N("tube", k));
         if (s->cls->pulses_single) break;
     }
 }
