@@ -8,7 +8,7 @@ a turn.*
 
 ## Claim and scope
 
-Position, heading and speed from owner report to server copy, in OpenBC at `b1a00877`, with ship data loaded. Numbers and order checked against ed287389. What
+Position, heading and speed from owner report to server copy, in OpenBC at `b1a00877`; what has changed since was read at `c64fb007`, with ship data loaded. Numbers and order checked against ed287389. What
 each viewer is then sent is in [replication](replication.md). Contacts are in [collisions](../combat/collisions.md).
 
 ## Vocabulary and state
@@ -32,7 +32,9 @@ each viewer is then sent is in [replication](replication.md). Contacts are in [c
 ## Order and mechanism
 
 A report is dropped whole if it names another object number than the sender's ship, or holds a value that isn't a
-number. A wrong ship figure checksum throws the player out ([files](../session/files.md)). Each field is taken only if
+number. A wrong ship figure checksum throws the player out ([files](../session/files.md)). Just out of a warp the server flies the ship in
+itself for a while, and a game that has lost its ship's position is told and in the end given a new ship
+([warp](warp.md)). Each field is taken only if
 it's newer than the last one taken, so a late packet can't undo a newer one. If a whole position hasn't come for over
 about a second, the offsets that follow start from where the ship was last told to be.
 
@@ -93,7 +95,7 @@ those runs, not as a bound.
 
 The lab's `motion_gap.py` and `turn_hits.py` read recordings of the owner and observer. Without the lab, fly a circle
 while a second player watches and note the offset; it's an impression, not a measurement. Untried: teleporting reports,
-very high latency, warp ([warp](warp.md)).
+very high latency. Warp is in [warp](warp.md).
 
 ## Maintenance
 
