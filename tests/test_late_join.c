@@ -106,6 +106,98 @@ TEST(ships_in_different_places_do_not_bump)
                   sizeof(bc_vec3_t)) == 0);
 }
 
+/* A warp changes a ship's place, never the region named in the message it was made
+ * with: who warps meets a ship made where they arrive. */
+TEST(a_ship_made_here_and_one_warped_here_meet)
+{
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    bool damaged;
+    ASSERT(bc_world_load(&g_world, "data/vanilla-1.1", 8, &damaged));
+    ASSERT(g_world.place_count > 1);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, 0);
+    /* 1 was made in the place the map starts in and has warped; 2 was made there. */
+    for (int i = 1; i <= 2; i++) {
+        bc_peer_t *p = &g_peers.peers[i];
+        bc_player_id_take(&g_player_ids, i, 0);
+        p->class_index = 0;
+        bc_ship_init(&p->ship, cls, 0, bc_make_ship_id(i - 1), (u8)i, 0);
+        p->has_ship = true;
+        p->ship.place = (u8)(i - 1);        /* the region its create names */
+        u8 create[512];
+        int len = bc_ship_build_create(&p->ship, cls, NULL, true, "Mine",
+                                       g_world.places[i - 1], create, sizeof(create));
+        ASSERT(len > 0);
+        memcpy(p->spawn_payload, create, (size_t)len);
+        p->spawn_len = len;
+        p->ship.place = 1;
+    }
+    for (int i = 1; i <= 2; i++) {
+        bc_updates_new_ship(i);
+        bc_outbox_init(&g_peers.peers[i].outbox);
+    }
+    const int empty = g_peers.peers[1].outbox.pos;
+
+    /* Each is told of its own ship and of the other: more than of its own alone. */
+    g_game_time += 10.0f;
+    bc_updates_tick();
+    const int both[2] = { g_peers.peers[1].outbox.pos, g_peers.peers[2].outbox.pos };
+    for (int i = 1; i <= 2; i++) {
+        bc_peer_t *other = &g_peers.peers[3 - i];
+        bc_updates_new_ship(1);
+        bc_updates_new_ship(2);
+        bc_outbox_init(&g_peers.peers[i].outbox);
+        other->has_ship = false;
+        g_game_time += 10.0f;
+        bc_updates_tick();
+        const int alone = g_peers.peers[i].outbox.pos;
+        other->has_ship = true;
+        ASSERT(alone > empty);
+        ASSERT(both[i - 1] > alone);
+    }
+
+    /* They run into each other. */
+    g_peers.peers[2].ship.pos = g_peers.peers[1].ship.pos;
+    g_peers.peers[2].ship.pos.x += 0.1f;
+    g_peers.peers[1].ship.speed = 5.0f;
+    g_peers.peers[1].ship.vel.y = 5.0f;
+    g_collision_dmg = true;
+    const bc_vec3_t before = g_peers.peers[1].ship.vel;
+    bc_updates_bounce(0.033f);
+    ASSERT(memcmp(&g_peers.peers[1].ship.vel, &before, sizeof(before)) != 0);
+
+    /* A torpedo of the one that warped is named where it flies. */
+    bc_torpedo_mgr_init(&g_torpedoes);
+    g_torpedoes.torpedoes[0].active = true;
+    bc_torpedo_launched(0, 1);
+    ASSERT_EQ_INT((int)strlen(g_world.places[1]), g_torpedoes.torpedoes[0].system_len);
+
+    /* The wreck of either is still seen burning by the other. */
+    for (int gone = 1; gone <= 2; gone++) {
+        bc_peer_t *p = &g_peers.peers[gone], *viewer = &g_peers.peers[3 - gone];
+        const bc_ship_state_t kept = p->ship;
+        p->has_ship = false;
+        p->ship.alive = false;
+        bc_outbox_init(&viewer->outbox);
+        g_game_time += 10.0f;
+        bc_updates_tick();
+        const int alone = viewer->outbox.pos;
+        p->ship.dying_time = 5.0f;
+        bc_updates_keep_wreck(gone);
+        p->ship.dying_time = 0.0f;
+        bc_updates_new_ship(3 - gone);
+        bc_outbox_init(&viewer->outbox);
+        g_game_time += 10.0f;
+        bc_updates_tick();
+        ASSERT(viewer->outbox.pos > alone);
+        bc_updates_drop_wreck(-1);
+        p->ship = kept;
+        p->has_ship = true;
+    }
+}
+
 /* A docked ship meets nothing, and a contact it had is forgotten whichever of the two
  * has the lower slot. */
 TEST(docking_forgets_a_contact_in_either_slot_order)
@@ -5608,6 +5700,7 @@ TEST_MAIN_BEGIN()
     RUN(each_player_is_told_under_an_address_of_its_own);
     RUN(a_player_is_announced_only_after_the_introduction);
     RUN(ships_in_different_places_do_not_bump);
+    RUN(a_ship_made_here_and_one_warped_here_meet);
     RUN(docking_forgets_a_contact_in_either_slot_order);
     RUN(a_warp_takes_the_ship_to_another_place);
     RUN(a_ship_is_not_destroyed_while_it_arrives_from_warp);

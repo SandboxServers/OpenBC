@@ -7,7 +7,7 @@ next full one.*
 
 ## Claim and scope
 
-The server's state updates (`0x1C`) in OpenBC at `b1a00877`. Numbers and order checked against ed287389. Events such as fire and death are sent separately and
+The server's state updates (`0x1C`) in OpenBC at `b1a00877`; what has changed since was read at `c64fb007`. Numbers and order checked against ed287389. Events such as fire and death are sent separately and
 reliably, and aren't covered here.
 
 ## Vocabulary and state
@@ -29,7 +29,8 @@ reliably, and aren't covered here.
 
 ## Order and mechanism
 
-A viewer is told about ships in the same star system only. About its own ship it gets health alone, at the base
+A viewer is told about ships in the same star system and the same place of the map only; a ship on the way in a warp
+is in no place, and after two ships have been apart all is said afresh. About its own ship it gets health alone, at the base
 interval. About others it gets:
 
 - position offset, heading, up and speed, each only if its packed value changed

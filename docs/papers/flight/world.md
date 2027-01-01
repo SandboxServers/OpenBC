@@ -6,7 +6,7 @@ The server knows the planets, suns, rocks and nebulae of the chosen map and appl
 
 ## Claim and scope
 
-The map's effects in the server, OpenBC at `3d4c0b7f`. Numbers and order checked against ed287389. Ramming rocks and ships is in
+The map's effects in the server, OpenBC at `3d4c0b7f`; what has changed since was read at `c64fb007`. Numbers and order checked against ed287389. Ramming rocks and ships is in
 [collisions](../combat/collisions.md). The defended starbase is in [station](../matches/station.md).
 
 ## Vocabulary and state
@@ -20,17 +20,19 @@ The map's effects in the server, OpenBC at `3d4c0b7f`. Numbers and order checked
 
 | Decision | Who |
 |---|---|
-| Load | [`bc_world_load`](../../../src/shared/game/world.c) from `maps/system-<n>.json`, `<n>` from `--system` |
+| Load | [`bc_world_load`](../../../src/shared/game/world.c) from `maps/system-<n>.json`, `<n>` from `--system`, with `system-<n>-1.json` and on for further places; `--all-maps`, `--all-systems` and `--stations` add more |
 | Touch and burn | [`bc_world_step`](../../../src/server/server_dispatch.c), each tick for each living player ship |
 | Block shots and lines | [`bc_world_stops`, `bc_world_hides`](../../../src/shared/game/world.c) |
 | Report a rock hit | The player's game |
 
-A missing map file leaves an empty world; a damaged one stops the server. The starbase isn't subject to the step.
+A body or nebula acts only on ships and shots in its own place of the map. A missing map file leaves an empty world; a
+damaged one stops the server. The starbase isn't subject to the step.
 
 ## Order and mechanism
 
 1. If the ship's centre is within a planet's or sun's radius plus the ship's radius, it's destroyed. Nobody is credited,
-   and the collision setting doesn't matter. Asteroids are skipped.
+   and the collision setting doesn't matter. Asteroids are skipped. A ship just out of a warp is spared for a short while,
+   longer with `--all-maps`, when bodies burn its shields only.
 2. Otherwise each burning source applies: an atmosphere, or a nebula the ship is in. Shields burn before the hull.
 3. Damage is announced as system events.
 

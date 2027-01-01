@@ -10,7 +10,7 @@ fine.*
 
 The file checks at join and the later test of ship figures, in OpenBC at `3d4c0b7f`. A plain account is in
 [how the server checks files](../../how-it-works/file-checks-and-data.md).
-Numbers and order checked against ed287389.
+Numbers and order checked against ed287389; what has changed since was read at `7fba138b`.
 
 ## Vocabulary and state
 
@@ -46,6 +46,10 @@ Numbers and order checked against ed287389.
    in the manifest are ignored.
 4. A failure names the first wrong file. The server waits for the game to leave; after 45 seconds it removes it.
 5. After the final round the settings are sent, once any wreck from that seat is gone.
+
+A server that offers its own small script (`--torpedo-fix` and the options built on it) asks the game about that file
+before round 0, and sends it where it is missing ([`fix_ask`](../../../src/server/server_handshake.c)). Only a server
+that cannot do without a part of it, as with `--all-systems`, turns away a game that doesn't take it.
 
 ### The separate test at spawn and in flight
 

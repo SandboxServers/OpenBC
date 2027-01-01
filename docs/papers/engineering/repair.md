@@ -2,9 +2,9 @@
 
 Your repair teams each work on one system at a time, and every damaged system joins the queue by itself.
 
-*Player summary.* Clicking a system in engineering moves it up or down the queue. A destroyed system is not repaired.
+*Player summary.* Clicking a system in engineering moves it up or down the queue. Your teams do not repair a destroyed system.
 
-*Scope.* Stock data, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
+*Scope.* Stock data, dedicated server with the registry loaded. Code read at `b1a00877`; what has changed since was read at `c64fb007`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 
@@ -45,7 +45,7 @@ Running three times a second keeps a burning ship from being repaired and report
 
 ## Interactions, limits and maintenance
 
-A repaired cloaking device can start a cloak that was waiting ([cloak](cloak.md)). A lost ship's destroyed systems are dropped from the queue, and the warp core and shield generator are added when the wreck finishes burning ([wrecks](../combat/wrecks.md)).
+A repaired cloaking device can start a cloak that was waiting ([cloak](cloak.md)). With `--stations`, a ship lying still at the Starbase 12 dock that has for a while neither been hit nor fired is restored whole, destroyed systems included (`bc_dock_tick` in [`server_dock.c`](../../../src/server/server_dock.c)). A lost ship's destroyed systems are dropped from the queue, and the warp core and shield generator are added when the wreck finishes burning ([wrecks](../combat/wrecks.md)).
 
 Read from the code, not compared: the repair system works while merely damaged below its disabled threshold (only destroyed or switched off stops it), slowed in proportion to its health, and it does not check whether it has power. Next experiment: damage the repair system below its threshold and compare progress on both servers.
 
