@@ -21,10 +21,12 @@ forward, +Z up) and a distance as a part of the ship's radius (divided by 255).
 A client sends `0x07` when it opens fire and `0x08` when it lets go; in recordings, `0x07` comes as two equal
 messages in one packet. A new aim at the same target is another `0x07`. The server relays both reliably to the others, then holds the weapon on its own copy: it
 charges and drains, and hits what the beam meets first, which can be another ship or a planet or rock. A phaser beam
-ends when the ship or the target cloaks or is gone (a burning wreck is still held); switching the phaser system off releases it.
+ends when the ship or the target cloaks or is gone (a burning wreck is still held), or the two are no longer in the same
+part of the map; switching the phaser system off releases it.
 
 `0x09` (stop firing at one target, class `0x010C`, 21 bytes) is relayed and nothing else. The server itself sends
-`0x07` and `0x08` for its starbase's beams, and `0x08` when a player's tractor system stops working.
+`0x07` and `0x08` for the beams of the ships it flies itself (the starbase, for one), and `0x08` when a player's tractor
+system stops working. For those ships it also sends the torpedo and pulse messages below.
 
 ## Torpedoes
 
@@ -33,8 +35,9 @@ ends when the ship or the target cloaks or is gone (a burning wreck is still hel
 unless flags & 0x04: [target ID:i32][aim point]
 ```
 
-10 bytes without a target, 18 with one. Stock clients set bit 0 of the flags. An older page reads bit 0 as "tube
-reloading" and bit 1 as the tube's on or off state; we haven't confirmed either. The type isn't sent: it is what the
+10 bytes without a target, 18 with one. Stock clients set bit 0 of the flags. The server reads bit 1 as "the launch is
+heard", which it is when the torpedo was fired as one of a group. An older page reads bit 0 as "tube reloading"; we
+haven't confirmed that. The type isn't sent: it is what the
 sender's tubes hold, which `0x1B` changes.
 
 ## Pulse weapons
@@ -51,9 +54,10 @@ it; the direction in the message counts only without one.
 
 - It drops a shot whose weapon isn't a torpedo tube or pulse cannon of the sender's ship (or the ship before it).
 - It writes the sender's player number into the message.
-- It relays the message to the others before any rate check.
+- It relays the message to the others before the damage rate check below. Only a flood far beyond what a ship can fire
+  (more than 512 shots at once, refilled at 12 a second) isn't relayed, and a player who keeps it up is thrown out.
 - It skips the damage, not the drawing, for shots faster than one torpedo per 0.3 s on average (faster for a ship whose tubes load faster), or one pulse per 0.25 s (less for a cannon that is ready again in under 0.2 s, as some mods' are)
-  per cannon; up to eight may arrive together.
+  per cannon; up to eight may arrive together (for torpedoes, or as many as the ship's tubes hold).
 - It flies its own torpedo or bolt and applies the damage when that hits. A pulse does half its script's damage.
 
 A shot from a cloaked ship is a sign that the ship is decloaking, and the server shows it to everyone.
@@ -69,8 +73,10 @@ A shot from a cloaked ship is a sign that the ship is decloaking, and the server
 
 `0x0E` and `0x0F` (class `0x0101`, 17 bytes) start and stop cloaking. In our recordings stock clients report cloaking
 only through the [state update](state.md); the server still handles the two messages and relays them. `0x10` (warp,
-class `0x812A`; after the common fields a length byte, a set name, and four floats, read from recordings as the
-destination and the warp speed; 34 bytes plus the name) is relayed without a look at the drive.
+class `0x812A`; after the common fields a length byte, a set name, and four floats: the arrival point and the warp time;
+34 bytes plus the name) is relayed without a look at the drive. A message with a float that is no number or impossibly
+large is dropped. The server also moves its own copy of the ship: on the way it meets nothing, and it arrives a few
+seconds after the warp time.
 
 ## Checks
 

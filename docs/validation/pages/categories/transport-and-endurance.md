@@ -4,14 +4,14 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Transport and endurance |  |  |  |  |  | 3 | 11 | 14 |
+| Transport and endurance |  |  |  |  |  | 4 | 10 | 14 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
+| [NET-01](../checks/NET-01.md) | In progress | Recorded notes, no paired runs | Compare connect, clock sync, first reliable messages, combined traffic and idle heartbeat |
 | [NET-02](../checks/NET-02.md) | In progress | Recorded notes, no paired runs | With lost packets ours now delivers new ships as fast as the original. Duplicates and reordering are not tried. |
 | [NET-08](../checks/NET-08.md) | In progress | Measured in paired games, not complete | Dropped after 45 s on both. A client whose game stood still 60 s is told 'timed out' by both; ours left it standing 15 s first, now mended. |
 | [NET-10](../checks/NET-10.md) | In progress | Measured in paired games, not complete | Stopping the server during a game looks alike. In the lobby, at the results and with packet loss it is untried. |
-| [NET-01](../checks/NET-01.md) | Open | Not looked at | Compare connect, clock sync, first reliable messages, combined traffic and idle heartbeat |
 | [NET-03](../checks/NET-03.md) | Open | Not looked at | Exercise large valid join and death bursts with fragment loss and reorder |
 | [NET-04](../checks/NET-04.md) | Open | Not looked at | Pause one receiver while newer unreliable samples and reliable actions accumulate |
 | [NET-05](../checks/NET-05.md) | Open | Not looked at | At maximum humans cause two deaths during join while one peer lags |

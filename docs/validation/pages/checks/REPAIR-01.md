@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** Every run listed here (scene repairagain) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-30 December, scene repairagain (tags VN, 3 pairs, flown undrawn, reference pilot): six systems of a Sovereign damaged, then one waiting tube hit twice more and one being repaired once more, then the hull, and 90 s without fire. The same parts began to be repaired at the same seconds (within one) and stood at the same health at the end (within one reading step). To do: damage to a group and its children by fire, the repair list on the player's screen.
+30 December, scene repairagain (tags VN, 3 pairs, flown undrawn, reference pilot): six systems of a Sovereign damaged, then one waiting tube hit twice more and one being repaired once more, then the hull, and 90 s without fire. The same parts began to be repaired at the same seconds (within one) and stood at the same health at the end (within one reading step). To do: damage to a group and its children by fire, the repair list on the player's screen. Open note (31 December, controls renewal on 124a3331, read by flight forensics): after the first light damage a system under repair is back at 99.61 in the host player's 1-a-second log 3 to 4 s after the hit on ours (3 runs) and 2 to 3 s on the original (6 runs). Too coarse and too few to call; perhaps a repair start or a health update about 1 s later on ours.
 
 **Test or tool:** tests/test_repair_completion_events.c
 
