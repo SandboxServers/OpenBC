@@ -2512,6 +2512,12 @@ TEST(the_ships_a_host_adds_come_each_round)
     char want[64];
     snprintf(want, sizeof(want), "%d, 1, 1, -1, 15", g_max_players);
     ASSERT(!strcmp(says("set"), want));
+    g_use_score_limit = false;                          /* kills end the round, not points */
+    const bool begun = begin(ADDS);
+    bc_server_ships_start();
+    g_use_score_limit = true;
+    snprintf(want, sizeof(want), "%d, 1, 0, -1, 15", g_max_players);
+    ASSERT(begun && !strcmp(says("set"), want));
     g_time_limit = 0;
 }
 

@@ -886,7 +886,7 @@ static const py_type STATION = { "module", station_attr };
 static py_val settings_attr(py_vm *vm, py_val self, const char *name)
 {
     const struct { const char *name; i32 value; } LIST[] = {
-        { "PlayerLimit", g_max_players }, { "System", g_system_index }, { "UseScoreLimit", 1 },
+        { "PlayerLimit", g_max_players }, { "System", g_system_index }, { "UseScoreLimit", g_use_score_limit },
         { "FragLimit", g_frag_limit > 0 ? g_frag_limit : -1 }, { "TimeLimit", g_time_limit > 0 ? g_time_limit : -1 },
     };
     (void)vm; (void)self;
