@@ -631,10 +631,18 @@ FN(property_stationary)
     const bc_script_ship_t *s = bc_script_ship_by_id(py_host_id(self));
     return py_int(s && bc_script_ship_state(s, &cls) && cls->stationary);
 }
+FN(property_attack)
+{
+    IDLE;
+    const bc_ship_class_t *cls;
+    const bc_script_ship_t *s = bc_script_ship_by_id(py_host_id(self));
+    return py_str(vm, s && bc_script_ship_state(s, &cls) ? cls->attack_script : "");
+}
 static py_val property_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry OF_PART[] = { { "GetOrientationForward", property_forward }, { "GetOrientationUp", property_up } },
-                       OF_SHIP[] = { { "GetSpecies", property_species }, { "IsStationary", property_stationary } };
+                       OF_SHIP[] = { { "GetSpecies", property_species }, { "IsStationary", property_stationary },
+                                     { "GetAIString", property_attack } };
     return py_host_more(self) < 0 ? FIND(OF_SHIP) : FIND(OF_PART);
 }
 static const py_type PROPERTY = { "Property", property_attr };

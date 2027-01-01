@@ -36,6 +36,7 @@ Hull.SetPosition(0.0, 3.0, 4.0)
 Kind = App.ShipProperty_Create("Kind")
 Kind.SetStationary({int(hull == 900)})
 Kind.SetSpecies({species})
+Kind.SetAIString("Charge")
 App.g_kModelPropertyManager.RegisterLocalTemplate(Hull)
 Marker = App.PositionOrientationProperty_Create("Marker")
 SmallGuns = App.WeaponSystemProperty_Create("Small Guns")
@@ -305,6 +306,7 @@ def test_a_list_written_out():
     # What the game's scripts ask a ship for: a number, or its name in the mod's own list.
     assert heron["species"] == 305 and "stationary" not in heron
     assert tower["species"] == 419 and tower["stationary"] is True
+    assert heron["attack_script"] == "Charge"
     # Slot 1 has a projectile that is not there.
     assert heron["torpedo_types"] == [1, 0] and heron["torpedo_store"] == [30, 5]
     assert heron["pulses_single"] and not heron["phasers_single"]

@@ -781,6 +781,7 @@ static const char FLEETS[] =
 static char LISTENS[sizeof(EAR) + sizeof(EAR_CALLS)];
 static char WAVES[sizeof(FIRST_HALF) + sizeof(OTHER_HALF)];
 static const char *g_mission;
+static const char *g_attack = "";    /* what the Galaxy's own file says it attacks with */
 static bool g_shut;                 /* the server is up: only what was read then */
 static char g_read[48][64];
 static int g_read_count;
@@ -806,6 +807,7 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
         !strcmp(path, "AI/Compound/__init__.py") || !strcmp(path, "AI/PlainAI/__init__.py") ||
         !strcmp(path, "Conditions/__init__.py")) text = "x = 1\n";
     else if (!strcmp(path, "Conditions/ConditionTimer.py")) text = CLOCK;
+    else if (!strcmp(path, "AI/Compound/Charge.py")) text = "def CreateAI(ship): return 'charges'\n";
     else if (!strcmp(path, "AI/PlainAI/Go.py")) text = GO;
     else if (!strcmp(path, "AI/PlainAI/Jump.py")) text = JUMP;
     else if (!strcmp(path, "AI/Preprocessors.py")) text = BEFORE;
@@ -867,6 +869,8 @@ static bool begin(const char *mission)
     g_shut = false;
     g_read_count = 0;
     g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    bc_ship_class_t *galaxy = (bc_ship_class_t *)bc_registry_get_ship(&g_registry, bc_registry_find_ship_index(&g_registry, 3));
+    if (galaxy) snprintf(galaxy->attack_script, sizeof(galaxy->attack_script), "%s", g_attack);
     make_dir(FOLDER);
     make_dir(FOLDER "/maps");
     make_dir(FOLDER "/gamemodes");
@@ -1584,6 +1588,26 @@ TEST(what_a_handler_imports_is_read_at_the_start)
     bc_server_ships_start();
     bc_script_mission_joined(3);
     ASSERT(!strcmp(says("seen"), "Depot, late"));
+}
+
+/* A ship's own file names the script it attacks with, and no script does: read at the start too. */
+TEST(what_a_ship_attacks_with_is_read_at_the_start)
+{
+    static char asks[sizeof(WAVES) + 400];
+    snprintf(asks, sizeof(asks), "%sdef Joined(it, event):\n"
+             "\tfor kind in ('Galaxy', 'Galor'):\n"
+             "\t\tship = loadspacehelper.CreateShip(kind, None, 'New ' + kind, '')\n"
+             "\t\tname = ship.GetShipProperty().GetAIString()\n"
+             "\t\tif name: seen.append(__import__('AI.Compound.' + name).CreateAI(ship))\n"
+             "\t\telse: seen.append('none')\n", WAVES);
+    g_attack = "Charge";
+    const bool ok = begin(asks);
+    g_attack = "";
+    ASSERT(ok);
+    g_shut = true;
+    bc_server_ships_start();
+    bc_script_mission_joined(3);
+    ASSERT(strstr(says("seen"), "charges") && strstr(says("seen"), "none"));     /* and the new ships' names */
 }
 
 /* What is sent comes when the script is through: to the one it is for, the newest handler
@@ -2659,6 +2683,7 @@ TEST_MAIN_BEGIN()
     RUN(one_that_does_not_run_stops_the_start);
     RUN(who_is_called_for_an_event);
     RUN(what_a_handler_imports_is_read_at_the_start);
+    RUN(what_a_ship_attacks_with_is_read_at_the_start);
     RUN(an_object_of_a_script_hears_of_events);
     RUN(its_clocks_ring_and_what_it_looks_at_is_looked_at);
     RUN(what_a_script_lets_go_of_is_over_at_once);

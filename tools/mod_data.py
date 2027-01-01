@@ -428,6 +428,13 @@ class ShipFile:
         return any(thing["set"].get("SetStationary", (0, [0]))[1] == [1] for thing in self.made
                    if thing["kind"] == "ShipProperty" and thing["name"] in self.loads)
 
+    def attack(self):
+        """The script it attacks with when the computer flies it, by its name there."""
+        named = [thing["set"]["SetAIString"][1][0] for thing in self.made
+                 if thing["kind"] == "ShipProperty" and thing["name"] in self.loads
+                 and thing["set"].get("SetAIString", (0, []))[1]]
+        return named[-1].strip("\"'") if named and isinstance(named[-1], str) else ""
+
     def station(self):
         """Whether it is of the genus of stations, which changes where its systems are
         hurt."""
@@ -491,7 +498,7 @@ def ship_figures(files, script):
     with contextlib.redirect_stderr(warned):
         data = scrape_bc.read_hardpoint(ship.text())
     data["species"], data["stationary"] = ship.species, ship.stationary()
-    data["station"] = ship.station()
+    data["station"], data["attack"] = ship.station(), ship.attack()
     parts = ship.parts()
     scrape_bc.number_parts(data["subsystems"], parts)
     scrape_bc.number_parts(data["serialization_list"], parts)
@@ -936,6 +943,8 @@ def read_ships(folder, counted, projectiles, jobs, tell, stations):
                        "script asks for it do plain damage only")
         if data["stationary"]:
             ship["stationary"] = True
+        if data["attack"]:
+            ship["attack_script"] = data["attack"]
         if data["station"]:
             stations.add(number)
         slots = [numbers.get(ammunition.get(slot, "").lower())

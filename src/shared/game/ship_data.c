@@ -658,6 +658,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     ship->species_known = json_get(obj, "species") != NULL;
     ship->species = json_int(json_get(obj, "species"));
     ship->stationary = json_bool(json_get(obj, "stationary"));
+    copy_str(ship->attack_script, sizeof(ship->attack_script), json_get(obj, "attack_script"));
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
@@ -916,6 +917,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     ship->species_known = json_get(obj, "species") != NULL;
     ship->species = json_int(json_get(obj, "species"));
     ship->stationary = json_bool(json_get(obj, "stationary"));
+    copy_str(ship->attack_script, sizeof(ship->attack_script), json_get(obj, "attack_script"));
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));

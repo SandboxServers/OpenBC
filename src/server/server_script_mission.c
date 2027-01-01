@@ -1089,10 +1089,16 @@ static void gone(py_val v)
 }
 
 /* The scripts of a ship's orders name one another in texts, so what they need is looked for
- * there, while files are still read. */
+ * there, while files are still read. And a ship's own file names the one it attacks with. */
 static void load_orders(void)
 {
     static const char *const FOLDERS[] = { "AI.Compound", "AI.PlainAI", "Conditions" };
+    for (int i = 0; i < g_registry.ship_count; i++) {
+        char name[NAME_ROOM];
+        if (!g_registry.ships[i].attack_script[0]) continue;
+        snprintf(name, sizeof(name), "AI.Compound.%s", g_registry.ships[i].attack_script);
+        (void)py_import(g_m.vm, name, NULL);        /* one that isn't there is missed when a ship wants it */
+    }
     py_import_named(g_m.vm, FOLDERS, COUNT(FOLDERS));
 }
 
