@@ -10,7 +10,7 @@ round has just ended, you wait for the next one.*
 This paper covers the connect request of a stock game, up to the start of the file checks. It was read in OpenBC at
 `b1a00877`. File checks are in [files](files.md), ship selection in [spawn](spawn.md), leaving in
 [disconnect](disconnect.md).
-Numbers and order checked against ed287389.
+Numbers and order checked against ed287389; what has changed since was read at `7fba138b`.
 
 ## Vocabulary and state
 
@@ -44,21 +44,25 @@ The others hear of a newcomer once the server knows a name, not at connect.
 4. If this address and port had a seat and the connect key is new, the old player is removed first, even if the new
    attempt is then refused. With the same key the server only acknowledges the repeat.
 5. An address that had a player removed less than 2 seconds ago gets no answer. The game asks again. This includes
-   the player replaced in step 4, so that game gets in on a retry.
-6. If the seats are full, the game is refused with reason 3.
-7. Otherwise the server answers with the player number and, in the same packet, asks for the first file check.
-   Between two rounds it sends only the answer, and the player waits.
+   the player replaced in step 4, so that game gets in on a retry. Nor does an address, other than the server's own
+   machine, that already has 4 joins unfinished.
+6. If the seats are full, the game is refused with reason 3. Where a seat of the same computer has been silent for 15
+   seconds, the server first asks the newcomer's name, and the same name takes that seat.
+7. Otherwise the server answers with the player number and, in the same packet, asks for the first file check, or first
+   about the [file it offers](files.md), if it offers one. Between two rounds it sends only the answer, and the player
+   waits.
 
 | Reason | Number | How it's told |
 |---|---|---|
-| Timed out (waited 46 seconds for a round) | 1 | With a player number |
+| Timed out (waited 46 seconds for a round, or the join took too long) | 1 | With a player number |
 | Wrong password | 2 | No welcome, only the refusal |
 | Server full | 3 | Welcome, then refusal |
 | Removed by the person running the server | 4 | See [disconnect](disconnect.md) |
 | Banned | 5 | No welcome, only the refusal |
 
-A name already in use, whatever its capitals, gets a number added. A name has room for 32 letters and one more digit.
-A letter outside one byte is kept as `?` in the server's copy.
+A name already in use, whatever its capitals, gets a number added. A name has room for 32 letters and one more digit. A
+letter outside one byte is kept as `?` in the server's copy. A player who comes back while their old seat has been
+silent for 15 seconds replaces it first, and so keeps the name.
 
 ## Quantitative contract
 
@@ -66,6 +70,8 @@ A letter outside one byte is kept as `?` in the server's copy.
   server's own, is compared with 8. With `--max 17` it is compared with 16.
 - A player who failed the file checks, was kicked or is waiting for a round still holds a seat.
 - One who was told to go and doesn't is removed after 45 seconds.
+- A join is ended if the first file check has no answer in 30 seconds (60 with a mod), or if the checks take more than
+  3 minutes.
 - Derived example: two players behind one router, one leaves, the other connects 1 second later from the same public
   address. The server ignores that attempt. A retry 2 seconds after the removal is taken. Not run.
 

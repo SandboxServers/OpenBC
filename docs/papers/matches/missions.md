@@ -6,8 +6,9 @@ the server flies a starbase.
 In short for players: deathmatch is everyone for themselves, two modes have two teams, and in Defenders vs Attackers
 one team defends a starbase that the server flies.
 
-**Scope:** openbc-server on the main branch, stock data, read at commit `3d4c0b7f`. Numbers and order checked against ed287389. Experimental mods are not covered
-(see [modding](../../modding/README.md)).
+**Scope:** openbc-server on the main branch, stock data, read at commit `3d4c0b7f`. Numbers and order checked against
+ed287389; what has changed since was read at `7fba138b`. Experimental mods are not covered (see
+[modding](../../modding/README.md)).
 
 ## State and who decides
 
@@ -21,7 +22,8 @@ one team defends a starbase that the server flies.
 The server looks for `gamemodes/<mission>.json` in the data folder
 ([`bc_mode_load`](../../../src/server/server_mode.c), [mission files](../../reference/ship-data.md#mission-files)).
 Without one, the stock missions are built in: `Mission2`, `Mission3` and `Mission5` are team games and `Mission5` has a
-starbase. The files shipped in `data/vanilla-1.1/gamemodes` have other names and aren't read. For any other mission with
+starbase. Of the files shipped in `data/vanilla-1.1/gamemodes` only `mission3.json` has a name the server reads: teams,
+with the Federation as side 0's faction, which the server's computer captains keep to. For any other mission with
 no file, or a data set that isn't the stock one, the server doesn't start.
 
 ## Mission to policy

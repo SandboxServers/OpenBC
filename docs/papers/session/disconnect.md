@@ -9,7 +9,7 @@ the same name in the same round and your score is back.*
 
 How a seated player is removed and what survives, in OpenBC at `b1a00877`. The wire detail is in the
 [disconnect flow](../../network-flows/disconnect-flow.md). Scoring rules belong to [score](../matches/score.md).
-Numbers and order checked against ed287389.
+Numbers and order checked against ed287389; what has changed since was read at `7fba138b`.
 
 ## Vocabulary and state
 
@@ -29,8 +29,9 @@ Numbers and order checked against ed287389.
 |---|---|---|
 | Goodbye | The player's game | [`handle_packet`](../../../src/server/server_dispatch.c) |
 | Silence for 45 seconds, checked about once a second | The server | [`main.c`](../../../src/server/main.c), `BC_SILENCE_LIMIT_MS` |
-| `kick <name>` in the console | The person running the server | [`bc_boot_by_name`](../../../src/server/server_door.c) |
-| Ship figures that don't match the data | The server | [`bc_throw_out`](../../../src/server/server_door.c), see [files](files.md) |
+| `kick <name>` in the console or by remote administration | The person running the server | [`bc_boot_by_name`](../../../src/server/server_door.c) |
+| Ship figures that don't match the data, a flood of shots, or warping on while a new round waits | The server | [`bc_throw_out`](../../../src/server/server_door.c), see [files](files.md) |
+| The same player joining again, the old seat silent for 15 seconds | The server | [`bc_take_own_seat`](../../../src/server/server_handshake.c) |
 | A new connect key from the same address and port | The player's game | [admission](admission.md) |
 
 The removal itself is [`bc_handle_peer_disconnect`](../../../src/server/server_handshake.c).
@@ -55,7 +56,8 @@ instead of standing still.
 - Silent ships keep flying. In paired runs with the game ended at speed 3.7, the ship stayed listed on the other screen
   for 51.7 to 56.0 seconds on ours and 50.9 to 56.0 on the original
   ([world consistency](../../validation/world-consistency.md)).
-- A goodbye is remembered for 15 seconds, so repeats of it are answered and not taken for a new player.
+- A goodbye is remembered for 15 seconds, so repeats of it are answered and not taken for a new player. A goodbye from
+  a player the server had already dropped is acknowledged too.
 - The wreck burns 5 to 14.9 seconds, drawn at random per death.
 - Derived example: you have 300 points, drop, and rejoin as `Ann` two minutes later in the same round: 300 points
   return. Rejoin as `ann`: they don't.

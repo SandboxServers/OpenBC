@@ -5,9 +5,11 @@ A captain is `openbc-bot` flying by itself. It joins like a player and only send
 In short for players: captains pick weak and near targets, fly attack runs and sweeps, and sometimes break off, cloak
 or ram.
 
-**Scope:** `openbc-bot --mind`, main branch, read at commit `3d4c0b7f`. Numbers and order checked against ed287389. The decisions are made in `openbc-bot`, not in the
-server, also when the server [runs captains itself](../../how-it-works/bots.md#captains-the-server-runs-itself). The only
-ship the server flies is the [starbase](station.md).
+**Scope:** `openbc-bot --mind`, main branch, read at commit `3d4c0b7f`. Numbers and order checked against ed287389; what
+has changed since was read at `7fba138b`. The decisions are made in `openbc-bot`, not in the server, also when the
+server [runs captains itself](../../how-it-works/bots.md#captains-the-server-runs-itself). Besides the
+[starbase](station.md), the ships the server flies itself are the stations of `--stations` and what a modded map or
+mission script calls for.
 
 ## State and control
 
