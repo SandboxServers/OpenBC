@@ -299,6 +299,20 @@ def test_what_the_server_gives_a_mission_is_the_same_here_and_there():
     assert tuple(re.findall(r'"([\w.]+)"', needed)) == known_scripts.NEEDED
 
 
+def test_what_a_ships_own_file_names_to_attack_with_is_followed():
+    """A script below AI that --start names is looked through for the orders it names in texts."""
+    files = {**FILES, "AI/__init__.pyc": script(), "AI/Compound/__init__.pyc": script(),
+             "AI/Compound/Throw.pyc": naming("Circle"), "AI/PlainAI/__init__.pyc": script(),
+             "AI/PlainAI/Circle.pyc": script(), "AI/PlainAI/Unnamed.pyc": script(),
+             "Weapons/Slow.pyc": naming("Unnamed")}
+    with tempfile.TemporaryDirectory() as folder:
+        place = Place(folder, files)
+        assert place.run("--add", "Pebbles 1.0", "--archive", place.zip, "--game", place.game,
+                         "--start", "Weapons", "--start", "AI.Compound.Throw")[0] == 0
+        assert "AI/PlainAI/Circle.pyc" in place.paths() and "Weapons/Slow.pyc" in place.paths()
+        assert "AI/PlainAI/Unnamed.pyc" not in place.paths(), place.paths()
+
+
 def main():
     tests = [f for name, f in sorted(globals().items()) if name.startswith("test_")]
     for test in tests:

@@ -16,7 +16,8 @@ server calls beside them, without what the server gives a mission itself.
 --head is a mission, or a folder of them, of which the server loads only what stands outside
 any function, before the scripts of the hits: a mod may choose its ships there.
 --below names a folder whose folders a script looks into by a name it makes up.
-The scripts its ships fly and fight by are named in texts, so those are looked for as well.
+The scripts its ships fly and fight by are named in texts, so those are looked for as well,
+also of the scripts below AI that --start names: a ship's own file may name what it attacks with.
 Of every folder of scripts that one of them names, the list has a checksum of the names in it
 (in capitals' order, small, a line each; no compiled file that has its source beside it).
 
@@ -238,7 +239,15 @@ def write_list(path, mods):
 
 def add(a):
     files = in_archive(a.archive)
-    found, named, unused, late = reached(files, a.game, a.start or ["Effects", "Tactical.Projectiles"])
+    start = a.start or ["Effects", "Tactical.Projectiles"]
+    fights = [name for name in start if name.lower().startswith("ai.")]
+    found, named, unused, late = reached(files, a.game, [name for name in start if name not in fights])
+    if fights:
+        more = reached(files, a.game, fights, GIVEN, True)
+        found.update(more[0])
+        named |= more[1]
+        unused += [p for p in more[2] if p not in unused]
+        late += [p for p in more[3] if p not in late]
     ships = [p.rpartition(".")[0].replace("/", ".") for p in sorted(files)
              if p.startswith(SHIPS) and "/" not in p[len(SHIPS):]] if "foundation.py" in files else []
     for mission in a.mission or []:
