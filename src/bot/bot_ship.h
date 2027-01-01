@@ -61,6 +61,9 @@ typedef struct {
     bc_vec3_t home;               /* centre of the circle */
     bool dodging, dodge_ahead;    /* too near a ship; it is in front */
     bc_vec3_t dodge;              /* the way clear of it */
+    bool held, held_turn;         /* a station's hull lies ahead: no faster than it can */
+    f32 held_speed;               /* stop short of it, */
+    bc_vec3_t held_way;           /* and past it this way */
     const bc_world_t *world;      /* whose planets and suns the helm flies round; or NULL */
     bool near_known;              /* the place on a station's hull last found, */
     bc_vec3_t near_point, near_from, near_station;     /* from where, and of which */
