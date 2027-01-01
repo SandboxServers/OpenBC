@@ -1,6 +1,6 @@
 [
  {
-  "version": 1,
+  "version": 2,
   "about": "HULL-*: warbird, marauder, keldon, cardhybrid, kessokheavy, kessoklight, shuttle. Each in turn is Beta: tractor on a target ahead, fly with it, off; cloak and decloak; whichever it has (docs/validation/hull-rule.md).",
   "setup": {
    "mission": "Mission1",
@@ -35,13 +35,6 @@
   "tolerance_from": "A first guess, to be set from repeats of the original.",
   "menus": true,
   "steps": [
-   {
-    "do": "join Beta",
-    "watch": 8,
-    "answer": "joined",
-    "look": "gear lost players",
-    "events": []
-   },
    {
     "do": "target Beta",
     "watch": 1,

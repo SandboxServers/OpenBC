@@ -1,6 +1,6 @@
 [
  {
-  "version": 1,
+  "version": 2,
   "about": "HULL-*: marauder, galor, keldon, cardhybrid. Each in turn is Beta, stands still and fires with the target in 26 directions at 25 units; its banks and shots are recorded (docs/validation/hull-rule.md).",
   "setup": {
    "mission": "Mission1",
@@ -35,13 +35,6 @@
   "tolerance_from": "A first guess, to be set from repeats of the original.",
   "menus": true,
   "steps": [
-   {
-    "do": "join Beta",
-    "watch": 8,
-    "answer": "joined",
-    "look": "gear lost players",
-    "events": []
-   },
    {
     "do": "target Beta",
     "watch": 1,
