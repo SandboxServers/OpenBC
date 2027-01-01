@@ -1,0 +1,41 @@
+[
+ {
+  "version": 1,
+  "about": "AI Deathmatch of BC Remastered with one computer ship on each side and a player who stays out of it, every hit the original's host counts written down: how often a computer ship's guns fire at another one and what a beam does. For games with that mod only. Not graded.",
+  "setup": {
+   "mission": "Mission4",
+   "map": 3,
+   "Alpha": {
+    "apart": 10,
+    "ship": 17,
+    "team": 0,
+    "at": "0 0 0"
+   },
+   "computer_ships": [
+    [
+     16
+    ],
+    [
+     16
+    ]
+   ],
+   "limits": {
+    "survey": 5
+   }
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is measured.",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 150,
+    "answer": "ordered",
+    "look": "hurt lost",
+    "events": []
+   }
+  ]
+ }
+]
