@@ -1760,7 +1760,9 @@ OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground
             "aideathmatch", "aideathmatchfleet",
             "aideathmatchscreen", "aideathmatchwindow", "wavewhole", "wavetwice",
             "aidmliveone8", "aidmlivetwo8", "aidmlivewindow8", "orionborg", "orionbreen",
-            "orionbreenklingon", "orionplasma", "orionround")
+            "orionbreenklingon", "orionplasma", "orionround",
+            "orionbreenborg", "orionfmpa", "orionhellbore", "orionsnare", "orionweb",
+            "orionroundent", "orionroundfilm", "orionsidesfrags", "orionteamfrags")
 
 
 def checks(verdicts, by_scene):
