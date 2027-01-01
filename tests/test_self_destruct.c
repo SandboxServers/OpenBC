@@ -1009,6 +1009,98 @@ TEST(own_hand_of_an_attacker_counts_for_the_defenders)
     ASSERT_EQ_INT(1, g_team_kills_seen[1]);
 }
 
+TEST(normal_respawn_keeps_player_and_death_count)
+{
+    const u16 port = SD_PORT + 5;
+    const int seat = 0;
+    const u8 host_msg[] = { BC_OP_HOST_MSG };
+    bc_test_server_t srv = { 0 };
+    bc_test_client_t owner = { 0 }, observer = { 0 };
+    bool net_ok = false, srv_ok = false, owner_ok = false, observer_ok = false;
+    int fail = 0;
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        fail++; \
+        goto cleanup; \
+    } \
+} while (0)
+
+    CHECK(bc_net_init());
+    net_ok = true;
+    CHECK(test_server_start(&srv, port, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect(&owner, port, "RespawnOwner", seat, GAME_DIR));
+    owner_ok = true;
+    CHECK(test_client_connect(&observer, port, "RespawnObserver", 1, GAME_DIR));
+    observer_ok = true;
+
+    const i32 player = owner.number;
+    CHECK(player >= BC_FIRST_PLAYER_ID && bc_is_valid_player_id(player));
+    CHECK(player != observer.number);
+
+    for (int life = 0; life < 2; life++) {
+        const i32 ship_id = bc_ship_number(seat, 0, life, 0x80);
+        if (life > 0) CHECK(ship_id != bc_make_ship_id(seat));
+        u8 blob[sizeof(TEST_SHIP_DATA)], spawn[256];
+        memcpy(blob, TEST_SHIP_DATA, sizeof(blob));
+        write_i32_le(blob + 4, ship_id);
+        int len = bc_build_object_create_team(spawn, sizeof(spawn), seat,
+                                              (u8)player, blob, sizeof(blob));
+        CHECK(len > 0);
+        CHECK(test_client_send_reliable(&owner, spawn, len));
+        CHECK(test_client_expect_bytes(&observer, BC_OP_OBJ_CREATE_TEAM,
+                                       spawn, len, 3000));
+
+        CHECK(test_client_send_reliable(&owner, host_msg, sizeof(host_msg)));
+        bool scored = false, exploded = false;
+        u32 explosion_ms = 0, lifetime_ms = 0;
+        const u32 start = bc_ms_now();
+        while ((!scored || !exploded) && bc_ms_now() - start < 3000) {
+            const u8 *msg = test_client_recv_msg(&owner, &len, 100);
+            if (!msg || len <= 0) continue;
+
+            if (msg[0] == BC_MSG_SCORE_CHANGE) {
+                i32 killer, kills, points, victim, deaths;
+                u8 extra;
+                CHECK(parse_score_change(msg, len, &killer, &kills, &points,
+                                         &victim, &deaths, &extra));
+                CHECK(victim == player && deaths == life + 1);
+                CHECK(killer == 0 && extra == 0);
+                scored = true;
+            } else if (msg[0] == BC_OP_PYTHON_EVENT && len >= 25 &&
+                       read_i32_le(msg + 1) == BC_FACTORY_OBJECT_EXPLODING &&
+                       read_i32_le(msg + 5) == BC_EVENT_OBJECT_EXPLODING) {
+                CHECK(read_i32_le(msg + 13) == ship_id);
+                const f32 lifetime = read_f32_le(msg + 21);
+                CHECK(lifetime >= 5.0f && lifetime < 15.0f);
+                explosion_ms = bc_ms_now();
+                lifetime_ms = (u32)(lifetime * 1000.0f);
+                exploded = true;
+            }
+        }
+        CHECK(scored && exploded);
+
+        if (life == 0) {
+            /* Keep both connections serviced until ship selection can resume. */
+            while (bc_ms_now() - explosion_ms < lifetime_ms + 100) {
+                test_client_drain(&owner, 50);
+                test_client_drain(&observer, 50);
+            }
+        }
+    }
+
+cleanup:
+    if (observer_ok) test_client_disconnect(&observer);
+    if (owner_ok) test_client_disconnect(&owner);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+
+#undef CHECK
+}
+
 TEST_MAIN_BEGIN()
     RUN(own_hand_is_nobodys_kill_in_team_games);
     RUN(own_hand_of_an_attacker_counts_for_the_defenders);
@@ -1020,4 +1112,5 @@ TEST_MAIN_BEGIN()
     RUN(leavers_torpedo_kill_is_theirs_when_they_come_back);
     RUN(mission_init_total_slots_matches_server_limit);
     RUN(respawn_collision_uses_new_object_id);
+    RUN(normal_respawn_keeps_player_and_death_count);
 TEST_MAIN_END()
