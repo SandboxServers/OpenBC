@@ -60,4 +60,7 @@ readings as usual. (A gap in an `--again` run marks nothing.) So:
 - The missing reading is judged by comparing the three pairs that give it, the run's own pair left
   out, each with the two other of them as `--scatter` and `--again`. None may show a difference or
   an unclear in it.
-- Where more than one run lacks a reading, pairs are added the same way until three pairs give it.
+- Where more than one run lacks a reading, pairs are added the same way until three pairs give it,
+  at most two pairs in all; beyond that the row stays open.
+- If more of our runs than of the original's lack the same reading, that is a finding and the row
+  stays open: a reading can also be empty because our server never sent it.
