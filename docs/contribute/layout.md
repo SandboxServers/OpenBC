@@ -33,6 +33,11 @@ The server is in `src/server`, what it shares with the other programs is in `src
 | Ship data loading | `bc_registry_load_dir` and `bc_registry_load` in [ship_data.c](../../src/shared/game/ship_data.c) |
 | Server list and LAN search | [gamespy.c](../../src/server/network/gamespy.c), [master.c](../../src/server/network/master.c) |
 | Cipher and wire formats | [src/shared/protocol](../../src/shared/protocol) |
+| Ships and stations the server flies itself | [server_ships.c](../../src/server/server_ships.c) |
+| Computer captains | [server_captains.c](../../src/server/server_captains.c), [src/bot](../../src/bot) |
+| Commands typed at the server or sent to it | [server_console.c](../../src/server/server_console.c), [server_rcon.c](../../src/server/server_rcon.c), [server_admin.c](../../src/server/server_admin.c) |
+| The file offered to players | [client_fix.c](../../src/shared/protocol/client_fix.c) |
+| A mod's scripts on the server | [src/server/script](../../src/server/script), `server_script_*.c` |
 | Modules and events | [module_loader.c](../../src/server/module_loader.c), [event_bus.c](../../src/server/event_bus.c) |
 | Logs and telemetry | [log.c](../../src/server/log.c), [writer.c](../../src/shared/log/writer.c), [src/shared/telemetry](../../src/shared/telemetry) |
 

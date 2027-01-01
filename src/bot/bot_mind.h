@@ -15,6 +15,7 @@ typedef struct {
     f32  radius;
     f32  hull, shields;           /* as far as seen, 0-1; 1 if not */
     bool enemy;
+    bool held;                    /* docking: an enemy not to be gone for meanwhile */
     bool in_nebula;               /* it or we are in one */
     f32  nebula_far;              /* what nebulae add to its distance for sensors */
 } bot_contact_t;
