@@ -74,7 +74,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_stats.c | told | the session's summary |  |
 | src/server/server_tel.c | told | packets, acks, ticks, ships and every system, the process | |
 | src/server/server_track.c | none | writes the track file from what ship.state tells | |
-| src/server/server_updates.c | todo | | what each viewer is told about each ship, and when |
+| src/server/server_updates.c | told | every update a viewer is sent, about which ship; a ship passing out of a viewer's place | the ships not yet due |
 | src/shared/checksum/file_hash.c | none | pure arithmetic; the join tells the result | |
 | src/shared/checksum/hash_tables.c | none | constants | |
 | src/shared/checksum/manifest.c | told | which manifest, and whether it was read | which file of a player failed |
