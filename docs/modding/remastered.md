@@ -28,9 +28,9 @@ team2_ships = ["Warbird", "BirdOfPrey"]
 looks at it. That is so on the original server as well, and we leave it as the mod has it.
 
 **Tell your players to play it full screen.** When a round ends, the mod's own menu script fails in every player's game,
-with the original server as with ours. A game in a window stops there for good, with an error console open; we saw it
-on both servers. A full-screen game should go on, but we have only read that, not tried it. We don't change the
-mod's script, so a player whose game stopped has to close it and join again.
+with the original server as with ours. A full-screen game goes on into the next round. A game in a window stops for good,
+with an error console open, and its player has to close it and join again. We tried each once on our server with that
+aim, in a game that drew no picture, and saw the stop in a window on both servers. We don't change the mod's script.
 
 ## What was compared
 

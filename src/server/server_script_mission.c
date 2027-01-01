@@ -1311,6 +1311,7 @@ void bc_script_mission_ship(int slot)
 
 static void hear(int slot, const u8 *payload, int len)
 {
+    if (len <= 0 || len > STREAM_ROOM) return;
     stream said = { .len = len };
     memcpy(said.data, payload, (size_t)len);
     const py_val m = a_stream(g_m.vm, g_m.messages, &MESSAGE, &said);
