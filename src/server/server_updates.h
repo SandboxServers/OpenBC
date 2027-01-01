@@ -4,7 +4,7 @@
 #include "openbc/types.h"
 #include "openbc/peer.h"
 
-/* The star system the player's client put its ship in, NULL if it did not say. */
+/* The star system the ship is in now, NULL if its client did not say one. */
 const u8 *bc_star_system_of(const bc_peer_t *p, int *len);
 
 /* A player is ready to play: nobody knows anything about them, nor they about others. */

@@ -4,7 +4,7 @@ Each of the six shield facings fills by itself on a clock, and weapons judge you
 
 *Player summary.* Lowering or raising shields takes effect for weapons at the next charge, a fraction of a second later. A damaged generator takes the shields away.
 
-*Scope.* Stock data, dedicated server with the registry loaded. How one hit is split between shield and hull is in [How much damage reaches the hull](../shield-settlement.md); this page covers charging and states. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
+*Scope.* Stock data, dedicated server with the registry loaded. How one hit is split between shield and hull is in [How much damage reaches the hull](../shield-settlement.md); this page covers charging and states. Code read at `b1a00877`; what has changed since was read at `c64fb007`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 
@@ -24,7 +24,7 @@ The player sends a switch message; the server applies it (`bc_ship_switch_system
 1. If the generator is disabled, all facings and the drained figures are zeroed.
 2. Power gathers every update. About every 0.66 s (`BC_SHIELD_STEP`) the facings charge in one step, drained resets to zero, and "shields seen" is taken from the switch and the cloak.
 3. Raised shields: each facing gains `rate × gathered × 0.85`, capped at full. Surplus is lost.
-4. Lowered or cloaked shields charge too: each facing gets one second's worth of its rate per step, without the 0.85 factor, and the power for it is taken straight from the batteries whatever the slider says. Power a full facing does not need is returned.
+4. Lowered or cloaked shields charge too: each facing gets one second's worth of its rate per step, without the 0.85 factor. Under a cloak, or with the slider at 0, the power for it is taken straight from the batteries, and what a full facing does not need is returned. Shields a player lowered with the slider above 0 are paid for by the generator's ordinary draw ([power](power.md)).
 5. Weapons ask what was seen at the last charge, so a switch takes effect for them at the next one. Burns and area damage ask whether shields are on now. Ramming ignores shields altogether ([collisions](../combat/collisions.md)).
 
 ## Numbers

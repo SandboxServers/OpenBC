@@ -5,7 +5,8 @@ When an output cannot keep up, the server drops and counts lines rather than mak
 For a host: a console window with text selected, or a slow disk, should not freeze the game. It can leave holes in
 what was written, and the server says how many.
 
-Read at commit `b1a00877`. Read, not run. Numbers and order checked against ed287389.
+Read at commit `b1a00877`. Read, not run. Numbers and order checked against ed287389; what has changed since was read at
+`7fba138b`.
 
 ## The queues
 
@@ -23,6 +24,8 @@ While the game loop runs, each output has its own queue and thread
 When the console window is being closed there is only a short time, which the writers share (about 4.7 s), and
 telemetry gets none.
 
+The shot record (`--shot-record`) is not queued: the game thread writes that small file itself.
+
 ## When something sticks
 
 | Case | What happens |
@@ -32,6 +35,8 @@ telemetry gets none.
 | A writer does not finish in time | It is left behind, with what it held |
 | A writer thread cannot be started | A file is written directly, with a warning; the console is left out during the game |
 | Telemetry receiver silent | Rows go to the spool file if one is named; otherwise they are lost and counted |
+| Telemetry file at its size limit (4 GB unless set) | Telemetry stops, and says so once |
+| `--log-flood-cap`, and one kind of line comes too fast | Lines are dropped; the next one let through says how many |
 
 Before and after the game loop, lines are written directly, so a stuck output can then hold the program.
 

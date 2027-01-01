@@ -12,7 +12,7 @@ What makes the server findable, in OpenBC at `b1a00877`. Protocol detail is in t
 [server browser protocol](../../protocol/gamespy-protocol.md). Who is let in is [admission](admission.md). Whether a
 router passes the packets isn't covered here: see
 [router ports and firewall](../../host/router-ports-firewall.md).
-Numbers and order checked against ed287389.
+Numbers and order checked against ed287389; what has changed since was read at `7fba138b`.
 
 ## Vocabulary and state
 
@@ -48,9 +48,10 @@ may then be asked for its status. The start-up waits up to 3 seconds for this. A
 state.
 
 An answer to a query holds only what was asked: the game's name, host name, mission, map, players, limits and whether a
-password is set. A `*` before the name also marks a password. A player waiting for the next round is neither counted
-nor named. The entry "Dedicated Server" is listed until the first player has got in. Between rounds the state reads
-`debriefing`, else `openplaying`.
+password is set, and for list sites the mode and the map's name in words. A `*` before the name also marks a password.
+A player waiting for the next round is neither counted nor named, and neither is a computer captain. The entry
+"Dedicated Server" is listed until the first player has got in. Between rounds the state reads `debriefing`, else
+`openplaying`.
 
 ## Quantitative contract
 
@@ -59,6 +60,7 @@ nor named. The entry "Dedicated Server" is listed until the first player has got
 | Heartbeat | Every 5 minutes |
 | Retry while unanswered | Every 30 seconds, 10 times |
 | Answer datagram | Split before 1,350 bytes |
+| Reports answered | At most 15 a second to one address and 120 in all; the server's own machine isn't limited |
 | Offered seats | `--max` minus the server's own seat |
 
 `--no-lan` with `-p` set to the local search port is refused at start, because the game port would answer searches

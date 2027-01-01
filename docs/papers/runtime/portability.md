@@ -5,7 +5,8 @@ arithmetic and how much has been tried on them.
 
 For a host: Windows and Linux are the ones to use. The macOS build has not been run by hand.
 
-Read at commit `b1a00877`. Read, not run; nothing was built for this page. Numbers and order checked against ed287389.
+Read at commit `b1a00877`. Read, not run; nothing was built for this page. Numbers and order checked against ed287389;
+what has changed since was read at `7fba138b`.
 
 ## Builds
 
@@ -31,7 +32,7 @@ audited for this.
 
 | | Windows | Linux and macOS |
 |---|---|---|
-| Millisecond clock | Steps of about 16 ms | Monotonic clock |
+| Millisecond clock | Performance counter | Monotonic clock |
 | Processor time per tick | Steps of 16 ms | Finer |
 | Loop wait | 1 ms sleep with the system timer set fine | 1 ms sleep |
 

@@ -11,6 +11,25 @@ pr:
       - main
 
 jobs:
+# The lab's own Python tests and the records of docs/validation (tools/test_lab.py), beside
+# the builds so that they cost no time there. Nothing here is built first.
+# Windows only, where the tools are run. Left out on Linux, by name: tests/test_farm.py
+# fails 32 of its cases on the cloud's Linux runner, and the job took 9 minutes of a builder.
+# The cause is the tests' own assumption: they run a scheduler against the real disk, that
+# runner has 13 GB free, and below its limit a scheduler rightly gives out no job. All 146
+# cases pass on Linux with room (31 December 2026).
+- job: Lab
+  timeoutInMinutes: 20
+  pool:
+    vmImage: 'windows-latest'
+
+  steps:
+  - checkout: self
+    fetchDepth: 0     # the evidence tools read the history
+
+  - script: python -B tools/test_lab.py --pages-may-lag
+    displayName: 'Lab tests'
+
 - job: Build
   timeoutInMinutes: 25
   strategy:

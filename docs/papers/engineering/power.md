@@ -4,7 +4,7 @@ Your reactor fills two batteries, and the server takes power out of them on its 
 
 *Player summary.* Turning your sliders up drains your batteries faster. What happens when they run dry is decided by your own game.
 
-*Scope.* Stock data, dedicated server with the registry loaded, standard flyable ships. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
+*Scope.* Stock data, dedicated server with the registry loaded, standard flyable ships. Code read at `b1a00877`; what has changed since was read at `c64fb007`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 
@@ -30,9 +30,9 @@ Your reactor fills two batteries, and the server takes power out of them on its 
 
 1. Once a second, the reactor's output (times its health, and nothing once it is disabled) goes into the main battery, the overflow into the backup, and each conduit is refilled, never above what its battery holds. The main conduit scales with reactor health; the backup conduit does not.
 2. Each update, every powered system asks for `normal power × slider × time`. Ordinary systems draw from the main conduit, then the backup conduit. Tractors draw from the batteries directly, main first. Cloaks draw from the backup battery only.
-3. A system that is off or disabled asks for nothing. A tractor asks only while it holds, a cloak only while it is engaged, and shields only while raised. Lowered shields are charged separately: see [shields](shields.md).
+3. A system that is off or disabled asks for nothing. A tractor asks only while it holds, a cloak only while it is engaged, and shields while raised. On the server the generator also goes on drawing for shields a player lowered, though not for those a cloak holds off: see [shields](shields.md).
 
-On the server, a system that is on and working counts as fed whatever the batteries hold. Only the bot, which flies its own ship, runs the "go without" rule (`bc_ship_power_own_tick`): it asks three times a second, in list order, and uses what it got. That rule also asks only one frame's worth for phasers, so the server's copy drains differently from the owner's screen.
+On the server, a system that is on and working counts as fed whatever the batteries hold. Only ships with no player's game behind them run the "go without" rule (`bc_ship_power_own_tick`), namely the bot's and those the server flies for a mod's mission script: it asks three times a second, in list order, and uses what it got. That rule also asks only one frame's worth for phasers, so the server's copy drains differently from the owner's screen.
 
 ## Numbers
 
