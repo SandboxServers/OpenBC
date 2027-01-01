@@ -29,5 +29,5 @@
 | [JOIN-03](../checks/JOIN-03.md) | In progress | Measured in paired games, not complete | Reconnecting from the same address and port behaves alike. Separate addresses, and two players behind one address, are not tried. |
 | [JOIN-15](../checks/JOIN-15.md) | In progress | Measured in paired games, not complete | A full server, a wrong password, a ban and removal by the host are refused or told as by the original; removal is not graded. Other reasons for refusal are still to be tried. |
 | [JOIN-16](../checks/JOIN-16.md) | In progress | Measured in paired games, not complete | Quitting or crashing players are reported to the others as by the original. Removal by the host works on ours too and looks alike, not graded yet. |
-| [JOIN-19](../checks/JOIN-19.md) | In progress | Measured in paired games, not complete | A changed game program file is refused alike. A different game version has not been tried. |
+| [JOIN-19](../checks/JOIN-19.md) | In progress | Measured in paired games, not complete | A changed game program file and a different game version are refused alike. |
 | [JOIN-21](../checks/JOIN-21.md) | In progress | Measured in paired games, not complete | A player whose torpedo destroys a ship after they leave or are cut off keeps the kill, on both. After a clean quit the points match too; after a cut-off they are not graded yet. |
