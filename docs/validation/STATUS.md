@@ -405,6 +405,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | mv1-m2moving | SPAWN-02 | 2027-01-01 | c24bc48a ea4a502b98d9 | Inconclusive | Same behaviour on both; the joiner's first row is up to 239.8 units off on ours and 236.4 on the original. |
 | mv2-m2moving | SPAWN-02 | 2027-01-01 | c24bc48a ea4a502b98d9 | Inconclusive | Same behaviour on both; the joiner's first row is up to 239.8 units off on ours and 236.4 on the original. |
 | mv3-m2moving | SPAWN-02 | 2027-01-01 | c24bc48a ea4a502b98d9 | Inconclusive | Same behaviour on both; the joiner's first row is up to 239.8 units off on ours and 236.4 on the original. |
-| mv4-m2moving | SPAWN-02 | 2027-01-01 | c24bc48a ea4a502b98d9 | Matched | Every reading inside the rule at set times; the joiner is sent the same fields as on the original. |
-| mv5-m2moving | SPAWN-02 | 2027-01-01 | c24bc48a ea4a502b98d9 | Matched | Every reading inside the rule at set times; the joiner is sent the same fields as on the original. |
-| mv6-m2moving | SPAWN-02 | 2027-01-01 | c24bc48a ea4a502b98d9 | Matched | Every reading inside the rule at set times; the joiner is sent the same fields as on the original. |
+| ev-m2mv3t-4 | SPAWN-02 | 2027-01-01 | c24bc48a ea4a502b98d9 | Matched | Every reading inside the rule at set times; the joiner is sent the same fields as on the original. |
+| ev-m2mv3t-5 | SPAWN-02 | 2027-01-01 | c24bc48a ea4a502b98d9 | Matched | Every reading inside the rule at set times; the joiner is sent the same fields as on the original. |
+| ev-m2mv3t-6 | SPAWN-02 | 2027-01-01 | c24bc48a ea4a502b98d9 | Matched | Every reading inside the rule at set times; the joiner is sent the same fields as on the original. |
