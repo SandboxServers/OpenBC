@@ -102,7 +102,13 @@ static bool guarded(py_vm *vm, py_val what, const char *name, const py_val *arg,
     return r.kind != PY_NULL;
 }
 
-void py_tidy_later(py_vm *vm, bool on) { vm->later = on; }
+void py_tidy_later(py_vm *vm, bool on)
+{
+    vm->later = on;
+    /* Here too, and not only after a call: what the host itself asks for leaves texts behind,
+     * and where no script has anything to do no call comes for hours. */
+    if (!on && !vm->inside) pyi_collect(vm, NUL);
+}
 
 bool py_import(py_vm *vm, const char *name, py_val *module) { return guarded(vm, NUL, name, NULL, 0, module); }
 bool py_get(py_vm *vm, py_val of, const char *name, py_val *value)
