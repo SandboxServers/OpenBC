@@ -31,6 +31,8 @@ bool bc_server_ships_built_twice(int from, const u8 *payload, int len);
  * is the starbase. */
 int bc_server_ships_call(u16 species, const char *name);
 void bc_server_ships_put(int slot, bc_vec3_t at);
+/* The side it is on, as a script says: -1, -2, or 0 for none. */
+void bc_server_ships_side(int slot, int side);
 void bc_server_ships_drop(int slot);            /* gone for everybody, without an explosion */
 void bc_server_ships_tell_new(void);            /* of those nobody has been told of */
 
