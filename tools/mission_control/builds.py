@@ -90,6 +90,24 @@ def main_branch(config, count=6):
     return {'commits': out, 'at': time.time()}
 
 
+def campaign_build(config):
+    """What main's server has gained since the build the campaigns fly was made: {name, on: whether any machine is to
+    fly it, missing: merges that changed the server, since: when the first of them came in}. `missing` is None where
+    the build's name tells no commit of main."""
+    said = read_json(os.path.join(config.farm, 'campaign.json'), {}) or {}
+    name = str((said.get('build') or {}).get('name') or '')
+    out = {'name': name, 'on': any(h.get('on') for h in (said.get('hosts') or {}).values()), 'missing': None, 'since': 0}
+    commit = re.fullmatch(r'main-([0-9a-f]{7,40})', name)
+    if commit:
+        try:
+            # Of main's own line only: each is one merge, and counts where it changed what the server is made of.
+            at = run(['git', 'log', '--first-parent', '--format=%ct', f'{commit[1]}..origin/main', '--', 'src', 'data'], config.repo).split()
+            out.update(missing=len(at), since=min(map(int, at), default=0))
+        except subprocess.CalledProcessError:
+            pass                                    # no such commit here
+    return out
+
+
 class Builds:
     """Put together from the other sources; the checks seen are kept, sessions end."""
 

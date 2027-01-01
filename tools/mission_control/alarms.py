@@ -6,6 +6,7 @@ when and what can be done. Three kinds, loudest first:
 Pure functions of the snapshot, so that each has a test with the thing taken away."""
 import time
 
+BUILD_OLD = 12 * 3600     # seconds a server change may be in main before the campaigns should fly it
 ORDER = {'you': 0, 'broken': 1, 'watch': 2}
 
 
@@ -120,6 +121,13 @@ def of_machines(snap, now):
             if not last or now - last['ended'] > 900:
                 yield alarm('broken', f'campaign:{name}', f'{name} should run a campaign session and does not',
                             last.get('note', ''), last.get('ended', 0), 'campaign')
+
+
+def of_campaign_build(snap, now):
+    b = snap.get('campaign_build') or {}
+    if b.get('on') and b.get('missing') and now - b['since'] > BUILD_OLD:
+        yield alarm('watch', 'old-build', f'The campaigns fly an old build: {b["missing"]} server change{"" if b["missing"] == 1 else "s"} of main not in it',
+                    f'{b["name"]}; the first of them came in {ago(now - b["since"])} ago', b['since'], 'campaign')
 
 
 def of_flights(snap, now):
@@ -253,7 +261,7 @@ def of_code(snap, now):
 def look(snap, now=None):
     now = now or time.time()
     out = []
-    for part in (of_sources, of_decisions, of_sessions, of_machines, of_flights, of_host, of_telemetry, of_sending, of_code):
+    for part in (of_sources, of_decisions, of_sessions, of_machines, of_campaign_build, of_flights, of_host, of_telemetry, of_sending, of_code):
         try:
             out.extend(part(snap, now))
         except Exception as e:          # one part wrong must not silence the others
