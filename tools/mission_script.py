@@ -9,11 +9,14 @@ from script_reader import Unreadable
 
 # What InitNetwork writes, the message that starts a mission for a player who joins: its
 # number, the seats, the map, the time limit with the end if there is one, the kill limit.
-STARTS = ("byte 53", "byte g_iPlayerLimit", "byte g_iSystem",
-          "if g_iTimeLimit == -1 (byte 255) else (byte g_iTimeLimit, "
+LIMITS = ("if g_iTimeLimit == -1 (byte 255) else (byte g_iTimeLimit, "
           "int GetGameTime() + g_iTimeLeft)",
           "if g_iFragLimit == -1 (byte 255) else (byte g_iFragLimit)")
+STARTS = ("byte 53", "byte g_iPlayerLimit", "byte g_iSystem", *LIMITS)
 ORIGINAL = ", ".join((*STARTS, "sent"))
+# Several maps at once: where one starts, all there are, and a 0 at the end of the list.
+SYSTEMS = ", ".join((*STARTS[:2], *LIMITS, "int lastSystem", "for each in g_iSystem (int it)",
+                     "int 0", "sent"))
 SPECTATORS = ", ".join((*STARTS, "byte g_SpecMode", "sent"))    # may players only watch?
 OWN_MESSAGES = 43                   # the game's: App.MAX_MESSAGE_TYPES, see opcodes.h
 MOST_SECONDS = 60                   # what the server takes for a timing
@@ -99,6 +102,15 @@ def start_message(files, tree):
         return any(dotted(c.func)[-1:] and dotted(c.func)[-1].startswith(("Write", "SetData"))
                    for c in calls(node))
 
+    def one_each(node):
+        """Is this a loop that writes each of a list as an int, and does nothing else?"""
+        if not isinstance(node, ast.For) or node.orelse or len(node.body) != 1 or not (
+                isinstance(node.target, ast.Name) and isinstance(node.body[0], ast.Expr)):
+            return False
+        call = node.body[0].value
+        return (isinstance(call, ast.Call) and dotted(call.func)[-1:] == ["WriteInt"]
+                and len(call.args) == 1 and dotted(call.args[0]) == [node.target.id])
+
     def layout(body, first):
         found = []
         for node in body:
@@ -115,6 +127,8 @@ def start_message(files, tree):
                 ways = [", ".join(layout(way, False)) for way in (node.body, node.orelse)]
                 found.append(f"if {meaning(node.test.left)} == "
                              f"{meaning(node.test.comparators[0])} ({ways[0]}) else ({ways[1]})")
+            elif one_each(node):
+                found.append(f"for each in {meaning(node.iter)} (int it)")
             else:
                 found.append("?")       # in a loop: as many as there happen to be
         return found

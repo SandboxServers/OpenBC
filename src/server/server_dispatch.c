@@ -806,7 +806,7 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
         i32 by = killer_gone ? killer_gone
                : killer_slot > 0 ? bc_player_id_of(&g_player_ids, killer_slot) : 0;
         if (!bc_is_valid_player_id(by)) by = 0;
-        bc_script_mission_lost(by, victim_slot, g_peers.peers[victim_slot].ship.dying_time);
+        bc_script_mission_lost(by, killer_gone ? 0 : killer_slot, victim_slot, g_peers.peers[victim_slot].ship.dying_time);
         bc_note_kill(bc_ms_now());
         TEL("kill", by && !killer_gone ? killer_slot : -1, TEL_OTHER(victim_slot),
             TEL_N("team0_score", g_team_scores[0]), TEL_N("team1_score", g_team_scores[1]),
@@ -4261,6 +4261,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         break;
 
     default:
+        if (bc_script_mission_said(peer_slot, payload, payload_len)) break;
         g_stats.opcodes_rejected[opcode]++;
         LOG_WARN("game", "slot=%d opcode=0x%02X (%s) len=%d (unhandled)",
                  peer_slot, opcode, name ? name : "?", payload_len);

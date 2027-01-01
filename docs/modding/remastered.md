@@ -1,7 +1,7 @@
 # BC Remastered compatibility
 
 **BC Remastered Deathmatch can be played on OpenBC.** It has been compared with the original server running the same mod.
-It isn't identical, and the mod's other modes aren't ready.
+It isn't identical. AI Deathmatch can be tried; the mod's other modes aren't ready.
 
 **Version needed:** BC Remastered 1.2.3, on the host's PC and on every player's. **Date:** 31 December 2026. The run
 records are in the lab, not in the repository.
@@ -12,6 +12,25 @@ Make the server's data from your own modded game, as [the overview](README.md#ma
 start the server with `--scripts` and the game's folder. Without `--scripts`, what the mod's special torpedoes do to a
 ship by script doesn't happen. Players need the same mod version
 ([if they're refused](../play/why-was-i-refused.md#the-server-plays-with-bc-remastered)).
+
+### AI Deathmatch
+
+Two sides fight, each with ships that nobody flies. Start the server with `--scripts` and the mission
+`Multiplayer.Episode.Mission4.Mission4`, and name the ships in [`server.toml`](../reference/server-toml.md):
+
+```toml
+[game]
+team1_ships = ["Galaxy", "Sovereign"]
+team2_ships = ["Warbird", "BirdOfPrey"]
+```
+
+**Set a time limit.** Only the clock ends a round of this mode. The mod shows a kill limit too, but nothing in it ever
+looks at it. That is so on the original server as well, and we leave it as the mod has it.
+
+**Tell your players to play it full screen.** When a round ends, the mod's own menu script fails in every player's game,
+with the original server as with ours. A full-screen game goes on into the next round. A game in a window stops for good,
+with an error console open, and its player has to close it and join again. We tried each once on our server with that
+aim, in a game that drew no picture, and saw the stop in a window on both servers. We don't change the mod's script.
 
 ## What was compared
 
@@ -24,6 +43,7 @@ players on one map. Some runs used earlier builds.
 | Ships | The figures of 99 ships, read off an original server with the mod, match; 96 sizes are exact. |
 | Maps | Besides the one the rounds were flown on: one fight on each server on each of the game's other eight maps and the mod's seven new ones. Hull, shields and kills came out the same, apart from what a ram breaks off. |
 | Team Deathmatch, Federation and Starbase Assault | Three pairs of games each: start, sides, ship list, scores, end of round and restart alike. Compared much less than Deathmatch; what the starbase's guns do wasn't compared. |
+| AI Deathmatch | Three pairs of games, one round and a restart each, with two players and four computer ships. On both servers the computer ships fight each other, and those left over turn on the player of the other side, in every one of them. |
 | Joining | Up to 16 players, with real games and test clients. A player whose files differ is refused with the same message. |
 
 ## Known differences
@@ -33,11 +53,12 @@ players on one map. Some runs used earlier builds.
 | Phasers take a little more off a shield than on the original, about 4 % on average, so some ships die a little sooner. The plain game has this too. | All ships |
 | The torpedo launchers are lost somewhat earlier than on the original. Why isn't known yet. | Delta Flyer |
 | Some shots start up to half a unit away from where they do on the original. | The Cardassian outpost, the Krenim timeship |
+| In AI Deathmatch the computer ships come back with every round. On the original no new ones come. One left over from the round before stays on the server alone: the players don't see it, and the player of the other side loses shields and hull to it ([DIFF-43](../validation/deliberate-differences.md)). | AI Deathmatch |
 | The Borg rectangle's steering pulse bolts always hit; the original loses some of them. Kept on purpose ([DIFF-26](../validation/deliberate-differences.md)). | Borg rectangle |
 
 ## Not ready
 
-- **AI Deathmatch:** not on the main branch.
+- **AI Deathmatch:** flown by test pilots only, on one map with one choice of ships. People haven't tried it.
 - **Wave Defense:** with `--scripts` the server runs it by the mod's own script. It has been flown a little, with test
   pilots, and isn't shown to play as on the original.
 - **Orion Delta over Remastered:** [tried much less](orion.md).

@@ -44,11 +44,14 @@ IMPORT_NAME, IMPORT_FROM, WITH_ARGUMENT = 107, 108, 90
 OURS = {"App", "math", "nt", "string"}      # the runner has these itself (script_files.c)
 # and a mission's script is given these (MODULES in server_script_mission.c; NEEDED there too)
 GIVEN = {n.lower() for n in (
-    "MissionLib", "loadspacehelper", "bcdebug", "DynamicMusic", "Foundation", "LoadBridge", "UIHelpers",
-    "MainMenu", "MainMenu.mainmenu", "Tactical", "Tactical.Interface",
-    "Tactical.Interface.ShieldPercentages", "AI.Compound.StarbaseAttack",
+    "MissionLib", "loadspacehelper", "bcdebug", "DynamicMusic", "LoadBridge", "UIHelpers", "struct",
+    "Fixes20030217", "Bridge", "Bridge.BridgeUtils", "MainMenu", "MainMenu.mainmenu",
+    "Tactical", "Tactical.Interface",
+    "Tactical.Interface.ShieldPercentages", "Tactical.Interface.ShipDisplay", "AI.Compound.StarbaseAttack",
     "Multiplayer.MissionMenusShared", "Multiplayer.MultiplayerMenus")}
 NEEDED = ("Multiplayer.MissionShared", "Multiplayer.SpeciesToShip", "Multiplayer.Modifier")
+# and beside a mission the mod's own list of its ships, a script for each (load_ship_list there)
+SHIP_LIST, SHIPS = ("Foundation", "StaticDefs"), "custom/ships/"
 # where the orders of a mission's ships look for a script they name in a text (FOLDERS there)
 ORDERS = ("AI.Compound", "AI.PlainAI", "Conditions")
 
@@ -227,8 +230,13 @@ def write_list(path, mods):
 def add(a):
     files = in_archive(a.archive)
     found, named, unused, late = reached(files, a.game, a.start or ["Effects", "Tactical.Projectiles"])
+    ships = [p.rpartition(".")[0].replace("/", ".") for p in sorted(files)
+             if p.startswith(SHIPS) and "/" not in p[len(SHIPS):]] if "foundation.py" in files else []
     for mission in a.mission or []:
         more = reached(files, a.game, [mission, mission + "Menus", *NEEDED], GIVEN, True)
+        if ships:
+            own = reached(files, a.game, [*SHIP_LIST, *ships], GIVEN)
+            more = tuple({**x, **y} if isinstance(x, dict) else type(x)([*x, *y]) for x, y in zip(more, own))
         found.update(more[0])
         named |= more[1]
         unused += [p for p in more[2] if p not in unused]
