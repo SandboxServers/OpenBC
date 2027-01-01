@@ -147,6 +147,13 @@ is taken from the validation tables' history, the findings and the page's own lo
 `repeats`. A cause's `stream` (who has it) and `state` (one short sentence) are shown where that list
 gives them, else "nobody named yet".
 
+## Which flights everybody may see
+
+Any server can be pointed at the telemetry store, with people on it. The public page tells of the lab's own flights
+only: their names end as the farm or the scene tools write them (`telemetry.LAB`), and no program of theirs is tagged `service`.
+Whatever else sends, whatever its name, is left out: of the list, of the single flights' pages, of every total and of the alarms. So
+give such a server the tag `service=<name>`, and no flight's name. The words under `public.hold` hold on top of that. At home everything is shown.
+
 ## Pull requests: who waits for whom
 
 A pull request says what it waits for in a line of its text: "Waits for: #293", "Waits for: ten pairs of flights". The Code page
