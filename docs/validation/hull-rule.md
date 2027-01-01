@@ -23,3 +23,9 @@ steps where the ship is the one looked at. `roster_table.py` only helps to find 
 
 A difference that is found is a finding and stays on the row until it is explained or mended; it is
 not widened away. Where the original's own three runs differ, the existing grade already allows it.
+
+## A part that cannot be read in a run that did its steps
+
+Such a run is never replaced, and its other readings count. The part it cannot give is judged on
+the other runs where at least three of the original's give it, and the row names the run.
+Otherwise one more pair is flown and every run so far stays.
