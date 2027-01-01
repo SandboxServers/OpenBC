@@ -7,6 +7,8 @@
 #include "openbc/torpedo_tracker.h"
 #include "openbc/viewer_update.h"
 #include "openbc/world.h"
+#include "openbc/movement.h"
+#include <math.h>
 
 /* The server takes compiled scripts only; these come as they are written. */
 static py_vm *new_with_compiler(const py_host *host)
@@ -1038,6 +1040,26 @@ TEST(its_starbase_stands_where_the_script_puts_it)
     ASSERT(p->ship.pos.x > 30.0f + radius && p->ship.pos.x <= 40.0f + radius && p->ship.pos.y == 0.0f);
     ASSERT_EQ_INT(1, waits(1, BC_OP_OBJ_CREATE, NULL));
     ASSERT(!strcmp(says("seen"), "Depot"));
+}
+
+/* A place for a ship must be a real number within the world's bounds. One that is not a
+ * number, or lies beyond the limit, is refused and the ship stays where it was; a real one
+ * inside the limit still takes. */
+TEST(a_place_that_is_no_number_or_too_far_is_refused)
+{
+    ASSERT(round_begins(WAVES));
+    bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
+    ASSERT(p->has_ship);
+    const bc_vec3_t was = p->ship.pos;
+
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ NAN, was.y, was.z });
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ was.x, INFINITY, was.z });
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ was.x, was.y, BC_POS_LIMIT });
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ 2.0e9f, 0.0f, 0.0f });
+    ASSERT(p->ship.pos.x == was.x && p->ship.pos.y == was.y && p->ship.pos.z == was.z);
+
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ was.x + 25.0f, was.y, was.z });
+    ASSERT(p->ship.pos.x == was.x + 25.0f && p->ship.pos.y == was.y && p->ship.pos.z == was.z);
 }
 
 TEST(its_waves_come_when_it_says)
@@ -2964,6 +2986,7 @@ TEST_MAIN_BEGIN()
     snprintf(LISTENS, sizeof(LISTENS), "%s%s", EAR, EAR_CALLS);
     RUN(trying_it_out_makes_nothing);
     RUN(its_starbase_stands_where_the_script_puts_it);
+    RUN(a_place_that_is_no_number_or_too_far_is_refused);
     RUN(its_waves_come_when_it_says);
     RUN(wrecks_go_one_a_tick);
     RUN(who_joins_is_told_what_the_script_says);
