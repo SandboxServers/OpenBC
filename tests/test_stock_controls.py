@@ -13,6 +13,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 from concurrent.futures import ProcessPoolExecutor
 from unittest import mock
 
@@ -1753,6 +1754,36 @@ def main():
         return checks(ahead, scenes_ahead)
 
 
+def ships_the_host_adds(check):
+    """The pilot presses a mod's own buttons once for every ship, and only where there are any."""
+    with open(os.path.join(os.path.dirname(stock_controls.__file__), "stock_pilot", "Local.py"),
+              encoding="latin-1") as f:
+        text = f.read().replace("\r\n", "\n")
+    text = text[text.index("g_bAdded = 0\n"):]
+    text = text[:text.index("\n\n\n")]
+
+    def added(mission, menus=()):
+        pressed, orders = [], {"team1ships": "5,7", "team2ships": "9"}
+        module = types.SimpleNamespace(g_iSpecies=0)
+        for name in mission:
+            setattr(module, name, lambda name=name: pressed.append((name, module.g_iSpecies)))
+        sys.modules["Made.Mission"] = module
+        space = {"Order": lambda word, other: orders.get(word, other), "Log": lambda *_: None,
+                 "string": types.SimpleNamespace(split=str.split, atoi=int)}
+        exec(text, space)
+        try:
+            for _ in range(2):
+                space["Added"](types.SimpleNamespace(__name__="Made.MissionMenus",
+                                                     **dict.fromkeys(menus)))
+        finally:
+            del sys.modules["Made.Mission"]
+        return pressed
+    check("each ship is added once", added(("AddToTeam1", "AddToTeam2")),
+          [("AddToTeam1", 5), ("AddToTeam1", 7), ("AddToTeam2", 9)])
+    check("a mode without such buttons", added(()), [])
+    check("a mode with a list of its own", added(("AddToTeam1", "AddToTeam2"), ("groupTeam1",)), [])
+
+
 # scenes with a ship the original game does not have
 OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground", "breenhit",
             "breendown", "boprearmod", "krenimhit", "krenimdown", "krenimlast", "wavedefense",
@@ -1765,6 +1796,10 @@ OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground
             "orionroundfirst", "orionroundfilm", "orionsidesfrags", "orionteamfrags",
             "orionentbird", "orionentnx", "orionentraptor", "orionfest7", "orionfest8",
             "orionfilmalone", "orionfilmkill", "orionteams10",
+            "orionaidmalone", "orionaidmadds", "orionaidmcrowd", "orionaidmaddsfilm",
+            "orionaidmaddsfirst", "orionwaves", "orionwavesfilm", "orionwavesfirst", "captainduel",
+            "orionbanks", "orionbeamslong", "orionbeamsshort", "orionentnxhits",
+            "orionaidmduel", "aidmrectangle", "aidmcube",
             "orionbasefires", "orionbasefiresfilm", "orionbasehits", "orionsiege", "orionsiegefilm",
             *(f"orionmap{n:02}" for n in range(1, 37) if n not in (16, 21)))
 
@@ -1884,6 +1919,18 @@ def checks(verdicts, by_scene):
               INCONCLUSIVE if name in OF_A_MOD else MATCHED)
         if idle is not None:
             check(f"{name}: no step may come to nothing on both", idle, [])
+    # What a mod's copy lacks is made, and what the original wrote comes along
+    with tempfile.TemporaryDirectory() as lab, tempfile.TemporaryDirectory() as out:
+        setup = {"folders": ["scripts/Waves/Empty"], "keep": ["scripts/made.pyc", "scripts/not.pyc"]}
+        stock_controls.empty_folders(setup, lab)
+        check("the empty folders are in every copy",
+              [os.path.isdir(os.path.join(lab, copy, "scripts", "Waves", "Empty"))
+               for copy in ("client", "client2", "dedi")], [True] * 3)
+        with open(os.path.join(lab, "dedi", "scripts", "made.pyc"), "wb") as f:
+            f.write(b"made")
+        stock_controls.bring_kept(setup, lab, out)
+        check("what it wrote is kept", os.listdir(out), ["made.pyc"])
+    ships_the_host_adds(check)
     # Both servers are told of the same ships nobody flies: ours by name, the original by number
     with tempfile.TemporaryDirectory() as data:
         for number, name in ((7, "Falke"), (9, "Habicht"), (12, "Turm")):
