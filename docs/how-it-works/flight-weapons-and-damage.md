@@ -18,6 +18,9 @@ acceleration and turning, so it trails a little in a hard turn, as the original 
 unpowered engines lower those limits. Planets and suns destroy a ship that touches them. Atmospheres and damaging
 nebulae wear down the shields, and the hull once a shield side is down.
 
+A warp takes a ship to another part of the map. Ships in different parts, or on the way in warp, can't hit or ram each
+other.
+
 More in [Owner reports and server motion](../papers/flight/movement.md) and
 [World placement and hazards](../papers/flight/world.md).
 
@@ -63,7 +66,8 @@ before the hits since the last charging step. More, with its limits, is in
 ## Damage
 
 What gets through hurts the hull and every system within reach of the hit, each by the full amount. A ship is lost
-when its hull or a critical system reaches zero. It burns for a while and explodes; the player's game then sends the
+when its hull or a critical system reaches zero. For the first two seconds after it comes out of a warp, a ship can be
+hurt but not destroyed, as in the original. A lost ship burns for a while and explodes; the player's game then sends the
 next ship.
 
 More in [Damage propagation and ship loss](../papers/combat/systems-hit.md).
