@@ -112,10 +112,13 @@ class History:
                 db.executemany('insert into sample values (?,?,?)', [(now, k, v) for k, v in sample_of(snap).items()])
                 db.execute('delete from sample where at < ?', (now - 60 * 86400,))
 
-    def events(self, limit=200, before=None):
+    def events(self, limit=200, before=None, kinds=None):
+        """The newest first. Whoever may see some kinds only asks for those: taken out afterwards, a busy day's
+        others would leave nothing of them."""
+        only = f' and kind in ({",".join("?" * len(kinds))})' if kinds else ''
         with self.lock, self.open() as db:
-            rows = db.execute('select at,kind,key,text from event where at < ? order by at desc limit ?',
-                              (before or 1e12, limit)).fetchall()
+            rows = db.execute(f'select at,kind,key,text from event where at < ?{only} order by at desc limit ?',
+                              (before or 1e12, *(kinds or ()), limit)).fetchall()
         return [dict(zip(('at', 'kind', 'key', 'text'), r)) for r in rows]
 
     def since(self, at):

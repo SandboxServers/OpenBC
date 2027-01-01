@@ -19,7 +19,7 @@ Before 6e85cbf a system outside the hull was tested where it is listed; the orig
 
 **Finding:** fixed
 
-**Note:** Found by the source audit of 2026-12-27
+**Note:** Found by the source audit of 2026-12-27 Issue #219 is closed into BEAM-07 and this check (31 December): what remains here is the Sovereign's Aft Tractor 1 at the edge of its reach after a ram.
 
 **Issue:** 219
 

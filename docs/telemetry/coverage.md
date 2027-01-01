@@ -36,6 +36,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_admin.c | todo | | what the owner ordered, and whether it was done |
 | src/server/server_captains.c | told | the captains' program started, ended, started again | |
 | src/server/server_dispatch.c | told | every game message handled and its time, hits, damage, kills, score, phasers, tractor, collisions, rounds, repairs | wrecks, object numbers, cloak orders, system switches, chat, friendly fire, firing orders |
+| src/server/server_dock.c | todo | | a ship repaired at the dock, or refused (its repair events are told by server_dispatch) |
 | src/server/server_door.c | told | refusal of a caller asked their name | other refusals, goodbyes, waiting |
 | src/server/server_gunnery.c | todo | | the server's own ships' fire |
 | src/server/server_handshake.c | told | connect, leave, refusal, checksum | each checksum round's result, settings, late join state |
@@ -79,6 +80,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/game/collision.c | todo | | contacts found and passed over |
 | src/shared/game/combat.c | told | cloak states, shield absorption | charges, cooldowns, systems reached by a hit |
 | src/shared/game/hull.c | todo | | where a shot met the hull, or missed it |
+| src/shared/game/hull_model.c | none | geometry; its caller tells the hit | |
 | src/shared/game/movement.c | todo | | the follow copy's turns |
 | src/shared/game/helm.c | todo | | a computer ship's turns and speed; nothing calls it yet |
 | src/shared/game/script_order.c | none | the order the scores are sent in; the messages are told where they are sent | |

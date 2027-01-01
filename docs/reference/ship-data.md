@@ -71,6 +71,7 @@ The ones players may not fly are Mission5's starbase and the stations and outpos
 | `ships/<ship>/serialization.json` | The order in which systems are sent to players. |
 | `ships/<ship>/power.json` | Reactor and batteries. |
 | `ships/<ship>/hull.json` | Shape of the hull. A ship without it is hit as a ball. |
+| `ships/<ship>/hull.model` | Only in a mod's data: the hull as triangles, for where shots meet it. |
 | `projectiles/<type>.json` | One kind of torpedo or pulse shot. |
 | `maps/system-<n>.json` | What's in star system `<n>`, where the players start. |
 | `maps/system-<n>-<k>.json` | The other places of a system that ships warp between (Albirea, Poseidon). |
@@ -123,7 +124,7 @@ The order and nesting of this list are part of the protocol. Don't reorder it fo
 | `max_condition`, `normal_power`, `power_mode` | Strength, power draw and which battery it draws from. |
 | `part` | The number the game gives the system within its ship. |
 | `weapons` | For a weapon group with no weapons in it, what it is for. |
-| `position` | Where an engine pod or nacelle is. |
+| `position`, `damage_point`, `radius`, `disabled_pct`, `is_targetable`, `repair_complexity` | Of a pod or nacelle; of a weapon group only where a mod made it one that can be hit. |
 
 ## power.json
 
@@ -141,6 +142,22 @@ The order and nesting of this list are part of the protocol. Don't reorder it fo
 | `runs` or `filled` | Which cells the hull fills. |
 | `surface` | Points of the hull in the filled cells. |
 | `shield_low`, `shield_high` | The box the shields use. |
+
+## hull.model
+
+The hull of a mod's ship as triangles, which shots meet instead of the cells of `hull.json`.
+[`mod_data.py`](../modding/README.md#make-the-data-from-your-install) writes it from the ship's own model.
+The server looks for it only in a mod's data, and doesn't start on one that is damaged.
+
+| Bytes | What they are |
+|---|---|
+| 8 | `OBCHULL1` |
+| 4 and 4 | How many points and how many triangles, each at most 262,144. |
+| 12 a point | Where it is on the ship, three floats. |
+| 12 a triangle | The numbers of its three points, counted from 0. |
+
+All numbers have the low byte first. Every point lies within the box `hull.json` names. All ships' models together
+may take 256 MB of memory.
 
 ## Projectile files
 

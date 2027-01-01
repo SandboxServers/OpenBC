@@ -152,9 +152,12 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
     CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear, &first));
     a_ok = true;
     /* All ships come, however long a busy machine takes: how many, and when, is told. */
-    for (waited = 0; waited < 20000 && (waited < 2000 || ones(first.ships) < CAPTAINS); waited += 500)
+    const u32 joined = bc_ms_now();
+    do {
         test_client_drain(&a, 500);
-    if (waited > 2000) printf("(%d ships after %d ms) ", ones(first.ships), waited);
+        waited = (int)(bc_ms_now() - joined);
+    } while (waited < 20000 && (waited < 2000 || ones(first.ships) < CAPTAINS));
+    if (waited > 3000) printf("(%d ships after %d ms) ", ones(first.ships), waited);
     CHECK(first.limit == 16);
     CHECK(ones(first.ships) == CAPTAINS);
     {
@@ -514,6 +517,51 @@ cleanup:
     ASSERT(fail == 0);
 }
 
+/* [server].captain_ships: they fly those and no others, more captains than ships. */
+TEST(captains_fly_only_the_ships_named)
+{
+    static const char FILE_NAME[] = "test_captain_ships.toml";
+    bc_test_server_t srv;
+    bool srv_ok = false, net_ok = false;
+    int fail = 0, named = 0, others = 0;
+    const long before = captains_log_size();
+    FILE *f = fopen(FILE_NAME, "w");
+    char line[512];
+
+    CHECK(f != NULL);
+    fputs("[server]\ncaptains = 3\ncaptain_ships = [\"Akira\", \"Galor\"]\n", f);
+    fclose(f);
+    f = NULL;
+    CHECK(bc_net_init());
+    net_ok = true;
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    g_test_server_args[0] = "--config";
+    g_test_server_args[1] = FILE_NAME;
+    CHECK(test_server_start(&srv, PORT, MANIFEST));
+    srv_ok = true;
+    CHECK(in_game_within(3, 30000));
+    Sleep(3000);                             /* they make their ships */
+
+    f = fopen("openbc-captains.log", "rb");
+    CHECK(f != NULL && fseek(f, before, SEEK_SET) == 0);
+    while (fgets(line, sizeof(line), f)) {
+        if (!strstr(line, ", facing (")) continue;
+        if (strstr(line, ": Akira 0x") || strstr(line, ": Galor 0x")) named++;
+        else others++;
+    }
+    printf("(%d of the ships named, %d others) ", named, others);
+    CHECK(named >= 3 && others == 0);
+
+cleanup:
+    if (f) fclose(f);
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    remove(FILE_NAME);
+    ASSERT(fail == 0);
+}
+
 TEST_MAIN_BEGIN()
     RUN(captains_fill_the_game_and_leave_the_seats_to_people);
     RUN(captains_take_both_sides_of_a_team_mission);
@@ -521,4 +569,5 @@ TEST_MAIN_BEGIN()
     RUN(captains_start_where_people_are);
     RUN(captains_fly_their_side_of_mission3);
     RUN(captains_start_at_random_places);
+    RUN(captains_fly_only_the_ships_named);
 TEST_MAIN_END()

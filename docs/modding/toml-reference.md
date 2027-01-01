@@ -24,6 +24,7 @@ work may now be refused:** such values were once skipped or pulled into range.
 port = 22101                # UDP listen port
 max_players = 9             # Seats, one of them the server's own (1-17). Past 9 is more than the original's menu offers
 captains = 0                # Computer captains beside the players; together at most 16
+captain_ships = ["Galaxy", "Warbird"]  # The only ships they fly; without it, all that fly and shoot
 name = "OpenBC Server"      # Server name shown in browser
 password = ""               # Ask players for this password ("" = none)
 log_level = "info"          # quiet|error|warn|info|debug|trace
@@ -42,6 +43,7 @@ restart_after = 30          # Seconds from a round to the next, 0-86400 (0 = nev
 frag_limit = -1             # Points that end the round, in ten thousands, 1-254 (-1 = none)
 collision_damage = true     # Enable collision damage
 clear_wrecks = true         # See --keep-wrecks
+mend_first_switch = false   # See --mend-first-switch
 fresh_music = true          # See --no-fresh-music
 torpedo_fix = false         # See --torpedo-fix
 shot_record = ""            # See --shot-record

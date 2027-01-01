@@ -1475,3 +1475,12 @@ The other news is about company. Since earlier today, a host can open Starbase 1
 > Still open: when a Vor'cha attacks a Bird of Prey from behind, the Bird of Prey goes one volley sooner on our server. On the original it gets through that volley with about 1 percent of its hull left, in all four flights. On ours, it doesn't. A Sovereign under the same attack comes out alike on both.
 
 > A figure set right: this log said that leaving in a window went wrong about once in 8 to once in 32 times. We've added up all our tests. On one computer it was 6 of 108, and on two others it never happened, in 46.
+
+## pr 292 | merged | 2026-12-31T18:46Z | Turned away at the door
+= The server itself didn't change. But if a server turns you away because your game's files are different, there's now a page that says what to do.
+
+"Disconnected: File version mismatch," says your game, and names one file you've never heard of. It doesn't say what's wrong with it. It doesn't say what to do. It just puts you back in the menu to think about what you've done.
+
+Most of the time, a mod is behind it. You've got one and the server hasn't, or the other way round. "Why was I refused?", in our guide for players, now shows the message as you'll see it, and takes you through both cases. That includes a server that plays with the Remastered mod, step by step. Playing with mods is still experimental.
+
+The rest of this watch was paperwork: test flights written into the records, and a few of our own tests taught some patience with slow computers.
