@@ -2089,6 +2089,64 @@ TEST(a_ship_fires_as_its_order_says)
     ASSERT_EQ_INT(0, says_of(ship, BC_OP_STOP_FIRING, NULL));
 }
 
+/* When the ship's cannons fired within a time: how many at each of those moments */
+static int volleys(const bc_ship_state_t *ship, f32 seconds, f32 when[], int many[], int most)
+{
+    const f32 until = g_game_time + seconds;
+    int n = 0, before = says_of(ship, BC_OP_PULSE_FIRE, NULL);
+    while (g_game_time < until) {
+        time_goes(0.05f);
+        const int now = says_of(ship, BC_OP_PULSE_FIRE, NULL);
+        if (now > before && n < most) { when[n] = g_game_time; many[n++] = now - before; }
+        before = now;
+    }
+    return n;
+}
+
+/* A ship's weapon systems are stepped every 0.33 s. Cannons that fire one at a time fire one
+ * in a step, each in its turn; the others all that can. Steps without a target are lost. */
+TEST(cannons_fire_in_steps)
+{
+    enum { MOST = 40 };
+    for (int single = 0; single < 2; single++) {
+        bc_ship_state_t *ship = hunter();
+        ASSERT(ship && runs("Fly", "Spares"));
+        const bc_script_ship_t *s = bc_script_ship_named("Hunter");
+        bc_ship_class_t *cls = (bc_ship_class_t *)bc_registry_get_ship(&g_registry, ship->class_index);
+        const bc_ship_class_t was = *cls;
+        const i32 pilot = g_peers.peers[1].ship.object_id;
+        const bc_vec3_t middle = { 0.0f, 0.0f, 0.0f };
+        f32 when[3][MOST];
+        int many[3][MOST], n[3], cannons = 0;
+        cls->pulses_single = single != 0;
+        for (int i = 0; i < cls->subsystem_count; i++) {
+            bc_subsystem_def_t *w = &cls->subsystems[i];
+            if (strcmp(w->type, "pulse_weapon")) continue;
+            cannons++;
+            w->max_charge = 5.0f;
+            w->min_firing_charge = w->discharge_rate = 1.0f;
+            w->cooldown_time = 0.1f;
+        }
+        for (int i = 0; i < 3; i++) {
+            time_goes(3.0f);                        /* nine steps without a target */
+            for (int k = 0; k < BC_MAX_PHASER_BANKS; k++) ship->phaser_charge[k] = 5.0f;
+            forget();
+            bc_script_guns_fire_at(s, BC_GUNS_CANNONS, pilot, middle);
+            n[i] = volleys(ship, 1.5f, when[i], many[i], MOST);
+            bc_script_guns_cease(s, BC_GUNS_CANNONS, pilot);
+        }
+        *cls = was;
+        ASSERT(cannons >= 2);
+        for (int i = 0; i < 3; i++) {
+            ASSERT(n[i] >= 4 && n[i] <= 5);
+            for (int k = 0; k < n[i]; k++) {
+                ASSERT_EQ_INT(single ? 1 : cannons, many[i][k]);
+                ASSERT(k == 0 || (when[i][k] - when[i][k - 1] > 0.25f && when[i][k] - when[i][k - 1] < 0.45f));
+            }
+        }
+    }
+}
+
 /* Its shots count as a player's do: past the mark, a game they don't concern gets them by name. */
 TEST(a_ships_shots_are_counted)
 {
@@ -2774,6 +2832,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
     RUN(a_ship_shares_out_its_power);
     RUN(a_ship_fires_as_its_order_says);
+    RUN(cannons_fire_in_steps);
     RUN(a_ships_shots_are_counted);
     RUN(a_ship_fires_at_the_target_it_picks);
     RUN(a_target_dropped_while_it_fires_stays_dropped);
