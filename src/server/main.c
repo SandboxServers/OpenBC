@@ -1237,6 +1237,13 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    if (!bc_captains_ships(&g_registry, g_server_cfg.captain_ships, bc_mode()->teams,
+                           bc_mode()->side0_faction, why, sizeof(why))) {
+        LOG_ERROR("init", "Cannot start: [server].%s", why);
+        bc_log_shutdown();
+        return 1;
+    }
+
     if (scripts_path) {
         if (!bc_scripts_open(scripts_path, BC_KNOWN_SCRIPTS, unknown_scripts, why,
                              sizeof(why))) {

@@ -90,6 +90,8 @@ class ServerToml(unittest.TestCase):
             reads.discard((section, section))
         maps = between(config, "static void take_maps(", "\n}")          # a list of its own
         reads |= {("game", k) for k in re.findall(r'toml_table_\w+\(game, "(\w+)"', maps)}
+        reads |= {tuple(k) for k in re.findall(
+            r'"\[(\w+)\]\.(\w+)",\s+cfg->captain_ships', config)}
         module = between(config, "static void process_module_table(", "\n}")
         reads |= {("modules", k)
                   for k in re.findall(r'toml_table_\w+\(module, "(\w+)"', module)}

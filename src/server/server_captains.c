@@ -38,6 +38,7 @@
 static int  g_seats;
 static char g_secret[SECRET_LEN + 1];
 static char g_exe[600], g_join[32], g_count[8], g_seed[12], g_data[512], g_side0[32];
+static char g_ships[2048];
 static u32 g_wanted_seed;
 static u32  g_ended_ms, g_started_ms;
 static int  g_short_ends, g_error;         /* why the last start failed, the system's */
@@ -76,10 +77,51 @@ bool bc_captains_knows(const u8 *password, int len, u32 from_ip, u32 bound)
            bc_password_matches(g_secret, password, len);
 }
 
+bool bc_captains_ships(const bc_game_registry_t *reg, const char *names, bool teams,
+                       const char *side0, char *why, size_t room)
+{
+    const bool sides = teams && side0 && side0[0];
+    int of_side[2] = { 0, 0 };
+    g_ships[0] = '\0';
+    if (!names || !names[0]) return true;
+    /* It goes on a command line, where these cannot be handed on as they are. */
+    if (strpbrk(names, "\"\\") || strlen(names) >= sizeof(g_ships)) {
+        snprintf(why, room, "captain_ships has a quote or a backslash in a name, or is too long");
+        return false;
+    }
+    for (const char *p = names; *p; ) {
+        const size_t len = strcspn(p, ",");
+        const int shown = (int)(len < 60 ? len : 60);
+        const bc_ship_class_t *s = NULL;
+        for (int i = 0; i < reg->ship_count && !s; i++)
+            if (strlen(reg->ships[i].name) == len && strncmp(reg->ships[i].name, p, len) == 0)
+                s = &reg->ships[i];
+        if (!s) {
+            snprintf(why, room, "captain_ships names %.*s, and the game's data has no such ship", shown, p);
+            return false;
+        }
+        if (s->server_only || s->off_menu || !bc_ship_fights(s)) {
+            snprintf(why, room, "captain_ships names %.*s, which %s", shown, p,
+                     s->server_only || s->off_menu ? "players can't choose"
+                                                   : "can't both fly and shoot");
+            return false;
+        }
+        if (sides) of_side[strcmp(s->faction, side0) != 0]++;
+        p += len + (p[len] == ',');
+    }
+    if (sides && (!of_side[0] || !of_side[1])) {
+        snprintf(why, room, "captain_ships has no ship for one side of this mission: one flies "
+                 "%s, the other everything else", side0);
+        return false;
+    }
+    snprintf(g_ships, sizeof(g_ships), "%s", names);
+    return true;
+}
+
 static bool run(void)
 {
 #ifdef _WIN32
-    char command[1400];
+    static char command[4096];
     int n = snprintf(command, sizeof(command),
                      "\"%s\" --captain --join %s --count %s --mind %s --deck "
                      "--log-file " LOG_FILE "%s", g_exe, g_join, g_count, g_seed,
@@ -87,7 +129,9 @@ static bool run(void)
     if (g_data[0] && n > 0 && n < (int)sizeof(command))
         n += snprintf(command + n, sizeof(command) - (size_t)n, " --data \"%s\"", g_data);
     if (g_side0[0] && n > 0 && n < (int)sizeof(command))
-        snprintf(command + n, sizeof(command) - (size_t)n, " --first-side-faction \"%s\"", g_side0);
+        n += snprintf(command + n, sizeof(command) - (size_t)n, " --first-side-faction \"%s\"", g_side0);
+    if (g_ships[0] && n > 0 && n < (int)sizeof(command))
+        snprintf(command + n, sizeof(command) - (size_t)n, " --ship \"%s\"", g_ships);
     STARTUPINFOA si;
     PROCESS_INFORMATION pi;
     memset(&si, 0, sizeof(si));
@@ -109,6 +153,7 @@ static bool run(void)
     if (g_teams) args[n++] = "--teams";
     if (g_data[0]) { args[n++] = "--data"; args[n++] = g_data; }
     if (g_side0[0]) { args[n++] = "--first-side-faction"; args[n++] = g_side0; }
+    if (g_ships[0]) { args[n++] = "--ship"; args[n++] = g_ships; }
     args[n] = NULL;
     /* The child says through this why it could not start; a start closes it. */
     int why[2];

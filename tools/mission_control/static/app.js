@@ -98,7 +98,24 @@ function spark(values, cls, label, bad) {
 function seatsOf(m) {
   const s = m.name === 'this-pc' && S.flights?.slots, mine = s ? jobs().filter(j => j.machine === 'this-pc') : [], fly = mine.filter(j => j.state === 'run'), late = jobs().filter(j => j.state === 'late' && j.machine === m.name).length;
   const on = s ? fly.length : Math.max(0, (m.flying || 0) - late), next = s ? mine.filter(j => j.note === 'next there').length : m.next || 0, drawn = fly.filter(j => j.kind === 'drawn').length;
-  return {on, of: Math.max(on, m.slots ?? (s ? s.drawn.limit + s.undrawn.limit : 0)), more: [drawn && `${drawn} of them drawn`, next && `${next} next`, m.home && `${m.home} ended, recording on its way`, late && `${late} should be over`].filter(Boolean).join(', ')};
+  // Elsewhere the drawn ones have seats of their own beside the others.
+  if (!s && m.drawn && (m.drawn.of || m.drawn.on)) { const rest = Math.max(0, on - m.drawn.on); return {...seatsMore(m, next, 0, late), on: rest, of: Math.max(rest, m.slots ?? 0), drawn: m.drawn}; }
+  return {on, of: Math.max(on, m.slots ?? (s ? s.drawn.limit + s.undrawn.limit : 0)), ...seatsMore(m, next, drawn, late)};
+}
+function seatsMore(m, next, drawn, late) {
+  return {more: [drawn && `${drawn} of them drawn`, next && `${next} next`, m.home && `${m.home} ended, recording on its way`, late && `${late} should be over`].filter(Boolean).join(', ')};
+}
+// The seats as cells: those without a picture, then the drawn ones with their word.
+function seatCells(h, camp) {
+  const plain = h.of || !h.drawn ? `${cells(h.on, h.of, camp)} <span class="num dim">${h.on}/${h.of ?? '?'}</span>` : camp ? cells(0, 0, camp) : '';
+  return plain + (h.drawn ? ` ${cells(h.drawn.on, h.drawn.of ?? h.drawn.on)} <span class="num dim">${h.drawn.on}/${h.drawn.of ?? '?'} drawn</span>` : '');
+}
+// Drawn seats that stand free while drawn fights wait: a hint, as few machines can draw.
+function drawnHint() {
+  const free = (S.farm?.machines || []).filter(m => now() - m.heard < 180 && m.drawn?.of > m.drawn?.on), wait = jobs().filter(j => j.kind === 'drawn' && j.state === 'wait' && j.note !== 'next there').length;
+  if (!free.length || !wait || staleFarm()) return '';
+  const n = free.reduce((a, m) => a + m.drawn.of - m.drawn.on, 0);
+  return `<p class="note">${plural(n, 'drawn seat stands', 'drawn seats stand')} free (${free.map(m => esc(m.name) + (m.by_hand || m.paused ? ', paused' : '')).join('; ')}) while ${plural(wait, 'drawn flight waits', 'drawn flights wait')}.</p>`;
 }
 // How old the farm's figures are, when the scheduler has stopped writing them (alarms.py says the same). 0: they are fresh.
 const staleFarm = () => S.farm?.written && now() - S.farm.written > 120 ? now() - S.farm.written : 0;
@@ -144,22 +161,22 @@ function capPanel() {
   let body = `<div class="sum kinds"><div class="stat"><b class="num">${flying}</b><span>flying</span></div>${after ? `<div class="stat"><b class="num">${after}</b><span>ended or overdue, recording not here</span></div>` : ''}<div class="stat"><b class="num">${queued.length}</b><span>waiting</span>${kindLines(waits)}</div>
     <div class="stat"><b class="num">${f.on_record ? hour[0] : '–'}</b><span>ended, last hour</span>${f.on_record ? kindLines(f.hour_kinds) : ''}</div><div class="stat" style="flex:1;min-width:120px">${spark(f.per_hour.map(h => h[0]), 'g', `flights ended per hour over 24 hours: ${day} good, ${broke} broken`, f.per_hour.map(h => h[1]))}<span>${f.on_record ? `${day} in 24 h, ${broke ? `<span class="${broke * 10 > day ? 'bad' : ''}">${broke} broke</span>` : 'none broke'}` : 'recordings not read yet'}</span></div></div>`;
   // One line a seat group. "Nothing is queued" is said once for all, not on every line.
-  const row = (name, on, of, camp, why) => `<div class="cap"><span class="one" title="${esc(name)}">${esc(name)}</span><span class="seats">${cells(on, of, camp)} <span class="num dim">${on}/${of ?? '?'}</span></span>${why ? `<span class="why dim">${why}</span>` : ''}</div>`;
+  const row = (name, h, camp, why) => `<div class="cap"><span class="one" title="${esc(name)}">${esc(name)}</span><span class="seats">${seatCells(h, camp)}</span>${why ? `<span class="why dim">${why}</span>` : ''}</div>`;
   const idle = [], away = [];
   body += staleLine();
   if (silentFarm()) body += `<p class="bad">▲ The scheduler hands out nothing: no machine has had an answer for ${dur(silentFarm())}.</p>`;
-  if (!S.farm?.machines.some(m => m.name === 'this-pc')) { const h = seatsOf({name: 'this-pc'}); if (h.on || !S.farm) body += row('here', h.on, h.of, false, h.more); }
+  if (!S.farm?.machines.some(m => m.name === 'this-pc')) { const h = seatsOf({name: 'this-pc'}); if (h.on || !S.farm) body += row('here', h, false, h.more); }
   for (const m of S.farm?.machines || []) {
     if (silentFarm()) break;
     const h = seatsOf(m), lost = !staleFarm() && !isOff(m) && now() - m.heard > 180, camp = m.campaign.live;
     if (isOff(m)) { away.push(m.name); continue; }
-    if (!lost && !h.of && !camp) continue;
+    if (!lost && !h.of && !h.drawn && !camp) continue;
     let why = lost ? `<span class="bad">▲ not heard from for ${ago(m.heard)}</span>` : m.by_hand ? `‖ ${heldWord(m)}` : m.paused ? `<span class="warn">‖ ${esc(m.paused)}</span>`
-      : h.on >= h.of ? '' : esc(m.waits || '');
+      : h.on >= h.of && !(h.drawn?.of > h.drawn?.on) ? '' : esc(m.waits || '');
     if (why === 'nothing is queued') { idle.push(m.name); why = ''; }
     if (!lost) why = [h.more, why].filter(Boolean).join(' · ');
     const name = m.name === 'this-pc' ? 'here' : m.name;
-    body += lost ? `<div class="cap"><span class="one bad">${esc(name)}</span><span class="bad">▲ lost, ${h.of} seats</span><span class="why">${why}</span></div>` : row(name, h.on, h.of, camp, why);
+    body += lost ? `<div class="cap"><span class="one bad">${esc(name)}</span><span class="bad">▲ lost, ${h.of + (h.drawn?.of || 0)} seats</span><span class="why">${why}</span></div>` : row(name, h, camp, why);
   }
   body += homeLines();
   if (S.campaign?.held) body += `<p class="note warn">‖ The pairs campaign is held, so it queues nothing here. ${btn('release', 'pairs_campaign', {on: true})}</p>`;
@@ -167,6 +184,7 @@ function capPanel() {
   if (mods.length) body += `<p class="note"><span class="warn">With a mod:</span> ${mods.map(([n, w]) => `${n} ${w}`).join(' · ')}. Counted above, but never as proof about the stock game.</p>`;
   const room = S.farm?.room;
   if (room?.state) body += `<p class="${room.state === 'stop' ? 'bad' : 'note'}">Drive ${esc(room.drive)} has ${esc(room['free gb'])} GB free: ${room.state === 'stop' ? 'no recording is taken and no fight starts' : 'below 15 GB no recording is taken and no fight starts'}</p>`;
+  body += drawnHint();
   body += stuckLines(S.farm?.stuck || []);
   if (idle.length) body += `<p class="dim note">Empty seats on ${idle.length === 1 ? esc(idle[0]) : idle.length + ' machines'}: nothing is queued for them.</p>`;
   if (away.length) body += `<p class="dim note">Off on purpose: ${away.map(n => n === 'this-pc' ? 'here' : esc(n)).join(', ')}.</p>`;
@@ -555,8 +573,8 @@ const VIEW = {
     const c = S.campaign || {};
     const machines = (S.farm?.machines || []).map(m => {
       const live = m.campaign.live, last = m.campaign.last, h = seatsOf(m), off = isOff(m), lost = !off && !silentFarm() && !staleFarm() && now() - m.heard > 180;
-      return det('m:' + m.name, `sess ${lost ? 'stuck' : ''}`, `<span class="g">${lost ? '▲' : m.by_hand || m.paused ? '‖' : h.on || live ? '●' : '○'}</span><span class="name one">${esc(m.name)}</span><span class="strip">${lost ? '<span class="bad">not heard from</span>' : off ? '<span class="dim">off on purpose</span>' : cells(h.on, h.of, live)}</span>
-          <span class="now dim">${live ? `campaign ${live.hours ? `${dur(live.flown || 0)} of ${live.hours} h${live.findings ? `, <span class="warn">${live.findings} to look at</span>` : ''}` : 'just started'} · ` : ''}${h.on} flying${h.more ? `, ${h.more}` : ''} · ${m.done_day} fights in 24 h${m.failed_day ? `, <span class="${m.failed_day * 4 > m.done_day ? 'bad' : ''}">${m.failed_day} failed</span>` : ''}</span><span class="age num">${age(m.heard)}</span>`,
+      return det('m:' + m.name, `sess ${lost ? 'stuck' : ''}`, `<span class="g">${lost ? '▲' : m.by_hand || m.paused ? '‖' : h.on || live ? '●' : '○'}</span><span class="name one">${esc(m.name)}</span><span class="strip">${lost ? '<span class="bad">not heard from</span>' : off ? '<span class="dim">off on purpose</span>' : seatCells(h, live)}</span>
+          <span class="now dim">${live ? `campaign ${live.hours ? `${dur(live.flown || 0)} of ${live.hours} h${live.findings ? `, <span class="warn">${live.findings} to look at</span>` : ''}` : 'just started'} · ` : ''}${h.on + (h.drawn?.on || 0)} flying${h.more ? `, ${h.more}` : ''} · ${m.done_day} fights in 24 h${m.failed_day ? `, <span class="${m.failed_day * 4 > m.done_day ? 'bad' : ''}">${m.failed_day} failed</span>` : ''}</span><span class="age num">${age(m.heard)}</span>`,
         `<div class="dim">${m.system ? esc(m.system) + ' · ' : ''}${esc(m.cpus)} processors · ${Math.round((m.memory_mb || 0) / 1024)} GB memory free · ${Math.round(m.disk_gb || 0)} GB disk free · up ${dur((m.uptime_h || 0) * 3600)}<br>
           trusted for speed: ${esc(m.trusted.join(', ')) || 'none yet (gets only jobs sent to it by name)'}${m.by_hand ? '' : '<br>' + esc(m.waits)}${m.by_hand ? `<br>${heldWord(m)}, for ${dur(now() - m.by_hand.since)}${m.by_hand.why ? ': ' + esc(m.by_hand.why) : ''}` : ''}
           ${live ? `<br>campaign ${esc(live.name)}, build ${esc(live.build)}: ${live.joins ?? 0} joins, ${live.deaths ?? 0} deaths` : ''}${last ? `<br>last campaign session ended ${ago(last.ended)} ago${last.note ? ': ' + esc(last.note) : ''}` : ''}</div>
