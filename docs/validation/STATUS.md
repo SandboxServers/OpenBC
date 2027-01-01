@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**99 of 347 checks are closed.** 1578 runs are on record.
+**99 of 347 checks are closed.** 1662 runs are on record.
 
 ## By milestone
 
@@ -384,23 +384,23 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| rh-846a6f8-4 | REPAIR-07 | 2026-12-31 | 846a6f8e | Inconclusive | nothing differs that can be judged: readings taken while the phasers fired do not count, and the rest is not enough to call it a match |
-| rh-846a6f8-5 | REPAIR-07 | 2026-12-31 | 846a6f8e | Inconclusive | not a pair: the original's game did not send shields down and its ship took no damage, ours did and was hurt; the comparison had held ours against another original |
-| js-48-1 | JOIN-05 | 2026-12-30 | 48482009 | Matched | The three boxes while joining (Connecting, Server found and checksumming scripts, Connection completed and loading) the same as the original's to the pixel; one line stands for the whole file check on both, none per group |
-| js-48-2 | JOIN-05 | 2026-12-30 | 48482009 | Matched | The three boxes while joining (Connecting, Server found and checksumming scripts, Connection completed and loading) the same as the original's to the pixel; one line stands for the whole file check on both, none per group |
-| js-48-3 | JOIN-05 | 2026-12-30 | 48482009 | Matched | The three boxes while joining (Connecting, Server found and checksumming scripts, Connection completed and loading) the same as the original's to the pixel; one line stands for the whole file check on both, none per group |
-| defaults-m3-1 | HOST-01 | 2026-12-31 | 7d944151 | Matched | every browser field the original sends is the same on ours at start and end (map Multi3) but the server's name, a setting; ours adds gametype and maptitle (DIFF-29); no player but the host; processor 0.5 to 0.8 percent of a core, the original 9 to 26 |
-| defaults-m3-2 | HOST-01 | 2026-12-31 | 7d944151 | Matched | every browser field the original sends is the same on ours at start and end (map Multi3) but the server's name, a setting; ours adds gametype and maptitle (DIFF-29); no player but the host; processor 0.5 to 0.8 percent of a core, the original 9 to 26 |
-| defaults-m3-3 | HOST-01 | 2026-12-31 | 7d944151 | Matched | every browser field the original sends is the same on ours at start and end (map Multi3) but the server's name, a setting; ours adds gametype and maptitle (DIFF-29); no player but the host; processor 0.5 to 0.8 percent of a core, the original 9 to 26 |
-| rj-846a6f8-1 | REPAIR-07 | 2026-12-31 | 846a6f8e | Matched | the same parts hurt and the same reading of each at every step on both; the hull waits while three crews are on other parts and is taken up when they free |
-| rj-846a6f8-2 | REPAIR-07 | 2026-12-31 | 846a6f8e | Matched | the same parts hurt and the same reading of each at every step on both; the hull waits while three crews are on other parts and is taken up when they free |
-| rj-846a6f8-3 | REPAIR-07 | 2026-12-31 | 846a6f8e | Matched | the same parts hurt and the same reading of each at every step on both; the hull waits while three crews are on other parts and is taken up when they free |
-| otherversion-VM1 | JOIN-19 | 2026-12-31 | fb9dea44 | Matched | turned away on both with the same text about 1.3 s after starting; the player already in stays |
-| otherversion-VM2 | JOIN-19 | 2026-12-31 | fb9dea44 | Matched | turned away on both with the same text about 1.3 s after starting; the player already in stays |
-| otherversion-VM3 | JOIN-19 | 2026-12-31 | fb9dea44 | Matched | turned away on both with the same text about 1.3 s after starting; the player already in stays |
-| asteroidshot-RL1 | CONTACT-11 | 2026-12-31 | fb9dea44 | Matched | rock between: nothing lost, no torpedo launched, on both; way clear: front shield to about 72 and four torpedoes, on both |
-| slowlanding-SM1 | CONTACT-05 | 2026-12-31 | fb9dea44 | Matched | destroyed 151.5 from the centre of the radius-149 planet on both, shields and hull whole until then; one death, no kill |
-| asteroidshot-RL2 | CONTACT-11 | 2026-12-31 | fb9dea44 | Matched | rock between: nothing lost, no torpedo launched, on both; way clear: front shield to about 72 and four torpedoes, on both |
-| slowlanding-SM2 | CONTACT-05 | 2026-12-31 | fb9dea44 | Matched | destroyed 151.5 from the centre of the radius-149 planet on both, shields and hull whole until then; one death, no kill |
-| asteroidshot-RL3 | CONTACT-11 | 2026-12-31 | fb9dea44 | Matched | rock between: nothing lost, no torpedo launched, on both; way clear: front shield to about 72 and four torpedoes, on both |
-| slowlanding-SM3 | CONTACT-05 | 2026-12-31 | fb9dea44 | Matched | destroyed 151.5 from the centre of the radius-149 planet on both, shields and hull whole until then; one death, no kill |
+| inv3-shots2-photontorpedo | SHOT-photontorpedo | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 8 of 10: shields 0 and 5, part 31 |
+| inv3-shots2-disruptor | SHOT-disruptor | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 8 of 10: shields 0 and 5, part 31 |
+| inv3-shots2-klingontorpedo | SHOT-klingontorpedo | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 8 of 10: shields 0 and 5, part 31 |
+| inv3-shots2-pulsedisruptor | SHOT-pulsedisruptor | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 8 of 10: shields 0 and 5, part 31 |
+| inv3-shots2-romulancannon | SHOT-romulancannon | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 8 of 10: shields 0 and 5, part 31 |
+| inv1-shots3-antimattertorpedo | SHOT-antimattertorpedo | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv1-shots3-cardassiantorpedo | SHOT-cardassiantorpedo | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv1-shots3-fusionbolt | SHOT-fusionbolt | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv1-shots3-kessokdisruptor | SHOT-kessokdisruptor | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv1-shots3-positrontorpedo | SHOT-positrontorpedo | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv2-shots3-antimattertorpedo | SHOT-antimattertorpedo | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv2-shots3-cardassiantorpedo | SHOT-cardassiantorpedo | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv2-shots3-fusionbolt | SHOT-fusionbolt | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv2-shots3-kessokdisruptor | SHOT-kessokdisruptor | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv2-shots3-positrontorpedo | SHOT-positrontorpedo | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv3-shots3-antimattertorpedo | SHOT-antimattertorpedo | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv3-shots3-cardassiantorpedo | SHOT-cardassiantorpedo | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv3-shots3-fusionbolt | SHOT-fusionbolt | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv3-shots3-kessokdisruptor | SHOT-kessokdisruptor | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
+| inv3-shots3-positrontorpedo | SHOT-positrontorpedo | 2027-01-01 | 124a3331 3d65a9068905 | Inconclusive | Speed, turning, life, damage, shots seen and torpedo counts as the original; the scene's impact readings differ: confirmed 12 of 12: shields 1 and 5 |
