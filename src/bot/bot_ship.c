@@ -1247,3 +1247,18 @@ bool bot_fully_cloaked(const bot_cloak_t *c, u32 now_ms, f32 cloak_time)
     if (cloak_time <= 0.0f) cloak_time = BC_CLOAK_TRANSITION_TIME;
     return c->since_ms == 0 || (f32)(now_ms - c->since_ms) >= cloak_time * 1000.0f;
 }
+
+bool bot_health_layout(const bc_ship_class_t *cls, char *out, size_t size)
+{
+    static const char LETTER[] = { [BC_SS_FORMAT_BASE] = 'B', [BC_SS_FORMAT_POWERED] = 'P',
+                                   [BC_SS_FORMAT_POWER] = 'R', [BC_SS_FORMAT_SHIELD] = 'S' };
+    if (!cls || cls->ser_list.count <= 0 || (size_t)cls->ser_list.count * 2 >= size)
+        return false;
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        const bc_ss_entry_t *entry = &cls->ser_list.entries[i];
+        *out++ = LETTER[entry->format];
+        *out++ = (char)('0' + entry->child_count);
+    }
+    *out = '\0';
+    return true;
+}
