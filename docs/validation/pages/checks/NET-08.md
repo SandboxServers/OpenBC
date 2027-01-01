@@ -15,9 +15,9 @@
 
 ## Proof
 
-**Undrawn, not proven the same as drawn:** 6 of the 9 runs listed here (scene stall) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+**Undrawn, not proven the same as drawn:** 6 of the 15 runs listed here (scene stall) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-36 s of silence match in three pairs. 60 s with the client's game suspended (stall 3, three pairs, 2026-12-30): both servers remove it at 45 s and the other player's list loses it; the woken client leaves with 'timed out' on both and says goodbye. The original acknowledges it; ours did not, so the game resent it for 15 s and stood still. Mended (32c54ca4, three flights of the mend). Untried: 44 and 46 s, a client that never acknowledges. Inferred, not checked: the campaign games reported as still showing connected may only have lost the pilot's line (it keeps 200; one of ours did).
+36 s of silence match in three pairs. 60 s with the client's game suspended (stall 3, three pairs, 2026-12-30): both servers remove it at 45 s and the other player's list loses it; the woken client leaves with 'timed out' on both and says goodbye. The original acknowledges it; ours did not, so the game resent it for 15 s and stood still. Mended (32c54ca4, three flights of the mend). 44 and 46 s with the game suspended match in three pairs each: kept at 44 s and its chat still arrives, removed at 46 s, with the same messages and player lists on both. Untried: a client that never acknowledges. Inferred, not checked: the campaign games reported as still showing connected may only have lost the pilot's line (it keeps 200; one of ours did).
 
 **Finding:** checked
 
@@ -33,6 +33,8 @@
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-life-sn441-stall46"></a>life-sn441-stall46<br><a id="run-life-sn442-stall46"></a>life-sn442-stall46<br><a id="run-life-sn443-stall46"></a>life-sn443-stall46 | 2026-12-31 | game-stands-still-46 | stall46 1 427938df | original 1.1 dedicated server 81d884e1922c | bec37adc | Matched | Both remove the player; the other game is sent the same messages and its list loses them |
+| <a id="run-life-sn441-stall44"></a>life-sn441-stall44<br><a id="run-life-sn442-stall44"></a>life-sn442-stall44<br><a id="run-life-sn443-stall44"></a>life-sn443-stall44 | 2026-12-31 | game-stands-still-44 | stall44 1 d896e8b5 | original 1.1 dedicated server 81d884e1922c | bec37adc | Matched | Both keep the player; the chat sent on waking reaches both games |
 | <a id="run-life-so3-stall-mended"></a>life-so3-stall-mended | 2026-12-30 | game-stands-still-60 | stall 3 0cbfe7b4 | original 1.1 dedicated server 81d884e1922c | 039679d9 | Inconclusive | Ours with the goodbye answered: "timed out" 2.0 s after waking, as the original (0.8-2.0 s) |
 | <a id="run-life-so1-stall-mended"></a>life-so1-stall-mended<br><a id="run-life-so2-stall-mended"></a>life-so2-stall-mended | 2026-12-30 | game-stands-still-60 | stall 3 0cbfe7b4 | original 1.1 dedicated server 81d884e1922c | 039679d9 | Inconclusive | Ours with the goodbye answered: "timed out" 2.1 s after waking, as the original (0.8-2.0 s) |
 | <a id="run-life-sn3-stall"></a>life-sn3-stall | 2026-12-30 | game-stands-still-60 | stall 3 0cbfe7b4 | original 1.1 dedicated server 81d884e1922c | bcf8683c | Different | Client suspended 60 s. Original: told "timed out" 2.0 s after waking, its goodbye acknowledged. Ours: goodbye unanswered 14-15 s, game stands still, then the same "timed out" |

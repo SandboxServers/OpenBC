@@ -57,7 +57,7 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog", "nones",
-         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships")
+         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -1288,6 +1288,15 @@ def Computers(pMenus):
     Log("computers", len(pMenus.groupTeam1), len(pMenus.groupTeam2))
 
 
+# A mod's menu that takes a side and not a ship: the mod then gives the smallest of that
+# side's ships, and by itself the next bigger one after each death.
+def Race(pMenus):
+    pMenus.SelRace = Order("race", "")
+    pMenus.UpdateRaceShips(pMenus.SelRace)
+    Log("race", pMenus.SelRace, pMenus.FF)
+    return pMenus.FF
+
+
 def Finish(pMenus, iShip):
     global g_kFindLocation, g_kCreateShip
     import Multiplayer.MissionMenusShared
@@ -1306,6 +1315,8 @@ def Finish(pMenus, iShip):
         pShared.g_iFragLimit = string.atoi(Order("frags", "-1"))
         if Order("points", ""):
             pShared.g_iUseScoreLimit = string.atoi(Order("points", ""))
+    if iShip and Order("race", ""):
+        iShip = Race(pMenus)
     if iShip:
         pShared.SelectSpecies(iShip)
     if iShip and hasattr(pMenus, "g_iTeam"):

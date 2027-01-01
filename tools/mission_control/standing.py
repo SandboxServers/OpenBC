@@ -106,7 +106,7 @@ def by_day(tables, stood, today, days=10):
 
 class Standing:
     def __init__(self, config, ask=None):
-        self.config, self.ask = config, ask or self.evidence
+        self.config, self.ask, self.paused = config, ask or self.evidence, getattr(config, 'evidence_paused', False)
         self.path = os.path.join(config.state, 'standing.json')
         self.tables, self.lock, self.busy, self.error, self.tried = {}, threading.Lock(), False, None, 0
         try:
@@ -192,6 +192,8 @@ class Standing:
 
     def fresh(self, commit, now, main=None):
         """commit: the build in question, main: main's newest."""
+        if self.paused:
+            return
         with self.lock:
             had = self.kept['now'] or {}
             if self.busy or now - self.tried < AGAIN or (
@@ -223,7 +225,7 @@ class Standing:
         at, s, stood = self.kept['now'], split(rows), self.kept['days']
         if at and at['commit'] == (frozen or commit) and stood: # the build is the same one still: so it stands today too
             stood = {**stood, day(now): stood[max(stood)]}
-        out = {'checks': len(rows), 'commit': commit[:8], 'frozen': frozen and frozen[:8], 'wrong': wrong, 'making': self.busy, 'failed': self.error,
+        out = {'checks': len(rows), 'commit': commit[:8], 'frozen': frozen and frozen[:8], 'wrong': wrong, 'making': self.busy, 'paused': self.paused, 'failed': self.error,
                **{k: len(v) for k, v in s.items()}, 'days': by_day(self.changes(), stood, day(now)), 'on': None}
         if at:
             got = at['checks']
