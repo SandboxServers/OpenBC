@@ -12,22 +12,22 @@
 
 enum { MANY_TARGETS = 8, MOST_READY = 8 };
 
-#define LOOK_EVERY    0.33f
+#define STEP_EVERY    0.33f                         /* a ship's weapon systems are stepped this often */
 #define TUBES_APART   0.5f                          /* between two torpedoes of one ship */
 #define TUBE_ARC      0.5235984f                    /* to each side, and up and down: 30 degrees */
 #define PULSE_LASTS   8.0f                          /* where its script does not say */
 #define PULSE_REACH  30.0f                          /* times its speed */
 
 typedef struct { i32 id; bc_vec3_t at; } aim_t;     /* a point in the target's own frame */
-typedef struct { aim_t at[MANY_TARGETS]; int count; bool trying; int last; } battery_t;
+typedef struct { aim_t at[MANY_TARGETS]; int count; bool trying; int last; f32 since; } battery_t;
 static struct {
     i32 ship;
     bc_gunnery_t phasers;
     battery_t tubes, cannons;
     f32 torpedo_at;                                 /* when the ship's last one left */
     /* loads: below 0 it is in; shots, loaded: how often, ever */
-    struct { f32 looked, fired, loads[MOST_READY]; int ready; u32 shots, loaded; } tube[BC_MAX_TORPEDO_TUBES];
-    struct { f32 looked, fired; bool has; } cannon[BC_MAX_PHASER_BANKS];
+    struct { f32 fired, loads[MOST_READY]; int ready; u32 shots, loaded; } tube[BC_MAX_TORPEDO_TUBES];
+    struct { f32 fired; bool has; } cannon[BC_MAX_PHASER_BANKS];
     i32 left[BC_MAX_AMMO_TYPES];                    /* torpedoes of each kind; below 0: no end to them */
 } g_guns[BC_SCRIPT_SHIPS];
 static f32 g_ticked;
@@ -373,6 +373,10 @@ static void run_battery(int i, const bc_script_ship_t *s, bc_guns_t which, bool 
     bc_ship_state_t *ship = bc_script_ship_state(s, &cls);
     battery_t *b = battery(i, which);
     int kept = 0, count;
+    /* The step comes round whether there is anything to fire at or not; none is made up for. */
+    b->since += dt;
+    if (b->since < STEP_EVERY) return;
+    b->since = fmodf(b->since, STEP_EVERY);
     if (!b->trying || jumps) return;
     if (!can_work(ship, cls, which)) {
         bc_script_guns_cease(s, which, 0);
@@ -392,11 +396,6 @@ static void run_battery(int i, const bc_script_ship_t *s, bc_guns_t which, bool 
         const int number = (first + k) % count, hp = weapon_at(cls, which, number, NULL);
         const int bank = which == BC_GUNS_CANNONS ? bank_of(cls, hp) : number;
         if (which == BC_GUNS_CANNONS && bank >= BC_MAX_PHASER_BANKS) continue;
-        f32 *looked = which == BC_GUNS_CANNONS ? &g_guns[i].cannon[bank].looked : &g_guns[i].tube[number].looked;
-        *looked += dt;
-        /* A cannon that has fired is looked at all the time. */
-        if (*looked < LOOK_EVERY && !(which == BC_GUNS_CANNONS && g_guns[i].cannon[bank].has)) continue;
-        if (*looked >= LOOK_EVERY) *looked = fmodf(*looked, LOOK_EVERY);
         if (!weapon_fires(i, s, which, number, hp)) continue;
         b->last = number;
         if (single) break;
