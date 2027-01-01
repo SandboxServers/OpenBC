@@ -1220,14 +1220,53 @@ class Reading(unittest.TestCase):
 
 class VanishedBranch(unittest.TestCase):
     def test_a_branch_deleted_meanwhile_is_left_out(self):
-        def gone(*args, **kwargs):
-            raise subprocess.CalledProcessError(128, 'git')
-        kept, repo.run = repo.run, gone
-        try:
-            branch = {'name': 'work/gone', 'ahead': 1, 'at': time.time(), 'unpushed': 0}
-            self.assertEqual(repo.unshipped(type('C', (), {'repo': '.'}), [branch], []), [])
-        finally:
-            repo.run = kept
+        where = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, where, True)
+
+        def git(*args):
+            return subprocess.run(['git', '-C', where, '-c', 'user.name=t', '-c', 'user.email=t@t.invalid', *args], capture_output=True, text=True, check=True).stdout.strip()
+        git('init', '-q', '-b', 'main')
+        git('commit', '-q', '--allow-empty', '-m', 'a')
+        git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        git('commit', '-q', '--allow-empty', '-m', 'b')
+        rows = [{'name': name, 'head': head, 'commit': head, 'ahead': 1, 'at': time.time(), 'unpushed': 1} for name, head in (('work/gone', '1' * 40), ('work/here', git('rev-parse', 'HEAD')))]
+        of = type('C', (), {'repo': where})
+        self.assertEqual([b['name'] for b in repo.unshipped(of, rows, [])], ['work/here'])
+        self.assertEqual(clashes.Clashes(of).look([dict(b, tree='') for b in rows])['looked'], 0)      # nor does it stop the others; an empty commit changes nothing
+
+    def test_what_each_branch_holds_is_asked_for_at_once(self):
+        where = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, where, True)
+
+        def git(*args):
+            return subprocess.run(['git', '-C', where, '-c', 'user.name=t', '-c', 'user.email=t@t.invalid', *args], capture_output=True, text=True, check=True).stdout.strip()
+
+        def commit(name, *start):
+            if start:
+                git('checkout', '-q', '-b', *start)
+            git('commit', '-q', '--allow-empty', '-m', name)
+            return git('rev-parse', 'HEAD')
+        git('init', '-q', '-b', 'main')
+        base = commit('base')
+        a, a2 = commit('a', 'x', 'main'), commit('a2')
+        b = commit('b', 'y', a)
+        git('merge', '-q', '--no-ff', '-m', 'both', 'x')
+        both = git('rev-parse', 'HEAD')
+        ids, held = repo.own([a2, b, both, base], [base], where)
+        names = lambda bits: {c for n, c in enumerate(ids) if bits >> n & 1}
+        self.assertEqual({h: names(v) for h, v in held.items()}, {a2: {a, a2}, b: {a, b}, both: {a, a2, b}, base: set()})      # the merge itself is no work
+        self.assertEqual(repo.own([], [base], where), ([], {}))
+        git('update-ref', 'refs/remotes/origin/main', base)
+        of = repo.Branches(type('C', (), {'repo': where}))
+        asked, run = [], repo.run
+        with unittest.mock.patch.object(repo, 'run', lambda cmd, *more, **named: asked.append(cmd[1]) or run(cmd, *more, **named)):
+            first = of.look()
+            self.assertIn('rev-list', asked)
+            asked.clear()
+            self.assertEqual(of.look(), first)
+            self.assertNotIn('rev-list', asked)             # nothing moved: nothing is reckoned
+            git('update-ref', 'refs/remotes/origin/z', both)
+            self.assertEqual({b_['unpushed'] for b_ in of.look()['local']}, {0})      # the server has it all now
 
 
 class Pulls(unittest.TestCase):
@@ -1257,7 +1296,7 @@ class Pulls(unittest.TestCase):
         git('update-ref', 'refs/remotes/origin/main', 'HEAD')
         git('checkout', '-q', '-b', 'work/x')
         git('commit', '-q', '--allow-empty', '-m', 'b')
-        branch = {'name': 'work/x', 'ahead': 1, 'at': time.time(), 'unpushed': 1}
+        branch = {'name': 'work/x', 'head': git('rev-parse', 'HEAD'), 'ahead': 1, 'at': time.time(), 'unpushed': 1}
         pull = lambda head: {'state': 'open', 'head': head, 'branch': 'other'}
         config_ = type('C', (), {'repo': self.dir})
         self.assertEqual(repo.unshipped(config_, [branch], [pull('1' * 40), pull(git('rev-parse', 'HEAD'))]), [])
@@ -1297,7 +1336,7 @@ class Pulls(unittest.TestCase):
             with open(os.path.join(self.dir, 'ship.c'), 'w', encoding='utf-8', newline='\n') as f:
                 f.write(text)
             git('commit', '-q', '-am', name)
-            rows.append({'name': name, 'commit': git('rev-parse', 'HEAD'), 'ahead': 1, 'at': time.time(), 'tree': name})
+            rows.append({'name': name, 'head': git('rev-parse', 'HEAD'), 'ahead': 1, 'at': time.time(), 'tree': name})
         rows = []
         git('init', '-q', '-b', 'main')
         with open(os.path.join(self.dir, 'ship.c'), 'w', encoding='utf-8', newline='\n') as f:
@@ -1325,7 +1364,7 @@ class Pulls(unittest.TestCase):
         self.assertTrue(line['live'])
         self.assertFalse(quiet['live'])                         # nobody has "end" open
         if line['tried']:                                       # an older git has no trial merge
-            self.assertEqual((line['stuck'], quiet['stuck']), (['ship.c'], []))
+            self.assertEqual((line['stuck'], quiet['tried']), (['ship.c'], False))      # only those in work are tried
         # "same-line" as main took it: moved on around it, and with other line ends.
         self.assertFalse(any(p['superseded'] for p in got['pairs']))
         git('checkout', '-q', 'main')
@@ -1338,9 +1377,36 @@ class Pulls(unittest.TestCase):
             self.assertEqual(p['superseded'], ['same-line'] if 'same-line' in p['branches'] else [])
             self.assertFalse(p['live'] and p['superseded'])
         self.assertTrue(any(p['superseded'] for p in later['pairs']))
+        # What was read and tried is kept across a restart, and only what is new is asked of git.
+        of = type('C', (), {'repo': self.dir, 'state': tempfile.mkdtemp(dir=self.dir)})
+        first, asked, run = clashes.Clashes(of).look(rows), [], repo.run
+        with unittest.mock.patch.object(repo, 'run', lambda cmd, *more, **named: asked.append(cmd) or run(cmd, *more, **named)):
+            again = clashes.Clashes(of)
+            self.assertEqual(again.look(rows)['pairs'], first['pairs'])
+            self.assertFalse([c for c in asked if 'log' in c or 'merge-tree' in c])
+            branch('late', 'top', ('b = 2', 'b = 20'))
+            more_ = again.look(rows)
+            self.assertEqual(sum('log' in c for c in asked), 1)
+        self.assertEqual({len(p['branches']) for p in more_['pairs']}, {2})
+        self.assertTrue(any('late' in p['branches'] for p in more_['pairs']))
+        with unittest.mock.patch.object(clashes.Clashes, 'merge', lambda *a: None):     # no time left: it says so
+            self.assertTrue(all(p['waits'] == p['live'] and not p['tried'] for p in clashes.Clashes(type('C', (), {'repo': self.dir})).look(rows)['pairs']))
         told = list(alarms.of_code({'clashes': got}, time.time()))
         self.assertEqual({a['kind'] for a in told}, {'watch'})
         self.assertEqual(len(told), sum(p['live'] for p in got['pairs']))
+        many = [dict(line, branches=['a', str(n)]) for n in range(9)]
+        self.assertEqual([(a['key'], a['title'].split()[0]) for a in alarms.of_code({'clashes': {'pairs': many, 'count': {'live': 40}}}, time.time())], [('clash:many', '40')])
+        # Open, but untouched for more than a day: nobody works on it now. And only the newest are told one by one.
+        of = clashes.Clashes(type('C', (), {'repo': self.dir}))
+        self.assertEqual(of.look([dict(b, at=b['at'] - 90000) for b in rows])['count']['live'], 0)
+        with unittest.mock.patch.object(clashes.Clashes, 'TOLD', 1):
+            few = of.look(rows)
+        self.assertLess(len(few['pairs']), sum(few['count'].values()))
+        self.assertEqual(few['old'], ['same-line'])
+
+    def test_what_many_trial_merges_answer(self):
+        self.assertEqual(clashes.trials('1\0' + 'a' * 40 + '\0\0' + '0\0' + 'b' * 40 + '\0x.c\0y z.c\0\0' + '1\0' + 'c' * 40 + '\0\0'), [[], ['x.c', 'y z.c'], []])
+        self.assertEqual(clashes.trials(''), [])
 
     def test_a_hunks_lines_without_white_space(self):
         patch = 'diff --git a/x.c b/x.c\n--- a/x.c\n+++ b/x.c\n@@ -1,2 +1 @@\n-  a  b;\r\n-\n+\tc d;\n@@ -9 +8,0 @@\n--- x;\n'

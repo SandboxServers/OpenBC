@@ -243,8 +243,14 @@ def of_code(snap, now):
         if failed:
             yield alarm('broken', f'main:{c["sha"]}', f'main is broken at {c["sha"]}',
                         ', '.join(failed[:3]), c['at'], 'builds')
-    for c in (snap.get('clashes') or {}).get('pairs', []):
-        if c['live']:
+    met = [c for c in (snap.get('clashes') or {}).get('pairs', []) if c['live']]
+    count = ((snap.get('clashes') or {}).get('count') or {}).get('live', len(met))
+    if count > 5:                   # so many are one matter, and a list of them hides everything else
+        stuck = sum(bool(c['stuck']) for c in met)
+        yield alarm('watch', 'clash:many', f'{count} pairs of branches in work change the same functions',
+                    f'git cannot merge {stuck} of those it has tried by itself' if stuck else '', 0, 'code')
+    else:
+        for c in met:
             a, b = c['branches']
             names = [f['name'] for f in c['functions']]
             yield alarm('watch', f'clash:{a}:{b}', f'{a} and {b} change the same '

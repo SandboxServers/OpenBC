@@ -7,11 +7,41 @@ import subprocess
 import time
 
 NO_WINDOW = 0x08000000 if os.name == 'nt' else 0
+LOW = NO_WINDOW | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0)
 
 
-def run(args, cwd, timeout=60):
+def run(args, cwd, timeout=60, **more):
     return subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding='utf-8', errors='replace',
-                          timeout=timeout, check=True, creationflags=NO_WINDOW).stdout
+                          timeout=timeout, check=True, creationflags=LOW, **more).stdout
+
+
+def known(commits, repo):
+    """Those of these commits that are here."""
+    commits = list(dict.fromkeys(commits))
+    said = run(['git', 'cat-file', '--batch-check=%(objecttype)'], repo, input=''.join(f'{c}\n' for c in commits)).splitlines()
+    return [c for c, kind in zip(commits, said) if kind == 'commit']
+
+
+def own(heads, without, repo):
+    """What each head holds that none of the others does (merges not counted): ([commits], {head: bits}), where bit n
+    stands for the nth commit. One call of git for all of them, however many. Heads are whole ids; one that is not
+    here is left out."""
+    heads, without = known(heads, repo), known(without, repo)
+    if not heads:
+        return [], {}
+    ids, bits = [], {}
+    said = run(['git', 'rev-list', '--topo-order', '--parents', '--stdin'], repo,
+               input=''.join(f'{h}\n' for h in heads) + ''.join(f'^{w}\n' for w in without))
+    for line in reversed(said.splitlines()):                # a commit after its parents
+        commit, *parents = line.split()
+        held = 0
+        for p in parents:
+            held |= bits.get(p, 0)
+        if len(parents) < 2:
+            held |= 1 << len(ids)
+            ids.append(commit)
+        bits[commit] = held
+    return ids, {h: bits.get(h, 0) for h in heads}
 
 
 def says(body):
@@ -79,44 +109,54 @@ def waits_for(pr, remarks=0):
     return out, failed
 
 
-def branch_rows(text, remote_tips):
-    """for-each-ref lines: name, commit, time, "ahead behind"."""
+def branch_rows(text):
+    """for-each-ref lines: name, commit, its whole id, time, "ahead behind"."""
     out = []
     for line in text.splitlines():
         parts = line.split('\t')
-        if len(parts) < 4 or not parts[3]:
+        if len(parts) < 5 or not parts[4]:
             continue
-        ahead, behind = (int(x) for x in parts[3].split())
-        out.append({'name': parts[0], 'commit': parts[1], 'at': int(parts[2]), 'ahead': ahead, 'behind': behind})
+        ahead, behind = (int(x) for x in parts[4].split())
+        out.append({'name': parts[0], 'commit': parts[1], 'head': parts[2], 'at': int(parts[3]), 'ahead': ahead, 'behind': behind})
     return out
 
 
+class Branches:
+    """The branches of this PC. What git reckons for them is kept until one of them, or one of the server's, moves."""
+
+    def __init__(self, config):
+        self.repo, self.kept = config.repo, (None, [])
+
+    def look(self):
+        repo = self.repo
+        refs = run(['git', 'for-each-ref', '--format=%(refname)%09%(objectname)', 'refs/heads', 'refs/remotes/origin'], repo)
+        if refs != self.kept[0]:
+            self.kept = (refs, self.reckon(dict(line.split('\t') for line in refs.splitlines())))
+        local, trees, tree = [dict(b) for b in self.kept[1]], {}, None
+        for line in run(['git', 'worktree', 'list', '--porcelain'], repo).splitlines():
+            if line.startswith('worktree '):
+                tree = line[9:]
+            elif line.startswith('branch refs/heads/'):
+                trees[line[18:]] = tree
+        for b in local:
+            b['tree'] = os.path.basename(trees[b['name']]) if b['name'] in trees else ''
+        return {'local': local, 'trees': trees, 'main': run(['git', 'log', '-1', '--format=%h%x09%ct%x09%s',
+                                                              'origin/main'], repo).strip().split('\t')}
+
+    def reckon(self, refs):
+        fmt = '--format=%(refname:short)%09%(objectname:short)%09%(objectname)%09%(committerdate:unix)%09%(ahead-behind:origin/main)'
+        local = branch_rows(run(['git', 'for-each-ref', fmt, 'refs/heads'], self.repo))
+        there = {name[20:]: commit for name, commit in refs.items() if name.startswith('refs/remotes/origin/')}
+        # Commits (merges not counted) that this PC alone has: on no branch of the server, whatever its name there.
+        mine = own([b['head'] for b in local], there.values(), self.repo)[1]
+        for b in local:
+            b['pushed'] = b['name'] in there
+            b['unpushed'] = bin(mine.get(b['head'], 0)).count('1')
+        return local
+
+
 def look(config):
-    repo = config.repo
-    fmt = '--format=%(refname:short)%09%(objectname:short)%09%(committerdate:unix)%09%(ahead-behind:origin/main)'
-    local = branch_rows(run(['git', 'for-each-ref', fmt, 'refs/heads'], repo), {})
-    remote = {r['name'][7:]: r for r in
-              branch_rows(run(['git', 'for-each-ref', fmt, 'refs/remotes/origin'], repo), {})
-              if r['name'].startswith('origin/')}
-    trees, tree = {}, None
-    for line in run(['git', 'worktree', 'list', '--porcelain'], repo).splitlines():
-        if line.startswith('worktree '):
-            tree = line[9:]
-        elif line.startswith('branch refs/heads/'):
-            trees[line[18:]] = tree
-    for b in local:
-        there = remote.get(b['name'])
-        b['tree'] = os.path.basename(trees[b['name']]) if b['name'] in trees else ''
-        b['pushed'] = bool(there)
-        # Commits (merges not counted, as below) that this PC alone has: on no branch of the server,
-        # whatever its name there.
-        if there and there['commit'] == b['commit']:
-            b['unpushed'] = 0
-        else:
-            b['unpushed'] = int(run(['git', 'rev-list', '--count', '--no-merges', b['name'], '--not',
-                                     '--remotes=origin'], repo))
-    return {'local': local, 'trees': trees, 'main': run(['git', 'log', '-1', '--format=%h%x09%ct%x09%s',
-                                                          'origin/main'], repo).strip().split('\t')}
+    return Branches(config).look()
 
 
 def pulls(config):
@@ -155,32 +195,23 @@ def unshipped(config, branches, pulls_list, days=4):
     commits another listed one holds too is named there ("in"), not on its own line."""
     heads = [p['head'] for p in pulls_list if p['state'] == 'open' and p.get('head')]
     merged = {p['branch'] for p in pulls_list if p['state'] == 'merged'}
-    def here(head):
-        try:
-            run(['git', 'cat-file', '-e', head + '^{commit}'], config.repo)
-            return True
-        except subprocess.CalledProcessError:
-            return False                            # it has not been fetched
-
-    heads = [h for h in heads if here(h)]
-    now, found = time.time(), []
-    for b in branches:
-        if not b['ahead'] or b['name'] == 'main' or b['name'].startswith('scratch/') or now - b['at'] > days * 86400:
-            continue
-        if b['name'] in merged and not b['unpushed']:
-            continue
-        try:
-            ids = run(['git', 'rev-list', '--no-merges', b['name'], '--not', 'origin/main', *heads],
-                      config.repo).split()
-        except subprocess.CalledProcessError:       # the branch was deleted since it was listed
-            continue
+    now = time.time()
+    asked = [b for b in branches if b['ahead'] and b['name'] != 'main' and not b['name'].startswith('scratch/')
+             and now - b['at'] <= days * 86400 and (b['unpushed'] or b['name'] not in merged)]
+    if not asked:
+        return []
+    main = run(['git', 'rev-parse', 'origin/main'], config.repo).strip()
+    mine, found = own([b['head'] for b in asked], [main, *heads], config.repo)[1], []
+    for b in asked:
+        ids = mine.get(b['head'], 0)
         if ids:
             # Never more unpushed than are listed: what a pull request holds is on the server.
-            found.append((dict(b, commits=len(ids), unpushed=min(b['unpushed'], len(ids)), holds=[]), set(ids)))
-    found.sort(key=lambda x: (-len(x[1]), -x[0]['at']))
+            n = bin(ids).count('1')
+            found.append((dict(b, commits=n, unpushed=min(b['unpushed'], n), holds=[]), ids))
+    found.sort(key=lambda x: (-x[0]['commits'], -x[0]['at']))
     top = []
     for b, ids in found:
-        home = next((t for t, have in top if ids <= have), None)
+        home = next((t for t, have in top if not ids & ~have), None)
         if home:
             home['holds'].append(b['name'])
         else:
