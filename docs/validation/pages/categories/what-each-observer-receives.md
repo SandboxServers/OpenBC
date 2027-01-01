@@ -14,4 +14,4 @@
 | [VIEW-04](../checks/VIEW-04.md) | In progress | Recorded notes, no paired runs | A distant ship's path looks the same on both, and what is sent for it is laid out, renewed and counted from the same way. The original repeats unchanged headings and speeds more often. |
 | [VIEW-05](../checks/VIEW-05.md) | In progress | Recorded notes, no paired runs | A late joiner sees a damaged, cloaked ship as its owner does. Joining from far away or in the middle of a fight is not tried. |
 | [VIEW-06](../checks/VIEW-06.md) | In progress | Recorded notes, no paired runs | With a tenth of all packets lost, every screen still agrees; only the number of torpedo hits varies, as on the original. Losing one kind of news alone is not tried. |
-| [VIEW-07](../checks/VIEW-07.md) | In progress | Recorded notes, no paired runs | Owner and other screen agree while shields are hit; hull damage is not flown. |
+| [VIEW-07](../checks/VIEW-07.md) | In progress | Recorded notes, no paired runs | One step of the scene misses its rule on both servers; stays open. |

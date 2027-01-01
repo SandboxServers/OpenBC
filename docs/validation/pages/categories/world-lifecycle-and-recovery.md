@@ -9,7 +9,7 @@
 | Check | State | How it is known | What it says |
 |---|---|---|---|
 | [SPAWN-01](../checks/SPAWN-01.md) | In progress | Recorded notes, no paired runs | Places, teams and numbers alike in drawn flights; the ships never overlapped, so collision grace is not shown. |
-| [SPAWN-02](../checks/SPAWN-02.md) | In progress | Recorded notes, no paired runs | A late joiner sees an untouched-hull ship as the owner does; a damaged hull or system is not flown. |
+| [SPAWN-02](../checks/SPAWN-02.md) | In progress | Recorded notes, no paired runs | Passes its scene's rule; joining onto a moving ship and our server's own view are not shown. |
 | [SPAWN-03](../checks/SPAWN-03.md) | In progress | Recorded notes, no paired runs | A late joiner is now sent everyone's score as on the original. What the first moments look like to them is not compared yet. |
 | [SPAWN-04](../checks/SPAWN-04.md) | In progress | Measured in paired games, not complete | A late joiner is told of torpedoes and pulse shots in flight, as by the original. A held tractor beam is shown to a newcomer by neither. A held phaser beam is not tried. |
 | [SPAWN-05](../checks/SPAWN-05.md) | In progress | Measured in paired games, not complete | A late joiner sees holes shot into hulls. Joining after a self-destruct gives the same list of ships and scores; looks and deaths by weapons are not compared, nor holes one by one. |

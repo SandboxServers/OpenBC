@@ -77,7 +77,8 @@ change said in the result, before the original's and ours are compared.
 ## MOTION-03: a rule proposed on 1 January, for new flights only
 
 The runs of 1 January are judged by the rules above and stay so; this was written after
-seeing them and judges none of them.
+seeing them and judges none of them. It is a proposal, not adopted: the flights of version 2
+are judged by the rules above too.
 
 - Scene: 10 s between each power order and `fly 100`, so that a part measures a steady
   state and not the power still moving (on the original the 25 percent part's top speed

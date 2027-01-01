@@ -1,4 +1,4 @@
-# SPAWN-02: A late joiner sees an untouched-hull ship as the owner does; a damaged hull or system is not flown.
+# SPAWN-02: Passes its scene's rule; joining onto a moving ship and our server's own view are not shown.
 
 [All checks](../README.md) > [World, lifecycle and recovery](../categories/world-lifecycle-and-recovery.md) > SPAWN-02
 
@@ -15,6 +15,6 @@
 
 ## Proof
 
-1 January, build c24bc48a, m2a (world consistency's flights; read from the recordings by evidence engineering with its own code). All undrawn and the scene is not shown to be the same undrawn, so none of it closes the check. Scene m2damaged, three pairs: the late joiner's copy against the owner's has the same kind, number, place, facing, cloak, parts, hull and shields (within 0.4 points) on ours; its torpedo count is full (200) where the owner has fired one (199), on both servers alike. The only damage was to shields, so 'damaged' hull and systems are not shown: needs a flight with them.
+1 January, build c24bc48a, m2a (world consistency's flights; read from the recordings by evidence engineering with its own code). All undrawn and the scene is not shown to be the same undrawn, so none of it closes the check. Scene m2damaged, three pairs: the late joiner's copy against the owner's has the same kind, number, place, facing, cloak, parts, hull and shields (within 0.4 points) on ours; its torpedo count is full (200) where the owner has fired one (199), on both servers alike. The only damage was to shields, so 'damaged' hull and systems are not shown: needs a flight with them. 1 January, version 2 of the scene, three drawn flights of each server, all steps done (m2-drawn-world, world consistency's; read again by evidence engineering with its own code). Damaged hull (52.55 then 54.12) and two systems: the late joiner's copy against the owner's has species, name, ship number, place, facing, cloak, power and map alike, and hull, shields and all systems within 0.4 points on ours and on the original; torpedoes read 200 for the joiner where the owner has 199, on both alike. The original's dedicated host, which keeps a view of its own, is within 0.6; ours keeps no such view to read. Not shown: vectors of a ship under way (it was held still). Healthy objects: read in SPAWN-01's drawn flights.
 
 **Test or tool:** tests/test_ship_init_parity.c
