@@ -822,6 +822,10 @@ TEST(a_small_file_keeps_no_more_room_than_it_needs)
 {
     start_over();
     ASSERT_EQ_INT(go(false, NULL), 42);
+    if (!g_takes) {
+        printf("SKIPPED, this system does not say what was asked for: ");
+        return;
+    }
     printf("(%u KB) ", (unsigned)(g_takes / 1024));
     ASSERT(g_takes < 2u * 1024 * 1024);
 }
