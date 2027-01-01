@@ -89,6 +89,63 @@ static void store_reconnect_score(int slot)
     saved->old_slot = slot;
 }
 
+static void tell_score_of(int slot)
+{
+    const i32 player_id = bc_player_id_of(&g_player_ids, slot);
+    if (!bc_is_valid_player_id(player_id)) return;
+    u8 score_buf[32];
+    const int slen = g_team_mode
+        ? bc_build_score_init(score_buf, sizeof(score_buf), player_id, g_player_kills[slot],
+                              g_player_deaths[slot], g_player_scores[slot],
+                              g_player_teams[slot])
+        : bc_build_score(score_buf, sizeof(score_buf), player_id, g_player_kills[slot],
+                         g_player_deaths[slot], g_player_scores[slot]);
+    if (slen > 0) bc_send_to_all(score_buf, slen, true);
+}
+
+/* Who came back before this silent seat was given up, and so under a numbered name: the
+ * same name asked for, from the same address, connected after the silence began. Of
+ * several, the one heard last. 0 if there is none; nobody is guessed at while both may
+ * be there, as two players of one name behind one router are. */
+static int heir_of(int slot)
+{
+    const bc_peer_t *old = &g_peers.peers[slot];
+    int heir = 0;
+    if (old->captain || !old->asked_name[0] || bc_script_mission_on()) return 0;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (i == slot || p->state == PEER_EMPTY || p->captain || !p->renamed ||
+            p->addr.ip != old->addr.ip || p->said_ip != old->said_ip ||
+            strcmp(p->asked_name, old->asked_name) != 0 ||
+            (i32)(p->connect_time - old->last_recv_time) <= 0)
+            continue;
+        if (!heir || (i32)(p->last_recv_time - g_peers.peers[heir].last_recv_time) > 0)
+            heir = i;
+    }
+    return heir;
+}
+
+/* The one who came back gets the old score on top of their own, and the old team if
+ * they have none yet. No score is kept under the old name: it would count twice. */
+static void hand_score_on(int from, int to)
+{
+    bc_peer_t *p = &g_peers.peers[to];
+    g_player_scores[to] += g_player_scores[from];
+    g_player_kills[to] += g_player_kills[from];
+    g_player_deaths[to] += g_player_deaths[from];
+    if (g_team_mode && g_player_teams[to] == BC_TEAM_NONE)
+        g_player_teams[to] = g_player_teams[from];
+    p->score = g_player_scores[to];
+    p->kills = g_player_kills[to];
+    p->deaths = g_player_deaths[to];
+    const int kept = find_reconnect_score_by_name(g_peers.peers[from].name);
+    if (kept >= 0) g_reconnect_scores[kept].valid = false;
+    tell_score_of(to);
+    LOG_INFO("handshake", "slot=%d %s gets the score of %s, gone silent "
+             "(kills=%d deaths=%d score=%d)", to, p->name, g_peers.peers[from].name,
+             g_player_kills[to], g_player_deaths[to], g_player_scores[to]);
+}
+
 void bc_try_restore_reconnect_score(int slot, const char *name)
 {
     if (slot <= 0 || slot >= BC_MAX_PLAYERS) return;
@@ -115,23 +172,7 @@ void bc_try_restore_reconnect_score(int slot, const char *name)
 
     saved->valid = false;
 
-    i32 player_id = bc_player_id_of(&g_player_ids, slot);
-    if (bc_is_valid_player_id(player_id)) {
-        u8 score_buf[32];
-        int slen = g_team_mode
-                 ? bc_build_score_init(score_buf, sizeof(score_buf),
-                                       player_id,
-                                       g_player_kills[slot],
-                                       g_player_deaths[slot],
-                                       g_player_scores[slot],
-                                       g_player_teams[slot])
-                 : bc_build_score(score_buf, sizeof(score_buf),
-                                  player_id,
-                                  g_player_kills[slot],
-                                  g_player_deaths[slot],
-                                  g_player_scores[slot]);
-        if (slen > 0) bc_send_to_all(score_buf, slen, true);
-    }
+    tell_score_of(slot);
 
     if (g_team_mode) {
         for (int team = 0; team < 2; team++) {
@@ -1346,7 +1387,9 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
     g_player_scores[slot] = g_peers.peers[slot].score;
     g_player_kills[slot] = g_peers.peers[slot].kills;
     g_player_deaths[slot] = g_peers.peers[slot].deaths;
-    store_reconnect_score(slot);
+    const int heir = timed_out ? heir_of(slot) : 0;
+    if (heir) hand_score_on(slot, heir);
+    else store_reconnect_score(slot);
     const i32 number = bc_player_id_of(&g_player_ids, slot);
     if (g_peers.peers[slot].state >= PEER_IN_GAME && bc_is_valid_player_id(number)) {
         g_gone_scores[number] = (bc_gone_score_t){
@@ -1397,6 +1440,7 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
     bc_peers_remove(&g_peers, slot);
     LOG_INFO("net", "Player removed: %s (slot %d), %d remaining",
              addr_str, slot, g_peers.count - 1);
+    if (heir) bc_check_score_limit();
 }
 
 static int seated(bool captains)

@@ -5,7 +5,7 @@ A player's game says where its ship is and what it wants to do; openbc-server de
 For a player: your screen may show your shot, or your ship, before the server has judged it, and the server's
 judgement is the one the others get.
 
-Read at commit `b1a00877`; the part on the server's own captains at `e283e1d1`. The code and tests named here were read,
+Read at commit `b1a00877`; the part on the server's own captains at `e283e1d1`; what has changed since was read at `9abd876d`. The code and tests named here were read,
 not run, for this page.
 Numbers and order checked against ed287389.
 
@@ -15,8 +15,7 @@ below holds for them. The server knows them by a secret it makes at each start, 
 
 ## Scope
 
-This covers openbc-server with ship data loaded. Without ship data it mostly passes messages on and does not settle
-damage. How the original divides these decisions is a separate matter: see
+This covers openbc-server with ship data loaded; it does not start without it. How the original divides these decisions is a separate matter: see
 [server authority](../architecture/server-authority.md), which this page does not check. The plain account is
 [who decides what](../how-it-works/who-decides-what.md).
 
@@ -39,17 +38,18 @@ result. "Seen by" gets it on a screen.
 | Shield and hull damage | None | [combat.c](../../src/shared/game/combat.c) `bc_combat_apply_shot` | Death, score | Updates and damage events |
 | Collision damage | The owner reports contact | [collision.c](../../src/shared/game/collision.c), `server_dispatch.c` | Damage | Updates |
 | Death | The server's damage; or the victim's own report | `lose_ship`; `process_ship_kill` | Score, wreck | Everybody |
-| Points and kills | None | `process_ship_kill` | Round limit | Scoreboard |
-| Next round | The player in the lowest seat, or the server's own wait | `bc_next_round_tick`, `server_dispatch.c` | Everything | Everybody |
+| Points and kills | None | `process_ship_kill`; a mod mission's own script where one runs | Round limit | Scoreboard |
+| Next round | The earliest player still here (`host_slot`), or the server's own wait | `bc_next_round_tick`, `server_dispatch.c` | Everything | Everybody |
 | What each player is told | None | [server_updates.c](../../src/server/server_updates.c) | | That one player |
 | The starbase | None: it is the server's | [server_ships.c](../../src/server/server_ships.c) | Hit tests, score | Everybody |
-| Removing a player | The operator | [server_console.c](../../src/server/server_console.c), [server_door.c](../../src/server/server_door.c) | | The player and the others |
+| Removing a player | The operator; the server itself for such things as a flood of shots | [server_console.c](../../src/server/server_console.c), [server_door.c](../../src/server/server_door.c) | | The player and the others |
 
 Three places where the decision is shared, and why that matters:
 
 - **Motion.** The server follows the owner. It does not prove the move was possible.
 - **Torpedo and pulse launches.** The launch is passed to the others before the server's rate check. A launch over the
-  limit is therefore still seen by others while the server skips its damage.
+  limit is therefore still seen by others while the server skips its damage. A flood far past it is not passed on
+  (`fire_flood_drops`).
 - **A reported death.** The server accepts it only for the sender's own ship, and gives a killer the kill only if
   its own ledger shows that player damaged the ship
   ([test_late_join.c](../../tests/test_late_join.c) `a_reported_death_gives_a_kill_only_for_a_hit_we_saw`).

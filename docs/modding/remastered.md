@@ -66,8 +66,10 @@ player is asked once to accept [one small file](../play/long-battles-file.md). T
 ## Not ready
 
 - **AI Deathmatch:** flown by test pilots only, on one map with one choice of ships. People haven't tried it.
-- **Wave Defense:** with `--scripts` the server runs it by the mod's own script. It has been flown a little, with test
-  pilots, and isn't shown to play as on the original.
+- **Wave Defense:** with `--scripts` the server runs it by the mod's own script. With test pilots, and the
+  waves ended by order, all 21 waves and the boss ship came, 3 of 3 times. On the original's server the same never got
+  past wave 17 in four tries: there a player's ship lost in the pause between two waves stops the server for good.
+  How hard the waves are next to the original isn't shown.
 - **Orion Delta over Remastered:** [tried much less](orion.md).
 
 ## Before you try

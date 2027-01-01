@@ -1,4 +1,4 @@
-/* ports: 29951-29955 */
+/* ports: 29951-29955 29957 */
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/game_builders.h"
@@ -162,7 +162,8 @@ static f32 track_hull(const char *name)
     return hull;
 }
 
-TEST(the_starbase_takes_orders_too)
+/* A server with the starbase takes these orders: the hull it then has, or -1. */
+static f32 starbase_after(u16 port, const char *orders)
 {
     bc_test_server_t srv;
     bc_test_client_t cli;
@@ -170,24 +171,17 @@ TEST(the_starbase_takes_orders_too)
     memset(&g_shown, 0, sizeof(g_shown));
     g_listed = 0;
     remove(ORDERS);
-    ASSERT(bc_net_init());
+    if (!bc_net_init()) return -1.0f;
     g_test_server_mission = "Multiplayer.Episode.Mission5.Mission5";
     g_test_server_args[0] = "--lab-orders";
     g_test_server_args[1] = ORDERS;
     g_test_server_args[2] = "--track";
     g_test_server_args[3] = TRACK;
     remove(TRACK);
-    bool up = test_server_start(&srv, LAB_PORT + 3, MANIFEST_PATH);
-    bool in = up && test_client_connect(&cli, LAB_PORT + 3, "Watcher", 0, GAME_DIR);
+    bool up = test_server_start(&srv, port, MANIFEST_PATH);
+    bool in = up && test_client_connect(&cli, port, "Watcher", 0, GAME_DIR);
     if (in) {
         watch(&cli, 500);
-        /* After a line too long to be an order. */
-        static char orders[512];
-        memset(orders, 'x', 300);
-        memcpy(orders, "1 ", 2);
-        strcpy(orders + 300, "\n2 condition Starbase 0 Sensor_Array\n3 hull Starbase 6000\n"
-                             "4 condition Starbase 0 system_of_Dorsal_Phaser_1\n"
-                             "5 condition Starbase 0 Dorsal_Phaser_1\n");
         write_orders(orders);
         watch(&cli, 3000);
         test_client_disconnect(&cli);
@@ -197,12 +191,30 @@ TEST(the_starbase_takes_orders_too)
     memset(g_test_server_args, 0, sizeof(g_test_server_args));
     remove(ORDERS);
     bc_net_shutdown();
-    f32 hull = track_hull("Starbase");
+    f32 hull = in ? track_hull("Starbase") : -1.0f;
     remove(TRACK);
-    ASSERT(in);
+    return hull;
+}
+
+TEST(the_starbase_takes_orders_too)
+{
+    /* After a line too long to be an order. */
+    static char orders[512];
+    memset(orders, 'x', 300);
+    memcpy(orders, "1 ", 2);
+    strcpy(orders + 300, "\n2 condition Starbase 0 Sensor_Array\n3 hull Starbase 6000\n"
+                         "4 condition Starbase 0 system_of_Dorsal_Phaser_1\n"
+                         "5 condition Starbase 0 Dorsal_Phaser_1\n");
+    f32 hull = starbase_after(LAB_PORT + 3, orders);
     ASSERT(hull > 2.0f && hull < 3.5f);     /* 6000 of 220000 */
     /* The sensors, the hull, the phaser system, and then the bank, whole until then. */
     ASSERT_EQ(g_listed, 4);
+}
+
+TEST(a_star_means_every_ship_whose_name_begins_so)
+{
+    f32 hull = starbase_after(LAB_PORT + 6, "1 hull Star* 44000\n2 hull Starship* 9000\n");
+    ASSERT(hull > 19.0f && hull < 21.0f);   /* 44000 of 220000: the second is not for it */
 }
 
 TEST(an_order_ends_the_round_as_a_limit_does)
@@ -254,6 +266,7 @@ TEST_MAIN_BEGIN()
     RUN(without_the_option_a_file_changes_nothing);
     RUN(an_order_sets_that_system_and_tells_it_as_damage);
     RUN(the_starbase_takes_orders_too);
+    RUN(a_star_means_every_ship_whose_name_begins_so);
     RUN(an_order_ends_the_round_as_a_limit_does);
     RUN(a_server_that_announces_itself_takes_no_orders);
 TEST_MAIN_END()
