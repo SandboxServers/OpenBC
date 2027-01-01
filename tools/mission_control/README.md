@@ -22,7 +22,6 @@ addresses and names belong in it, never in the code. Everything has a default.
 | `trees` | the folder of the worktrees | beside this checkout |
 | `shared` | the sessions' shared folder | `TREES/OBC-wt-lab/build-win/shared` |
 | `farm` | the scheduler's folder | none: no machines shown |
-| `evidence_python` | the Python for the reckoning of which closed checks still hold; it needs more memory than a 32-bit one can have | the one the board runs on |
 | `farm_tools` | the `tools/farm` that starts and stops campaign sessions | none: that action is refused |
 | `state` | passcode, sign-ins, history, action log | `~/.openbc/mission-control` |
 | `port` | | 8791 |

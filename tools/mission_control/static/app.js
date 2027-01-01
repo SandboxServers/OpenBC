@@ -381,7 +381,6 @@ function standingPanel() {
   const look = b && [b.old && `${b.old} ${b.old === 1 ? 'needs' : 'need'} another look, because code ${b.old === 1 ? 'it judges' : 'they judge'} is different there. That doesn’t mean ${b.old === 1 ? 'it’s' : 'they’re'} broken.`,
     b.differs && `<b class="warn">${b.differs} no longer ${b.differs === 1 ? 'matches' : 'match'} the original.</b>`, b.unknown && `For ${b.unknown}, the record names no build.`, b.unsaid && `${b.unsaid} ${b.unsaid === 1 ? 'is' : 'are'} not worked out yet.`].filter(Boolean).join(' ');
   return panel('', title, 'standing', `<p>${b ? `<b>${r.closed} of ${r.checks} checks have been shown once. ${b.holding} of them still ${b.holding === 1 ? 'holds' : 'hold'} for ${name(b)}.</b> ${look}` : `<b>${r.closed} of ${r.checks} checks have been shown once.</b> How many still hold is being worked out; that takes some minutes.`}</p>
-    ${r.failed && o ? `<p class="warn">▲ The last try to work this out again failed (${esc(r.failed)}). These are the last good numbers, for ${esc(o.commit)}, from ${new Date(o.made * 1000).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}.</p>` : ''}
     ${r.wrong ? `<p class="warn">The file that names the frozen build ${esc(r.wrong)}, so this starts with main’s newest version.</p>` : ''}
     <div class="sum"><div class="stat"><b class="num">${r.closed}</b><span>shown once, on some build</span></div><div class="stat"><b class="num">${b ? b.holding : sure(null)}</b><span>still hold for this build</span></div></div>
     ${builds.length > 1 ? `<div class="pick" role="group" aria-label="Which build?"><span class="dim">Which build?</span>${builds.map(x => `<button type="button" data-build="${esc(x.commit)}" data-f="build:${esc(x.commit)}" aria-pressed="${x === b}"${x.title ? ` title="${esc(x.title)}"` : ''}>${short(x)}</button>`).join('')}</div>` : ''}
@@ -397,7 +396,7 @@ function standingPanel() {
       <tr><td class="num">${o.screen.length}</td><td>by a flight that needs a drawn screen${o.screen.length ? ': ' + links(o.screen) : ''}</td></tr>
       <tr><td class="num">${o.proof.length}</td><td>by a flight, once flying it without a picture is proven to be the same${o.proof.length ? ': ' + links(o.proof) : ''}</td></tr>
       <tr><td class="num">${o.waiting - o.alone.length - o.screen.length - o.proof.length}</td><td>no automatic way on record; many can be flown unattended, but not judged and written down by one command</td></tr></tbody></table>`) : ''}
-    <p class="faint">Worked out ${o ? `${age(o.made)} ago` : 'not yet'}${old ? `, when ${r.frozen ? 'the frozen build' : 'main'} was ${esc(o.commit)}; it’s ${esc(want)} by now` : r.newest && r.newest.commit !== r.commit ? `; main is at ${esc(r.commit)} by now` : ''}${r.making ? ', being worked out again' : ''}${r.failed && !o ? `. <span class="warn">The last try failed: ${esc(r.failed)}</span>` : ''}.</p>`);
+    <p class="faint">Worked out ${o ? `${age(o.made)} ago` : 'not yet'}${old ? `, when ${r.frozen ? 'the frozen build' : 'main'} was ${esc(o.commit)}; it’s ${esc(want)} by now` : r.newest && r.newest.commit !== r.commit ? `; main is at ${esc(r.commit)} by now` : ''}${r.making ? ', being worked out again' : ''}${r.failed ? `. <span class="warn">The last try failed: ${esc(r.failed)}</span>` : ''}.</p>`);
 }
 function prRow(p) {
   const state = p.state !== 'open' ? `<span class="tag">${esc(p.state)}</span>` : p.failed.length ? '<span class="tag bad">▲ failing</span>'
@@ -481,13 +480,12 @@ function campaignView() {
   const perHour = (m, k) => m.time > 600 ? ((m[k] || 0) * 3600 / m.time).toFixed(1) : '–';
   const weapons = Object.entries(addUp(ours, c => c.weapon)).sort((a, z) => z[1] - a[1]);
   const wsum = weapons.reduce((a, w) => a + w[1], 0);
-  const other = b.sessions.filter(s => s.asked && s.asked !== s.server).length;
   const ended = b.sessions.filter(s => !s.up).slice(0, 25).map(s => [`${esc(s.host)} ${s.number} <span class="faint">${s.server === 'ours' ? 'OpenBC' : 'original'}</span>`, s.server_end === 'lasted' ? `lasted all ${s.hours ? s.hours + ' h' : dur(s.flown)}` : `${serverEnd(s)}<br><span class="faint">after ${dur(s.flown)}${s.hours ? ` of ${s.hours} h` : ''}</span>`, gamesEnd(s) + (s.findings ? `<br><span class="faint">${s.findings} to look at</span>` : '')]);
   return `<div class="stack">${gamesPanel()}${panel('', 'Campaign, all sessions', 'scoreboard', sum)}<div class="cards">${live}</div><div class="grid2">
     <div class="stack">${panel('', 'Ships, on the OpenBC server', null, table(['ship', 'kills', 'losses', 'per loss', 'flown', 'shots hit', 'damage a flight'], ships))}${panel('', 'Records', null, table(['', '', 'who'], records))}</div>
     <div class="stack">${panel('', 'Both servers, per hour flown', null, table(['', 'OpenBC', 'original'], [['Ships destroyed', perHour(n, 'losses'), perHour(o, 'losses')], ['Ships flown', perHour(n, 'flights'), perHour(o, 'flights')], ['Joins', perHour(n, 'joins'), perHour(o, 'joins')], ['Hours flown', (n.time / 3600).toFixed(1), (o.time / 3600).toFixed(1)]]) + '<p class="note faint">Rough: the original does not count losses of the watching player’s ship.</p>')}
       ${panel('', 'What destroyed them', null, table(['', 'ships', 'share'], weapons.map(([k, v]) => [esc(k), v, pct(v, wsum)])))}
-      ${panel('', 'Sessions that have ended', null, table(['session', 'server', 'watchers'], ended) + `<p class="note faint">A watcher is a real copy of the game that looks on. It can be lost while the server flies on, so the two are told apart. The server is the one that really ran, by the session’s own record${other ? `; for ${other} of the ${b.sessions.length}, the scheduler’s job had named the other one` : ''}.</p>`)}</div></div></div>`;
+      ${panel('', 'Sessions that have ended', null, table(['session', 'server', 'watchers'], ended) + '<p class="note faint">A watcher is a real copy of the game that looks on. It can be lost while the server flies on, so the two are told apart.</p>')}</div></div></div>`;
 }
 
 /* ---------- builds ---------- */
