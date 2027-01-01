@@ -399,8 +399,167 @@ cleanup:
 #undef CHECK
 }
 
+/* A later identity message does not change the name a player joined with.
+ * Newcomers are introduced from the stored identity, so after B (joined as "Bbb")
+ * sends a later identity carrying a different name, a third player that joins must
+ * still be introduced to B as "Bbb". */
+TEST(a_name_stays_as_joined)
+{
+    bool net_ok = false, srv_ok = false;
+    bool a_ok = false, b_ok = false, c_ok = false;
+    int fail = 0;
+
+    bc_test_server_t srv;
+    bc_test_client_t a, b, c;
+    memset(&srv, 0, sizeof(srv));
+    memset(&a, 0, sizeof(a));
+    memset(&b, 0, sizeof(b));
+    memset(&c, 0, sizeof(c));
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        fail++; \
+        goto cleanup; \
+    } \
+} while (0)
+
+    CHECK(bc_net_init());
+    net_ok = true;
+
+    CHECK(test_server_start(&srv, ID_PORT_BASE, MANIFEST_PATH));
+    srv_ok = true;
+
+    CHECK(test_client_connect(&a, ID_PORT_BASE, "Aaa", 0, GAME_DIR));
+    a_ok = true;
+    CHECK(test_client_connect(&b, ID_PORT_BASE, "Bbb", 1, GAME_DIR));
+    b_ok = true;
+
+    test_client_drain(&a, 300);
+    test_client_drain(&b, 300);
+
+    /* B sends a later identity carrying "Aaa".  The connect's own identity was
+     * system seq 1, so this one carries seq 2 or the reliable layer drops it as a
+     * repeat. */
+    {
+        u8 pkt[128];
+        int len = bc_client_build_keepalive_name(pkt, sizeof(pkt), b.slot,
+                                                  0x0100007Fu, "Aaa");
+        CHECK(len > 0);
+        pkt[5] = 0x02;               /* system seq = 2 (connect used 1) */
+        pkt[6] = 0x00;
+        tc_send_raw(&b, pkt, len);
+    }
+    Sleep(300);
+    test_client_drain(&b, 200);
+
+    /* C joins and is introduced to A and B. */
+    CHECK(test_client_connect(&c, ID_PORT_BASE, "Ccc", 2, GAME_DIR));
+    c_ok = true;
+    test_client_drain(&c, 600);
+
+    /* Each player is introduced under the name it joined with: "Aaa" appears once
+     * (A), and B is still "Bbb" -- the later identity changed nothing. */
+    {
+        int aaa = 0, bbb = 0;
+        for (int i = 0; i < 16; i++) {
+            if (c.introductions[i] == 0) continue;
+            if (strcmp(c.known[i], "Aaa") == 0) aaa++;
+            if (strcmp(c.known[i], "Bbb") == 0) bbb++;
+        }
+        CHECK(aaa == 1);             /* A, and only A */
+        CHECK(bbb == 1);             /* B kept the name it joined with */
+    }
+
+cleanup:
+    if (c_ok) test_client_disconnect(&c);
+    if (b_ok) test_client_disconnect(&b);
+    if (a_ok) test_client_disconnect(&a);
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+
+#undef CHECK
+}
+
+/* A name that arrives only after the player says it is ready still takes: the
+ * server holds a "P<seat>" placeholder until then, and the first real name replaces
+ * it, so a later joiner is introduced under the real name, not the placeholder. */
+TEST(a_late_name_still_takes)
+{
+    bool net_ok = false, srv_ok = false, b_ok = false, c_ok = false;
+    int fail = 0;
+
+    bc_test_server_t srv;
+    bc_test_client_t b, c;
+    memset(&srv, 0, sizeof(srv));
+    memset(&b, 0, sizeof(b));
+    memset(&c, 0, sizeof(c));
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        fail++; \
+        goto cleanup; \
+    } \
+} while (0)
+
+    CHECK(bc_net_init());
+    net_ok = true;
+
+    CHECK(test_server_start(&srv, ID_PORT_BASE, MANIFEST_PATH));
+    srv_ok = true;
+
+    /* B connects and says it is ready without a name first: the server stores a
+     * placeholder for it. */
+    tc_skip_name = true;
+    {
+        bool ok = test_client_connect(&b, ID_PORT_BASE, "Bbb", 0, GAME_DIR);
+        tc_skip_name = false;
+        CHECK(ok);
+    }
+    b_ok = true;
+    test_client_drain(&b, 200);
+
+    /* B now sends its real name (its first identity, so system seq 1). */
+    {
+        u8 pkt[128];
+        int len = bc_client_build_keepalive_name(pkt, sizeof(pkt), b.slot,
+                                                  0x0100007Fu, "Bbb");
+        CHECK(len > 0);
+        tc_send_raw(&b, pkt, len);
+    }
+    Sleep(300);
+    test_client_drain(&b, 200);
+
+    /* C joins: it must be introduced to B under the real name, not the placeholder. */
+    CHECK(test_client_connect(&c, ID_PORT_BASE, "Ccc", 1, GAME_DIR));
+    c_ok = true;
+    test_client_drain(&c, 600);
+    {
+        int bbb = 0;
+        for (int i = 0; i < 16; i++)
+            if (c.introductions[i] && strcmp(c.known[i], "Bbb") == 0) bbb++;
+        CHECK(bbb == 1);             /* the real name reached the newcomer */
+    }
+
+cleanup:
+    tc_skip_name = false;
+    if (c_ok) test_client_disconnect(&c);
+    if (b_ok) test_client_disconnect(&b);
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+
+#undef CHECK
+}
+
 TEST_MAIN_BEGIN()
     RUN(chat_sender_spoof_is_corrected);
     RUN(objcreate_owner_spoof_is_rejected);
     RUN(objcreate_foreign_seat_number_is_dropped);
+    RUN(a_name_stays_as_joined);
+    RUN(a_late_name_still_takes);
 TEST_MAIN_END()
