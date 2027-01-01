@@ -55,3 +55,14 @@ Alpha's screen (`alpha.tsv`). On ours the server's log must name the hit as well
 | Ours against the original, share of counting runs that are hit | Fisher's exact test, two-sided, p of 0.05 or more, and ours at least half the original's share |
 
 Twenty a side can tell 57 % from 20 % about two times in three, not a smaller gap.
+
+### Changed after the two probe rounds, before any judged flight
+
+The probe rounds (`B:/openbc/farm/warphit`, version 1) are not counted. They showed that the warp
+message leaves 2 to 7 s after the Warp button on both servers, so one volley often came too early,
+and that pulse shots go out as message `0x1A`, not `0x19`.
+
+- Version 2 of both scenes: single shots every 1.5 s from 1.5 s after the button.
+- A run counts if Alpha sends its warp message and Beta sends a fire message (`0x19` for torpedoes,
+  `0x1A` for pulse shots) within 4 s after it.
+- **Torpedoes: 30 runs a side. Pulse: 20 a side.** Flying stops at that number whatever comes out.
