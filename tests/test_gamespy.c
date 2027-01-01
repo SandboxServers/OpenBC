@@ -11,6 +11,7 @@
 #include "test_harness.h"
 #include "openbc/gamespy.h"
 #include "openbc/master.h"
+#include "../src/server/server_rotation.h"
 #include <string.h>
 
 /* --- Helper: initialize a test bc_server_info_t --- */
@@ -1025,6 +1026,15 @@ TEST(an_unanswered_challenge_leaves_the_master_unverified)
     ASSERT(ml.entries[0].verified);
 }
 
+/* The original names the system; ours knows maps 8 and 9 by the region ships are in. */
+TEST(list_is_told_the_system_not_the_region)
+{
+    ASSERT(strcmp(bc_rotation_listed_system("Albirea3", "Albirea"), "Albirea") == 0);
+    ASSERT(strcmp(bc_rotation_listed_system("Poseidon2", "Poseidon"), "Poseidon") == 0);
+    ASSERT(strcmp(bc_rotation_listed_system("Multi1", "Asteroids"), "Multi1") == 0);
+    ASSERT(strcmp(bc_rotation_listed_system("ModPlace", "ModPlace"), "ModPlace") == 0);
+}
+
 TEST_MAIN_BEGIN()
     RUN(an_unanswered_challenge_leaves_the_master_unverified);
 
@@ -1069,6 +1079,7 @@ TEST_MAIN_BEGIN()
     RUN(gsmsalg_length_multiple_of_4);
     RUN(gsmsalg_empty_challenge);
     RUN(player_names_covers_all_slots);
+    RUN(list_is_told_the_system_not_the_region);
 
     /* Integration tests */
     RUN(server_responds_to_lan_query);
