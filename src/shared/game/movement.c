@@ -4,6 +4,11 @@
 #include <math.h>
 #include <string.h>
 
+bool bc_vec3_finite(bc_vec3_t v)
+{
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+}
+
 /* --- Vec3 helpers --- */
 
 f32 bc_vec3_dot(bc_vec3_t a, bc_vec3_t b)
@@ -181,7 +186,7 @@ void bc_ship_follow_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls,
      * player in the system, and poison the server's own distance tests. If the step
      * overflowed, hold the ship at the last place it was told and stop it. The input
      * guards keep told.pos within BC_POS_LIMIT, so this is only a last resort. */
-    if (!isfinite(ship->pos.x) || !isfinite(ship->pos.y) || !isfinite(ship->pos.z)) {
+    if (!bc_vec3_finite(ship->pos)) {
         ship->pos = ship->told.pos;
         ship->vel = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
         ship->speed = 0.0f;
