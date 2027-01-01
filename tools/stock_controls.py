@@ -803,6 +803,8 @@ def run(a):
                 "--pos", setup["Beta"]["at"].replace(" ", ","), "--orders", orders,
                 "--track", path(f"beta{again}.tsv"),
                 "--capture", path(f"messages{again}.txt"), "-v",
+                *(["--no-acks-after", str(setup["Beta"]["no_acks"])]
+                  if "no_acks" in setup["Beta"] else []),
                 *(["--team", str(setup["Beta"]["team"])] if mission != "Mission1" else []),
                 output=output)
         bots[-1] = BotSeat(process, orders, path(output))
