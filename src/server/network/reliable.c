@@ -1,6 +1,7 @@
 #include "openbc/reliable.h"
 #include "openbc/opcodes.h"
 #include "openbc/transport.h"
+#include "openbc/telemetry.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -65,6 +66,15 @@ static bc_reliable_entry_t *make_entry(u8 type, u16 seq, int part, int parts,
     return e;
 }
 
+/* Why a message was not queued. Always NULL, for its caller to return. */
+static const bc_reliable_entry_t *refused(const bc_reliable_queue_t *q, const char *why,
+                                          int len)
+{
+    TEL("msg.refused", -1, TEL_S("why", why), TEL_N("len", len),
+        TEL_N("waiting", q->count), TEL_N("waiting_bytes", q->bytes));
+    return NULL;
+}
+
 const bc_reliable_entry_t *bc_reliable_add(bc_reliable_queue_t *q, u8 type,
                                            const u8 *payload, int payload_len,
                                            u32 now_ms)
@@ -77,7 +87,7 @@ const bc_reliable_entry_t *bc_reliable_add(bc_reliable_queue_t *q, u8 type,
         /* The first part has one byte less, for the number of parts. */
         const int room = BC_RELIABLE_PART_SIZE - HEADER_SIZE - 1;
         if (type < BC_TRANSPORT_RELIABLE || payload_len > MAX_PARTS * room - 1)
-            return NULL;
+            return refused(q, "too long", payload_len);
         parts = (payload_len + 1 + room - 1) / room;
     }
 
@@ -95,7 +105,7 @@ const bc_reliable_entry_t *bc_reliable_add(bc_reliable_queue_t *q, u8 type,
                                             n, now_ms);
         if (!e) {
             free_chain(chain);
-            return NULL;
+            return refused(q, "no memory", payload_len);
         }
         if (tail) tail->next = e;
         else chain = e;
@@ -106,7 +116,7 @@ const bc_reliable_entry_t *bc_reliable_add(bc_reliable_queue_t *q, u8 type,
     if (q->count + parts > BC_RELIABLE_MAX_ENTRIES ||
         q->bytes + bytes > BC_RELIABLE_MAX_BYTES) {
         free_chain(chain);
-        return NULL;
+        return refused(q, "queue full", payload_len);
     }
 
     if (q->last) q->last->next = chain;
@@ -185,6 +195,9 @@ void bc_reliable_resent(bc_reliable_entry_t *e, u32 now_ms)
     e->sent_ms = now_ms;
     e->wait_ms += BC_RELIABLE_WAIT_STEP_MS;
     if (e->wait_ms > BC_RELIABLE_WAIT_MAX_MS) e->wait_ms = BC_RELIABLE_WAIT_STEP_MS;
+    TEL("msg.wait", -1, TEL_N("type", e->data[0]), TEL_N("seq", e->seq),
+        TEL_N("part", e->part), TEL_N("wait_ms", e->wait_ms),
+        TEL_N("age_ms", now_ms - e->first_ms));
 }
 
 int bc_reliable_give_up(bc_reliable_queue_t *q, u32 now_ms)
@@ -193,6 +206,8 @@ int bc_reliable_give_up(bc_reliable_queue_t *q, u32 now_ms)
     /* Oldest first, so the first young one ends it. */
     while (q->first &&
            (i32)(now_ms - q->first->first_ms) > BC_RELIABLE_GIVE_UP_MS) {
+        TEL("msg.given_up", -1, TEL_N("type", q->first->data[0]), TEL_N("seq", q->first->seq),
+            TEL_N("part", q->first->part), TEL_N("age_ms", now_ms - q->first->first_ms));
         unlink_entry(q, NULL, q->first);
         dropped++;
     }
