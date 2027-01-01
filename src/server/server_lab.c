@@ -72,6 +72,22 @@ static bool number(const char *word, f32 *out)
     return end != word && *end == '\0' && isfinite(*out) && *out >= 0.0f;
 }
 
+/* "hull Attacker* 0": the hull of every ship whose name begins so. */
+static bool all_hulls(const char *begins, size_t len, f32 to)
+{
+    bool any = false;
+    for (int i = 0; i < bc_ship_slots(); i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (!p->has_ship || !p->ship.alive || strncmp(p->name, begins, len) != 0) continue;
+        const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+        const int part = cls ? bc_ship_hull_index(cls) : -1;
+        if (part < 0) continue;
+        bc_set_condition(i, part, to);
+        any = true;
+    }
+    return any;
+}
+
 static bool do_order(const char *words)
 {
     char what[16], ship[34], value[24], system[48], more[2];
@@ -98,6 +114,9 @@ static bool do_order(const char *words)
     bool hull = n == 3 && strcmp(what, "hull") == 0;
     f32 to;
     if (!hull && (n != 4 || strcmp(what, "condition") != 0)) return false;
+    const size_t len = strlen(ship);
+    if (hull && len > 1 && ship[len - 1] == '*')
+        return number(value, &to) && all_hulls(ship, len - 1, to);
     int slot = slot_of(ship);
     if (slot < 0 || !number(value, &to)) return false;
     const bc_ship_class_t *cls =

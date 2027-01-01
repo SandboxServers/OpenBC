@@ -1986,10 +1986,23 @@ def Act(pShip, sWhat, lArgs):
         Multiplayer.MissionMenusShared.DoScoreWindow()
         return "done"
     if sWhat == "hull":                 # for a test that is to see a starbase die
+        # "Attacker*" is every ship whose name begins so; a hull of 0 ends the ship
+        sEnd = lArgs[0][-1:]
+        iDone = 0
         for pOther in Ships(None):
-            if pOther.GetName() == lArgs[0]:
-                pOther.GetHull().SetCondition(string.atof(lArgs[1]))
-                return "done"
+            sName = pOther.GetName()
+            if sName == lArgs[0] or (sEnd == "*" and sName[:len(lArgs[0]) - 1] == lArgs[0][:-1]):
+                if pOther.IsDying() or pOther.IsDead():
+                    continue
+                if string.atof(lArgs[1]) > 0.0:
+                    pOther.GetHull().SetCondition(string.atof(lArgs[1]))
+                else:
+                    pOther.DestroySystem(pOther.GetHull())
+                iDone = iDone + 1
+                if sEnd != "*":
+                    break
+        if iDone:
+            return "done"
         return "no ship"
     if sWhat == "charge":               # every copy of the game counts its own
         for pOther in Ships(None):

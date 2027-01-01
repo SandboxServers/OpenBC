@@ -1751,7 +1751,7 @@ OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground
             "breendown", "boprearmod", "krenimhit", "krenimdown", "krenimlast", "wavedefense",
             "wavebase", "captainsfight",
             "aideathmatch", "aideathmatchfleet",
-            "aideathmatchscreen", "aideathmatchwindow")
+            "aideathmatchscreen", "aideathmatchwindow", "wavewhole")
 
 
 def checks(verdicts, by_scene):
