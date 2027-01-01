@@ -340,6 +340,10 @@ typedef struct obc_engine_api {
      * is recommended when adding a batch of new functionality.
      */
 
+    /* In-game chat audience includes burning ships. */
+    int (*chat_has_ship)(int slot);
+    int (*chat_same_team)(int a, int b);
+    int (*chat_teams)(void);
 } obc_engine_api_t;
 
 /* -------------------------------------------------------------------------
@@ -363,7 +367,8 @@ typedef struct obc_engine_api {
 /* 2: more systems, banks and tubes in a ship (its class and its state).
  * 3: a mod's own times and rates of fire in both, and weapon groups without weapons.
  * 4: how long each phaser bank has rested, in a ship's state. */
-#define OBC_API_VERSION 4
+/* 5 appends chat queries only. Existing version 4 binaries stay compatible. */
+#define OBC_API_VERSION 5
 
 typedef int (*obc_module_load_fn)(const obc_engine_api_t *api,
                                    obc_module_t           *self);

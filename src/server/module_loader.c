@@ -272,6 +272,24 @@ static int wrap_peer_count(void)
     return g_peers.count > 0 ? g_peers.count - 1 : 0;
 }
 
+static int chat_has_ship(int slot)
+{
+    if (slot < 1 || slot >= BC_MAX_PLAYERS) return 0;
+    const bc_peer_t *p = &g_peers.peers[slot];
+    return p->state >= PEER_IN_GAME && (p->has_ship || p->ship.dying_time > 0.0f);
+}
+
+static int chat_same_team(int a, int b)
+{
+    return a > 0 && a < BC_MAX_PLAYERS && b > 0 && b < BC_MAX_PLAYERS &&
+           g_player_teams[a] != BC_TEAM_NONE && g_player_teams[a] == g_player_teams[b];
+}
+
+static int chat_teams(void)
+{
+    return g_team_mode;
+}
+
 static int wrap_peer_max(void)
 {
     return g_max_players;
@@ -607,6 +625,9 @@ void obc_module_api_build(obc_engine_api_t *api, const obc_server_cfg_t *cfg)
     /* Peer / Player */
     api->peer_count       = wrap_peer_count;
     api->peer_max         = wrap_peer_max;
+    api->chat_has_ship    = chat_has_ship;
+    api->chat_same_team   = chat_same_team;
+    api->chat_teams       = chat_teams;
     api->peer_slot_active = wrap_peer_slot_active;
     api->peer_name        = wrap_peer_name;
     api->peer_team        = wrap_peer_team;

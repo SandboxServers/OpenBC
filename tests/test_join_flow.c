@@ -14,6 +14,7 @@
 
 #include <math.h>
 #include "test_util.h"
+#include "fixtures/module_path.h"
 #include "test_harness.h"
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
@@ -1013,7 +1014,67 @@ done:
 }
 #undef CHECK
 
+/* Both DLLs, a Lua filter bound by TOML and the real UDP path. A sender
+ * correction, a muted player and a module-only length limit distinguish the
+ * configured path from the built-in relay. */
+TEST(chat_modules_on_loopback)
+{
+    static bc_test_client_t first, second;
+    bc_test_server_t srv = {0};
+    bool net_ok = false, srv_ok = false, first_ok = false, second_ok = false;
+    int fail = 0;
+    const char *path = "build/tests/chat_modules.toml";
+    FILE *file = fopen(path, "wb");
+    ASSERT(file);
+    fputs("[game]\nmode_file = 'modes/deathmatch.toml'\n"
+          "mission_file = 'tests/fixtures/binding-mission.toml'\n"
+          "[[modules]]\nname='protocol'\ndll='build/modules/protocol" MODULE_EXT "'\n"
+          "[[modules]]\nname='chat'\ndll='build/modules/chat" MODULE_EXT "'\n"
+          "[modules.config]\nmax_message_length=8\n"
+          "[[modules]]\nname='filter'\nlua='tests/fixtures/wave2.lua'\n", file);
+    ASSERT_EQ_INT(0, fclose(file));
+#define CHECK(expr) do { if (!(expr)) { printf("Failed: %s\n", #expr); fail++; goto done; } } while (0)
+    g_test_server_args[0] = "--config";
+    g_test_server_args[1] = path;
+    CHECK(bc_net_init());
+    net_ok = true;
+    CHECK(test_server_start(&srv, JF_PORT + 7, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect(&first, JF_PORT + 7, "First", 0, GAME_DIR));
+    first_ok = true;
+    CHECK(test_client_connect(&second, JF_PORT + 7, "Second", 1, GAME_DIR));
+    second_ok = true;
+    test_client_drain(&first, 300);
+    test_client_drain(&second, 300);
+    u8 wire[64];
+    int len = bc_build_chat(wire, sizeof(wire), 2, false, "muted");
+    CHECK(len > 0 && test_client_send_reliable(&first, wire, len));
+    len = bc_build_chat(wire, sizeof(wire), 3, false, "too-long!");
+    CHECK(len > 0 && test_client_send_reliable(&second, wire, len));
+    len = bc_build_chat(wire, sizeof(wire), 2, false, "accepted");
+    CHECK(len > 0 && test_client_send_reliable(&second, wire, len));
+    bc_test_client_t *client[] = { &first, &second };
+    for (int i = 0; i < 2; ++i) {
+        int got;
+        bc_chat_event_t chat;
+        const u8 *msg = test_client_expect_opcode(client[i], BC_MSG_CHAT, &got, 3000);
+        CHECK(msg && bc_parse_chat_message(msg, got, &chat));
+        CHECK(chat.sender_id == 3 && !strcmp(chat.message, "accepted"));
+        CHECK(!test_client_expect_opcode(client[i], BC_MSG_CHAT, &got, 500));
+    }
+done:
+    if (second_ok) test_client_disconnect(&second);
+    if (first_ok) test_client_disconnect(&first);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    g_test_server_args[0] = g_test_server_args[1] = NULL;
+    remove(path);
+    ASSERT(fail == 0);
+#undef CHECK
+}
+
 TEST_MAIN_BEGIN()
+    RUN(chat_modules_on_loopback);
     RUN(join_sends_delete_player_ui_to_self);
     RUN(join_sends_delete_player_ui_to_others);
     RUN(who_leaves_loses_the_ship_and_the_number);

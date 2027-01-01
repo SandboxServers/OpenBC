@@ -296,7 +296,14 @@ $(PROTOCOL_MODULE): src/modules/protocol.c src/shared/protocol/game_events.c src
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(MODULE_FLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) $(LDLIBS)
 
-server all tests: $(PROTOCOL_MODULE)
+CHAT_MODULE := $(BUILD)/modules/chat.$(MODULE_EXT)
+$(CHAT_MODULE): src/modules/chat.c $(wildcard include/openbc/*.h)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(MODULE_FLAGS) $(LDFLAGS) -o $@ $<
+
+server all tests: $(PROTOCOL_MODULE) $(CHAT_MODULE)
+$(BUILD)/tests/test_chat_module$(EXE): src/modules/chat.c
+$(BUILD)/tests/test_join_flow$(EXE): | $(PROTOCOL_MODULE) $(CHAT_MODULE)
 $(BUILD)/tests/test_protocol_module$(EXE): src/modules/protocol.c
 $(BUILD)/tests/test_relay_shapes$(EXE): | $(PROTOCOL_MODULE)
 
