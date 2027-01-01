@@ -553,9 +553,12 @@ def Nones():
     if Order("nones", "0") != "1":
         return
     g_iNones = g_iNones + 1
-    if g_iNones % 100 != 0:
-        return
     import sys
+    iEvery = 100
+    if sys.getrefcount(None) < 1500:      # low: the last step is to be read
+        iEvery = 5
+    if g_iNones % iEvery != 0:
+        return
     iWrapped = 0
     for sName, sFunction in (("Bridge.HelmMenuHandlers", "HailableChange"),
                              ("Bridge.HelmMenuHandlers", "ShipIdentified"),
