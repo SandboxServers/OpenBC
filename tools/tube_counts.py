@@ -5,9 +5,14 @@
 
 Reads the pilot's "tubes" lines (ammunition type, torpedoes left of each type, loaded
 count of each tube) of each player's log, and takes what the player's game last said of
-each ship when each step ended (steps.json). Counts are exact: every run of ours must
-show, at every step, a value that one of the original's runs showed at that step. The
-originals' runs may differ among themselves only where a tube reloads as the step ends.
+each ship when each step ended (steps.json). At every step each run of ours is held against the original's runs:
+
+    ammo    the type chosen: one the original showed
+    left    torpedoes left of each type: the original's range, widened by LEFT
+    ready   how many tubes are loaded (not which): the original's range, widened by READY
+
+The widths are the original against itself (12 runs of 31 December 2026): how many a held trigger
+fires, and which tube has reloaded as a step ends, differ from run to run.
 
 Exit 0 all the same, 1 something differs, 2 nothing to compare.
 """
@@ -16,6 +21,24 @@ import json
 import os
 import re
 import sys
+
+
+LEFT, READY = 1, 2
+
+
+def within(field, mine, theirs):
+    """Is a value of ours one the original's runs allow?"""
+    if mine is None or None in theirs:
+        return mine in theirs
+    if field == "ammo":
+        return mine in theirs
+    if field == "ready":
+        n = [sum(map(int, t.split(","))) for t in theirs]
+        return min(n) - READY <= sum(map(int, mine.split(","))) <= max(n) + READY
+    rows = [list(map(int, t.split(","))) for t in theirs]
+    own = list(map(int, mine.split(",")))
+    return (all(len(r) == len(own) for r in rows) and
+            all(min(c) - LEFT <= v <= max(c) + LEFT for v, c in zip(own, zip(*rows))))
 
 
 def lines(run, viewer):
@@ -63,7 +86,7 @@ def compare(original, ours):
     for key in sorted(set().union(*original, *ours)):
         theirs = [run.get(key) for run in original]
         mine = [run.get(key) for run in ours]
-        if any(value not in theirs for value in mine):
+        if not all(within(key[3], value, theirs) for value in mine):
             wrong.append((*key, theirs, mine))
     return wrong
 
