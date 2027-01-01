@@ -101,6 +101,12 @@ the middle of the target's hull, in the ship's own frame:
 4. The bank bears when both lie within `arc_width` and `arc_height`. If not, the
    opposite side of the arc is tried (width angle plus or minus 180 degrees).
 
+Some mods give a bank a `forward` and an `up` that are not at right angles (the corner
+beams of a Borg Cube), or a `forward` longer than 1. The original does not straighten
+them: each angle is the arc cosine of the axis and the flattened direction, as they are.
+A slanted bank's arc is therefore another, mostly narrower, than its limits say. Three
+banks of the Cardassian stations are slanted by 1 to 3.4 degrees.
+
 For damage a bank sits at the middle of its arc, not at `position`. That decides which
 banks a collision takes.
 

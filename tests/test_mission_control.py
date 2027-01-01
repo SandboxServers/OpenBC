@@ -507,6 +507,14 @@ class Folders(unittest.TestCase):
         row = lambda d, new, again, reopened, net, renewed=None, grew_old=None: dict(day='2026-01-0' + d, new=new, again=again, reopened=reopened, net=net, renewed=renewed, grew_old=grew_old)
         self.assertEqual(got, [row('5', 0, 0, 0, 0), row('4', 0, 0, 1, -1, 1, 1), row('3', 2, 1, 1, 2), row('1', 2, 0, 0, 2)])
 
+    def test_another_frozen_build_is_not_told_as_checks_that_grew_old(self):
+        stood = {'2026-01-01': {'a': True, 'b': False}, '2026-01-02': {'a': False, 'b': True}, '2026-01-03': {'a': True, 'b': True}}
+        told = lambda on: [(r['renewed'], r['grew_old']) for r in standing.by_day([], stood, '2026-01-03', on=on)]
+        self.assertEqual(told({}), [(1, 0), (1, 1)])
+        self.assertEqual(told({'2026-01-02': 'f', '2026-01-03': 'f'}), [(1, 0), (None, None)])      # the 2nd keeps its line
+        self.assertEqual(told({'2026-01-03': 'f'}), [(None, None), (1, 1)])                   # today has one all the same
+        self.assertEqual(told({d: 'f' for d in stood}), [(1, 0), (1, 1)])
+
     def test_the_reckoning_is_kept_and_not_asked_for_twice(self):
         report = {'made': 1e9, 'targets': [{'target': 'abc', 'jobs': [], 'checks': [{'id': 'A', 'state': 'holds', 'by': 'test', 'status': 'Proven'},
                                                                                       {'id': 'D', 'state': 'old', 'by': 'pairs', 'status': 'Different'}]}]}
@@ -514,6 +522,7 @@ class Folders(unittest.TestCase):
         os.makedirs(config.shared)
         s = standing.Standing(config, ask=lambda: asked.append(1) or report)
         s.make()
+        self.assertEqual(list(s.kept['on'].values()), [''])                 # none is frozen: main's newest was asked about
         again = standing.Standing(config, ask=lambda: asked.append(1) or 1 / 0)
         self.assertEqual((again.kept['now']['commit'], list(again.kept['days'].values())), ('abc', [{'A': True}]))
         again.fresh('abc', 1e9)
@@ -528,6 +537,15 @@ class Folders(unittest.TestCase):
             self.assertEqual(again.busy, True)
         again.make()                                                        # fails: the kept answer stays
         self.assertEqual((again.kept['now']['commit'], again.error, again.busy), ('abc', 'ZeroDivisionError: division by zero', False))
+
+    def test_a_paused_reckoning_is_not_started_and_the_last_answer_stays(self):
+        asked = []
+        where = types.SimpleNamespace(state=os.path.join(self.dir, 'pa'), repo='', shared=self.dir, evidence_paused=True)
+        s = standing.Standing(where, ask=lambda: asked.append(1))
+        s.kept = {'now': {'commit': 'abc'}, 'days': {}}
+        s.fresh('def', 1e9)
+        self.assertEqual((asked, s.busy, s.tried, s.kept['now']['commit']), ([], False, 0, 'abc'))
+        self.assertEqual([config.Config(d).evidence_paused for d in ({}, {'evidence_paused': True}, {'evidence_paused': 'no'})], [False, True, False])
 
     def test_the_reckoning_reads_the_shared_folder_of_the_board(self):
         config = types.SimpleNamespace(state=os.path.join(self.dir, 'ev'), repo='', shared='the-shared-folder')
@@ -577,6 +595,7 @@ class Folders(unittest.TestCase):
             self.assertRaises(RuntimeError, s.evidence)
             self.assertEqual((words[words.index('--target') + 1], words[words.index('--also') + 1]), ('f' * 40, 'main=origin/main'))
             s.make()
+            self.assertEqual(list(s.kept['on'].values()), ['f' * 40])       # as the answer says, whatever the file says by now
             s.tried = time.time()
             got = s.look()
             self.assertEqual((got['frozen'], got['wrong'], got['commit'], got['on']['commit'], got['on']['backed'], got['on']['waiting'], got['newest']),
@@ -2602,6 +2621,7 @@ class Designs(unittest.TestCase):
             console.log(/panel above/.test(holdWords(t, cells, true)), /1 of the 1 closed/.test(holdWords(t, cells)));
             S.standing.failed = 'RuntimeError: MemoryError'; S.standing.on.made = 1e9; S.standing.newest = {commit: 'm'}; buildShown = 'b';
             console.log(plain(standingPanel()).match(/The last try.*?with main at m, /)[0], /5 of them still hold for main after change #8/.test(standingPanel()), standingPanel().match(/MemoryError/g).length);
+            S.standing.failed = null; S.standing.paused = true; console.log(/is paused, because it took too much memory[.] Which checks still hold is as of .*, with main at m[.]/.test(plain(standingPanel())));
             me.public = true; console.log(standingPanel() === '');""").splitlines()
         self.assertEqual(said, ['5 of 9 checks have been shown once. How many still hold is being worked out; that takes some minutes.', '5 shown once, on some build, not known still hold for this build',
                                 '5 of 9 checks have been shown once. 3 of them still hold for the frozen build. 2 need another look, because code they judge is different there. That doesn’t mean they’re broken.',
@@ -2610,7 +2630,7 @@ class Designs(unittest.TestCase):
                                 '5 shown once, on some build, 1 still hold for this build', '5 of 9 checks have been shown once. 5 of them still hold for main after change #8.', 'true',
                                 '5 shown once, on some build, 3 still hold for this build', 'true true', 'Today: not known newly closed, not known renewed, not known reopened',
                                 'Today: 2 newly closed, 20 renewed, 1 reopened', 'true', 'true true',
-                                'The last try to work this out again failed (RuntimeError: MemoryError). The numbers here, for whichever build, rest on the last try that worked: with main at m,  true 1', 'true'])
+                                'The last try to work this out again failed (RuntimeError: MemoryError). The numbers here, for whichever build, rest on the last try that worked: with main at m,  true 1', 'true', 'true'])
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_this_pc_has_one_row_of_what_flies_here(self):

@@ -34,6 +34,11 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 |---|---|---|---|
 | `admin.command` | server | the owner ordered something, on the console or from afar | verb, done, args (hashed unless personal; never a password) |
 | `bot.move` | bot | a bot's captain begins a manoeuvre | move, seconds |
+| `bot.bump` | bot | a bot's ship meets another or a station | object number, force |
+| `bot.dodge` | bot | a bot's captain starts or stops steering round something | object number, on, the gap left |
+| `bot.fire` | bot | a bot fires a torpedo or pulse, or its phasers start or stop | object number, weapon, target, tube, torpedoes left |
+| `bot.order` | bot | a bot takes an order of a scene, or cannot | object number, the verb, done |
+| `bot.warp` | bot | a bot leaves for another map | object number, the place |
 | `bot.ship` | bot | each tick a bot flies | where its ship is, heading, speed, what it is doing |
 | `bot.view` | bot | when what a bot knows of a ship changes; carry the last one forward | what that bot believes of the ship |
 | `checksum.refused` | server | a player's files were refused | what |
@@ -86,9 +91,9 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `round.end` | server | a round ended | reason |
 | `round.start` | server | the next round began | |
 | `score.part` | server | a player's share of a kill | damage done, score |
-| `script.call` | server | a mod's script was called, for a hit or by a mission whose rules are its script's | hook, us, steps, memory, ok, trial (as the server starts, with no ship), why it failed: steps, memory, depth, refused (it wants what the server does not have) or error; looks: it was ended on purpose where it only goes on with pictures and sounds |
+| `script.call` | server | a mod's script was called, for a hit, for what a hit has put off (hook is then that function's name), or by a mission whose rules are its script's | hook, us, steps, memory, ok, trial (as the server starts, with no ship), why it failed: steps, memory, depth, refused (it wants what the server does not have) or error; looks: it was ended on purpose where it only goes on with pictures and sounds |
 | `script.files` | server | the server began with --scripts | the mod, how many script files were checked, how many are not known |
-| `script.system` | server | a mod's script set the health of the hull, the reactor or the impulse engines | index, before, after; taken back like `script.shield` |
+| `script.system` | server | a mod's script set the health of the hull, the reactor, the impulse engines, a weapon system or a part of these | index, before, after; taken back like `script.shield` |
 | `script.shield` | server | a mod's script changed a shield facing | facing, before, after; taken back if the call then ends with steps, memory or depth |
 | `seat.taken` | server | a caller got a seat, before anything else is known of them | seats taken, which arrival, whether the seat had been left before |
 | `seat.rested` | server | a seat whose player had a ship is left to rest | ms |
@@ -96,7 +101,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `msg.refused` | server | the resend queue would not take a message | why, len, waiting |
 | `msg.wait` | server | a message was sent again and waits longer | type, seq, part, wait_ms, age_ms; the seat is on `msg.out` with the same seq |
 | `msg.given_up` | server | one message was never acknowledged (`msg.giveup` counts them, with the seat) | type, seq, part, age_ms |
-| `inbox.odd` | server, bot | an arriving reliable message did not simply come in its turn | what (had already, held already, early, no room, too far ahead, passed over), seq, part, the number due, held |
+| `inbox.odd` | server, bot | about once a second, for a player whose reliable messages did not all come in their turn | how many of each (had_already, held_already, early, no_room, too_far, bad_length, part_past, passed_over), the last one's number, the number due, held; each message itself is on `msg.in` |
 | `outbox.full` | server, bot | a message found no room in the packet being gathered (it goes in the next) | len, messages and bytes in it |
 | `socket.open` | server, bot | a UDP socket was opened, or could not be | port asked, ok, the system's error and what failed |
 | `net.error` | server, bot | sending or receiving failed | op, the system's error, len; full: the send buffer was full and the packet is lost |
@@ -106,6 +111,17 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `ban.lookup` | server | a name in the ban list was looked up | name (hashed unless personal), ok, ms |
 | `ban.unread` | server | the ban list cannot be read | entries that stay in force |
 | `ban.hit` | server | an address matched the ban list | from (hashed unless personal), which entry |
+| `manifest.load` | server | the hash manifest was read, or could not be | ok, directories, files, subdirectories, the game version and its hash |
+| `session.summary` | server | as the server ends | how long, connections, most at once, disconnects, timeouts, refusals, queries, resends |
+| `mapship.made` | server | the starbase, or a map's or script's ship, comes into the game | name, species, team, object number, where, hull |
+| `mapship.dead` | server | one of them is destroyed | how long it burns, whether the round ends with it |
+| `mapship.removed` | server | one of them is taken away | whether it was still alive |
+| `mapship.built_twice` | server | a player's game built its own copy of one and is told to drop it | how many since the last such row (at most one a second for a seat), the last one's ship and name |
+| `module.load` | server | a module was loaded, or could not be | name, ok, API version |
+| `module.unload` | server | a module is shut down | name |
+| `module.event` | server | an event with handlers was fired | name, who sent it, handlers run, cancelled, relay held back, time taken |
+| `lab.order` | server | an order of `--lab-orders` was carried out, or not | number, done, the verb |
+| `gunnery.targets` | server | a ship of the server's takes a target on or lets some go | why, the target, how many it has |
 | `server.start` | server | the server began | its settings |
 | `server.stop` | server | the server ends | |
 | `shots.named` | server | a player's game passes the `--named-shots-after` mark | shots it has had without a name |

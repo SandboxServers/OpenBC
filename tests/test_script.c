@@ -163,6 +163,7 @@ TEST(text_and_lists)
                 "'3 x  2.50|ab  |0007|ff|z|%'"));
     ASSERT(same("r = '%(a)s-%(b)d' % {'a': 1, 'b': 2}\n", "'1-2'"));
     ASSERT(same("r = 'it\\'s\\n\\x41\\101', r'\\n', \"\"\"a\nb\"\"\"\n", "(\"it's\\nAA\", '\\\\n', 'a\\nb')"));
+    ASSERT(same("r = []\nr.append(5, None)\nr.append(6)\nr = r, r.index(5, None)\n", "([(5, None), 6], 0)"));
     ASSERT(same("r = [3, 1, 2]\nr.sort()\nr.append(9)\nr.insert(0, 5)\nr.remove(2)\nr[1:2] = [7, 8]\ndel r[0]\nr.reverse()\n",
                 "[9, 3, 8, 7]"));
     ASSERT(same("def down(a, b):\n\treturn cmp(b, a)\nr = [3, 1, 2, 5, 4]\nr.sort(down)\n", "[5, 4, 3, 2, 1]"));
@@ -626,6 +627,8 @@ TEST(the_server_takes_no_source)
 typedef struct { const char *path; char text[2048]; size_t len; bool there, listed; } on_disk;
 static on_disk g_disk[8];
 static char g_why[600];
+static char g_passed[200];      /* the first of them */
+static int g_passing;            /* unknown files passed over: in the first call, 2: and a call after it */
 
 static on_disk *disk(const char *path)
 {
@@ -700,10 +703,16 @@ static int go(bool any, int *unknown)
         script_files_host(f, &h);
         vm = py_new(&h);
         py_module(vm, "App", NULL);
+        if (g_passing) h.pass_over(h.ctx, true);
         if (py_import(vm, "main", &m) && py_get(vm, m, "go", &g)) {
             py_keep(vm, "go", g);
             py_call(vm, g, NULL, 0, &r);
         }
+        if (g_passing) {
+            const char *passed = h.pass_over(h.ctx, false);
+            snprintf(g_passed, sizeof(g_passed), "%s", passed ? passed : "");
+        }
+        if (g_passing == 2 && g.kind) py_call(vm, g, NULL, 0, &r);
         wrong = script_files_fix(f);
         if (wrong) snprintf(g_why, sizeof(g_why), "%s", wrong);
         if (unknown) *unknown = script_files_unknown(f);
@@ -836,6 +845,36 @@ TEST(unknown_files_are_run_only_when_asked_for)
     ASSERT_EQ_INT(go(false, NULL), 0);
     ASSERT_EQ_INT(go(true, &unknown), 43);
     ASSERT_EQ_INT(unknown, 1);
+}
+
+/* For what the server can do without: it is not run, and the server starts all the same. */
+TEST(unknown_files_can_be_passed_over)
+{
+    int unknown = -1;
+    start_over();
+    on_disk *d = disk("late.pyc");
+    d->len = compiled("v = 3\n", WHEN, d->text, sizeof(d->text));
+    g_passing = 1;
+    const int passed = go(false, &unknown);
+    const bool not_there = strstr(g_why, "No module named late") != NULL && !strcmp(g_passed, "late.pyc");
+    const int asked = go(true, NULL);
+    const bool none = !g_passed[0];
+    g_passing = 2;                              /* and whoever asks for it later hears of it */
+    const int later = go(false, NULL);
+    const bool named = strstr(g_why, "late.pyc is changed") != NULL;
+    d->there = false;                           /* a source alone, and one nobody knows */
+    d = disk("late.py");
+    d->len = (size_t)snprintf(d->text, sizeof(d->text), "v = 4\n");
+    g_passing = 1;
+    const int source = go(false, NULL);
+    g_passing = 0;
+    ASSERT_EQ_INT(passed, -1);
+    ASSERT(not_there && unknown == 0);
+    ASSERT_EQ_INT(asked, 43);
+    ASSERT(none);
+    ASSERT_EQ_INT(later, 0);
+    ASSERT(named);
+    ASSERT_EQ_INT(source, -1);
 }
 
 TEST(a_source_without_its_compiled_file_is_not_run)
@@ -1602,6 +1641,7 @@ TEST_MAIN_BEGIN()
     RUN(the_case_of_a_files_name_is_nothing);
     RUN(a_script_can_have_a_space_in_its_name);
     RUN(unknown_files_are_run_only_when_asked_for);
+    RUN(unknown_files_can_be_passed_over);
     RUN(a_source_without_its_compiled_file_is_not_run);
     RUN(a_damaged_list_is_not_used);
     RUN(a_script_ends_at_its_limits);

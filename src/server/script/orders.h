@@ -14,7 +14,7 @@
 #include <stdbool.h>
 
 #define BC_MAX_ORDERS       4096        /* of all ships together */
-#define BC_MAX_CONDITIONS   1024
+#define BC_MAX_CONDITIONS   4096        /* sixteen ships with a mod's orders have about 1,500 */
 #define BC_MAX_ORDER_TREES  128
 #define BC_ORDER_CONDITIONS 8           /* a conditional order has */
 #define BC_ORDER_DEPTH      40

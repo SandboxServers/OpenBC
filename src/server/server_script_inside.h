@@ -237,6 +237,7 @@ bool   bc_script_guns_aims_at(const bc_script_ship_t *s, bc_guns_t which, i32 ta
 int    bc_script_guns_ready(const bc_script_ship_t *s, int tube);  /* torpedoes in it; -1: not the server's */
 bool   bc_script_guns_counts(const bc_script_ship_t *s, int tube, u32 *shots, u32 *loaded);   /* how often it did, ever */
 i32    bc_script_guns_left(const bc_script_ship_t *s, int kind);   /* torpedoes; below 0: not known */
+void   bc_script_guns_refill(const bc_script_ship_t *s, int kind);
 void   bc_script_guns_load(const bc_script_ship_t *s, int kind, bool at_once);
 void   bc_script_guns_fire_ahead(const bc_script_ship_t *s, int hp);     /* the tube at this place, straight ahead */
 
@@ -248,6 +249,8 @@ void   bc_script_story_stop(void);
 bool   bc_script_story_on(void);
 void   bc_script_story_hold(py_vm *vm);             /* for py_watch() */
 void   bc_script_story_tick(void);
+/* An event for the action manager: the step it is about is over. false: not for it */
+bool   bc_script_story_takes(py_val to, py_val about);
 void   bc_script_story_starting(bool starting);     /* "the player" waits to be made */
 void   bc_script_story_joined(int slot);           /* told the goals and a running cutscene */
 u32    bc_script_story_steps(void);                 /* its calls took in the last tick */

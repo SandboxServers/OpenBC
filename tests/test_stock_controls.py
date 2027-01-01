@@ -13,6 +13,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 from concurrent.futures import ProcessPoolExecutor
 from unittest import mock
 
@@ -654,6 +655,51 @@ def test_ineligible_repeats():
         assert "keep up" in unfit(steps, {"speed": 4}, scene)
         assert "keep up" in unfit(steps, {"kept up": False}, scene)
         assert "map" in unfit([{"alpha": {"map": "Multi7"}}], {"server": "ours"}, scene)
+
+
+def test_a_ship_after_a_restart_is_held_to_its_own_game():
+    """DIFF-48: where every original flies another player's ship off although it stands
+    in its own game, ours has to have it where that game does, and is different if not."""
+    def screen(beta):
+        ships = {name: {"at": at, "hull": None, "shields": None, "dead": "0", "gear": None,
+                        "id": None} for name, at in (("Alpha", [0.0, 0.0, 0.0]),
+                                                     ("Beta", beta))}
+        return {"state": "flying", "silent": 0.0, "messages": [], "scores": "",
+                "players": "2:Alpha,3:Beta", "ships": ships}
+
+    still, off = [0.0, 30.0, 0.0], [0.0, -170.0, 0.0]
+
+    def run(alpha_has):
+        return [{"alpha": screen(still), "beta": screen(still)},
+                {"alpha": screen(alpha_has), "beta": screen(still)}]
+
+    def grade(originals, ours, first="restart"):
+        rules = [{"do": do, "look": "place", "events": []} for do in (first, "wait")]
+        judged = set()
+        out = list(stock_controls.grade(
+            rules, {}, [*originals, ours], [["Alpha", "Beta"]] * 2,
+            [str(n) for n in range(len(originals) + 1)], {},
+            stock_controls.collections.Counter(), own_game=judged))
+        lines = [line for _, numbers, path, _ in out
+                 for line in numbers[0] + numbers[1] + path[0] + path[1]]
+        return lines, judged
+
+    flown_off = [run(off), run(off), run(off)]
+    wrong, judged = grade(flown_off, run(still))
+    assert not wrong and judged, wrong      # neither different nor unclear
+    # ours wrong: where the originals have it, or anywhere else, is a difference
+    for at in (off, [0.0, 40.0, 0.0]):
+        wrong, _ = grade(flown_off, run(at))
+        assert any("from its own game's (DIFF-48)" in line for line in wrong), at
+    # before a restart, and where one original has it right, the originals are the measure
+    assert not grade(flown_off, run(off), first="wait")[1]
+    wrong, judged = grade([run(off), run(still), run(off)], run(still))
+    assert not judged and not any("path" in line for line in wrong), wrong
+    # the distance does not tell two runs' readings apart
+    read = [stock_controls.readings([(([line], []),)]) for line in grade(
+        flown_off, run([0.0, 40.0, 0.0]))[0] + grade(flown_off, run([0.0, 41.0, 0.0]))[0]
+        if "path" in line]
+    assert len(read) == 2 and read[0] == read[1], read
 
 
 def test_path_reading():
@@ -1753,14 +1799,54 @@ def main():
         return checks(ahead, scenes_ahead)
 
 
+def ships_the_host_adds(check):
+    """The pilot presses a mod's own buttons once for every ship, and only where there are any."""
+    with open(os.path.join(os.path.dirname(stock_controls.__file__), "stock_pilot", "Local.py"),
+              encoding="latin-1") as f:
+        text = f.read().replace("\r\n", "\n")
+    text = text[text.index("g_bAdded = 0\n"):]
+    text = text[:text.index("\n\n\n")]
+
+    def added(mission, menus=()):
+        pressed, orders = [], {"team1ships": "5,7", "team2ships": "9"}
+        module = types.SimpleNamespace(g_iSpecies=0)
+        for name in mission:
+            setattr(module, name, lambda name=name: pressed.append((name, module.g_iSpecies)))
+        sys.modules["Made.Mission"] = module
+        space = {"Order": lambda word, other: orders.get(word, other), "Log": lambda *_: None,
+                 "string": types.SimpleNamespace(split=str.split, atoi=int)}
+        exec(text, space)
+        try:
+            for _ in range(2):
+                space["Added"](types.SimpleNamespace(__name__="Made.MissionMenus",
+                                                     **dict.fromkeys(menus)))
+        finally:
+            del sys.modules["Made.Mission"]
+        return pressed
+    check("each ship is added once", added(("AddToTeam1", "AddToTeam2")),
+          [("AddToTeam1", 5), ("AddToTeam1", 7), ("AddToTeam2", 9)])
+    check("a mode without such buttons", added(()), [])
+    check("a mode with a list of its own", added(("AddToTeam1", "AddToTeam2"), ("groupTeam1",)), [])
+
+
 # scenes with a ship the original game does not have
 OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground", "breenhit",
             "breendown", "boprearmod", "krenimhit", "krenimdown", "krenimlast", "wavedefense",
             "wavebase", "captainsfight",
             "aideathmatch", "aideathmatchfleet",
             "aideathmatchscreen", "aideathmatchwindow", "wavewhole", "wavetwice",
-            "aidmliveone8", "aidmlongoff1", "aidmlongon1", "aidmlongoff2", "aidmlongon2", "aidmlivetwo8", "aidmlivewindow8", "orionborg", "orionbreen",
-            "orionbreenklingon", "orionplasma", "orionround")
+            "aidmliveone8", "aidmlongoff1", "aidmlongon1", "aidmlongoff2", "aidmlongon2", "aidmlivetwo8", "aidmlivewindow8", "aidmhits", "orionborg", "orionbreen",
+            "orionbreenklingon", "orionplasma", "orionround",
+            "orionbreenborg", "orionfmpa", "orionhellbore", "orionsnare", "orionweb",
+            "orionroundfirst", "orionroundfilm", "orionsidesfrags", "orionteamfrags",
+            "orionentbird", "orionentnx", "orionentraptor", "orionfest7", "orionfest8",
+            "orionfilmalone", "orionfilmkill", "orionteams10",
+            "orionaidmalone", "orionaidmadds", "orionaidmcrowd", "orionaidmaddsfilm",
+            "orionaidmaddsfirst", "orionwaves", "orionwavesfilm", "orionwavesfirst", "captainduel",
+            "orionbanks", "orionbeamslong", "orionbeamsshort", "orionentnxhits",
+            "orionaidmduel", "aidmrectangle", "aidmcube",
+            "orionbasefires", "orionbasefiresfilm", "orionbasehits", "orionsiege", "orionsiegefilm",
+            *(f"orionmap{n:02}" for n in range(1, 37) if n not in (16, 21)))
 
 
 def checks(verdicts, by_scene):
@@ -1778,6 +1864,7 @@ def checks(verdicts, by_scene):
     test_an_answer_is_waited_for_reading_each_line_once()
     test_past_ghosts()
     test_ghost_no_number()
+    test_a_ship_after_a_restart_is_held_to_its_own_game()
     test_past_returns()
     test_ghost_place()
     test_server_rounds()
@@ -1878,6 +1965,28 @@ def checks(verdicts, by_scene):
               INCONCLUSIVE if name in OF_A_MOD else MATCHED)
         if idle is not None:
             check(f"{name}: no step may come to nothing on both", idle, [])
+    # What a mod's copy lacks is made, and what the original wrote comes along
+    with tempfile.TemporaryDirectory() as lab, tempfile.TemporaryDirectory() as out:
+        setup = {"folders": ["scripts/Waves/Empty"], "keep": ["scripts/made.pyc", "scripts/not.pyc"]}
+        stock_controls.empty_folders(setup, lab)
+        check("the empty folders are in every copy",
+              [os.path.isdir(os.path.join(lab, copy, "scripts", "Waves", "Empty"))
+               for copy in ("client", "client2", "dedi")], [True] * 3)
+        with open(os.path.join(lab, "dedi", "scripts", "made.pyc"), "wb") as f:
+            f.write(b"made")
+        stock_controls.bring_kept(setup, lab, out)
+        check("what it wrote is kept", os.listdir(out), ["made.pyc"])
+        for name in ("../beside", "scripts/../../beside", os.path.abspath(out), "."):
+            for act in (lambda: stock_controls.empty_folders({"folders": [name]}, lab),
+                        lambda: stock_controls.bring_kept({"keep": [name]}, lab, out)):
+                try:
+                    act()
+                    said = "done"
+                except ValueError:
+                    said = "refused"
+                check(f"a scene does not lead out of the game: {name}", said, "refused")
+        check("and nothing was made there", sorted(os.listdir(lab)), ["client", "client2", "dedi"])
+    ships_the_host_adds(check)
     # Both servers are told of the same ships nobody flies: ours by name, the original by number
     with tempfile.TemporaryDirectory() as data:
         for number, name in ((7, "Falke"), (9, "Habicht"), (12, "Turm")):

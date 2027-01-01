@@ -21,6 +21,7 @@
 #   at=X Y Z      where to put the ship when it appears
 #   face=random   which way the game turned it; else along the map's Y axis
 #   do=WHAT       hold, ram, phasers, pulse, torpedoes or attack (with all of them)
+#   tunnelfire=1  go on firing from the Warp button to the arrival, which no person can
 #   target=NAME   whom; "nearest" for the nearest other ship
 #   survey=1      when hosting: write down every ship's size and mass, once
 #   survey=2      when hosting: write down the shape of the hulls, from "ship" on
@@ -57,7 +58,7 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog", "nones",
-         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships")
+         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -73,6 +74,8 @@ g_kFindLocation = None
 g_kCreateShip = None
 g_fImpulse = None
 g_sFiring = ""
+g_sWarpFrom = ""                        # the set the Warp button was pressed in
+g_iWarpUntil = 0
 g_sError = ""
 g_sActed = ""
 g_dGear = {}
@@ -634,6 +637,7 @@ def Pilot():
             State("round over")
         else:
             State("hosting")
+            Added(pMenus)
         if Order("survey", "0") == "1":
             Survey()
         elif Order("survey", "0") == "2":
@@ -1288,6 +1292,34 @@ def Computers(pMenus):
     Log("computers", len(pMenus.groupTeam1), len(pMenus.groupTeam2))
 
 
+# A mod whose host adds such ships during the game, one by one with the button of a side.
+g_bAdded = 0
+def Added(pMenus):
+    global g_bAdded
+    import sys
+    if g_bAdded:
+        return
+    g_bAdded = 1
+    pMission = sys.modules[pMenus.__name__[:-len("Menus")]]
+    if hasattr(pMenus, "groupTeam1") or not hasattr(pMission, "AddToTeam1"):
+        return
+    for sOrder, pAdd in (("team1ships", pMission.AddToTeam1), ("team2ships", pMission.AddToTeam2)):
+        if Order(sOrder, ""):
+            for sShip in string.split(Order(sOrder, ""), ","):
+                pMission.g_iSpecies = string.atoi(sShip)
+                pAdd()
+                Log("added", sOrder, sShip)
+
+
+# A mod's menu that takes a side and not a ship: the mod then gives the smallest of that
+# side's ships, and by itself the next bigger one after each death.
+def Race(pMenus):
+    pMenus.SelRace = Order("race", "")
+    pMenus.UpdateRaceShips(pMenus.SelRace)
+    Log("race", pMenus.SelRace, pMenus.FF)
+    return pMenus.FF
+
+
 def Finish(pMenus, iShip):
     global g_kFindLocation, g_kCreateShip
     import Multiplayer.MissionMenusShared
@@ -1306,6 +1338,8 @@ def Finish(pMenus, iShip):
         pShared.g_iFragLimit = string.atoi(Order("frags", "-1"))
         if Order("points", ""):
             pShared.g_iUseScoreLimit = string.atoi(Order("points", ""))
+    if iShip and Order("race", ""):
+        iShip = Race(pMenus)
     if iShip:
         pShared.SelectSpecies(iShip)
     if iShip and hasattr(pMenus, "g_iTeam"):
@@ -1512,9 +1546,27 @@ def PickTarget(pShip):
     return pBest
 
 
+def InWarp(pShip):
+    global g_sWarpFrom
+    pSet = pShip.GetContainingSet()
+    if pSet is None or App.IsNull(pSet):
+        return g_sWarpFrom != ""
+    sAt = pSet.GetName()
+    if sAt == "warp":
+        return 1
+    # arrived elsewhere, or the warp never began
+    if sAt != g_sWarpFrom or g_iTicks > g_iWarpUntil:
+        g_sWarpFrom = ""
+    return g_sWarpFrom != ""
+
+
 def Fly(pShip):
     global g_sFiring, g_fImpulse
     sDo = Order("do", "hold")
+    # A person's keys and mouse are off from the Warp button to the arrival.
+    bAway = InWarp(pShip) and Order("tunnelfire", "0") != "1"
+    if bAway:
+        sDo = "hold"
     pTarget = None
     if sDo != "hold":
         pTarget = PickTarget(pShip)
@@ -1529,6 +1581,8 @@ def Fly(pShip):
             sWant = sDo
             if sDo == "attack" and Distance(pShip, pTarget) > 40.0:
                 fSpeed = 0.5
+    if bAway:
+        fSpeed = g_fImpulse             # neither steered nor throttled
     if fSpeed != g_fImpulse:            # once, as a player sets it
         g_fImpulse = fSpeed
         pShip.SetImpulse(fSpeed, App.TGPoint3_GetModelForward(),
@@ -2173,6 +2227,9 @@ def Act(pShip, sWhat, lArgs):
         else:
             if not pButton.IsEnabled():
                 return "disabled"
+            global g_sWarpFrom, g_iWarpUntil
+            g_sWarpFrom = pShip.GetContainingSet().GetName()
+            g_iWarpUntil = g_iTicks + 900
             pButton.SendActivationEvent()
         Log("course", pShip.GetName(), pButton.IsEnabled(), pShip.IsDoingInSystemWarp())
     elif sWhat == "warp":               # the helm's Intercept button: NAME, or off
@@ -2249,6 +2306,15 @@ def Act(pShip, sWhat, lArgs):
     elif sWhat == "battery":
         pPower = pShip.GetPowerSubsystem()
         return "%.0f %.0f" % (pPower.GetMainBatteryPower(), pPower.GetBackupBatteryPower())
+    elif sWhat == "tractorheard":        # start alike: see below
+        # Whether a ship tells the other games of its own tractor beam is a flag
+        # the original never sets when it makes the ship, only once a message about
+        # the beam has been handled. Handle a "stop firing" of our own: the beam is
+        # off, nothing is sent, and from here on the flag is set in every game.
+        pEvent = App.TGEvent_Create()
+        pEvent.SetDestination(pShip.GetTractorBeamSystem())
+        pEvent.SetEventType(App.ET_STOP_FIRING)
+        App.g_kEventManager.AddEvent(pEvent)
     elif sWhat == "tractor":
         pShip.GetTractorBeamSystem().SetMode(string.atoi(lArgs[0]))
     elif sWhat == "alert":

@@ -35,6 +35,7 @@ FILES = {
     'src/server/server_scripts.c': [NOTHING],   # only with --scripts
     'src/server/server_script_game.c': [NOTHING],       # the same
     'src/server/server_script_mission.c': [NOTHING],    # the same, and for no mission of the original's
+    'src/server/server_script_later.c': [NOTHING],      # what it puts off
     'src/server/server_script_math.c': [NOTHING],       # their points and matrices
     'src/server/server_script_events.c': [NOTHING],     # who hears of what in them
     'src/server/server_script_parts.c': [NOTHING],      # the ships' systems
@@ -154,7 +155,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'send_(one_)?mission_init', 'round join'),        # every player who joins gets one
     (r'bc_rotation_name_map', 'join world ships'),       # at every start, with --maps or without
     # only with --captains
-    (r'bc_captains_alone|bc_rounds_run_alone|bc_round_waits_for_people|bc_note_person_left|left_this_round|bc_hold_round_clock|bc_round_for_first_person', 'round join'),
+    (r'bc_captains_alone|bc_rounds_run_alone|bc_round_waits_for_people|bc_note_person_left|left_this_round|bc_hold_round_clock|bc_round_for_first_person|bc_round_for_accepted_person|ships_fought_alone', 'round join'),
     (r'bc_note_ship_number|bc_next_ship_number', 'join wrecks'),
     (r'bc_set_condition', NOTHING),              # only the lab's orders call it
     (r'send_team_chat', 'chat'),
@@ -170,7 +171,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'scuttle|bc_lose_leaving_ship|bc_world_step', 'world wrecks'),
     (r'apply_collision.*|handle_collision_effect', 'collision damage'),
     (r'system_of_type|announce_switch|note_system_switch', 'power'),
-    (r'note_warp|place_of_create|tell_arrival|still_coming_in', 'movement'),
+    (r'note_warp|place_of_create|tell_arrival|still_coming_in|ship_warping|beam_may_go_on|stop_beams_of_warp', 'movement'),
     (r'anybody_hit|tell_no_place|lost_its_place', 'movement wrecks'),
     (r'handle_state_update_input|first_drop|creates_unreadably|names_anothers|a_ships_number|system_numbers|states_no_system|newer', 'updates ships'),
     # combat.c: beams, what flies, what a hit does, shields, cloak, the repair queue
@@ -178,7 +179,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'.*cloak.*', 'cloak'),
     (r'push_repair_event', 'repair messages'),
     (r'.*torpedo.*|tube_refuses', 'torpedo weapons'),
-    (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|falloff|beam_from|.*beam_start|beam_reaches|aim_from|in_arc|height_from_arc|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
+    (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|falloff|beam_from|.*beam_start|beam_reaches|aim_from|in_arc|height_from_arc|is_askew|askew_angle|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
     (r'bc_combat_charge_(own_)?tick|bc_combat_charge_step|charge_banks', 'weapons power'),
     (r'bc_combat_find_hit_subsystems|in_reach|bc_combat_strike|bc_combat_rough_hit|bc_combat_count_hit|bc_combat_apply_shot|bc_combat_ship_to_world', 'hits'),
     (r'lose_health|bc_combat_check_lost|hurt_ship|hurt_shapeless|bc_combat_apply_.*|bc_combat_collision_.*', 'damage'),

@@ -266,6 +266,7 @@ FN(group_ships)
     }
     return py_tuple(vm, there, count);
 }
+FN(group_count) { const py_val there = group_ships(vm, self, arg, n); return py_int(py_len(there)); }
 FN(group_ships_in)
 {
     return n && py_host_type(arg[0]) == &SET ? group_ships(vm, self, arg, n) : py_tuple(vm, NULL, 0);
@@ -286,6 +287,7 @@ static py_val group_attr(py_vm *vm, py_val self, const char *name)
         { "AddName", group_add }, { "RemoveName", group_remove }, { "RemoveAllNames", group_clear },
         { "IsNameInGroup", group_has }, { "GetNameTuple", group_names },
         { "GetActiveObjectTuple", group_ships }, { "GetActiveObjectTupleInSet", group_ships_in },
+        { "GetNumActiveObjects", group_count },
         { "SetEventFlag", group_tell }, { "ClearEventFlag", group_tell_not },
     };
     if (bc_script_story_on() && !strcmp(name, "__setitem__"))

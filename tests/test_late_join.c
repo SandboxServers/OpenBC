@@ -5674,6 +5674,112 @@ TEST(the_scores_go_in_the_order_of_the_originals_script)
     ASSERT(teams[0] == 1 && teams[1] == 0);
 }
 
+/* A stock game ends when a phaser beam gets going on a ship in the warp set, so no order
+ * to fire from or at a warping ship is passed on, and what fires at one is told to stop. */
+static int heard_op(int slot, u8 op)
+{
+    int n = 0;
+    for (const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.first; e; e = e->next)
+        n += e->data[5] == op;
+    return n;
+}
+
+/* Slot 1 fires at slot 2's ship and slot 2 at slot 3's; slot 2 may then warp. */
+static void three_in_a_fight(void)
+{
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    bool damaged;
+    if (!bc_world_load(&g_world, "data/vanilla-1.1", 8, &damaged)) g_registry_loaded = false;
+    for (int i = 1; i <= 3; i++) {
+        bc_peer_t *p = &g_peers.peers[i];
+        p->state = PEER_IN_GAME;
+        bc_player_id_take(&g_player_ids, i, 0);
+        p->class_index = 0;
+        bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, 0), 0,
+                     bc_make_ship_id(i - 1), (u8)i, 0);
+        p->has_ship = true;
+    }
+}
+
+static void fires_at(int slot, int target)
+{
+    u8 msg[64];
+    const int len = bc_build_start_firing(msg, sizeof(msg),
+                                          g_peers.peers[slot].ship.object_id + 1,
+                                          g_peers.peers[target].ship.object_id);
+    bc_handle_payload(slot, msg, len);
+}
+
+static void warps(int slot)
+{
+    static const char name[] = "Systems.Albirea.Albirea1";
+    const int n = (int)sizeof(name) - 1;
+    const i32 id = g_peers.peers[slot].ship.object_id;
+    u8 msg[64] = { BC_OP_START_WARP, 0x2a, 0x81, 0, 0, 0xed, 0, 0x80, 0, 0, 0, 0, 0 };
+    for (int i = 0; i < 4; i++) msg[13 + i] = (u8)((u32)id >> (8 * i));
+    msg[17] = (u8)n;
+    memcpy(msg + 18, name, (size_t)n);
+    const f32 warp_time = 5.0f;
+    memcpy(msg + 18 + n + 12, &warp_time, 4);
+    bc_handle_payload(slot, msg, 34 + n);
+}
+
+static void forget_what_was_heard(void)
+{
+    for (int i = 1; i <= 3; i++) bc_reliable_clear(&g_peers.peers[i].reliable_out);
+}
+
+TEST(no_order_to_fire_from_or_at_a_warping_ship_goes_on)
+{
+    g_warp_beam_guard = true;
+    three_in_a_fight();
+    ASSERT(g_registry_loaded);
+    fires_at(1, 2);
+    ASSERT_EQ_INT(1, heard_op(2, BC_OP_START_FIRING));
+    fires_at(2, 3);
+    forget_what_was_heard();
+
+    /* Both the warper's own beam and the one at it: everybody, its owner too. */
+    warps(2);
+    ASSERT_EQ_INT(BC_PLACE_WARPING, g_peers.peers[2].ship.place);
+    for (int i = 1; i <= 3; i++) ASSERT_EQ_INT(2, heard_op(i, BC_OP_STOP_FIRING));
+    forget_what_was_heard();
+
+    fires_at(1, 2);                     /* at the warper */
+    fires_at(2, 3);                     /* from it */
+    warps(2);                           /* said again on the way: no second stop */
+    for (int i = 1; i <= 3; i++) ASSERT_EQ_INT(0, heard_op(i, BC_OP_STOP_FIRING));
+    ASSERT_EQ_INT(0, heard_op(2, BC_OP_START_FIRING));
+    ASSERT_EQ_INT(0, heard_op(3, BC_OP_START_FIRING));
+    fires_at(1, 3);                     /* nobody warps here: passed on */
+    ASSERT_EQ_INT(1, heard_op(3, BC_OP_START_FIRING));
+
+    g_peers.peers[2].ship.place = 1;    /* out of warp */
+    forget_what_was_heard();
+    fires_at(1, 2);
+    ASSERT_EQ_INT(1, heard_op(2, BC_OP_START_FIRING));
+    forget_what_was_heard();
+    memset(&g_world, 0, sizeof(g_world));
+}
+
+TEST(without_the_guard_fire_orders_go_on_as_on_the_original)
+{
+    g_warp_beam_guard = false;
+    three_in_a_fight();
+    ASSERT(g_registry_loaded);
+    fires_at(1, 2);
+    forget_what_was_heard();
+    warps(2);
+    ASSERT_EQ_INT(0, heard_op(1, BC_OP_STOP_FIRING));
+    fires_at(1, 2);
+    ASSERT_EQ_INT(1, heard_op(2, BC_OP_START_FIRING));
+    forget_what_was_heard();
+    memset(&g_world, 0, sizeof(g_world));
+    g_warp_beam_guard = true;
+}
+
 TEST_MAIN_BEGIN()
     RUN(the_scores_go_in_the_order_of_the_originals_script);
     RUN(a_new_round_waits_for_a_ship_in_warp);
@@ -5833,4 +5939,6 @@ TEST_MAIN_BEGIN()
     RUN(no_ship_goes_to_a_game_without_its_mission);     /* makes a starbase */
     RUN(a_new_ships_owner_is_told_its_switches_only_when_asked);
     RUN(an_early_switch_is_told_back);
+    RUN(no_order_to_fire_from_or_at_a_warping_ship_goes_on);
+    RUN(without_the_guard_fire_orders_go_on_as_on_the_original);
 TEST_MAIN_END()

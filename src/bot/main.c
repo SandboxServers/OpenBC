@@ -73,6 +73,7 @@ typedef struct {
     u32  update_ms, full_ms;
     u32  report_ms[RC_MAX_SHIPS];   /* last collision reported, per other ship */
     bool touching[RC_MAX_SHIPS];    /* in contact with that ship last time */
+    u32  wreck_until_ms;            /* its wreck burns until then; 0 = none */
     int  moves[RC_MAX_SHIPS];       /* its transform_updates when last looked at */
     u32  moved_ms[RC_MAX_SHIPS];    /* when it was last told to be somewhere */
     bot_cloak_t cloaks[RC_MAX_SHIPS];
@@ -312,6 +313,7 @@ static void take_message(void *ctx, const u8 *payload, int len)
         /* Everybody is on no side until they say again, as they do with their next
          * ship (the original's RestartGame). */
         memset(b->world.team_of, 0, sizeof(b->world.team_of));
+        b->wreck_until_ms = 0;
         b->flying = false;
         b->died_trace = 0;              /* a loss not yet told goes with the ship */
         b->died_conn = 0;
@@ -332,6 +334,7 @@ static void take_message(void *ctx, const u8 *payload, int len)
         b->flying = false;
         b->died_trace = 0;
         b->died_conn = 0;
+        b->wreck_until_ms = 0;          /* deleted with every ship */
         b->spawn_due = false;
         return;
     }
@@ -745,6 +748,7 @@ static void spawn(bot_t *b, u32 now)
     b->spawn_due = false;
     b->spawns++;
     b->flying = true;
+    b->wreck_until_ms = 0;
     bot_orders_new_ship(&g_order);
     b->update_ms = now - UPDATE_MS;
     b->full_ms = now - FULL_UPDATE_MS;
@@ -1055,6 +1059,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
         b->died_conn = 0;
         b->flying = false;
         b->spawn_due = true;
+        if (me && me->burn_ms && !b->warp_ms) b->wreck_until_ms = (now + me->burn_ms) | 1u;
         /* Not into its own wreck: the game throws overlapping ships far apart. */
         u32 wait = (u32)g_respawn_sec * 1000u;
         if (me && me->burn_ms + WRECK_GONE_MS > wait) wait = me->burn_ms + WRECK_GONE_MS;
@@ -1155,12 +1160,43 @@ static bool rejoin(bot_t *b, const bc_addr_t *host, u32 now)
     b->net.ctx = was.ctx;
     world_anew(b);
     b->flying = b->spawn_due = b->round_over = false;
+    b->wreck_until_ms = 0;
     b->spawns = 0;
     b->ids = 0;                       /* the server says where to go on */
     b->closed_ms = 0;
     b->shown_state = BOT_CONNECTING;
     b->net.ack_for_ms = g_ack_for * 1000;
     return bot_client_open(&b->net, host);
+}
+
+/* A player's game goes on sending its wreck's place while it burns, stopped or turned
+ * back by what it hits, and so does a captain. Without that the server carries the wreck
+ * on as it was going, through ships, and a player's game it passes reports a blow with
+ * every frame. */
+static void drift_wreck(bot_t *b, u32 now, f32 dt)
+{
+    rc_ship_t *me = own_ship(b);
+    if (!me || !me->exploding || (i32)(now - b->wreck_until_ms) >= 0) {
+        b->wreck_until_ms = 0;
+        return;
+    }
+    watch_ships(b, now);
+    for (int i = 0; i < RC_MAX_SHIPS; i++) {
+        const rc_ship_t *s = &b->world.ships[i];
+        bool wreck_gone = s->exploding && now - b->died_ms[i] > s->burn_ms;
+        if (!s->present || wreck_gone || s == me || rc_elsewhere(s, here(b))) {
+            b->touching[i] = false;
+            continue;
+        }
+        bot_obstacle_t other = as_obstacle(b, s, now);
+        bot_impact_t hit;
+        bot_ship_bump(&b->ship, &other, &b->touching[i], dt, &hit);
+    }
+    bot_ship_drift(&b->ship, dt);
+    const bc_ship_state_t *st = &b->ship.st;
+    me->pos[0] = st->pos.x; me->pos[1] = st->pos.y; me->pos[2] = st->pos.z;
+    me->speed = st->speed;
+    tell_update(b, now);
 }
 
 static void bot_tick(bot_t *b, u32 now, f32 dt)
@@ -1175,6 +1211,7 @@ static void bot_tick(bot_t *b, u32 now, f32 dt)
     if (b->net.state != BOT_IN_GAME) return;
     bc_tel_cause(0, 0);
     if (g_orders) read_orders(b, now);
+    if (b->wreck_until_ms && !b->flying) drift_wreck(b, now, dt);
     if (b->flying) fly(b, now, dt);
     else if (b->spawn_due && !b->round_over && (i32)(now - b->spawn_at_ms) >= 0)
         spawn(b, now);

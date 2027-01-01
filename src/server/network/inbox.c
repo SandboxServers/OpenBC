@@ -18,12 +18,28 @@ static bc_inbox_entry_t *find(bc_inbox_t *in, u16 seq, int part)
     return NULL;
 }
 
-/* A message that did not simply come in its turn. */
-static bool odd(const bc_inbox_t *in, const char *what, u16 seq, int part, bool kept)
+/* A message that did not simply come in its turn: counted, told by bc_inbox_tell(). */
+static bool odd(bc_inbox_t *in, bc_inbox_odd_t what, u16 seq, bool kept)
 {
-    TEL("inbox.odd", -1, TEL_S("what", what), TEL_N("seq", seq), TEL_N("part", part),
-        TEL_N("due", in->next), TEL_N("held", in->used));
+    in->odd[what]++;
+    in->odd_seq = seq;
     return kept;
+}
+
+void bc_inbox_tell(bc_inbox_t *in, int slot)
+{
+    u32 any = 0;
+    for (int i = 0; i < BC_INBOX_ODD_KINDS; i++) any |= in->odd[i];
+    if (!any) return;
+    TEL("inbox.odd", slot, TEL_N("had_already", in->odd[BC_INBOX_HAD]),
+        TEL_N("held_already", in->odd[BC_INBOX_HELD_ALREADY]),
+        TEL_N("early", in->odd[BC_INBOX_EARLY]), TEL_N("no_room", in->odd[BC_INBOX_NO_ROOM]),
+        TEL_N("too_far", in->odd[BC_INBOX_TOO_FAR]),
+        TEL_N("bad_length", in->odd[BC_INBOX_BAD_LENGTH]),
+        TEL_N("part_past", in->odd[BC_INBOX_PAST_PARTS]),
+        TEL_N("passed_over", in->odd[BC_INBOX_PASSED_OVER]), TEL_N("last_seq", in->odd_seq),
+        TEL_N("due", in->next), TEL_N("held", in->used));
+    memset(in->odd, 0, sizeof(in->odd));
 }
 
 bool bc_inbox_put(bc_inbox_t *in, const bc_transport_msg_t *msg)
@@ -32,18 +48,18 @@ bool bc_inbox_put(bc_inbox_t *in, const bc_transport_msg_t *msg)
     i16 part = in_parts ? (i16)msg->payload[0] : -1;
     int ahead = (u16)(msg->seq - in->next);
 
-    if (ahead >= 0x8000) return odd(in, "had already", msg->seq, part, true);
-    if (ahead >= BC_INBOX_HELD) return odd(in, "too far ahead", msg->seq, part, false);
+    if (ahead >= 0x8000) return odd(in, BC_INBOX_HAD, msg->seq, true);
+    if (ahead >= BC_INBOX_HELD) return odd(in, BC_INBOX_TOO_FAR, msg->seq, false);
     if (msg->payload_len < 0 || msg->payload_len > BC_MAX_PACKET_SIZE)
-        return odd(in, "bad length", msg->seq, part, false);
+        return odd(in, BC_INBOX_BAD_LENGTH, msg->seq, false);
     /* No message has so many parts, the whole one is passed over anyway. */
-    if (part >= max_parts(in)) return odd(in, "part past any message", msg->seq, part, true);
-    if (find(in, msg->seq, part)) return odd(in, "held already", msg->seq, part, true);
+    if (part >= max_parts(in)) return odd(in, BC_INBOX_PAST_PARTS, msg->seq, true);
+    if (find(in, msg->seq, part)) return odd(in, BC_INBOX_HELD_ALREADY, msg->seq, true);
     /* Or a long message due next never fits beside what waits behind it, for good. */
     int reserved = in->takes_files ? BC_INBOX_FILE_PARTS : BC_INBOX_RESERVED;
     if (BC_INBOX_HELD - in->used <= (ahead > 0 ? reserved : 0))
-        return odd(in, "no room", msg->seq, part, false);
-    if (ahead > 0) (void)odd(in, "early", msg->seq, part, true);
+        return odd(in, BC_INBOX_NO_ROOM, msg->seq, false);
+    if (ahead > 0) (void)odd(in, BC_INBOX_EARLY, msg->seq, true);
 
     int at = in->unused ? in->unused : ++in->touched;
     bc_inbox_entry_t *spot = &in->held[at - 1];
@@ -108,7 +124,7 @@ u8 *bc_inbox_next(bc_inbox_t *in, int *len)
 {
     int n;
     while ((n = assemble(in)) >= 0) {
-        if (n == 0) (void)odd(in, "passed over", in->next, -1, true);
+        if (n == 0) (void)odd(in, BC_INBOX_PASSED_OVER, in->next, true);
         release(in);
         in->next++;
         if (n > 0) {

@@ -1,4 +1,5 @@
 #include "openbc/manifest.h"
+#include "openbc/telemetry.h"
 #include "openbc/json_parse.h"
 #include "openbc/log.h"
 #include <stdio.h>
@@ -91,7 +92,7 @@ void bc_manifest_free(bc_manifest_t *manifest)
     memset(manifest, 0, sizeof(*manifest));
 }
 
-bool bc_manifest_load(bc_manifest_t *manifest, const char *path)
+static bool load(bc_manifest_t *manifest, const char *path)
 {
     bc_manifest_free(manifest);
 
@@ -176,6 +177,24 @@ bool bc_manifest_load(bc_manifest_t *manifest, const char *path)
 
     json_free(root);
     return true;
+}
+
+/* Not the path: it may name whose computer this is. */
+bool bc_manifest_load(bc_manifest_t *manifest, const char *path)
+{
+    const bool ok = load(manifest, path);
+    if (bc_tel_on) {
+        int files = 0, subdirs = 0;
+        for (int i = 0; ok && i < manifest->dir_count; i++) {
+            files += manifest->dirs[i].file_count;
+            subdirs += manifest->dirs[i].subdir_count;
+        }
+        TEL("manifest.load", -1, TEL_N("ok", ok), TEL_N("dirs", ok ? manifest->dir_count : 0),
+            TEL_N("files", files), TEL_N("subdirs", subdirs),
+            TEL_N("version_hash", ok ? manifest->version_hash : 0),
+            TEL_DATA("version", ok ? manifest->version : ""));
+    }
+    return ok;
 }
 
 bool bc_manifest_has_multiplayer(const bc_manifest_t *manifest)

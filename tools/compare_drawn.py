@@ -41,7 +41,8 @@ def grade(reference, run):
     def told(folder):       # for the grader the run under test stands where ours does
         steps, about = load(folder)
         # The speeds differ on purpose here; a run that could not keep up still says so.
-        return steps, dict(about, server="ours" if folder == run else "stock", speed=None)
+        return steps, dict(about, server="ours" if folder == run else "stock", speed=None,
+                           **{"stands for ours": folder == run})
     stock_controls.load = told
     try:
         out = io.StringIO()

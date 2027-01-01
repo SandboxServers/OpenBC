@@ -61,6 +61,10 @@ the ship. Otherwise the death counts and nobody gets the kill. See the `client-r
   ([JOIN-21](../../validation/pages/checks/JOIN-21.md), [END-06](../../validation/pages/checks/END-06.md)).
 - A player who returns under the same name keeps the score. The original starts them at zero. This is a decided
   difference ([JOIN-22](../../validation/pages/checks/JOIN-22.md)).
+- One who is back before the silent old seat is given up plays under a numbered name and gets the old score when the
+  seat goes, on top of what they made since ([when that happens](../../play/return.md#lost-connection)). Not with a mod's
+  mission script, which keeps the scores itself. Covered by [`test_server_door.c`](../../../tests/test_server_door.c);
+  read at `5feecdcc`.
 - Adding up all score entries after a return counts the old points twice, because the old entry stays on the list.
 
 The full list of cases and how each is known is in [who scores what](../../validation/score-cases.md).

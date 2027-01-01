@@ -85,7 +85,12 @@ The host listed your address. The server checks the address your game connects f
 
 ## The game version is wrong
 
-The server expects Bridge Commander 1.1. We haven't tried joining with another version.
+The server expects Bridge Commander 1.1. Your game says:
+
+> Your version of the game is different than the host's version: 60
+
+The original server refuses in the same way. We tried this by changing what a 1.1 game reports, not with a second
+version of the game ([JOIN-19](../validation/pages/checks/JOIN-19.md)).
 
 **Fix:** install version 1.1.
 

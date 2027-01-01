@@ -1,4 +1,5 @@
 #include "openbc/server_state.h"
+#include "openbc/telemetry.h"
 #include "openbc/server_stats.h"
 #include "openbc/opcodes.h"
 #include "openbc/log.h"
@@ -40,6 +41,13 @@ void bc_log_session_summary(void)
     u32 elapsed = now - g_stats.start_time;
     char dur[32];
     format_duration(elapsed, dur, sizeof(dur));
+
+    TEL("session.summary", -1, TEL_N("ms", elapsed),
+        TEL_N("connections", g_stats.total_connections), TEL_N("peak", g_stats.peak_players),
+        TEL_N("disconnects", g_stats.disconnects), TEL_N("timeouts", g_stats.timeouts),
+        TEL_N("full", g_stats.boots_full), TEL_N("checksum", g_stats.boots_checksum),
+        TEL_N("queries", g_stats.gamespy_queries),
+        TEL_N("resends", g_stats.reliable_retransmits), TEL_N("players", g_stats.player_count));
 
     LOG_INFO("summary", "=== Session Summary ===");
     LOG_INFO("summary", "  Duration: %s", dur);

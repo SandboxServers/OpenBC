@@ -1,4 +1,6 @@
 #include "openbc/event_bus.h"
+#include "openbc/log.h"
+#include "openbc/telemetry.h"
 
 #include <string.h>
 
@@ -243,6 +245,8 @@ obc_event_result_t obc_event_fire(const obc_engine_api_t *api,
     bool cancelled_latched = false;
     bool suppress_latched  = false;
 
+    const u64 began = bc_tel_on ? bc_us_now() : 0;
+    int ran = 0;
     e->fire_depth++;
     for (int i = 0; i < e->sub_count; i++) {
         if (cancelled_latched)
@@ -251,6 +255,7 @@ obc_event_result_t obc_event_fire(const obc_engine_api_t *api,
         ctx.cancelled      = cancelled_latched;
         ctx.suppress_relay = suppress_latched;
         e->subs[i].fn(api, &ctx);
+        ran++;
 
         if (ctx.cancelled)
             cancelled_latched = true;
@@ -262,6 +267,9 @@ obc_event_result_t obc_event_fire(const obc_engine_api_t *api,
     /* Propagate handler decisions to the caller. */
     result.cancelled      = cancelled_latched;
     result.suppress_relay = suppress_latched;
+    TEL("module.event", sender_slot, TEL_DATA("name", event_name), TEL_N("handlers", ran),
+        TEL_N("cancelled", cancelled_latched), TEL_N("held_back", suppress_latched),
+        TEL_N("us", bc_us_now() - began));
 
     if (e->fire_depth == 0) {
         /* Removals intentionally flush before additions. Unsubscribe-during-fire

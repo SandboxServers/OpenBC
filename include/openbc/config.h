@@ -80,6 +80,7 @@ typedef struct {
     bool collision_damage;
     bool clear_wrecks;          /* see --keep-wrecks */
     bool mend_first_switch;     /* see --mend-first-switch */
+    bool warp_beam_guard;       /* see --no-warp-beam-guard */
     bool fresh_music;           /* see --no-fresh-music */
     bool torpedo_fix;           /* see --torpedo-fix */
     char shot_record[200];      /* see --shot-record */

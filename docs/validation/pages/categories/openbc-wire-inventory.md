@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| OpenBC wire inventory |  | 6 | 20 |  |  | 19 |  | 45 |
+| OpenBC wire inventory |  | 6 | 22 |  |  | 17 |  | 45 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -19,6 +19,7 @@
 | [TX-0x07](../checks/TX-0x07.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
 | [TX-0x08](../checks/TX-0x08.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
 | [TX-0x0D](../checks/TX-0x0D.md) | To renew | Measured: the messages of both servers compared | A target change has no effect on a dedicated host: kept by both, nothing new sent after it, and a later joiner is told the same. |
+| [TX-0x10](../checks/TX-0x10.md) | To renew | Measured: the messages of both servers compared | A player's warp reaches the other player alike from both servers. |
 | [TX-0x11](../checks/TX-0x11.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
 | [TX-0x12](../checks/TX-0x12.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
 | [TX-0x13](../checks/TX-0x13.md) | To renew | Measured: the messages of both servers compared | A self-destruct request is kept by both servers, and the sender's ship dies once: one death, no kill for anybody, on every screen. |
@@ -28,6 +29,7 @@
 | [TX-0x1A](../checks/TX-0x1A.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
 | [TX-0x1B](../checks/TX-0x1B.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
 | [TX-0x1D](../checks/TX-0x1D.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
+| [TX-0x1F](../checks/TX-0x1F.md) | To renew | Measured: the messages of both servers compared | Both servers tell everybody when a ship comes out of warp, with the same bytes, and the screens then agree. |
 | [TX-0x28](../checks/TX-0x28.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
 | [TX-0x2C](../checks/TX-0x2C.md) | To renew | Measured: the messages of both servers compared | Chat reaches everybody, the sender included, as on the original. |
 | [TX-0x2D](../checks/TX-0x2D.md) | To renew | Measured: the messages of both servers compared | Team chat reaches the team, the sender included, as on the original. |
@@ -39,13 +41,11 @@
 | [TX-0x06](../checks/TX-0x06.md) | In progress | Recorded notes, no paired runs | Repair and death events look alike; ours sent a few to only one player, which is not explained. |
 | [TX-0x09](../checks/TX-0x09.md) | In progress | Recorded notes, no paired runs | This message never appeared in any recording; a run with docking is needed. |
 | [TX-0x0A](../checks/TX-0x0A.md) | In progress | Recorded notes, no paired runs | System switches are passed on alike. Switches the server makes itself are checked separately. |
-| [TX-0x10](../checks/TX-0x10.md) | In progress | Recorded notes, no paired runs | This message never appeared in any recording; the standard multiplayer missions allow no warp. |
 | [TX-0x14](../checks/TX-0x14.md) | In progress | Recorded notes, no paired runs | Both remove the starbase alike on restart; ours also removes wrecks in a freed seat, on purpose. |
 | [TX-0x15](../checks/TX-0x15.md) | In progress | Recorded notes, no paired runs | Both servers keep collision reports to themselves. Their effect is checked separately. |
 | [TX-0x16](../checks/TX-0x16.md) | In progress | Recorded notes, no paired runs | Never seen: the original sends it only when its host changes the collision option in its menu. |
 | [TX-0x1C](../checks/TX-0x1C.md) | In progress | Recorded notes, no paired runs | Not compared here; ship movement and power updates are covered by other checks. |
 | [TX-0x1E](../checks/TX-0x1E.md) | In progress | Recorded notes, no paired runs | This message never appeared in any recording; it needs a lost ship creation. |
-| [TX-0x1F](../checks/TX-0x1F.md) | In progress | Recorded notes, no paired runs | This message never appeared in any recording; a run with warp is needed. |
 | [TX-0x29](../checks/TX-0x29.md) | In progress | Recorded notes, no paired runs | Both send hull holes to newcomers alike. The hole values are not compared one by one. |
 | [TX-0x2A](../checks/TX-0x2A.md) | In progress | Recorded notes, no paired runs | Both servers treat the ready message alike. What joining then does is checked separately. |
 | [TX-0x36](../checks/TX-0x36.md) | In progress | Recorded notes, no paired runs | Score changes are announced to everybody alike; the values for one same fight are checked elsewhere. |
