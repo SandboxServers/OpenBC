@@ -35,6 +35,7 @@
 #   collisions=1  write down every collision this copy raises, or is told of
 #   apart=10      every second ship of this player is put that far to the side of "at",
 #                 so that no new ship appears on the wreck of the last one
+#   overlap=1     appear at "at" even where a ship already is, instead of further back
 #   draws=1       on a flying client: what each system of its ship draws, once a second
 #   shots=1       on a flying client: every torpedo and pulse in its set, at every tick
 #   senses=1      on a flying client: how far its sensors reach and what they see of
@@ -57,7 +58,7 @@ TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
-         "join", "collisions", "draws", "apart", "dialog", "nones",
+         "join", "collisions", "draws", "apart", "overlap", "dialog", "nones",
          "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire")
 g_dOrders = {}
 g_iLine = 0
@@ -1269,7 +1270,7 @@ def PlaceShip(pSet, fRadius):
     while fBack < 200.0:                # further off if somebody is there
         kPos.SetXYZ(string.atof(lAt[0]) + fSide - fBack, string.atof(lAt[1]),
                     string.atof(lAt[2]))
-        if pSet.IsLocationEmptyTG(kPos, fRadius, 1):
+        if Order("overlap", "") != "" or pSet.IsLocationEmptyTG(kPos, fRadius, 1):
             break
         fBack = fBack + 5.0
     if fBack > 0.0:

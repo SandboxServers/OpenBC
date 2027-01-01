@@ -4,6 +4,7 @@ python tools/m2_judge.py motion --stock RUN RUN RUN --ours RUN RUN RUN   (scene 
 python tools/m2_judge.py kinds --stock RUN RUN RUN --ours RUN RUN RUN    (scene m2damaged, tapped)
 
 A flight that did not do its steps is left out, and counts neither way.
+m2engines from version 3 is judged by the page's rule of 1 January for new flights.
 
 Exit code 0 the same, 1 different, 2 more flights needed or not to be told."""
 import argparse
@@ -28,6 +29,9 @@ READINGS = {"top": ("top speed", 0.02, 0.1), "accel": ("speed 3 s after fly 100"
             "brake": ("speed 3 s after fly 0", 0.10, 0.3), "turn": ("rate of turn", 0.05, 1.0)}
 COARSE = ("accel", "brake")
 OTHER_MARGIN = 0.05
+NEW_RULE_FROM = 3           # the scene version the rule for new flights applies to
+RAMP_AFTER = 8.0            # a ramp is followed this long past its step's watch
+RATES = {"accel_rate": "speed gained a second", "brake_rate": "speed lost a second"}
 KINDS = ((view_packets.WHOLE, "place"), (view_packets.OFFSET, "place change"),
          (view_packets.FORWARD, "forward"), (view_packets.UP, "up"),
          (view_packets.SPEED, "speed"), (view_packets.SYSTEMS, "systems"),
@@ -85,6 +89,22 @@ def turn_rate(rows, step):
     return turned / (ways[-1][0] - ways[0][0])
 
 
+def rate(rows, step, top, later=()):
+    """Speed gained or lost a second between the first and last rows, from the order to
+    8 s past the step but not past the next 'fly' order among the later steps, with a
+    speed between 5 and 95 percent of the run's top; None with
+    fewer than two."""
+    if not top:
+        return STILL if top == 0 else None
+    ramp = [r for r in between(rows, step["began"], min(
+        [step["ended"] + RAMP_AFTER] +
+        [s["began"] for s in later if s["what"].startswith("fly ")]))
+            if 0.05 * top < r[1] < 0.95 * top]
+    if len(ramp) < 2 or ramp[-1][0] <= ramp[0][0]:
+        return None
+    return abs(ramp[-1][1] - ramp[0][1]) / (ramp[-1][0] - ramp[0][0])
+
+
 def motion_of(steps, own, other):
     """One run's six parts: [{"top", "accel", "brake", "turn", "other"}]."""
     starts = [i for i, s in enumerate(steps) if s["what"] == "fly 100"]
@@ -95,9 +115,14 @@ def motion_of(steps, own, other):
         ahead, turn, _, stop = steps[i:i + 4]
         if (turn["what"], stop["what"]) != ("turn 0 0 100", "fly 0"):
             raise ValueError(f"step {i}: not the steps of m2engines")
-        out.append({"top": top_speed(own, ahead), "accel": speed_at(own, ahead["began"] + 3.0),
+        top, seen = top_speed(own, ahead), top_speed(other, ahead)
+        out.append({"accel_rate": rate(own, ahead, top, steps[i + 1:]),
+                    "brake_rate": rate(own, stop, top, steps[i + 4:]),
+                    "ratio": STILL if top == 0 and seen == 0 else
+                    seen / top if top and seen is not None else None,
+                    "top": top, "accel": speed_at(own, ahead["began"] + 3.0),
                     "brake": speed_at(own, stop["began"] + 3.0), "turn": turn_rate(own, turn),
-                    "other": top_speed(other, ahead)})
+                    "other": seen})
     return out
 
 
@@ -115,12 +140,28 @@ def range_of(runs, part, reading):
     return min(values), max(values)
 
 
-def judge_motion(stock, ours):
+def median_within(stock, ours, part, reading, share, add):
+    """(verdict, what was found): ours' median within the original's range, widened."""
+    theirs, mine = range_of(stock, part, reading), range_of(ours, part, reading)
+    if theirs == STILL and mine == STILL:
+        return "same", "neither moves"
+    if not isinstance(theirs, tuple) or not isinstance(mine, tuple):
+        return "not told", (f"original {[r[part][reading] for r in stock]}, "
+                            f"ours {[r[part][reading] for r in ours]}")
+    middle = statistics.median(run[part][reading] for run in ours)
+    good = theirs[0] * (1 - share) - add <= middle <= theirs[1] * (1 + share) + add
+    return "same" if good else "different", (f"original {theirs[0]:.3f}..{theirs[1]:.3f}, "
+                                             f"ours' median {middle:.3f}")
+
+
+def judge_motion(stock, ours, new=False):
     """[(part, reading, "same" | "different" | "more flights" | "not told" |
     "shows nothing", what was found)]."""
     out = []
     for part, name in enumerate(PARTS):
         for reading, (_, share, least) in READINGS.items():
+            if new and reading in COARSE:
+                continue
             theirs, mine = range_of(stock, part, reading), range_of(ours, part, reading)
             if theirs == STILL and mine == STILL:
                 out.append((name, reading, "same", "neither moves"))
@@ -138,7 +179,13 @@ def judge_motion(stock, ours):
                         f"original {theirs[0]:.2f}..{theirs[1]:.2f}, "
                         f"ours {mine[0]:.2f}..{mine[1]:.2f}"))
         pairs = [(run[part]["top"], run[part]["other"]) for run in ours]
-        if any(a is None or b is None for a, b in pairs):
+        if new:
+            for reading in RATES:
+                out.append((name, reading,
+                            *median_within(stock, ours, part, reading, 0.10, 0.0)))
+            out.append((name, "other", *median_within(stock, ours, part, "ratio", 0.0,
+                                                      OTHER_MARGIN)))
+        elif any(a is None or b is None for a, b in pairs):
             out.append((name, "other", "not told", f"owner, other: {pairs}"))
         else:
             good = all(abs(b - a) <= abs(a) * OTHER_MARGIN for a, b in pairs)
@@ -220,6 +267,11 @@ def why_invalid(folder, definitions):
     return None
 
 
+def version_of(folder):
+    with open(os.path.join(folder, "run.json"), encoding="utf-8") as f:
+        return int(json.load(f)["scene"].split()[1])
+
+
 def motion_run(folder):
     with open(os.path.join(folder, "steps.json"), encoding="utf-8") as f:
         steps = json.load(f)
@@ -254,7 +306,15 @@ def main(argv=None):
     if not all(valid):
         print("nothing to compare")
         return 2
-    results = judge([read(r) for r in valid[0]], [read(r) for r in valid[1]])
+    extra = {}
+    if args.what == "motion":
+        new = {version_of(f) >= NEW_RULE_FROM for side in valid for f in side}
+        if len(new) > 1:
+            print("flights of before and after the new rule cannot be judged together")
+            return 2
+        extra["new"] = new.pop()
+        print("judged by the rule " + ("for new flights" if extra["new"] else "of 31 December"))
+    results = judge([read(r) for r in valid[0]], [read(r) for r in valid[1]], **extra)
     for row in results:
         print("  ".join(f"{cell:24}" for cell in row[:-1]) + "  " + row[-1])
     verdicts = {row[-2] for row in results}
