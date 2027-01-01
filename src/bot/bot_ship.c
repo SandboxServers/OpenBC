@@ -431,7 +431,7 @@ static f32 hull_ahead(const bot_ship_t *s, const bot_obstacle_t *o, bc_vec3_t u,
 
 static void look_at_station(bot_ship_t *s, const bot_obstacle_t *o, bool was)
 {
-    /* The way it held before first, then ever farther round */
+    /* Right, above, left, below */
     static const f32 sides[][2] = {
         { 1.0f, 0.0f }, { 0.0f, 1.0f }, { -1.0f, 0.0f }, { 0.0f, -1.0f },
     };
@@ -455,8 +455,9 @@ static void look_at_station(bot_ship_t *s, const bot_obstacle_t *o, bool was)
     s->held_speed = speed;
     if (was && s->held_turn && hull_ahead(s, o, s->held_way, look) >= look) return;
 
-    /* Half way round each side, then square to the side: the first that is clear,
-     * else the one clear the farthest. */
+    /* It keeps to the way it chose while that stays clear. Else each side half way
+     * round, then square to it, then back past it: the first that is clear, else the
+     * one clear the farthest. */
     const bc_vec3_t up = s->st.up, right = bc_vec3_cross(s->st.fwd, up);
     f32 clear = -1.0f;
     for (int turn = 0; turn < 3 && clear < look; turn++) {
