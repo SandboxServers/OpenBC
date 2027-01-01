@@ -121,7 +121,10 @@ function drawnHint() {
 const staleFarm = () => S.farm?.written && now() - S.farm.written > 120 ? now() - S.farm.written : 0;
 const staleLine = () => staleFarm() ? `<p class="bad">▲ The figures of the test machines stand still: they are ${dur(staleFarm())} old. Flights may go on.</p>` : '';
 // Seconds since any machine was heard, when all are silent though the scheduler runs (alarms.py says the same).
-const silentFarm = () => { const l = (S.farm?.machines || []).map(m => now() - m.heard); return l.length > 1 && Math.min(...l) > 120 && now() - S.farm.written < 120 ? Math.min(...l) : 0; };
+// Off on purpose: paused by hand, lent to no one, and nothing of ours still flies there (alarms.py says the same).
+const isOff = m => !!m.by_hand && !m.by_hand.only && !m.flying && !m.campaign.live;
+const heldWord = m => m.by_hand.only ? 'lent for one piece of work' : isOff(m) ? 'off on purpose' : 'takes nothing new, finishes what flies';
+const silentFarm = () => { const l = (S.farm?.machines || []).filter(m => !isOff(m)).map(m => now() - m.heard); return l.length > 1 && Math.min(...l) > 120 && now() - S.farm.written < 120 ? Math.min(...l) : 0; };
 // A total by how the fights are flown, a line each. What nobody said is a line of its own, so that they add up.
 const modTag = x => x.modded ? ' <span class="warn">modded</span>' : '';
 const kindLines = by => !by ? '' : ['drawn', 'headless', 'accelerated', ''].filter(k => k || by[k]).map(k => `<span class="kind"><i class="num">${by[k] || 0}</i> ${k || 'not known'}</span>`).join('');
@@ -159,15 +162,16 @@ function capPanel() {
     <div class="stat"><b class="num">${f.on_record ? hour[0] : '–'}</b><span>ended, last hour</span>${f.on_record ? kindLines(f.hour_kinds) : ''}</div><div class="stat" style="flex:1;min-width:120px">${spark(f.per_hour.map(h => h[0]), 'g', `flights ended per hour over 24 hours: ${day} good, ${broke} broken`, f.per_hour.map(h => h[1]))}<span>${f.on_record ? `${day} in 24 h, ${broke ? `<span class="${broke * 10 > day ? 'bad' : ''}">${broke} broke</span>` : 'none broke'}` : 'recordings not read yet'}</span></div></div>`;
   // One line a seat group. "Nothing is queued" is said once for all, not on every line.
   const row = (name, h, camp, why) => `<div class="cap"><span class="one" title="${esc(name)}">${esc(name)}</span><span class="seats">${seatCells(h, camp)}</span>${why ? `<span class="why dim">${why}</span>` : ''}</div>`;
-  const idle = [];
+  const idle = [], away = [];
   body += staleLine();
   if (silentFarm()) body += `<p class="bad">▲ The scheduler hands out nothing: no machine has had an answer for ${dur(silentFarm())}.</p>`;
   if (!S.farm?.machines.some(m => m.name === 'this-pc')) { const h = seatsOf({name: 'this-pc'}); if (h.on || !S.farm) body += row('here', h, false, h.more); }
   for (const m of S.farm?.machines || []) {
     if (silentFarm()) break;
-    const h = seatsOf(m), lost = !staleFarm() && now() - m.heard > 180, camp = m.campaign.live;
+    const h = seatsOf(m), lost = !staleFarm() && !isOff(m) && now() - m.heard > 180, camp = m.campaign.live;
+    if (isOff(m)) { away.push(m.name); continue; }
     if (!lost && !h.of && !h.drawn && !camp) continue;
-    let why = lost ? `<span class="bad">▲ not heard from for ${ago(m.heard)}</span>` : m.by_hand ? `<span class="warn">‖ paused by hand</span>` : m.paused ? `<span class="warn">‖ ${esc(m.paused)}</span>`
+    let why = lost ? `<span class="bad">▲ not heard from for ${ago(m.heard)}</span>` : m.by_hand ? `‖ ${heldWord(m)}` : m.paused ? `<span class="warn">‖ ${esc(m.paused)}</span>`
       : h.on >= h.of && !(h.drawn?.of > h.drawn?.on) ? '' : esc(m.waits || '');
     if (why === 'nothing is queued') { idle.push(m.name); why = ''; }
     if (!lost) why = [h.more, why].filter(Boolean).join(' · ');
@@ -183,6 +187,7 @@ function capPanel() {
   body += drawnHint();
   body += stuckLines(S.farm?.stuck || []);
   if (idle.length) body += `<p class="dim note">Empty seats on ${idle.length === 1 ? esc(idle[0]) : idle.length + ' machines'}: nothing is queued for them.</p>`;
+  if (away.length) body += `<p class="dim note">Off on purpose: ${away.map(n => n === 'this-pc' ? 'here' : esc(n)).join(', ')}.</p>`;
   body += '<p class="faint note">Drawn: the game shows its picture. Headless: no picture, normal speed. Accelerated: no picture, faster than normal.</p>';
   if (!S.farm) body += '<p class="quiet">No scheduler is set up.</p>';
   else body += '<p class="faint note">Filled: a test fight. Outlined: a long campaign session.</p>';
@@ -376,6 +381,7 @@ function standingPanel() {
   const look = b && [b.old && `${b.old} ${b.old === 1 ? 'needs' : 'need'} another look, because code ${b.old === 1 ? 'it judges' : 'they judge'} is different there. That doesn’t mean ${b.old === 1 ? 'it’s' : 'they’re'} broken.`,
     b.differs && `<b class="warn">${b.differs} no longer ${b.differs === 1 ? 'matches' : 'match'} the original.</b>`, b.unknown && `For ${b.unknown}, the record names no build.`, b.unsaid && `${b.unsaid} ${b.unsaid === 1 ? 'is' : 'are'} not worked out yet.`].filter(Boolean).join(' ');
   return panel('', title, 'standing', `<p>${b ? `<b>${r.closed} of ${r.checks} checks have been shown once. ${b.holding} of them still ${b.holding === 1 ? 'holds' : 'hold'} for ${name(b)}.</b> ${look}` : `<b>${r.closed} of ${r.checks} checks have been shown once.</b> How many still hold is being worked out; that takes some minutes.`}</p>
+    ${r.failed && o ? `<p class="warn">▲ The last try to work this out again failed (${esc(r.failed)}). These are the last good numbers, for ${esc(o.commit)}, from ${new Date(o.made * 1000).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}.</p>` : ''}
     ${r.wrong ? `<p class="warn">The file that names the frozen build ${esc(r.wrong)}, so this starts with main’s newest version.</p>` : ''}
     <div class="sum"><div class="stat"><b class="num">${r.closed}</b><span>shown once, on some build</span></div><div class="stat"><b class="num">${b ? b.holding : sure(null)}</b><span>still hold for this build</span></div></div>
     ${builds.length > 1 ? `<div class="pick" role="group" aria-label="Which build?"><span class="dim">Which build?</span>${builds.map(x => `<button type="button" data-build="${esc(x.commit)}" data-f="build:${esc(x.commit)}" aria-pressed="${x === b}"${x.title ? ` title="${esc(x.title)}"` : ''}>${short(x)}</button>`).join('')}</div>` : ''}
@@ -391,7 +397,7 @@ function standingPanel() {
       <tr><td class="num">${o.screen.length}</td><td>by a flight that needs a drawn screen${o.screen.length ? ': ' + links(o.screen) : ''}</td></tr>
       <tr><td class="num">${o.proof.length}</td><td>by a flight, once flying it without a picture is proven to be the same${o.proof.length ? ': ' + links(o.proof) : ''}</td></tr>
       <tr><td class="num">${o.waiting - o.alone.length - o.screen.length - o.proof.length}</td><td>no automatic way on record; many can be flown unattended, but not judged and written down by one command</td></tr></tbody></table>`) : ''}
-    <p class="faint">Worked out ${o ? `${age(o.made)} ago` : 'not yet'}${old ? `, when ${r.frozen ? 'the frozen build' : 'main'} was ${esc(o.commit)}; it’s ${esc(want)} by now` : r.newest && r.newest.commit !== r.commit ? `; main is at ${esc(r.commit)} by now` : ''}${r.making ? ', being worked out again' : ''}${r.failed ? `. <span class="warn">The last try failed: ${esc(r.failed)}</span>` : ''}.</p>`);
+    <p class="faint">Worked out ${o ? `${age(o.made)} ago` : 'not yet'}${old ? `, when ${r.frozen ? 'the frozen build' : 'main'} was ${esc(o.commit)}; it’s ${esc(want)} by now` : r.newest && r.newest.commit !== r.commit ? `; main is at ${esc(r.commit)} by now` : ''}${r.making ? ', being worked out again' : ''}${r.failed && !o ? `. <span class="warn">The last try failed: ${esc(r.failed)}</span>` : ''}.</p>`);
 }
 function prRow(p) {
   const state = p.state !== 'open' ? `<span class="tag">${esc(p.state)}</span>` : p.failed.length ? '<span class="tag bad">▲ failing</span>'
@@ -475,12 +481,13 @@ function campaignView() {
   const perHour = (m, k) => m.time > 600 ? ((m[k] || 0) * 3600 / m.time).toFixed(1) : '–';
   const weapons = Object.entries(addUp(ours, c => c.weapon)).sort((a, z) => z[1] - a[1]);
   const wsum = weapons.reduce((a, w) => a + w[1], 0);
+  const other = b.sessions.filter(s => s.asked && s.asked !== s.server).length;
   const ended = b.sessions.filter(s => !s.up).slice(0, 25).map(s => [`${esc(s.host)} ${s.number} <span class="faint">${s.server === 'ours' ? 'OpenBC' : 'original'}</span>`, s.server_end === 'lasted' ? `lasted all ${s.hours ? s.hours + ' h' : dur(s.flown)}` : `${serverEnd(s)}<br><span class="faint">after ${dur(s.flown)}${s.hours ? ` of ${s.hours} h` : ''}</span>`, gamesEnd(s) + (s.findings ? `<br><span class="faint">${s.findings} to look at</span>` : '')]);
   return `<div class="stack">${gamesPanel()}${panel('', 'Campaign, all sessions', 'scoreboard', sum)}<div class="cards">${live}</div><div class="grid2">
     <div class="stack">${panel('', 'Ships, on the OpenBC server', null, table(['ship', 'kills', 'losses', 'per loss', 'flown', 'shots hit', 'damage a flight'], ships))}${panel('', 'Records', null, table(['', '', 'who'], records))}</div>
     <div class="stack">${panel('', 'Both servers, per hour flown', null, table(['', 'OpenBC', 'original'], [['Ships destroyed', perHour(n, 'losses'), perHour(o, 'losses')], ['Ships flown', perHour(n, 'flights'), perHour(o, 'flights')], ['Joins', perHour(n, 'joins'), perHour(o, 'joins')], ['Hours flown', (n.time / 3600).toFixed(1), (o.time / 3600).toFixed(1)]]) + '<p class="note faint">Rough: the original does not count losses of the watching player’s ship.</p>')}
       ${panel('', 'What destroyed them', null, table(['', 'ships', 'share'], weapons.map(([k, v]) => [esc(k), v, pct(v, wsum)])))}
-      ${panel('', 'Sessions that have ended', null, table(['session', 'server', 'watchers'], ended) + '<p class="note faint">A watcher is a real copy of the game that looks on. It can be lost while the server flies on, so the two are told apart.</p>')}</div></div></div>`;
+      ${panel('', 'Sessions that have ended', null, table(['session', 'server', 'watchers'], ended) + `<p class="note faint">A watcher is a real copy of the game that looks on. It can be lost while the server flies on, so the two are told apart. The server is the one that really ran, by the session’s own record${other ? `; for ${other} of the ${b.sessions.length}, the scheduler’s job had named the other one` : ''}.</p>`)}</div></div></div>`;
 }
 
 /* ---------- builds ---------- */
@@ -565,11 +572,11 @@ const VIEW = {
   fleet: () => {
     const c = S.campaign || {};
     const machines = (S.farm?.machines || []).map(m => {
-      const live = m.campaign.live, last = m.campaign.last, h = seatsOf(m), lost = !silentFarm() && !staleFarm() && now() - m.heard > 180;
-      return det('m:' + m.name, `sess ${lost ? 'stuck' : ''}`, `<span class="g">${lost ? '▲' : m.by_hand || m.paused ? '‖' : h.on || live ? '●' : '○'}</span><span class="name one">${esc(m.name)}</span><span class="strip">${lost ? '<span class="bad">not heard from</span>' : seatCells(h, live)}</span>
+      const live = m.campaign.live, last = m.campaign.last, h = seatsOf(m), off = isOff(m), lost = !off && !silentFarm() && !staleFarm() && now() - m.heard > 180;
+      return det('m:' + m.name, `sess ${lost ? 'stuck' : ''}`, `<span class="g">${lost ? '▲' : m.by_hand || m.paused ? '‖' : h.on || live ? '●' : '○'}</span><span class="name one">${esc(m.name)}</span><span class="strip">${lost ? '<span class="bad">not heard from</span>' : off ? '<span class="dim">off on purpose</span>' : seatCells(h, live)}</span>
           <span class="now dim">${live ? `campaign ${live.hours ? `${dur(live.flown || 0)} of ${live.hours} h${live.findings ? `, <span class="warn">${live.findings} to look at</span>` : ''}` : 'just started'} · ` : ''}${h.on + (h.drawn?.on || 0)} flying${h.more ? `, ${h.more}` : ''} · ${m.done_day} fights in 24 h${m.failed_day ? `, <span class="${m.failed_day * 4 > m.done_day ? 'bad' : ''}">${m.failed_day} failed</span>` : ''}</span><span class="age num">${age(m.heard)}</span>`,
         `<div class="dim">${m.system ? esc(m.system) + ' · ' : ''}${esc(m.cpus)} processors · ${Math.round((m.memory_mb || 0) / 1024)} GB memory free · ${Math.round(m.disk_gb || 0)} GB disk free · up ${dur((m.uptime_h || 0) * 3600)}<br>
-          trusted for speed: ${esc(m.trusted.join(', ')) || 'none yet (gets only jobs sent to it by name)'}<br>${esc(m.waits)}${m.by_hand ? `<br>paused by hand: ${esc(m.by_hand.why)}` : ''}
+          trusted for speed: ${esc(m.trusted.join(', ')) || 'none yet (gets only jobs sent to it by name)'}${m.by_hand ? '' : '<br>' + esc(m.waits)}${m.by_hand ? `<br>${heldWord(m)}, for ${dur(now() - m.by_hand.since)}${m.by_hand.why ? ': ' + esc(m.by_hand.why) : ''}` : ''}
           ${live ? `<br>campaign ${esc(live.name)}, build ${esc(live.build)}: ${live.joins ?? 0} joins, ${live.deaths ?? 0} deaths` : ''}${last ? `<br>last campaign session ended ${ago(last.ended)} ago${last.note ? ': ' + esc(last.note) : ''}` : ''}</div>
         <div class="opts">${m.by_hand ? btn('resume', 'machine_pause', {machine: m.name, on: false, why: ''}) : btn('pause', 'machine_pause', {machine: m.name, on: true, why: 'paused by hand'}, `Give ${esc(m.name)} nothing new? What runs there finishes.`)}
           ${m.campaign.on ? btn('campaign off', 'campaign_host', {machine: m.name, on: false}, `Stop the campaign on ${esc(m.name)} after its present session?`) : btn('campaign on', 'campaign_host', {machine: m.name, on: true}, `Start campaign sessions on ${esc(m.name)}?`)}</div>`);

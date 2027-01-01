@@ -22,6 +22,7 @@ addresses and names belong in it, never in the code. Everything has a default.
 | `trees` | the folder of the worktrees | beside this checkout |
 | `shared` | the sessions' shared folder | `TREES/OBC-wt-lab/build-win/shared` |
 | `farm` | the scheduler's folder | none: no machines shown |
+| `evidence_python` | the Python for the reckoning of which closed checks still hold; it needs more memory than a 32-bit one can have | the one the board runs on |
 | `farm_tools` | the `tools/farm` that starts and stops campaign sessions | none: that action is refused |
 | `state` | passcode, sign-ins, history, action log | `~/.openbc/mission-control` |
 | `port` | | 8791 |
@@ -152,6 +153,12 @@ A pull request says what it waits for in a line of its text: "Waits for: #293", 
 and the front page show that line, below it what GitHub knows (draft, builds, conflicts, remarks not answered, a base other
 than main), and which others it holds up; those that hold up most come first. One without a change for six hours is told
 under "watch". The line may name people, so the public page says only which pull requests it names.
+
+## Off on purpose
+
+A machine paused by hand, with nothing of ours flying on it, is off on purpose: its silence is no alarm, and the pages say so in
+one quiet line. Should queued flights have nowhere else to go, that is told under "watch". One lent for one piece of work must be
+heard from, but owes no campaign session. The reason somebody wrote is shown after a sign-in only.
 
 ## Two branches, one function
 
