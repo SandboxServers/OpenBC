@@ -5,7 +5,7 @@ A newcomer is checked first, then told about the fight as it stands, and only af
 For a player: you connect, your game files are compared, you get the mission and the ships already there, and then
 you choose your own ship. A refusal can come at several of these points.
 
-Read at commit `b1a00877`. The code and tests named here were read, not run, for this page.
+Read at commit `b1a00877`; what has changed since was read at `9abd876d`. The code and tests named here were read, not run, for this page.
 Numbers and order checked against ed287389.
 
 ## Scope
@@ -35,9 +35,9 @@ The server keeps one stage per seat ([peer.h](../../include/openbc/peer.h), `pee
 | Step | Game sends | Server does | Code |
 |---|---|---|---|
 | 1 | Connect | Ban list and password first. No seat is taken for these refusals | [server_dispatch.c](../../src/server/server_dispatch.c), `may_join`; [server_door.c](../../src/server/server_door.c) |
-| 2 | | Ignores a very quick reconnect from the same address; then refuses a full server, or gives a seat and a player number | [bc_handle_connect](../../src/server/server_handshake.c), [bc_peers_add_player](../../src/server/network/peer.c) |
+| 2 | | Ignores a very quick reconnect, or a fifth unfinished join, from one address; then gives a seat and a player number, or refuses a full server (first asking the name of who may be a silent player coming back) | [bc_handle_connect](../../src/server/server_handshake.c), [bc_peers_add_player](../../src/server/network/peer.c) |
 | 3 | Its name | Numbers a name already in use, and introduces players to each other | [bc_learn_identity](../../src/server/server_handshake.c) |
-| 4 | File check answers | Four rounds and a final one against the manifest | [bc_handle_checksum_response](../../src/server/server_handshake.c) |
+| 4 | File check answers | Four rounds and a final one against the manifest, within time limits; a server may first offer its own file | [bc_handle_checksum_response](../../src/server/server_handshake.c) |
 | 5 | | Sends mission settings and game start. If the seat's last ship is still burning, this waits | [server_handshake.c](../../src/server/server_handshake.c), `send_settings_and_gameinit` |
 | 6 | Ready (`0x2A`) | Sends the mission, scores, every ship as it is now, torpedoes in flight, holes in hulls, and announces the newcomer | [server_dispatch.c](../../src/server/server_dispatch.c), `BC_OP_NEW_PLAYER_IN_GAME`; [bc_send_late_join_state](../../src/server/server_handshake.c) |
 | 7 | Its ship | Checks it, then stores it and passes it on | [server_dispatch.c](../../src/server/server_dispatch.c), `BC_OP_OBJ_CREATE_TEAM` |
@@ -50,14 +50,14 @@ has passed.
 
 The server sends a snapshot, not a replay. Torpedoes and pulse bolts in flight are sent as objects. Held phaser beams
 and tractor beams are not sent by the late-join code. [SPAWN-04](../validation/pages/checks/SPAWN-04.md) lists held
-beams, tractor beams and pulse shots as still to be tried. A ship is sent with its present position, facing, speed
+beams, tractor beams and pulse shots as still to be tried. A ship in warp is told when it arrives. A ship is sent with its present position, facing, speed
 and health, patched into the message its owner first sent.
 
 ## Refusal after the game has already built its ship
 
 The stock game builds its own ship before the server has judged it. The server drops a ship message that:
 
-- puts the ship at a position that is not a number,
+- puts the ship at a position that is not a number, or absurdly far out,
 - uses the number of a ship the server owns,
 - repeats a ship the player already has,
 - names a ship type the server's data lacks, or one that no player may fly,

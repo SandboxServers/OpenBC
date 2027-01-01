@@ -7,7 +7,7 @@ your sensors show nothing, and never on distance.*
 
 ## Claim and scope
 
-Sight and targeting in OpenBC at `3d4c0b7f`. Numbers and order checked against ed287389. Three views differ: the player's game, a bot, and the server. Cloaking is
+Sight and targeting in OpenBC at `3d4c0b7f`; what has changed since was read at `c64fb007`. Numbers and order checked against ed287389. Three views differ: the player's game, a bot, and the server. Cloaking is
 in [cloak](../engineering/cloak.md).
 
 ## Vocabulary and state
@@ -80,6 +80,7 @@ SENSE checks 1 to 3 measure what stock games show. They don't test the server's 
 - Sensor power and damage change the player's view and the starbase's alike.
 - A cloaking target ends the server's tractor hold and beam.
 - A planet between shooter and target silences the server's bank; an asteroid stops the hit.
+- Beams, tractors and the starbase's guns don't reach a ship in another place of the map ([warp](warp.md)).
 
 ## Reproduction and limits
 

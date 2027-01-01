@@ -702,6 +702,8 @@ static void check_limit_after_kill(void)
     }
 }
 
+void bc_check_score_limit(void) { check_limit_after_kill(); }
+
 static i32 g_base_deaths;      /* how often the starbase has died this round */
 
 /* Entries the kill message takes. The original writes it into 256 bytes, which is what
@@ -1693,12 +1695,17 @@ void bc_next_round_tick(f32 dt)
 {
     static f32 waited;
     watch_warps(dt);
+    if (bc_script_mission_deserted()) {
+        LOG_INFO("game", "Nobody is left in the story: it waits for the next captain");
+        start_new_round(false);
+        return;
+    }
     if (g_round_waits) {
         waited = 0.0f;
         tick_waiting_round();
         return;
     }
-    if (!g_game_ended || g_restart_after <= 0) {
+    if (!g_game_ended || g_restart_after <= 0 || bc_script_mission_is_story()) {
         waited = 0.0f;
         return;
     }
@@ -3001,6 +3008,7 @@ static void make_name_unique(int slot)
     bc_peer_t *peer = &g_peers.peers[slot];
     char asked[sizeof(peer->name)], number[8];
     snprintf(asked, sizeof(asked), "%s", peer->name);
+    snprintf(peer->asked_name, sizeof(peer->asked_name), "%s", asked);
     for (int n = 1; name_taken(slot, peer->name); n++) {
         /* A name at its longest keeps all its letters and takes one digit more. */
         int digits = snprintf(number, sizeof(number), "%d", n % 1000);

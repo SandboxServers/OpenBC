@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 258 of 347 checks are not closed.
+**This is not an all-clear:** 253 of 347 checks are not closed.
 
 0 are final and 29 are ready for the next release.
 
@@ -40,19 +40,19 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Cloaking and visibility](categories/cloaking-and-visibility.md) |  | 1 | 1 |  |  | 6 |  | 8 |
 | [Shared weapon controls](categories/shared-weapon-controls.md) |  |  | 1 |  |  | 3 | 1 | 5 |
 | [Phasers and bank behavior](categories/phasers-and-bank-behavior.md) |  | 1 | 1 |  |  | 6 | 1 | 9 |
-| [Torpedoes, pulse weapons and tracking](categories/torpedoes-pulse-weapons-and-tracking.md) |  |  |  |  |  | 3 | 7 | 10 |
+| [Torpedoes, pulse weapons and tracking](categories/torpedoes-pulse-weapons-and-tracking.md) |  |  |  |  |  | 5 | 5 | 10 |
 | [Tractor beams](categories/tractor-beams.md) |  | 2 |  |  |  | 7 |  | 9 |
 | [Hit resolution and destructive geometry](categories/hit-resolution-and-destructive-geometry.md) |  |  |  | 1 |  | 3 | 4 | 8 |
 | [Ramming and environments](categories/ramming-and-environments.md) |  |  |  |  |  | 4 | 7 | 11 |
 | [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 3 |  |  | 14 |  | 17 |
-| [Transport and endurance](categories/transport-and-endurance.md) |  |  |  |  |  | 3 | 11 | 14 |
+| [Transport and endurance](categories/transport-and-endurance.md) |  |  |  |  |  | 4 | 10 | 14 |
 | [Dedicated policies and deployment](categories/dedicated-policies-and-deployment.md) |  |  |  |  |  | 2 | 5 | 7 |
 | [Full match acceptance](categories/full-match-acceptance.md) |  |  |  |  |  | 1 | 5 | 6 |
 | [Coverage reconciliation](categories/coverage-reconciliation.md) |  | 3 |  |  |  |  | 4 | 7 |
 | [Ship roster](categories/ship-roster.md) |  | 1 |  |  |  | 15 |  | 16 |
 | [Projectile inventory](categories/projectile-inventory.md) |  | 2 |  |  |  | 13 |  | 15 |
 | [System inventory](categories/system-inventory.md) |  |  |  |  |  | 9 |  | 9 |
-| [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
-| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
+| [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 15 |  |  | 13 |  | 32 |
+| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 20 |  |  | 19 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 29 | 60 | 3 | 1 | 199 | 55 | 347 |
+| **All** |  | 29 | 65 | 3 | 1 | 197 | 52 | 347 |

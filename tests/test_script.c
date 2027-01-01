@@ -242,6 +242,47 @@ TEST(a_dictionary_changed_while_it_is_shown)
                 "d[K()] = 5\nd[1] = 2\nr = repr(d)\n", "'{k: 5}'"));
 }
 
+/* A thing of the host's takes x[name] = value where it offers __setitem__, and no other. */
+static int g_taken;
+static py_val take_item(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    (void)vm; (void)self;
+    if (n == 2 && arg[0].kind == PY_STR && !strcmp(py_text(arg[0]), "one")) g_taken += (int)arg[1].u.i;
+    return py_none();
+}
+static py_val open_attr(py_vm *vm, py_val self, const char *name)
+{
+    if (!strcmp(name, "__setitem__")) return py_native(vm, name, take_item, self);
+    return (py_val){ .kind = PY_NULL };
+}
+static py_val shut_attr(py_vm *vm, py_val self, const char *name)
+{
+    (void)vm; (void)self; (void)name;
+    return (py_val){ .kind = PY_NULL };
+}
+static const py_type OPEN_BOX = { "Box", open_attr }, SHUT_BOX = { "Shut", shut_attr };
+
+TEST(a_thing_of_the_hosts_takes_items_where_it_offers_to)
+{
+    g_file_count = 0;
+    g_taken = 0;
+    has("main.py", "import App\ndef go():\n\tApp.box['one'] = 5\ndef no():\n\tApp.shut['one'] = 5\n"
+                   "def gone():\n\tdel App.box['one']\n");
+    py_vm *vm = fresh(0, 0);
+    const py_val app = py_module(vm, "App", NULL);
+    py_set(vm, app, "box", py_host_obj(vm, &OPEN_BOX, 0, 0));
+    py_set(vm, app, "shut", py_host_obj(vm, &SHUT_BOX, 0, 0));
+    py_val m, f, r;
+    ASSERT(py_import(vm, "main", &m));
+    ASSERT(py_get(vm, m, "go", &f) && py_call(vm, f, NULL, 0, &r));
+    ASSERT_EQ_INT(5, g_taken);
+    ASSERT(py_get(vm, m, "no", &f) && !py_call(vm, f, NULL, 0, &r));
+    ASSERT(strstr(py_error(vm), "TypeError"));
+    ASSERT(py_get(vm, m, "gone", &f) && !py_call(vm, f, NULL, 0, &r));
+    ASSERT_EQ_INT(5, g_taken);
+    py_free(vm);
+}
+
 TEST(classes)
 {
     ASSERT(same("class A:\n\t'doc'\n\tn = 1\n\tdef __init__(self, x): self.x = x\n\tdef get(self): return self.x + self.n\nclass B(A):\n\tn = 10\n\tdef get(self): return A.get(self) * 2\nb = B(5)\nf = b.get\nr = f(), A(1).get(), A.__doc__, isinstance(b, A), hasattr(b, 'q'), getattr(b, 'q', 3)\n",
@@ -1542,6 +1583,7 @@ TEST_MAIN_BEGIN()
     RUN(as_python_1_5_has_it);
     RUN(raised_again);
     RUN(a_dictionary_changed_while_it_is_shown);
+    RUN(a_thing_of_the_hosts_takes_items_where_it_offers_to);
     RUN(classes);
     RUN(the_rest_of_the_library);
     RUN(what_is_not_in_the_package_is_looked_for_there_once);

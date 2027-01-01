@@ -4,7 +4,7 @@ Your game says when you start and stop firing, and the server does the damage in
 
 *Player summary.* Holding phasers on someone is one "start" and one "stop". Torpedoes and pulse shots are one message each.
 
-*Scope.* Player-flown ships on a dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
+*Scope.* Player-flown ships on a dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389; what has changed since was read at `9abd876d`.
 
 ## Vocabulary and state
 
@@ -29,13 +29,13 @@ The player requests. The server refuses messages that name another player's ship
 | StopFiring | Yes, then the group is idle. |
 | New target | Yes, then the new target is held. |
 | Phaser group switched off | Yes. |
-| Target cloaks | Yes, then release. |
+| Target cloaks, or the two are no longer in one place (a warp) | Yes, then release. |
 | Target is destroyed and its wreck still burns | Yes: a burning wreck is still held. |
 | Target is gone (left, or replaced by a new ship), or the shooter is fully cloaked | No. |
 
 A new aim at the same ship only moves the aim point. StopFiringAt is relayed to the others but changes nothing in the server's held phasers (read from the code; we have not checked whether stock games send it without StopFiring).
 
-A tractor beam ends the same way: on stop, if the target cloaks, dies or leaves, or when the server finds the beam no longer works, in which case it tells everyone.
+A tractor beam ends the same way: on stop, if the target cloaks, warps away, dies or leaves, or when the server finds the beam no longer works, in which case it tells everyone.
 
 Ships the server flies, such as the Mission5 starbase, choose targets in [`server_gunnery.c`](../../../src/server/server_gunnery.c): they look every few seconds, pick only what their sensors show, and give up on a target no bank bears on after about 0.67 s.
 

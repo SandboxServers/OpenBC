@@ -272,6 +272,7 @@ test-package: server bot
 test-lab:
 	$(PYTHON) -B tools/test_lab.py
 	$(PYTHON) -B tools/test_shot_types.py
+	$(PYTHON) -B tools/test_tube_counts.py
 
 # test_module_loader needs module_loader.o + server_state.o (provides globals)
 # in addition to LIB_OBJ. It also needs DL_LIBS for dlopen/dlclose.
@@ -365,6 +366,11 @@ $(BUILD)/compile_script$(EXE): tools/compile_script.c tests/script_compiler.c te
 $(BUILD)/tests/test_compile_script$(EXE): tests/test_compile_script.c tools/compile_script.c tests/script_compiler.c tests/script_compiler.h $(SCRIPT_OBJ) $(LIB_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc -Itests $(LDFLAGS) -o $@ $(filter-out %.h tools/compile_script.c,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
+# And for a story mission, the made-up one in tests/fixtures/story.
+$(BUILD)/tests/test_story_mission$(EXE): tests/test_story_mission.c tests/script_compiler.c tests/script_compiler.h src/server/server_script_mission.c $(LIB_OBJ) $(filter-out %/main.o %/server_script_mission.o,$(SERVER_OBJ))
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h %/server_script_mission.c,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The sequences of a story mission, with a clock and a sender of the test's own.
 $(BUILD)/tests/test_script_story$(EXE): tests/test_script_story.c tests/script_compiler.c tests/script_compiler.h $(BUILD)/src/server/server_script_story.o $(SCRIPT_OBJ) $(LIB_OBJ)

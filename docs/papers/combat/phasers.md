@@ -4,11 +4,11 @@ While you hold the button, the server works out which banks can bear, drains the
 
 *Player summary.* A bank needs enough charge and a clear arc to open fire. Far away it hurts less.
 
-*Scope.* Stock phaser banks on a dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
+*Scope.* Stock phaser banks on a dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389; what has changed since was read at `9abd876d`.
 
 ## Vocabulary and state
 
-Per bank: charge (points of charge), least charge to open, discharge and recharge per second, maximum damage per second, full-damage distance (units), arc width and height (radians). The ship has a phaser level (0 low, 1 medium, 2 high) and, for some classes, fires one bank at a time (`phasers_single`).
+Per bank: charge (points of charge), least charge to open, recharge per second (the data's discharge figure is not used for beams), maximum damage per second, full-damage distance (units), arc width and height (radians). The ship has a phaser level (0 low, 1 medium, 2 high) and, for some classes, fires one bank at a time (`phasers_single`).
 
 ## Who decides
 
@@ -28,7 +28,7 @@ A bank that opens takes about 0.35 s to charge up, then 0.25 s to grow; only aft
 
 `damage per second = max damage × weapon health × min(1, full distance ÷ distance) × level factor`
 
-The level factor is 0.25 at low and 0.5 at medium and high. Low level drains charge at 0.35 of the normal rate. Weapon health is the bank's health times its group's.
+The distance is measured to where the beam meets the shield bubble or the hull. The level factor is 0.25 at low and 0.5 at medium and high. Low level drains charge at 0.35 of the normal rate. Weapon health is the bank's health times its group's.
 
 *Example, Galaxy bank* (maximum damage 250, full distance 60): undamaged, at high level, within 60 units it does 125 a second, so 62.5 per lump; at 121 units, about half. `range_power_setting_and_wear_weaken_phasers` in [`test_held_weapons.c`](../../../tests/test_held_weapons.c) checks the range, level and wear ratios.
 

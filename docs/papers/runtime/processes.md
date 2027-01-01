@@ -5,7 +5,8 @@ openbc-server is one process; every player, including a bot, is a separate progr
 For a host: one program runs the game. Anything that only watches or records can fail without being part of the
 rules, though it still costs some of the same PC.
 
-Read at commit `b1a00877`. Read, not run. Numbers and order checked against ed287389.
+Read at commit `b1a00877`. Read, not run. Numbers and order checked against ed287389; what has changed since was read at
+`7fba138b`.
 
 ## What there is
 
@@ -14,7 +15,7 @@ Read at commit `b1a00877`. Read, not run. Numbers and order checked against ed28
 | openbc-server | The host PC | |
 | Stock game | A player's PC | The game protocol over UDP |
 | Bot (`openbc-bot`, [main.c](../../../src/bot/main.c)) | Its own process | The same protocol, as a player |
-| Server ships (the starbase) | Inside the server ([server_ships.c](../../../src/server/server_ships.c)) | Not a client |
+| Server ships (the starbase; stations and mod mission ships where asked for) | Inside the server ([server_ships.c](../../../src/server/server_ships.c)) | Not a client |
 | The server's own seat | Inside the server, seat 0 | Takes one of the seats (9 by default) |
 | Modules | Inside the server's process ([module_loader.c](../../../src/server/module_loader.c)) | Function calls |
 | Master servers | Elsewhere | UDP announcements and status questions |
@@ -32,8 +33,9 @@ telemetry sender ([telemetry.c](../../../src/shared/telemetry/telemetry.c)).
 ## What it listens on
 
 The game port (22101 unless changed) for players, direct browser questions and master replies; port 6500 for extra
-search questions unless `--no-lan`, which hides nothing. If the game port cannot be had, the server stops. If 6500 cannot, it warns and goes on.
-The network code is IPv4 only ([net.c](../../../src/server/network/net.c)).
+search questions unless `--no-lan`, which hides nothing. If the game port cannot be had, the server stops. If 6500
+cannot, it warns and goes on. The network code is IPv4 only ([net.c](../../../src/server/network/net.c)). With `--rcon`,
+a TCP port for remote administration is open too, on 127.0.0.1 unless told otherwise.
 
 ## Files it produces
 
@@ -46,6 +48,7 @@ The log, and on request a track, a recording of players' messages, and telemetry
 |---|---|
 | Player to server | Little: messages are checked, the owner's position is followed ([authority](../authority.md)) |
 | Module to server | Everything |
+| Remote administration to server | Whoever has the secret can give every command |
 | Operator's files | Settings, manifest and ship data are taken as given after parsing |
 
 ## Checks

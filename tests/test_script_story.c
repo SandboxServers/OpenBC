@@ -32,6 +32,13 @@ void bc_send_to_all(const u8 *msg, int len, bool reliable)
         at += (size_t)snprintf(g_told + at, sizeof(g_told) - at, ":%.*s", msg[p], (const char *)msg + p + 1);
     snprintf(g_told + at, sizeof(g_told) - at, ";");
 }
+/* to one player, as to all, with who it was */
+bool bc_queue_reliable(int slot, const u8 *msg, int len)
+{
+    snprintf(g_told + strlen(g_told), sizeof(g_told) - strlen(g_told), "to%d:", slot);
+    bc_send_to_all(msg, len, true);
+    return true;
+}
 void bc_script_event_again(py_vm *vm, py_val event)
 {
     (void)vm;
@@ -106,6 +113,14 @@ static const char *const SOURCE =
     "\ta = App.TGSequence_Create()\n"
     "\tfor i in range(70):\n"
     "\t\ta.AddCompletedEvent('over')\n"
+    "def goals():\n"
+    "\tMissionLib.AddGoal('First', 'Second')\n"
+    "\tMissionLib.RemoveGoal('First')\n"
+    "\ts = App.TGSequence_Create()\n"
+    "\ts.AppendAction(App.TGScriptAction_Create('Actions.CameraScriptActions', 'DropAndWatch', 'Set', 'Ship'))\n"
+    "\ts.Play()\n"
+    "def far_place():\n"
+    "\tApp.Waypoint_Create('Far', 'Here', None).SetTranslateXYZ(1e30, 0, 0)\n"
     "def many():\n"
     "\tfor i in range(1100):\n"
     "\t\tApp.TGSequence_Create().Play()\n";
@@ -289,6 +304,9 @@ TEST(places_are_kept_by_region_and_name)
     ASSERT(bc_script_story_place("Away", "Start", &pos, &fwd, &up));
     ASSERT(pos.x == 7.0f);
     ASSERT(!bc_script_story_place("Here", "Nowhere", &pos, &fwd, &up));
+    py_val fn, result;
+    ASSERT(py_get(g_vm, g_module, "far_place", &fn) && !py_call(g_vm, fn, NULL, 0, &result));
+    ASSERT(strstr(py_error(g_vm), "no place is there"));
     stop();
 }
 
@@ -305,6 +323,17 @@ TEST(nothing_goes_on_from_a_step_that_ended_the_story)
     ASSERT(run("too_many_events"));
     ASSERT(strstr(g_told, "events") != NULL);
     ASSERT_EQ_INT(1, g_ended);
+    stop();
+}
+
+TEST(who_joins_later_is_told_what_still_holds)
+{
+    ASSERT(start("Story.Made.Up"));
+    ASSERT(run("goals"));
+    pass_seconds(1.0f);
+    g_told[0] = 0;
+    bc_script_story_joined(3);
+    ASSERT(!strcmp(g_told, "to3:2::Second;to3:4:Ship;"));
     stop();
 }
 
@@ -327,6 +356,7 @@ int main(void)
     run_test_a_story_that_lacks_something_stops_and_says_what();
     run_test_places_are_kept_by_region_and_name();
     run_test_nothing_goes_on_from_a_step_that_ended_the_story();
+    run_test_who_joins_later_is_told_what_still_holds();
     run_test_a_multiplayer_mission_has_none_of_it();
     printf("%d/%d passed\n", test_pass, test_count);
     return test_fail ? 1 : 0;
