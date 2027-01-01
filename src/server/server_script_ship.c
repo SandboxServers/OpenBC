@@ -144,6 +144,8 @@ static py_val ship_attr(py_vm *vm, py_val self, const char *name)
         { "CallNextHandler", no_answer },
     };
     py_val v = FIND(LIST);
+    if (!v.kind) v = bc_script_story_ship(vm, name);
+    if (!v.kind) v = bc_script_mission_ship_attr(vm, self, name);
     if (!v.kind) v = bc_script_helm_attr(vm, self, name);
     return v.kind ? v : bc_script_parts_attr(vm, self, name);
 }
@@ -168,11 +170,19 @@ FN(set_is_empty)
     return py_int(1);
 }
 FN(set_space) { IDLE; return bc_script_space(vm); }
-FN(set_name) { IDLE; return py_str(vm, g_world.name); }
+/* A campaign mission knows the set by the name it gave the players' region */
+FN(set_name) { IDLE; return py_str(vm, bc_script_story_on() ? bc_script_story_players_region() : g_world.name); }
+/* pSet.GetObject(name): a ship of that name, else None */
+FN(set_object)
+{
+    IDLE;
+    const bc_script_ship_t *s = n ? bc_script_ship_named(py_text(arg[0])) : NULL;
+    return s ? bc_script_a_ship(vm, s) : py_none();
+}
 static py_val set_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "IsLocationEmptyTG", set_is_empty }, { "GetName", set_name },
-                                  { "GetProximityManager", set_space } };
+                                  { "GetProximityManager", set_space }, { "GetObject", set_object } };
     const py_val v = FIND(LIST);
     return v.kind ? v : bc_script_set_attr(vm, self, name);
 }
@@ -262,6 +272,14 @@ FN(group_ships_in)
 }
 FN(group_tell) { IDLE; bc_script_group_of(self)->told |= (u8)whole(arg, n, 0); return py_none(); }
 FN(group_tell_not) { IDLE; bc_script_group_of(self)->told &= (u8)~whole(arg, n, 0); return py_none(); }
+/* group["name"] = {"Priority": 1.0}, of a campaign's ObjectGroupWithInfo: the name is taken */
+FN(group_put)
+{
+    IDLE;
+    if (n < 1 || arg[0].kind != PY_STR) return py_raise(vm, "TypeError", "a name");
+    bc_script_story_left_out(STORY_PRIORITY);
+    return add_name(vm, self, arg[0]);
+}
 static py_val group_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -270,6 +288,8 @@ static py_val group_attr(py_vm *vm, py_val self, const char *name)
         { "GetActiveObjectTuple", group_ships }, { "GetActiveObjectTupleInSet", group_ships_in },
         { "SetEventFlag", group_tell }, { "ClearEventFlag", group_tell_not },
     };
+    if (bc_script_story_on() && !strcmp(name, "__setitem__"))
+        return py_native(vm, "__setitem__", group_put, self);
     return FIND(LIST);
 }
 static const py_type GROUP = { "ObjectGroup", group_attr };

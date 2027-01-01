@@ -139,6 +139,7 @@ u32    bc_script_events_steps(void);                /* its calls took, since it 
 void   bc_script_event_again(py_vm *vm, py_val event);      /* on its way once more; nothing if it is none */
 int    bc_script_event_kind(const char *name);      /* App.ET_...'s number; -1: too many */
 int    bc_script_event_known(const char *name);     /* 0: no script has asked for it */
+const char *bc_script_event_name(int type);         /* "": none of that number */
 bool   bc_script_clock_stop(i32 id);                /* false: there is none */
 bool   bc_script_event_heard(const char *kind);
 void   bc_script_event_post(const char *kind, py_val from, py_val to);
@@ -247,17 +248,30 @@ void   bc_script_story_stop(void);
 bool   bc_script_story_on(void);
 void   bc_script_story_hold(py_vm *vm);             /* for py_watch() */
 void   bc_script_story_tick(void);
+void   bc_script_story_starting(bool starting);     /* "the player" waits to be made */
 void   bc_script_story_joined(int slot);           /* told the goals and a running cutscene */
 u32    bc_script_story_steps(void);                 /* its calls took in the last tick */
 /* A region of the mission's that is not the map's, where no ship is made */
 bool   bc_script_story_elsewhere(py_val set);
+const char *bc_script_story_region_of(py_val set);
+const char *bc_script_story_players_region(void);
 /* A named place the mission has made in that region */
 bool   bc_script_story_place(const char *region, const char *name,
                              bc_vec3_t *pos, bc_vec3_t *fwd, bc_vec3_t *up);
+/* A rule of the single player's the mission goes on without, said once: the written list */
+enum { STORY_FRIENDLY_FIRE, STORY_WARP, STORY_VIEWSCREEN, STORY_INVINCIBLE, STORY_SPLASH, STORY_PRIORITY,
+       STORY_SENSORS, STORY_FIRING, STORY_ORDERS, STORY_STOCK, STORY_SAVING };
+void   bc_script_story_left_out(int what);
+extern bool bc_story_try;                           /* --story-try */
+/* A mission asks to be told of these events. false: never raised here, and not left out */
+bool   bc_script_story_hears(const char *event);
+py_val bc_script_mission_ship_attr(py_vm *vm, py_val self, const char *name);   /* a ship's */
 void   bc_script_story_failed(const char *what);    /* it needs that: the round ends */
 py_val bc_script_story_app(py_vm *vm, const char *name);
+py_val bc_script_story_ship(py_vm *vm, const char *name);     /* a ship's */
 py_val bc_script_story_mission_lib(py_vm *vm, const char *name);
 py_val bc_script_story_manager(py_vm *vm, const char *name);
+py_val bc_script_story_mission(py_vm *vm, const char *name);   /* the mission's own */
 py_val bc_script_story_helper(py_vm *vm, const char *name);   /* loadspacehelper's */
 
 /* --- server_script_mission.c --- */
@@ -265,25 +279,5 @@ py_val bc_script_story_helper(py_vm *vm, const char *name);   /* loadspacehelper
 py_val bc_script_mission_side(const char *name);    /* the friends or the enemies, whoever name it; without a kind: none do */
 
 int    bc_script_random(int below);                 /* the game's dice */
-
-/* --- server_script_story.c: sequences and what a story mission shows --- */
-
-/* On for a mission that is not a multiplayer one; off, its functions give nothing. */
-void   bc_script_story_start(py_vm *vm, const char *mission);
-void   bc_script_story_stop(void);
-bool   bc_script_story_on(void);
-void   bc_script_story_hold(py_vm *vm);             /* for py_watch() */
-void   bc_script_story_tick(void);
-u32    bc_script_story_steps(void);                 /* its calls took in the last tick */
-/* A region of the mission's that is not the map's, where no ship is made */
-bool   bc_script_story_elsewhere(py_val set);
-/* A named place the mission has made in that region */
-bool   bc_script_story_place(const char *region, const char *name,
-                             bc_vec3_t *pos, bc_vec3_t *fwd, bc_vec3_t *up);
-void   bc_script_story_failed(const char *what);    /* it needs that: the round ends */
-py_val bc_script_story_app(py_vm *vm, const char *name);
-py_val bc_script_story_mission_lib(py_vm *vm, const char *name);
-py_val bc_script_story_manager(py_vm *vm, const char *name);
-py_val bc_script_story_helper(py_vm *vm, const char *name);   /* loadspacehelper's */
 
 #endif

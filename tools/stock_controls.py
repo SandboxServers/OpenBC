@@ -988,6 +988,8 @@ def run(a):
                 raise SystemExit("the original server did not start")
         lose = getattr(a, "lose", 0.0)
         faults = link_faults(a)
+        if "other_version" in setup:    # the games at that address claim another version
+            faults["version"] = setup["other_version"]
         if a.link or a.tap or lose or faults:             # the players go through it, the server not
             link = a.port + 500
             links.append(slow_link.Link(

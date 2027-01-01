@@ -35,12 +35,19 @@ RUNNERS = ("scene", "world", "campaign", "bots", "check")
 BOTS = re.compile(r"bots (\d{1,6}) ([1-8]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
 # "seats race", "seats halfway after 20", "roster names a b c", "host states", "join 2": a
 # client check and the words it takes (tools/stock_seats.py, stock_roster.py,
-# stock_host.py, stock_join.py). Nothing else is run.
+# stock_host.py, stock_join.py). Nothing else is run. A join also takes, in this order,
+# "port 22140" (to 22199: the server listens there, away from every port in use here),
+# "restart" (the flight's own server is ended and started again) and "password" or
+# "password wrong" (a fixed test word; a job names none).
 CHECK = re.compile(r"seats (race|halfway|twice|middle)( after (1[01][0-9]|120|[1-9]?[0-9]))?"
                    r"|roster( waiting| names( [A-Za-z0-9]{1,20}){3})?"
-                   r"|host (states|altered|defaults|ports)|join [1235]( again( after (1[01][0-9]|120|[1-9]?[0-9]))?)?"
+                   r"|host (states|altered|defaults|ports)|join [1235]( port 221[4-9][0-9])?( restart)?( password( wrong)?)?"
+                   r"( again( after (1[01][0-9]|120|[1-9]?[0-9]))?)?"
                    r"|door( quiet (1[01][0-9]|120|[1-9]?[0-9]))?"
                    r"|files (app|ship|hardpoint|missing|extra|multiplayer( (OK|Cancel))?)")
+# The join words a worker from before them cannot run, and what one that can says.
+JOIN_MORE = re.compile(r"join [1235] .*\b(port|restart|password)\b")
+KNOWS_JOIN_MORE = "join words 2"
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
 SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK", "pilot-trace": "OPENBC_PILOT_TRACE",
@@ -512,6 +519,9 @@ def filled(job):
 def for_worker(job, fields):
     """The job as a worker that knows these fields can read it, or None if it asks for
     something that worker does not know."""
+    if job.get("runner") == "check" and JOIN_MORE.match(job["mark"]) \
+            and KNOWS_JOIN_MORE not in fields:
+        return None
     if any(k not in fields and job[k] != OPTIONAL.get(k) for k in job):
         return None
     return {k: v for k, v in job.items() if k in fields}
@@ -533,10 +543,19 @@ def check_words(mark):
             return "stock_roster.py", ["--names", ",".join(words[1:])]
         return "stock_roster.py", ["--waiting"] if words else []
     if tool == "join":
-        again = ["--again"] if words[1:2] == ["again"] else []
-        if words[2:3] == ["after"]:     # seconds at the menu before going back in
-            again += ["--again-wait", words[3]]
-        return "stock_join.py", ["--mission", words[0], "--minimize", *again]
+        mission, rest, more = words[0], words[1:], []
+        if rest[:1] == ["port"]:
+            more, rest = ["--server-port", rest[1]], rest[2:]
+        if rest[:1] == ["restart"]:
+            more, rest = more + ["--restart"], rest[1:]
+        if rest[:1] == ["password"]:
+            wrong = rest[1:2] == ["wrong"]
+            more, rest = more + ["--password", "wrong" if wrong else "right"], rest[1 + wrong:]
+        if rest[:1] == ["again"]:
+            more += ["--again"]
+        if rest[1:2] == ["after"]:      # seconds at the menu before going back in
+            more += ["--again-wait", rest[2]]
+        return "stock_join.py", ["--mission", mission, "--minimize", *more]
     if tool == "door":
         return "stock_door.py", ["--quiet", words[1]] if words else []
     if tool == "files":

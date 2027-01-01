@@ -67,6 +67,10 @@ int bc_script_event_kind(const char *name)
     if (i == g_e.kind_count) snprintf(g_e.kinds[g_e.kind_count++], sizeof(g_e.kinds[0]), "%.39s", name);
     return i + 1;
 }
+const char *bc_script_event_name(int type)
+{
+    return type > 0 && type <= g_e.kind_count ? g_e.kinds[type - 1] : "";
+}
 int bc_script_event_known(const char *name)
 {
     for (int i = 0; i < g_e.kind_count; i++) if (!strcmp(g_e.kinds[i], name)) return i + 1;

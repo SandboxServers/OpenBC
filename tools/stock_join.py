@@ -7,10 +7,17 @@ this PC (tools/steady_clock). Then it takes a ship.
 
     stock_join.py LAB --launcher openbc-play.exe --bin DIR --out DIR
                       [--server ours|stock] [--port N] [--mission 1|2|3|5]
+                      [--server-port N] [--restart] [--password right|wrong]
+
+--port is where every game of the flight is sent in place of 22101; --server-port puts
+the server alone elsewhere, so that the searching client has to find it on the network.
+--restart ends the server and starts it again before the client searches. --password
+gives the server a fixed test word and the client that word or another.
 
 Run it through the lab's queue for fights, like any other.
 """
 import argparse
+import contextlib
 import glob
 import json
 import os
@@ -26,6 +33,10 @@ import stock_lab                                            # noqa: E402
 ROOT = stock_controls.ROOT
 STEPS = ("menu", "join", "lan", "search", "found", "start", "in", "ship")
 SHIP = 3            # the species the player takes, unless --ship says another
+PASSWORD, WRONG = "openbc", "notit"             # test words, no one's secret
+# Where --server-port may put a server: inside what the game's search asks (22101 to
+# 22201), and away from every port a server of ours is kept on.
+SERVER_PORTS = range(22140, 22200)
 # What our server writes when it will not have a ship, or a player.
 REJECTED = re.compile(r"slot=(\d+) .*(ship created|chose a) .*rejecting")
 ACCEPTED = re.compile(r"slot=(\d+) ship initialized: (.+?) \(species=(\d+),")
@@ -77,6 +88,8 @@ def as_expected(result):
     that never found the server proves nothing about it."""
     if result.get("expect") == "refused":
         return not result["flew"] and result["proof"].startswith("refused: ")
+    if result.get("expect") == "kept out":      # it found the game and asked to be let in
+        return not result["flew"] and "start" in result["reached"] and not result["crashes"]
     return joined(result)
 
 
@@ -109,6 +122,30 @@ def rejoin_limit(step, seconds, wait):
     return seconds + (wait if step == "start" else 0)
 
 
+@contextlib.contextmanager
+def listening_on(port):
+    """A game started inside takes `port` for 22101, whatever the others were told."""
+    before = os.environ.get("OPENBC_GAME_PORT")
+    os.environ["OPENBC_GAME_PORT"] = str(port)
+    try:
+        yield
+    finally:
+        if before is None:
+            del os.environ["OPENBC_GAME_PORT"]
+        else:
+            os.environ["OPENBC_GAME_PORT"] = before
+
+
+def wait_for_port(port, seconds=30):
+    """The seconds until nobody holds the port: a server just ended lets go of it."""
+    began = time.time()
+    while stock_lab.port_taken(port):
+        if time.time() - began > seconds:
+            raise SystemExit(f"port {port} still held {seconds} s after the server ended")
+        time.sleep(0.2)
+    return round(time.time() - began, 1)
+
+
 def run(a):
     os.makedirs(a.out)
     path = lambda name: os.path.join(a.out, name)
@@ -126,28 +163,48 @@ def run(a):
         return game
 
     data = os.path.join(a.bin, "data", "vanilla-1.1")
-    try:
+    listen = a.server_port or a.port
+    word = {None: None, "right": PASSWORD, "wrong": WRONG}[a.password]
+    restarted = None
+
+    def serve(log, out_name):
+        """The server, started: our process, or the original's game that hosts."""
         if a.server == "ours":
-            with open(path("openbc-server.exe.out"), "w", encoding="utf-8") as out:
+            with open(path(out_name), "w", encoding="utf-8") as out:
                 programs.append(subprocess.Popen(
                     [os.path.abspath(os.path.join(a.bin, "openbc-server.exe")),
                      *stock_lab.server_words(
-                         ["-p", str(a.port), "--no-master", "--bind", "127.0.0.1",
-                          "--data", os.path.abspath(data), "--log-file", path("server.log"),
+                         ["-p", str(listen), "--no-master", "--bind", "127.0.0.1",
+                          "--data", os.path.abspath(data), "--log-file", path(log),
                           "-n", "Cold join", "-m",
-                          f"Multiplayer.Episode.Mission{a.mission}.Mission{a.mission}", "-v"],
+                          f"Multiplayer.Episode.Mission{a.mission}.Mission{a.mission}", "-v",
+                          *(["--password", PASSWORD] if a.password else [])],
                          a.ours)],
                     cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL))
             time.sleep(1)
-        else:
-            dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher,
-                                        mission=f"Mission{a.mission}"))
-            if not dedi.state("hosting", 40):
-                raise SystemExit("the original server did not start")
+            return None
+        with listening_on(listen):
+            dedi = start(stock_lab.dedi(a.lab, path(log), a.launcher,
+                                        mission=f"Mission{a.mission}",
+                                        password=PASSWORD if a.password else None))
+        if not dedi.state("hosting", 40):
+            raise SystemExit("the original server did not start")
+        return dedi
+
+    try:
+        if a.restart:       # only the server this flight has just started is ended
+            first = serve("server-before.log", "openbc-server-before.out")
+            if first:
+                games.remove(first)
+                first.__exit__(None, None, None)
+            else:
+                stock_controls.end(programs.pop())
+            restarted = {"port free after": wait_for_port(listen)}
+        serve("server.log", "openbc-server.exe.out")
         # No -Client and no -IP: the player starts at the main menu. -Name only names them.
         player = start(stock_lab.StockGame(
             os.path.join(a.lab, "client"), ["-Name", "Stock"], path("alpha.log"), a.launcher,
-            join="1", ship=a.ship, do="hold", team=0))
+            join="1", ship=a.ship, do="hold", team=0, box=word or ""))
         flew = player.state("flying", a.seconds)
         again, after = None, {}
         if flew and a.again:
@@ -167,9 +224,11 @@ def run(a):
         seen = "not seen by another"
         if flew and os.path.isdir(os.path.join(a.lab, "client2")):
             os.environ["OPENBC_GAME_ADDRESS"] = "127.0.0.2"
-            witness = start(stock_lab.client(
-                a.lab, path("witness.log"), a.launcher, "127.0.0.1", "Witness", "client2",
-                ship=5, at="0 40 0", do="hold", team=0))
+            with listening_on(listen):     # it goes straight in, so it is told where
+                witness = start(stock_lab.client(
+                    a.lab, path("witness.log"), a.launcher, "127.0.0.1", "Witness",
+                    "client2", password=PASSWORD if a.password else None,
+                    ship=5, at="0 40 0", do="hold", team=0))
             if witness.wait(lambda f: f[2] == "ship" and f[3] == "Stock", a.seconds):
                 seen = "seen by another"
         for game in games:
@@ -180,7 +239,9 @@ def run(a):
                       flew=bool(flew), again=again, after_leaving=after,
                       crashes=player.crashes(),
                       missing=[s for s in STEPS if s not in done],
-                      seen=seen, proof="not ours")
+                      seen=seen, proof="not ours",
+                      server_port=a.server_port, restart=restarted, password=a.password,
+                      told=[f[3] for f in player.lines if f[2] == "told"])
     finally:
         stopped = stock_controls.close_all(
             [g.__exit__ for g in reversed(games)]
@@ -196,7 +257,8 @@ def run(a):
                 named = a.ours[at + 1]
         result["ship"] = class_name(os.path.join(ROOT, named), a.ship)
         result["proof"] = proof(log, 2 if a.again else 1, a.ship, result["ship"])
-    result["expect"], result["joined"] = a.expect, joined(result)
+    result["expect"] = "kept out" if a.password == "wrong" else a.expect
+    result["joined"] = joined(result)
     with open(path("join.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, indent=1)
     print(json.dumps(result))
@@ -220,6 +282,13 @@ def main():
     ap.add_argument("--mission", type=int, choices=(1, 2, 3, 5), default=1,
                     help="the mission of the game that is joined")
     ap.add_argument("--port", type=int, default=stock_controls.PORT)
+    ap.add_argument("--server-port", type=int, choices=SERVER_PORTS, metavar="N",
+                    help="the server listens here, 22140 to 22199; the client still "
+                         "searches as ever")
+    ap.add_argument("--restart", action="store_true",
+                    help="end the server and start it again before the search")
+    ap.add_argument("--password", choices=("right", "wrong"),
+                    help="the server asks for a test word; the client gives it, or another")
     ap.add_argument("--seconds", type=float, default=90)
     ap.add_argument("--minimize", action="store_true")
     ap.add_argument("--again-wait", type=float, default=0.0,

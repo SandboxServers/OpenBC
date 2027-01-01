@@ -248,12 +248,13 @@ class StockGame:
     # "later" gives one from a timer, beside the foreground, through the same file.
     ordering = threading.RLock()
 
-    def __init__(self, folder, options, log, launcher=None, settings=None, **orders):
+    def __init__(self, folder, options, log, launcher=None, settings=None, box=None, **orders):
         self.folder = os.path.abspath(folder)
         self.exe = os.path.join(self.folder, "stbc.exe")
         self.options = options
         self.launcher = os.path.abspath(launcher) if launcher else None
         self.orders = orders
+        self.box = box                  # what its join screen's password box holds
         self.settings = settings or {}  # lines of options.cfg for as long as it runs
         self.were = {}
         self.log = open(log, "w", encoding="utf-8")
@@ -328,6 +329,10 @@ class StockGame:
                 named = with_player_name(f.read(),
                                          self.options[self.options.index("-Name") + 1])
             write_whole(path, named)
+        if self.box is not None:
+            with open(path, "rb") as f:
+                boxed = with_password(f.read(), self.box)
+            write_whole(path, boxed)
         if self.settings:
             self.were = set_options(path, self.settings)
         shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
@@ -615,8 +620,19 @@ def write_whole(path, data):
 def with_player_name(options, name):
     """options.cfg with this player's name. A game joining through the menus takes it from
     there, not from -Name, and a farm's copy of the game comes without it."""
-    line = b"Player Name-" + name.encode("utf-16-le") + b"\r\n"
-    found = re.search(rb"(?m)^Player Name-[^\n]*\n", options)
+    return with_option(options, b"Player Name-", name.encode("utf-16-le"))
+
+
+def with_password(options, word):
+    """options.cfg with this in the join screen's password box, which the menu fills from
+    here. The game writes an empty one as one null character."""
+    return with_option(options, b"Password-", word.encode("utf-16-le") or b"\0\0")
+
+
+def with_option(options, key, value):
+    """options.cfg with this line under [Multiplayer Options], in place of any before."""
+    line = key + value + b"\r\n"
+    found = re.search(rb"(?m)^" + re.escape(key) + rb"[^\n]*\n", options)
     if found:
         return options[:found.start()] + line + options[found.end():]
     head = re.search(rb"(?m)^\[Multiplayer Options\]\r?\n", options)
