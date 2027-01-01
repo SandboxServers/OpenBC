@@ -1,6 +1,6 @@
 [
  {
-  "version": 3,
+  "version": 4,
   "about": "HULL-*: kessokheavy, kessoklight, shuttle. Each in turn is Beta, stands still and fires with the target in 26 directions at 25 units; its banks and shots are recorded (docs/validation/hull-rule.md).",
   "setup": {
    "mission": "Mission1",
@@ -400,6 +400,13 @@
     "events": []
    },
    {
+    "do": "beside Beta 0 0 40",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beside Beta 0.0 -25.0 0.0",
     "watch": 1,
     "answer": "done",
@@ -436,6 +443,13 @@
    },
    {
     "do": "beta fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beside Beta 0 0 40",
     "watch": 3,
     "answer": "done",
     "look": "",
@@ -2108,6 +2122,13 @@
     "events": []
    },
    {
+    "do": "beside Beta 0 0 40",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beside Beta 0.0 -25.0 0.0",
     "watch": 1,
     "answer": "done",
@@ -2144,6 +2165,13 @@
    },
    {
     "do": "beta fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beside Beta 0 0 40",
     "watch": 3,
     "answer": "done",
     "look": "",
@@ -3816,6 +3844,13 @@
     "events": []
    },
    {
+    "do": "beside Beta 0 0 40",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beside Beta 0.0 -25.0 0.0",
     "watch": 1,
     "answer": "done",
@@ -3852,6 +3887,13 @@
    },
    {
     "do": "beta fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beside Beta 0 0 40",
     "watch": 3,
     "answer": "done",
     "look": "",
