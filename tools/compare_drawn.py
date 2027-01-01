@@ -22,7 +22,7 @@ import sys
 import group_judge
 import stock_controls
 
-NAME = re.compile(r"(?P<scene>[a-z]+)-(?P<server>stock|ours)-(?P<draw>drawn|nodraw|x\d+)-client$")
+NAME = re.compile(r"(?P<scene>[a-z0-9]+)-(?P<server>stock|ours)-(?P<draw>drawn|nodraw|x\d+)-client$")
 
 
 def grade(reference, run):

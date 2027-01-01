@@ -44,7 +44,9 @@ void bc_log_set_hook(bc_log_hook_t hook, bc_log_level_t level)
 u32 bc_ms_now(void)
 {
 #ifdef _WIN32
-    return GetTickCount();
+    /* Not GetTickCount(): that moves 15.6 ms at a time, whatever the timer period,
+     * and the ticks and what players are told came that unevenly. */
+    return (u32)(bc_us_now() / 1000u);
 #else
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);

@@ -2503,9 +2503,14 @@ TEST(bots_answer_about_the_hosts_file)
 
     ASSERT(bc_net_init());
     ASSERT(bot_answers_load(&answers, TB_ANSWERS));
+    /* Every part switched on: the longest file there is */
     g_test_server_args[0] = "--torpedo-fix";
+    g_test_server_args[1] = "--all-systems";
+    g_test_server_args[2] = "--stations";
+    g_test_server_args[3] = "--clock-fix";
     bool up = test_server_start(&srv, TB_PORT, TB_STOCK_MANIFEST);
-    g_test_server_args[0] = NULL;
+    g_test_server_args[0] = g_test_server_args[1] = g_test_server_args[2] = NULL;
+    g_test_server_args[3] = NULL;
     ASSERT(up && at_server(&addr));
     for (int i = 0; i < 3; i++) {
         memset(&bot, 0, sizeof(bot));
@@ -2588,6 +2593,36 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
     c.ship.cloaked = true;
     ASSERT(!GOES_FOR(100.0f, 0.1f));
 #undef GOES_FOR
+}
+
+/* A ship that is docking is not gone for, and is again once it is out. */
+TEST(a_captain_leaves_a_docking_ship_alone)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bot_mind_t mind;
+    bot_mind_init(&mind, 1, 0.0f);
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    bot_contact_t c[2];
+    memset(c, 0, sizeof(c));
+    for (int i = 0; i < 2; i++) {
+        c[i].ship.object_id = bc_make_ship_id(i + 1);
+        c[i].ship.cls = s->cls;
+        c[i].ship.pos = (bc_vec3_t){ 0, 100.0f + 300.0f * (f32)i, 0 };
+        c[i].ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+        c[i].ship.up = (bc_vec3_t){ 0, 0, 1 };
+        c[i].hull = c[i].shields = 1.0f;
+        c[i].enemy = true;
+    }
+    said_t said = { 0, 0, 0 };
+    c[0].held = true;
+    const bot_contact_t *t = bot_mind_tick(&mind, s, &self, c, 2, 0.1f, hear, &said);
+    ASSERT(t && t->ship.object_id == c[1].ship.object_id);
+    c[1].held = true;
+    ASSERT(!bot_mind_tick(&mind, s, &self, c, 2, 0.1f, hear, &said));
+    c[0].held = false;                          /* out again */
+    t = bot_mind_tick(&mind, s, &self, c, 2, 0.1f, hear, &said);
+    ASSERT(t && t->ship.object_id == c[0].ship.object_id);
 }
 
 /* A captain who finishes a target leaves it only when it hides, keeps out of reach
@@ -3444,6 +3479,7 @@ TEST_MAIN_BEGIN()
     RUN(bots_answer_about_the_hosts_file);
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
+    RUN(a_captain_leaves_a_docking_ship_alone);
     RUN(a_captain_finishes_a_target_before_the_next);
     RUN(a_captain_fires_torpedoes_where_the_games_pilot_would);
     RUN(a_captain_flies_at_the_speed_it_drew);

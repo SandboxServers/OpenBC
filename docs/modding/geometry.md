@@ -1,6 +1,7 @@
 # Model limitations for imported ships
 
-The server cannot read a ship's model. Without a measured hull shape it treats your imported ship as a ball.
+The server doesn't read models itself. `tools/mod_data.py` makes a hull shape for each ship from the mod's models; a ship
+without one is treated as a ball.
 
 ## What the server uses
 
@@ -13,7 +14,7 @@ The server cannot read a ship's model. Without a measured hull shape it treats y
 
 The file format is in [ship data](../reference/ship-data.md). Stock shapes were measured on a running original with
 [`hull_shapes.py`](../../tools/hull_shapes.py) and the lab's pilot, not read from model files. That procedure has not
-been tried on mod ships.
+been tried on mod ships; the data tool's shapes come from the model files.
 
 ## What that means in a game
 
@@ -24,7 +25,5 @@ been tried on mod ships.
 
 ## Scope of checking
 
-Where shots hit and when ships collide with imported models has not been compared with the original. Treat it as
-provisional.
-
-*Applies to the main branch at `3d4c0b7f`.*
+For BC Remastered, what was compared and what still differs is in [its page](remastered.md). For other mods, where shots
+hit and when ships collide hasn't been compared with the original.
