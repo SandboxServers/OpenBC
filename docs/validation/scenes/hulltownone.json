@@ -1,0 +1,100 @@
+[
+ {
+  "version": 1,
+  "about": "Tractor, one thing at a time (none): a Marauder 22 behind a fresh Sovereign, ahead of it; no tractor, then 15% impulse for 4 s, stop, release. Where the Sovereign is in each view.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0,
+    "often": 1
+   },
+   "Beta": {
+    "ship": 9,
+    "at": "0 -22 0",
+    "team": 0,
+    "often": 1
+   },
+   "limits": {
+    "often": 1
+   }
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 3.0,
+   "shield": 5.0
+  },
+  "tolerance_from": "A first guess, to be set from repeats of the original.",
+  "menus": true,
+  "steps": [
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta target Alpha",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta face Alpha",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tractorheard",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tractor 0",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tow 0",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fly 15",
+    "watch": 4,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fly 0",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tow 0",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]
