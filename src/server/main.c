@@ -1767,7 +1767,7 @@ int main(int argc, char **argv)
                     if (i < BC_BASE_SLOT || !bc_script_mission_flies(i, dt))
                         bc_ship_follow_tick(&p->ship, cls,
                                             bc_ship_engine_power(&p->ship, cls), dt);
-                    if (i < BC_BASE_SLOT && !bc_world_step(i, dt)) continue;
+                    if (!bc_world_step(i, dt)) continue;
 
                     /* Shield recharge */
                     bc_combat_shield_tick(&p->ship, cls, 1.0f, dt);
