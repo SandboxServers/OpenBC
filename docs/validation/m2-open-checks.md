@@ -73,3 +73,32 @@ The readings of MOTION-03 and the field kinds of VIEW-07 need a short script eac
 committed with a test before the runs are judged, and it takes its rules from this page;
 if a rule here turns out not to be computable as written, the page is changed and the
 change said in the result, before the original's and ours are compared.
+
+## MOTION-03: a rule proposed on 1 January, for new flights only
+
+The runs of 1 January are judged by the rules above and stay so; this was written after
+seeing them and judges none of them. Adopted the same day (the orchestrator) for flights made
+after that; the flights of 1 January before it are judged by the rules above.
+
+- Scene: 10 s between each power order and `fly 100`, so that a part measures a steady
+  state and not the power still moving (on the original the 25 percent part's top speed
+  ran from 0.54 to 1.90 units/s).
+- Acceleration and braking, in place of the speed 3 s after the order: the change of
+  speed per second between the first and last rows with a speed between 5 and 95 percent
+  of that run's top speed. Ours' median within the original's range, margin 10%.
+- The other player's screen, in place of "within 5% of the owner's": its top speed over
+  the owner's own; ours' median within the original's range of that ratio, margin 0.05.
+- Top speed and rate of turn: as above.
+
+## SPAWN-02, scene `m2moving`: joining onto a ship under way
+
+Written on 1 January before it was flown. The host leaves one ship with half its hull and
+two hurt systems, the ship flies full ahead, the other player leaves and comes back while
+it flies, and then it stops. Three flights on each server.
+
+| Reading, the late joiner's screen against the owner's at the same moment | Ours passes if |
+|---|---|
+| Species, name, ship number, cloak | the same |
+| Place, while under way and after stopping | no further apart than in the original's three runs, margin 1 unit |
+| Velocity and facing | no further apart than in the original's runs, margin 0.3 units/s and 2 degrees |
+| Hull, shields, every system's health | within 2 points, or no further apart than in the original's runs |
