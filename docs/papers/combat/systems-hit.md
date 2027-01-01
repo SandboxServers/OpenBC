@@ -4,7 +4,7 @@ What gets through the shields hurts the hull and every system near the point of 
 
 *Player summary.* One hit can damage several systems at once. You lose the ship when the hull, warp core or bridge is gone.
 
-*Scope.* Damage after the shields, stock data, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
+*Scope.* Damage after the shields, stock data, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389; what has changed since was read at `9abd876d`.
 
 ## Vocabulary and state
 
@@ -19,7 +19,7 @@ The server (`hurt_ship` and `bc_combat_check_lost` in [`combat.c`](../../../src/
 1. Shields take what they can ([settlement](../shield-settlement.md)).
 2. Every working system in reach loses the full remaining amount. The hull loses it too. A system does not shield the hull.
 3. Whatever those systems had no health for is added up. For a hit straight on the hull, that sum hits a second time, at the same point.
-4. The ship is lost if the hull or a critical system is at zero. Weapon group entries are zeroed with it.
+4. The ship is lost if the hull or a critical system is at zero. Weapon group entries are zeroed with it. For 2 s after coming out of warp a ship is not lost: the hull and critical systems are held at a hundredth.
 5. Weapon groups cannot be targeted, and damage to a part does not pass to its parent.
 
 ## Numbers

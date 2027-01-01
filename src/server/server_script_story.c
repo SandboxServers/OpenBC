@@ -6,7 +6,9 @@
 #include "openbc/server_state.h"
 #include "script/pyrun.h"
 #include "openbc/log.h"
+#include "openbc/movement.h"
 
+#include <math.h>
 #include <stdio.h>
 
 /* What a story mission has and a multiplayer mission does not: sequences, lines, goals and
@@ -15,7 +17,7 @@
 
 enum { MANY_ACTIONS = 1024, MANY_NAMES = 64, MANY_DATABASES = 16, MANY_EVENTS = 64,
        MANY_ARGS = 6, STARTS_A_TICK = 32,
-       MANY_PLACES = 192, MANY_REGIONS = 16 };
+       MANY_PLACES = 192, MANY_REGIONS = 16, MANY_GOALS = 16 };
 #define STEPS_A_TICK 100000u        /* what starts its script actions in a tick, together */
 #define LINE_TAKES 4.0f             /* seconds; a voice's length is not the server's to know */
 #define ANSWER_WITHIN 60.0f         /* an action that is to say when it is done, and does not */
@@ -49,6 +51,8 @@ static struct {
     waiting_event events[MANY_EVENTS];
     bool broken;
     i32 lead;                       /* the player whose ship is "the player" */
+    /* What still holds, for who joins later: by name, as it could be saved. */
+    char goals[MANY_GOALS][64], watched[64];
 } g_s;
 
 static action *of_number(u32 number)
@@ -59,7 +63,8 @@ static action *of_number(u32 number)
 
 /* --- what the players are told --- */
 
-static void tell(u8 kind, int count, const char *a, const char *b, const char *c)
+/* slot 0: everybody */
+static void tell_to(int slot, u8 kind, int count, const char *a, const char *b, const char *c)
 {
     const char *const text[3] = { a, b, c };
     u8 msg[3 + 3 * 256];
@@ -73,7 +78,27 @@ static void tell(u8 kind, int count, const char *a, const char *b, const char *c
         memcpy(msg + len, text[i], n);
         len += (int)n;
     }
-    bc_send_to_all(msg, len, true);
+    if (slot) bc_queue_reliable(slot, msg, len);
+    else bc_send_to_all(msg, len, true);
+}
+static void tell(u8 kind, int count, const char *a, const char *b, const char *c)
+{
+    tell_to(0, kind, count, a, b, c);
+}
+
+void bc_script_story_joined(int slot)
+{
+    if (!g_s.on || g_s.broken || slot <= 0) return;
+    for (int i = 0; i < MANY_GOALS; i++)
+        if (g_s.goals[i][0]) tell_to(slot, TELL_GOAL_ADD, 2, "", g_s.goals[i], "");
+    if (g_s.watched[0]) tell_to(slot, TELL_CUTSCENE, 1, g_s.watched, "", "");
+}
+
+static int goal_at(const char *name)
+{
+    for (int i = 0; i < MANY_GOALS; i++)
+        if (!strncmp(g_s.goals[i], name, sizeof(g_s.goals[0]) - 1)) return i;
+    return -1;
 }
 
 /* A story that needs what the server does not have stops, by name: it never goes on as
@@ -329,13 +354,23 @@ FN(queue_action)
 FN(add_goal)
 {
     (void)vm; (void)self;
-    for (int i = 0; i < n; i++) tell(TELL_GOAL_ADD, 2, "", py_text(arg[i]), "");
+    for (int i = 0; i < n; i++) {
+        int at = goal_at(py_text(arg[i]));
+        if (at < 0) at = goal_at("");                    /* a free one */
+        if (at < 0) bc_script_story_failed("room for more open goals");
+        else snprintf(g_s.goals[at], sizeof(g_s.goals[0]), "%s", py_text(arg[i]));
+        tell(TELL_GOAL_ADD, 2, "", py_text(arg[i]), "");
+    }
     return py_none();
 }
 FN(remove_goal)
 {
     (void)vm; (void)self;
-    for (int i = 0; i < n; i++) tell(TELL_GOAL_DONE, 1, py_text(arg[i]), "", "");
+    for (int i = 0; i < n; i++) {
+        const int at = goal_at(py_text(arg[i]));
+        if (at >= 0) g_s.goals[at][0] = '\0';
+        tell(TELL_GOAL_DONE, 1, py_text(arg[i]), "", "");
+    }
     return py_none();
 }
 
@@ -356,9 +391,13 @@ static bool shown_not_run(const action *a)
     for (size_t i = 0; i < COUNT(ONLY_SHOWN); i++) shown = shown || !strcmp(function, ONLY_SHOWN[i]);
     if ((!strcmp(function, "DropAndWatch") || !strcmp(function, "TargetWatch") ||
          !strcmp(function, "LockedView")) && a->count > 1)
-        tell(TELL_CUTSCENE, 1, py_text(a->args[1]), "", "");
-    else if (!strcmp(function, "EndCutscene"))
+    {
+        snprintf(g_s.watched, sizeof(g_s.watched), "%s", py_text(a->args[1]));
+        tell(TELL_CUTSCENE, 1, g_s.watched, "", "");
+    } else if (!strcmp(function, "EndCutscene")) {
+        g_s.watched[0] = '\0';
         tell(TELL_CUTSCENE_END, 0, "", "", "");
+    }
     else if (!shown && strcmp(function, "DropAndWatch") && strcmp(function, "TargetWatch") &&
              strcmp(function, "LockedView")) {
         char what[160];
@@ -550,12 +589,20 @@ FN(new_place)
     return py_host_obj(vm, &PLACE, i, 0);
 }
 #define THE_PLACE place_t *p = &g_places[py_host_id(self) % MANY_PLACES]
+/* Finite and not too far: what a ship at a place is told to the players as. */
+static bool sensible(bc_vec3_t v)
+{
+    return fabsf(v.x) <= BC_POS_LIMIT && fabsf(v.y) <= BC_POS_LIMIT && fabsf(v.z) <= BC_POS_LIMIT;
+}
 FN(place_put)
 {
     IDLE; THE_PLACE;
     if (n < 3) return py_raise(vm, "TypeError", "three numbers");
-    p->pos = (bc_vec3_t){ (f32)py_number(arg[0], 0.0), (f32)py_number(arg[1], 0.0),
-                          (f32)py_number(arg[2], 0.0) };
+    const bc_vec3_t to = { (f32)py_number(arg[0], 0.0), (f32)py_number(arg[1], 0.0),
+                           (f32)py_number(arg[2], 0.0) };
+    /* A ship put there goes to the players as it is: no number that is none, none too far. */
+    if (!sensible(to)) return py_raise(vm, "ValueError", "no place is there");
+    p->pos = to;
     return py_none();
 }
 FN(place_align)
@@ -564,6 +611,7 @@ FN(place_align)
     const bc_vec3_t *fwd = n > 1 ? bc_script_point_of(arg[0]) : NULL;
     const bc_vec3_t *up = n > 1 ? bc_script_point_of(arg[1]) : NULL;
     if (!fwd || !up) return py_raise(vm, "TypeError", "two directions");
+    if (!sensible(*fwd) || !sensible(*up)) return py_raise(vm, "ValueError", "no direction is that");
     p->fwd = *fwd;
     p->up = *up;
     return py_none();

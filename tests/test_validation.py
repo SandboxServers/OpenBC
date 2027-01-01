@@ -1,7 +1,9 @@
 """What closes a check: python tests/test_validation.py"""
+import contextlib
 import csv
 import io
 import os
+import shutil
 import sys
 import tempfile
 
@@ -284,8 +286,36 @@ def screen_cases():
         yield "the lab's list is taken over", now == "# why\nram\nbeam\n", (now, said)
 
 
+def lag():
+    """check --pages-may-lag: a stale STATUS.md is a note, anything else still fails."""
+    home, old, argv = validation.HOME, validation.validation_pages.out_of_date, sys.argv
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, "validation")
+        shutil.copytree(home, copy, ignore=shutil.ignore_patterns("pages"))
+        with open(os.path.join(copy, "STATUS.md"), "a", encoding="utf-8") as f:
+            f.write("stale\n")
+        validation.HOME, validation.validation_pages.out_of_date = copy, lambda: []
+        try:
+            def check_with(*flags):
+                sys.argv, out = ["validation.py", "check", *flags], io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = validation.main()
+                return rc, out.getvalue()
+
+            rc, said = check_with()
+            yield "a stale STATUS.md fails the check", bool(rc) and "STATUS.md is out of date" in said, said[-300:]
+            rc, said = check_with("--pages-may-lag")
+            yield "with pages-may-lag it is a note", not rc and "note: STATUS.md is behind" in said, said[-300:]
+            with open(os.path.join(copy, "runs.csv"), "a", encoding="utf-8") as f:
+                f.write("NO-SUCH-CHECK,,,,\n")
+            rc, said = check_with("--pages-may-lag")
+            yield "another error still fails with pages-may-lag", bool(rc), said[-300:]
+        finally:
+            validation.HOME, validation.validation_pages.out_of_date, sys.argv = home, old, argv
+
+
 def main():
-    results = []
+    results = list(lag())
     for name, status, finding, build, want in FINDINGS:
         one = {**check(status), "finding": finding, "build": build}
         found = validation.problems([one], [])

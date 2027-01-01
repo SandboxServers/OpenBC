@@ -6,13 +6,13 @@ all of it through.
 For a player: the shield figure on the screen is not a second hull bar. Below full strength by enough, some of
 every hit leaks, and below a tenth the facing stops nothing.
 
-Read at commit `b1a00877`. The code and tests named here were read, not run, for this page. Numbers and order checked against ed287389.
+Read at commit `b1a00877`. The code and tests named here were read, not run, for this page. Numbers and order checked against ed287389; what has changed since was read at `9abd876d`.
 
 ## Scope
 
 This covers one weapon hit (phaser, pulse bolt or torpedo) that meets one shield facing on openbc-server with ship
 data loaded. It doesn't cover collisions, blasts, burning in nebulae or suns, or which systems inside the hull are
-hurt. A server without ship data does not settle damage at all.
+hurt. The server does not start without ship data.
 
 ## Words and state
 

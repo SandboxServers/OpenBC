@@ -56,11 +56,20 @@ players on one map. Some runs used earlier builds.
 | In AI Deathmatch the computer ships come back with every round. On the original no new ones come. One left over from the round before stays on the server alone: the players don't see it, and the player of the other side loses shields and hull to it ([DIFF-43](../validation/deliberate-differences.md)). | AI Deathmatch |
 | The Borg rectangle's steering pulse bolts always hit; the original loses some of them. Kept on purpose ([DIFF-26](../validation/deliberate-differences.md)). | Borg rectangle |
 
+## Long battles
+
+**Without the torpedo fix a long fight closes the game after about half an hour.** In three-hour Deathmatch tests with
+one game with the mod among seven computer captains on our server: without the fix the game closed after 25 and 32
+minutes; with it, both games were still running after three hours. A host turns it on with `--torpedo-fix`, and each
+player is asked once to accept [one small file](../play/long-battles-file.md). Two runs each way, on our server only.
+
 ## Not ready
 
 - **AI Deathmatch:** flown by test pilots only, on one map with one choice of ships. People haven't tried it.
-- **Wave Defense:** with `--scripts` the server runs it by the mod's own script. It has been flown a little, with test
-  pilots, and isn't shown to play as on the original.
+- **Wave Defense:** with `--scripts` the server runs it by the mod's own script. With test pilots, and the
+  waves ended by order, all 21 waves and the boss ship came, 3 of 3 times. On the original's server the same never got
+  past wave 17 in four tries: there a player's ship lost in the pause between two waves stops the server for good.
+  How hard the waves are next to the original isn't shown.
 - **Orion Delta over Remastered:** [tried much less](orion.md).
 
 ## Before you try

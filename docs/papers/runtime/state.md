@@ -4,13 +4,14 @@ Almost everything about a game is held in the server's memory and is gone when i
 
 For a host: there is no saved game and no lasting score board.
 
-Read at commit `b1a00877`. Read, not run. Numbers and order checked against ed287389.
+Read at commit `b1a00877`. Read, not run. Numbers and order checked against ed287389; what has changed since was read at
+`7fba138b`.
 
 ## By lifetime
 
 | Lifetime | Data | Where |
 |---|---|---|
-| From start to stop | Ship and projectile registry, manifest, map, settings | [ship_data.c](../../../src/shared/game/ship_data.c), [server_state.c](../../../src/server/server_state.c) |
+| From start to stop | Ship and projectile registry, manifest, map (a new one each round with `--maps`), settings | [ship_data.c](../../../src/shared/game/ship_data.c), [server_state.c](../../../src/server/server_state.c) |
 | One connection | Stage, name, last heard, queues, inbox, ship, chosen class | `bc_peer_t` in [peer.h](../../../include/openbc/peer.h) |
 | One ship | Hull, systems, shields, power, weapons, position | `bc_ship_state_t` in [ship_state.c](../../../src/shared/game/ship_state.c) |
 | Outliving its owner | Torpedoes, wrecks, holes, damage and score filed by number or name | `server_state.c`, [server_dispatch.c](../../../src/server/server_dispatch.c) |
@@ -18,7 +19,8 @@ Read at commit `b1a00877`. Read, not run. Numbers and order checked against ed28
 | While the server runs | Session statistics, master server state, seat rest times | `server_state.c`, `bc_peer_mgr_t` |
 | On disk | Log, and on request track, recording, telemetry | [writers](writers.md) |
 
-The ban list and the list of master servers are read from files. The server does not write them.
+The ban list and the list of master servers are read from files. The server writes only the ban list, at the owner's
+`ban` and `unban` commands.
 
 ## What a new round clears
 

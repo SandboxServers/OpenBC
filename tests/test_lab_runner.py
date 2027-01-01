@@ -20,6 +20,31 @@ CASES = [       # name, scripts, do they pass?
 ]
 
 
+def notes():
+    """The records check passes with pages behind, and what it says of them is shown."""
+    with tempfile.TemporaryDirectory() as folder:
+        os.mkdir(os.path.join(folder, "tools"))
+        with open(os.path.join(folder, "tools", "validation.py"), "w", encoding="utf-8") as f:
+            f.write("import sys\nif '--pages-may-lag' not in sys.argv:\n    sys.exit('stale')\n"
+                    "print('note: STATUS.md is behind the records')\nprint('note: other')\n")
+        tests = os.path.join(folder, "tests")       # the fake tool is not one of them
+        os.mkdir(tests)
+        with open(os.path.join(tests, "test_0.py"), "w", encoding="utf-8") as f:
+            f.write("print('1/1 passed')")
+        root, test_lab.ROOT = test_lab.ROOT, folder
+        try:
+            for lag, want, shown in ((True, 0, True), (False, 1, False)):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = test_lab.main(tests, pages_may_lag=lag)
+                text = out.getvalue()
+                if rc != want or ("STATUS.md is behind" in text) != shown or "note: other" in text:
+                    return False
+        finally:
+            test_lab.ROOT = root
+    return True
+
+
 def main():
     good = 0
     for name, scripts, want in CASES:
@@ -34,8 +59,11 @@ def main():
                 ok = (test_lab.main(folder, records=False) == 0) == want
         good += ok
         print("ok  " if ok else "FAIL", name)
-    print(f"{good}/{len(CASES)} passed")
-    return 0 if good == len(CASES) else 1
+    ok = notes()
+    good += ok
+    print("ok  " if ok else "FAIL", "notes of a records check that passed")
+    print(f"{good}/{len(CASES) + 1} passed")
+    return 0 if good == len(CASES) + 1 else 1
 
 
 if __name__ == "__main__":

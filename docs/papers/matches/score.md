@@ -5,7 +5,8 @@ it.
 
 In short for players: hurting a ship that survives the round earns nothing, and one point is about ten units of damage.
 
-**Scope:** main branch, stock data, read at commit `b1a00877`. Numbers and order checked against ed287389.
+**Scope:** main branch, stock data, read at commit `b1a00877`. Numbers and order checked against ed287389; what has
+changed since was read at `7fba138b`.
 
 ## State
 
@@ -21,13 +22,17 @@ Only the server writes these. Players' games receive score messages.
 
 [`process_ship_kill`](../../../src/server/server_dispatch.c) does this:
 
-1. Stop if the starbase has already been lost, or if it is burning and the victim is not the starbase.
+1. Stop if the starbase has already been lost, or if it is burning and the victim is not the starbase. Stop too if the
+   victim or the killer was warping when the round ended and has not been told of the end yet.
 2. Count the victim's death.
 3. Count the kill: for a killer who is not on the victim's team.
 4. Pay damagers who have left, then damagers who are here.
 5. Send the score message and team totals.
 6. Clear that target's damage record.
 7. Check the limit ([when a match ends](end.md)).
+
+One loss skips all this: a ship the server takes because its player's game lost the ship's position counts for nobody,
+unless it had been hit in the 30 seconds before the position was lost.
 
 ## Arithmetic
 

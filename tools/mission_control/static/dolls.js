@@ -85,7 +85,9 @@ const out = (href, text) => /^https:\/\/github\.com\//.test(href) ? `<a href="${
 function holdWords(t, cells, whole) {         // whole: on the page that has today's count above it
   const closed = cells.filter(c => CLOSED.includes(c[2])), n = s => closed.filter(c => c[8] === s).length, still = n('Final') + n('Prefinal');
   if (!t.held || !closed.length) return '';
-  if (whole && !me.public && S.standing?.on) return `<p class="dim">Which squares have to be shown again is as of ${esc(t.held.date)}; the panel above has today’s count.</p>`;
+  // The snapshot can be days old: everybody is told its date, and no number until there is one of today.
+  if (me.public) return `<p class="dim">Which squares have to be shown again is as of ${esc(t.held.date)}. Later changes are not in it.</p>`;
+  if (whole && S.standing?.on) return `<p class="dim">Which squares have to be shown again is as of ${esc(t.held.date)}; the panel above has today’s count.</p>`;
   return `<p class="words"><b>${still} of the ${closed.length} closed checks still hold${still === 1 && closed.length === 1 ? 's' : ''}.</b>${n('To renew') ? ` The other ${n('To renew')} passed once, but have to be shown again: code they rest on has changed, or the proof can't be confirmed on it. That doesn't mean they are wrong.` : ''}${n('Different') ? ` In ${n('Different')} a later flight disagreed.` : ''}</p><p class="dim">Looked at on ${esc(t.held.date)}, for version ${out(`${repoUrl()}/commit/${t.held.commit}`, t.held.commit)}. Later changes are not in it.</p>`;
 }
 function goalCore(t) {
