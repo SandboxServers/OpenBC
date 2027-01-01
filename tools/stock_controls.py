@@ -1826,6 +1826,47 @@ def paths(runs, i, side, name):
             all(sure for _, sure, _ in far))
 
 
+def from_own(run, i, side, name):
+    """How far this screen has another player's ship from where that ship's own game has
+    it, and whether that is more than the room a path has. None if that cannot be told."""
+    own = name.lower()
+    here, there = run[i].get(side), run[i].get(own)
+    if side == own or not here or not there:
+        return None
+    at, true = here["ships"][name]["at"], there["ships"][name]["at"]
+    if not at or not true:
+        return None
+    then = run[i - 1][own]["ships"][name]["at"] if i and run[i - 1].get(own) else None
+    room = AT_REST
+    if then and apart(then, true) > 0.5:
+        room = UNDER_WAY + A_SECOND * abs((here.get("silent") or 0.0) -
+                                          (there.get("silent") or 0.0))
+    off = apart(at, true)
+    return off, off > room
+
+
+def by_own_game(runs, i, side, name):
+    """DIFF-48: after a restart the original can fly another player's ship off although it
+    stands still in its own game. Where every one of the original's runs has it off, ours is
+    held to that ship's own game instead: (what is wrong or None,). None if the rule does
+    not apply here."""
+    seen_by = [from_own(run, i, side, name) for run in runs[:-1]]
+    if not seen_by or not all(x and x[1] for x in seen_by):
+        return None
+    ours = from_own(runs[-1], i, side, name)
+    if not ours:
+        return None
+    off, wrong = ours
+    at = runs[-1][i][side]["ships"][name]["at"]
+    if not wrong:
+        return (None,)
+    true = runs[-1][i][name.lower()]["ships"][name]["at"]
+    axis = max(range(3), key=lambda k: abs(at[k] - true[k]))
+    way = ("+" if at[axis] > true[axis] else "-") + "xyz"[axis]
+    return (f"{side} sees {name}'s path {off:.0f} from its own game's (DIFF-48), "
+            f"towards {way}: {at}",)
+
+
 def happened(event, before, s, side):
     """Whether something a scene is about shows on a screen. Before is what the same screen
     showed after the step before, None if nothing."""
@@ -2523,18 +2564,21 @@ def recorded(differences, step, do, key, ours, amounts):
 
 
 def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differences=(),
-          found_known=None):
+          found_known=None, own_game=None):
     """Hold the last of these runs against the others, which are the original's. Gives for
     each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
     the ships and the evidence that is not there. within counts, by what was read, the
-    readings on which the original's runs differ and ours is as one of them."""
+    readings on which the original's runs differ and ours is as one of them. own_game: a
+    set, for a run of ours: DIFF-48 applies, and what was judged by it is put there."""
     # By (name, ours' id of the ship), so that both hold for one life of it only:
     unread = set()      # condition so far only read while it was under fire
     read = set()        # condition read with nobody firing at it
     apart = set()       # had another fight in ours than in the original this run pairs
+    restarted = False   # from the scene's "restart" on
     for i, rule in enumerate(rules):
         steps = [run[i] for run in runs]
         fired_at = under_fire(steps, players[i])
+        restarted = restarted or rule["do"].split()[:1] == ["restart"]
         events, numbers, path, evidence = ([], []), ([], []), ([], []), ([], [])
         lacking = missing(rules, players, runs, i)
         for (side, name, field), who in sorted(lacking.items()):
@@ -2559,6 +2603,13 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
             for name in [] if over else sorted(players[i]):
                 if (side, name, "at") not in lacking \
                         and not run_has_it_on_its_way(steps, side, name):
+                    judged = (by_own_game(runs, i, side, name)
+                              if own_game is not None and restarted else None)
+                    if judged:
+                        own_game.add((side, name, rule["do"]))
+                        if judged[0]:
+                            path[0].append(judged[0])
+                        continue
                     found = paths(runs, i, side, name)
                     if found:
                         path[0 if found[1] else 1].append(found[0])
@@ -2591,6 +2642,10 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                       for step, run in zip(steps, runs)]
             for key in dict.fromkeys(k for v in values for k in v):
                 if of_ship(key) in fired_at:
+                    continue
+                # The paths above already hold ours to the ship's own game.
+                if key.endswith(SAME_PLACE) and own_game and any(
+                        (x, key[:-len(SAME_PLACE)], rule["do"]) in own_game for x in SCREENS):
                     continue
                 *known, ours = [v.get(key) for v in values]
                 line = f"{side} sees {key}: original {either(known)} | ours {ours}"
@@ -2978,7 +3033,8 @@ SURE = re.compile(r" sees (players|messages|ships there|kills|deaths|team|round|
                   r"(kills|deaths|points) [+-]?\w+)|round \w+)' did not happen on ours")
 
 
-PATH = re.compile(r"(.+'s path) \d+ from the original's, towards (\S+): ")
+PATH = re.compile(r"(.+'s path) \d+ from (?:the original's|its own game's \(DIFF-48\)), "
+                  r"towards (\S+): ")
 
 
 def readings(found):
@@ -3257,8 +3313,11 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
                                            {}, collections.Counter())))
         print(f"an original differs from the others in {odd} of {len(picks)}")
     # What is recorded as known neither needs confirming nor confirms.
+    # Only for a run of ours: not where a run of the original stands in its place.
+    own_game = (set() if not calibrate and about[-1].get("server") == "ours"
+                and not about[-1].get("stands for ours") else None)
     mine = readings(grade(rules, scene.get("tolerance", {}), runs, there, names, {},
-                          collections.Counter(), differences, []))
+                          collections.Counter(), differences, [], own_game))
     if found is not None:
         found.update({key: way for key, (way, _) in mine.items()})
     confirmed = {key for key, (_, sure) in mine.items() if sure}
@@ -3287,7 +3346,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
             continue
         theirs = readings(grade(rules, scene.get("tolerance", {}), originals + [steps],
                                 there, names[:-1] + [run], {}, collections.Counter(),
-                                differences, []))
+                                differences, [],
+                                None if own_game is None else set()))
         confirmed |= {key for key, (way, _) in mine.items()
                       if key in theirs and theirs[key][0] == way}
 
@@ -3296,7 +3356,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
                                  "all evidence")}
     in_groups, within, open_ones = {}, collections.Counter(), []
     for rule, parts in zip(rules, grade(rules, scene.get("tolerance", {}), runs, there, names,
-                                        in_groups, within, differences, open_ones)):
+                                        in_groups, within, differences, open_ones,
+                                        own_game)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
         for part, n in zip(parts, count.values()):
             n[0] += bool(part[0])
@@ -3345,6 +3406,11 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE
     notes = list(in_groups.values())
+    if own_game:
+        judged = sorted({f"{side} of {name}" for side, name, _ in own_game})
+        notes.append("DIFF-48: the place after the restart was judged by the ship's own game, "
+                     f"not the original's screen ({', '.join(judged)}): no check about where "
+                     "ships are can close as Matched from this comparison")
     if lone:
         notes.append(f"{about[-1].get('machine')}, same machine; shield values not compared")
         held = paired_verdict(verdict, (name or about[0]["scene"]).split()[0], scene)

@@ -657,6 +657,51 @@ def test_ineligible_repeats():
         assert "map" in unfit([{"alpha": {"map": "Multi7"}}], {"server": "ours"}, scene)
 
 
+def test_a_ship_after_a_restart_is_held_to_its_own_game():
+    """DIFF-48: where every original flies another player's ship off although it stands
+    in its own game, ours has to have it where that game does, and is different if not."""
+    def screen(beta):
+        ships = {name: {"at": at, "hull": None, "shields": None, "dead": "0", "gear": None,
+                        "id": None} for name, at in (("Alpha", [0.0, 0.0, 0.0]),
+                                                     ("Beta", beta))}
+        return {"state": "flying", "silent": 0.0, "messages": [], "scores": "",
+                "players": "2:Alpha,3:Beta", "ships": ships}
+
+    still, off = [0.0, 30.0, 0.0], [0.0, -170.0, 0.0]
+
+    def run(alpha_has):
+        return [{"alpha": screen(still), "beta": screen(still)},
+                {"alpha": screen(alpha_has), "beta": screen(still)}]
+
+    def grade(originals, ours, first="restart"):
+        rules = [{"do": do, "look": "place", "events": []} for do in (first, "wait")]
+        judged = set()
+        out = list(stock_controls.grade(
+            rules, {}, [*originals, ours], [["Alpha", "Beta"]] * 2,
+            [str(n) for n in range(len(originals) + 1)], {},
+            stock_controls.collections.Counter(), own_game=judged))
+        lines = [line for _, numbers, path, _ in out
+                 for line in numbers[0] + numbers[1] + path[0] + path[1]]
+        return lines, judged
+
+    flown_off = [run(off), run(off), run(off)]
+    wrong, judged = grade(flown_off, run(still))
+    assert not wrong and judged, wrong      # neither different nor unclear
+    # ours wrong: where the originals have it, or anywhere else, is a difference
+    for at in (off, [0.0, 40.0, 0.0]):
+        wrong, _ = grade(flown_off, run(at))
+        assert any("from its own game's (DIFF-48)" in line for line in wrong), at
+    # before a restart, and where one original has it right, the originals are the measure
+    assert not grade(flown_off, run(off), first="wait")[1]
+    wrong, judged = grade([run(off), run(still), run(off)], run(still))
+    assert not judged and not any("path" in line for line in wrong), wrong
+    # the distance does not tell two runs' readings apart
+    read = [stock_controls.readings([(([line], []),)]) for line in grade(
+        flown_off, run([0.0, 40.0, 0.0]))[0] + grade(flown_off, run([0.0, 41.0, 0.0]))[0]
+        if "path" in line]
+    assert len(read) == 2 and read[0] == read[1], read
+
+
 def test_path_reading():
     """A path is one reading per screen and ship: the distance does not tell two apart."""
     def read(n, way):
@@ -1819,6 +1864,7 @@ def checks(verdicts, by_scene):
     test_an_answer_is_waited_for_reading_each_line_once()
     test_past_ghosts()
     test_ghost_no_number()
+    test_a_ship_after_a_restart_is_held_to_its_own_game()
     test_past_returns()
     test_ghost_place()
     test_server_rounds()
