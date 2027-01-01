@@ -4,10 +4,11 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Death, scoring and next round |  |  | 3 |  |  | 14 |  | 17 |
+| Death, scoring and next round |  |  | 4 |  |  | 13 |  | 17 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
+| [END-09](../checks/END-09.md) | To renew | Recorded notes, no paired runs | Kept on purpose, awaiting the owner: the original stays locked after an empty server until restarted; ours stays open. |
 | [END-15](../checks/END-15.md) | To renew | Recorded notes, no paired runs | The first round's clock starts when the server starts on the original and when the first player connects on ours. With captains and several maps, ours lets rounds run with nobody there (DIFF-34). |
 | [END-16](../checks/END-16.md) | To renew | Measured in paired games | A round that ends on the clock and restarts behaves like the original. |
 | [END-17](../checks/END-17.md) | To renew | Recorded notes, no paired runs | After a round ends the original lets nobody new join; ours takes newcomers into the next round, which is a decided difference. |
@@ -19,7 +20,6 @@
 | [END-06](../checks/END-06.md) | In progress | Measured in paired games, not complete | Credit for an attacker who dies or leaves first now matches. Changing team or ship first is not tried. |
 | [END-07](../checks/END-07.md) | In progress | Measured in paired games, not complete | Rounds end at the score and kill limits as on the original. Landing exactly on the limit is not tried. |
 | [END-08](../checks/END-08.md) | In progress | Measured in paired games, not complete | A tie on time ends the same way, with no winner. Simultaneous kills and an empty team are untried. |
-| [END-09](../checks/END-09.md) | In progress | Recorded notes, no paired runs | The original stays locked after an empty server until restarted; ours stays open on purpose. |
 | [END-10](../checks/END-10.md) | In progress | Measured in paired games, not complete | On the results screen nobody can fire and chat works alike. Leaving or changing team there is not compared. |
 | [END-11](../checks/END-11.md) | In progress | Measured in paired games, not complete | Restarting works alike with a burning wreck, a dead player or one just gone. Nobody new can join the original after a round. Held beams and torpedoes across a restart are untried. |
 | [END-12](../checks/END-12.md) | In progress | Measured in paired games, not complete | A burning wreck keeps flying and turning alike on both screens. |
