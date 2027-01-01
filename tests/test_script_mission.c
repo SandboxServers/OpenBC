@@ -371,6 +371,9 @@ static const char FLY[] =
     "\tt = ship('Raider 1').GetTarget()\n"
     "\tif t: log.append('at ' + t.GetName())\n"
     "\telse: log.append('at none')\n"
+    "def Full():\n"
+    "\tshields = ship('Pilot 2').GetShields()\n"
+    "\tlog.append('%d%% and %d%%' % (100 * shields.GetShieldPercentage() + 0.5, 100 * shields.GetSingleShieldPercentage(1) + 0.5))\n"
     "def Avoids():\n"
     "\ts = ship('Raider 1')\n"
     "\ts.SetAI(before(s, AI.Preprocessors.AvoidObstacles(), plain(s, 'Go', 'Depot')))\n"
@@ -1926,6 +1929,38 @@ TEST(a_ship_picks_its_target)
     LOGS("Raider 1 to Pilot 2, at Pilot 2");
 }
 
+/* All that is left of a ship's shields is what its weakest side has: one that is open on one
+ * side is a better target than one that lost more in all. */
+TEST(shields_are_as_good_as_their_weakest_side)
+{
+    const bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const bc_vec3_t ahead = bc_vec3_add(ship->pos, bc_vec3_scale(ship->fwd, 300.0f));
+    const bc_vec3_t aside = bc_vec3_scale(bc_vec3_cross(ship->fwd, ship->up), 20.0f);
+    bc_ship_state_t *whole = &g_peers.peers[1].ship, *open = &g_peers.peers[2].ship;
+    const bc_vec3_t left = bc_vec3_sub(ahead, aside), right = bc_vec3_add(ahead, aside);
+    bc_ship_place(whole, left.x, left.y, left.z);
+    bc_ship_place(open, right.x, right.y, right.z);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, g_peers.peers[2].class_index);
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) {
+        whole->shield_hp[i] = bc_registry_get_ship(&g_registry, g_peers.peers[1].class_index)->shield_hp[i] * 0.7f;
+        open->shield_hp[i] = cls->shield_hp[i] * (i == 1 ? 0.1f : 1.0f);
+    }
+    ASSERT(runs("Fly", "Full") && runs("Fly", "Picks"));
+    LOGS("10% and 10%");
+    time_goes(1.0f);
+    ASSERT(runs("Fly", "Told"));
+    LOGS("active, Raider 1 to Pilot 2, at Pilot 2");
+    /* Switched off they count for nothing. */
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) open->shield_hp[i] = cls->shield_hp[i];
+    ASSERT(runs("Fly", "Full"));
+    LOGS("100% and 100%");
+    for (int i = 0; i < cls->ser_list.count; i++)
+        if (!strcmp(cls->subsystems[cls->ser_list.entries[i].hp_index].type, "shield")) open->subsys_enabled[i] = 0;
+    ASSERT(runs("Fly", "Full"));
+    LOGS("0% and 0%");
+}
+
 TEST(a_ship_keeps_clear_of_what_is_in_its_way)
 {
     f32 nearest[2] = { 1e9f, 1e9f };
@@ -2887,6 +2922,7 @@ TEST_MAIN_BEGIN()
     RUN(who_hurt_it_most_is_not_forgotten);
     RUN(an_order_is_built_of_its_blocks);
     RUN(a_ship_picks_its_target);
+    RUN(shields_are_as_good_as_their_weakest_side);
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
     RUN(a_ship_shares_out_its_power);
     RUN(a_ship_fires_as_its_order_says);

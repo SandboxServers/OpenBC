@@ -164,12 +164,12 @@ f32 bc_script_figure_now(const bc_script_ship_t *s, bc_script_figure_t f)
     case BC_FIGURE_CONDITION:
         return bc_ship_part(cls, f.part, &most) ? share(state->subsystem_hp[f.part], most) : 0.0f;
     case BC_FIGURE_SHIELD:
-        for (int i = 0; i < FACES; i++) {
-            if (f.part < FACES && f.part != i) continue;
-            now += state->shield_hp[i];
-            most += cls->shield_hp[i];
-        }
-        return share(now, most);
+        /* All of them are as good as the weakest. Switched off they count for nothing. */
+        if (!bc_shields_switched_on(state, cls)) return 0.0f;
+        if (f.part < FACES) return share(state->shield_hp[f.part], cls->shield_hp[f.part]);
+        now = 1.0f;
+        for (int i = 0; i < FACES; i++) now = fminf(now, share(state->shield_hp[i], cls->shield_hp[i]));
+        return now;
     case BC_FIGURE_BATTERY: return share(state->main_battery, cls->main_battery_limit);
     case BC_FIGURE_RESERVE: return share(state->backup_battery, cls->backup_battery_limit);
     case BC_FIGURE_CHARGE: {
