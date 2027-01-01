@@ -186,6 +186,14 @@ i32 bc_script_guns_left(const bc_script_ship_t *s, int kind)
     const int i = guns_of(s);
     return i < 0 || kind < 0 || kind >= BC_MAX_AMMO_TYPES ? -1 : g_guns[i].left[kind];
 }
+/* As many of a kind as the ship carries at most. A player's own game counts that player's. */
+void bc_script_guns_refill(const bc_script_ship_t *s, int kind)
+{
+    const int i = guns_of(s);
+    const bc_ship_class_t *cls;
+    if (i >= 0 && kind >= 0 && kind < BC_MAX_AMMO_TYPES && bc_script_ship_state(s, &cls))
+        g_guns[i].left[kind] = cls->torpedo_store[kind];
+}
 
 /* Another kind of torpedo: the tubes are emptied, and load it from the start or have it at once. */
 void bc_script_guns_load(const bc_script_ship_t *s, int kind, bool at_once)

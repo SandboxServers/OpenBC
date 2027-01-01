@@ -438,6 +438,15 @@ FN(system_ammo_of) { WITH_PART; return py_host_obj(vm, &AMMO, p.ship->id, whole(
 FN(system_ammo_number) { WITH_PART; return py_int(p.state->torpedo_type); }
 FN(system_load) { WITH_PART; bc_script_guns_load(p.ship, whole(arg, n, 0), n > 1 && !whole(arg, n, 1)); return py_none(); }
 FN(system_left) { WITH_PART; return py_int(bc_script_guns_left(p.ship, whole(arg, n, 0))); }
+FN(system_kinds)
+{
+    WITH_PART;
+    const bc_ship_class_t *cls;
+    int count = 0;
+    for (int i = 0; bc_script_ship_state(p.ship, &cls) && i < BC_MAX_AMMO_TYPES; i++) if (cls->torpedo_types[i]) count = i + 1;
+    return py_int(count);
+}
+FN(system_refill) { WITH_PART; bc_script_guns_refill(p.ship, whole(arg, n, -1)); return py_none(); }
 FN(system_ready)
 {
     WITH_PART;
@@ -602,6 +611,7 @@ static py_val part_attr(py_vm *vm, py_val self, const char *name)
         { "GetPowerLevel", system_level }, { "SetPowerLevel", system_set_level }, { "GetNumReady", system_ready },
         { "SetAmmoType", system_load }, { "GetAmmoTypeNumber", system_ammo_number }, { "GetAmmoType", system_ammo_of },
         { "GetNumAvailableTorpsToType", system_left },
+        { "GetNumAmmoTypes", system_kinds }, { "FillAmmoType", system_refill },
     };
     py_val v = FIND(LIST);
     part_t p;

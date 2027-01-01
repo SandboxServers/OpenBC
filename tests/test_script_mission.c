@@ -389,6 +389,11 @@ static const char FLY[] =
     "\thunts.append(AI.Preprocessors.FireScript(s, 'Pilot 1'))\n"
     "\ts.SetAI(before(s, hunts[0], stands))\n"
     "def Spares(): hunts[0].SetTarget('Nobody')\n"
+    "def Stock():\n"
+    "\ttubes = hunts[0].ship.GetTorpedoSystem()\n"
+    "\tlog.append('%d of %d kinds' % (tubes.GetNumAvailableTorpsToType(0), tubes.GetNumAmmoTypes()))\n"
+    "\ttubes.FillAmmoType(99)\n"
+    "\tfor kind in range(tubes.GetNumAmmoTypes()): tubes.FillAmmoType(kind)\n"
     /* Its fire is told of the target its order picks, though it began with another. */
     "def HuntsBoth():\n"
     "\ts = App.ShipClass_GetObject(App.SetClass_GetNull(), 'Hunter')\n"
@@ -2242,6 +2247,27 @@ TEST(each_torpedo_loaded_and_fired_is_told_of)
     ASSERT_EQ_INT(ready, loaded);
 }
 
+/* A wave that gives everybody torpedoes again */
+TEST(a_ship_is_given_all_its_torpedoes_again)
+{
+    bc_ship_state_t *ship = hunter();
+    ASSERT(ship);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, ship->class_index);
+    const bc_script_ship_t *s = bc_script_ship_named("Hunter");
+    const i32 store = cls->torpedo_store[0];
+    int kinds = 0;
+    char want[40];
+    for (int i = 0; i < BC_MAX_AMMO_TYPES; i++) if (cls->torpedo_types[i]) kinds = i + 1;
+    ASSERT(runs("Fly", "Spares") && store > 1);
+    bc_script_guns_fire_ahead(s, first_tube(cls));
+    ASSERT_EQ_INT(store - 1, bc_script_guns_left(s, 0));
+    (void)heard("Fly", "log");
+    ASSERT(runs("Fly", "Stock"));
+    snprintf(want, sizeof(want), "%d of %d kinds", (int)store - 1, kinds);
+    ASSERT(strstr(heard("Fly", "log"), want));
+    ASSERT_EQ_INT(store, bc_script_guns_left(s, 0));
+}
+
 TEST(what_a_ship_cannot_hit_it_does_not_fire_at)
 {
     bc_ship_state_t *ship = hunter();
@@ -2715,6 +2741,7 @@ TEST_MAIN_BEGIN()
     RUN(a_new_ships_tubes_hold_what_it_carries);
     RUN(it_ceases_at_a_target_a_script_replaces_and_when_it_is_off);
     RUN(each_torpedo_loaded_and_fired_is_told_of);
+    RUN(a_ship_is_given_all_its_torpedoes_again);
     RUN(what_a_ship_cannot_hit_it_does_not_fire_at);
     RUN(a_ship_aims_at_a_system);
     RUN(nothing_a_script_asks_of_weapons_does_harm);
