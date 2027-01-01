@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 252 of 347 checks are not closed.
+**This is not an all-clear:** 249 of 347 checks are not closed.
 
 0 are final and 30 are ready for the next release.
 
@@ -34,7 +34,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Helm and host simulation](categories/helm-and-host-simulation.md) |  |  | 1 |  |  | 7 | 1 | 9 |
 | [What each observer receives](categories/what-each-observer-receives.md) |  |  |  |  |  | 6 | 1 | 7 |
 | [Sensors, tactical selection and automation](categories/sensors-tactical-selection-and-automation.md) |  |  |  |  |  | 7 |  | 7 |
-| [Engineering and resource accounting](categories/engineering-and-resource-accounting.md) |  |  | 1 |  |  | 5 | 1 | 7 |
+| [Engineering and resource accounting](categories/engineering-and-resource-accounting.md) |  |  | 1 |  |  | 6 |  | 7 |
 | [Damage control](categories/damage-control.md) |  | 1 |  |  |  | 6 |  | 7 |
 | [Shields](categories/shields.md) |  | 1 |  |  |  | 8 |  | 9 |
 | [Cloaking and visibility](categories/cloaking-and-visibility.md) |  | 1 | 1 |  |  | 6 |  | 8 |
@@ -52,7 +52,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Ship roster](categories/ship-roster.md) |  | 1 |  |  |  | 15 |  | 16 |
 | [Projectile inventory](categories/projectile-inventory.md) |  | 2 |  |  |  | 13 |  | 15 |
 | [System inventory](categories/system-inventory.md) |  |  |  |  |  | 9 |  | 9 |
-| [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 15 |  |  | 13 |  | 32 |
-| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 20 |  |  | 19 |  | 45 |
+| [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 16 |  |  | 12 |  | 32 |
+| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 22 |  |  | 17 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 30 | 65 | 3 | 1 | 196 | 52 | 347 |
+| **All** |  | 30 | 68 | 3 | 1 | 194 | 51 | 347 |
