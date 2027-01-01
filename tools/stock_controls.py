@@ -1356,7 +1356,10 @@ def run(a):
                     else f"no job: {type(g).__name__}" for n, g in sides.items()}
             done.append(step)
             print(f"{what}: {answer}")
-        crashes = sum(left) + sum(g.crashes() for g in games)
+        # a watched game that fell wrote no report: the debugger had the fault first
+        unwritten = sum(1 for name, g in sides.items() if setup.get("crash_stack")
+                        and not g.crashes() and stock_crash.fell(a.out, name))
+        crashes = sum(left) + sum(g.crashes() for g in games) + unwritten
         print(f"{crashes} crash reports")
         # A report names where the game fell: kept with the run, the folder is used again.
         for n, g in enumerate(games):
@@ -1371,7 +1374,7 @@ def run(a):
             about["server stopped"] = bool(
                 programs and a.server == "ours" and programs[0].poll() is not None
                 or any(g.role == "dedi" and g.process.poll() is not None for g in games))
-            about["games crashed"] = sum(left) + sum(g.crashes() for g in games)
+            about["games crashed"] = crashes
         # First the orders still to come: none may reach a game that is closing.
         stopped = tear_down(pending, games, programs, links)
         how = [p.how for p in programs if getattr(p, "how", None)]

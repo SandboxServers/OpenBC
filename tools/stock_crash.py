@@ -18,6 +18,7 @@ import time
 
 import stock_hang
 
+ENDS = "the program ends by this fault"    # no handler of its own took it
 VIOLATION, BREAKPOINTS = 0xC0000005, (0x80000003, 0x4000001F)
 CONTINUE, NOT_HANDLED = 0x00010002, 0x80010001
 
@@ -119,9 +120,21 @@ def follow(started, name, path, patience=120.0, most=20):
                         written(k, tid, process, base, path)
                     except OSError:
                         pass
+                elif what == VIOLATION and not first:
+                    with open(path, "a", encoding="utf-8") as out:
+                        out.write(ENDS + "\n")
         k.ContinueDebugEvent(who, tid, answer)
         if code == 5:                               # it ended
             return
+
+
+def fell(folder, label):
+    """Did the watched game end by a fault? Under a debugger it writes no report."""
+    path = os.path.join(folder, f"crash_stack_{label}.txt")
+    if not os.path.exists(path):
+        return False
+    with open(path, encoding="utf-8") as f:
+        return ENDS in f.read()
 
 
 def watch(started, name, folder, label):
