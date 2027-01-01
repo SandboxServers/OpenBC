@@ -89,17 +89,23 @@ static void store_reconnect_score(int slot)
     saved->old_slot = slot;
 }
 
-static void tell_score_of(int slot)
+/* The seat's score as a message to the games; 0 for a seat without a number. */
+static int score_of(int slot, u8 score_buf[32])
 {
     const i32 player_id = bc_player_id_of(&g_player_ids, slot);
-    if (!bc_is_valid_player_id(player_id)) return;
-    u8 score_buf[32];
-    const int slen = g_team_mode
-        ? bc_build_score_init(score_buf, sizeof(score_buf), player_id, g_player_kills[slot],
+    if (!bc_is_valid_player_id(player_id)) return 0;
+    return g_team_mode
+        ? bc_build_score_init(score_buf, 32, player_id, g_player_kills[slot],
                               g_player_deaths[slot], g_player_scores[slot],
                               g_player_teams[slot])
-        : bc_build_score(score_buf, sizeof(score_buf), player_id, g_player_kills[slot],
+        : bc_build_score(score_buf, 32, player_id, g_player_kills[slot],
                          g_player_deaths[slot], g_player_scores[slot]);
+}
+
+static void tell_score_of(int slot)
+{
+    u8 score_buf[32];
+    const int slen = score_of(slot, score_buf);
     if (slen > 0) bc_send_to_all(score_buf, slen, true);
 }
 
@@ -1200,6 +1206,19 @@ void bc_send_late_join_state(int peer_slot, bool listed)
                 if (tlen > 0) bc_queue_reliable(peer_slot, team_buf, tlen);
             }
         }
+    }
+
+    /* One who came back with a score: it was told when their name was heard, to those
+     * playing then. Who got in since, as another coming back beside them, heard it
+     * neither then nor with their own sync, which leaves out who is not in yet. */
+    if (!listed && !bc_script_mission_on() &&
+        (g_player_kills[peer_slot] || g_player_deaths[peer_slot] ||
+         g_player_scores[peer_slot])) {
+        u8 score_buf[32];
+        const int slen = score_of(peer_slot, score_buf);
+        for (int i = 1; i < BC_MAX_PLAYERS && slen > 0; i++)
+            if (i != peer_slot && g_peers.peers[i].state >= PEER_IN_GAME)
+                bc_queue_reliable(i, score_buf, slen);
     }
 
     bc_forget_unseen(peer_slot);
