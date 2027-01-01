@@ -161,6 +161,12 @@ int obc_module_path_validate(const char *path)
 
 static const obc_engine_api_t *s_api_self;
 static const obc_server_cfg_t *s_cfg;
+static obc_decoder_fn s_decoder;
+
+obc_decoder_fn obc_module_decoder(void)
+{
+    return s_decoder;
+}
 
 const obc_engine_api_t *obc_module_api_current(void)
 {
@@ -812,6 +818,16 @@ int obc_module_loader_init(obc_module_loader_t *loader,
         snprintf(lm->dll_path, sizeof(lm->dll_path), "%s", mcfg->dll);
         lm->module.name = mcfg->name;
 
+        if (!strcmp(mcfg->name, "protocol")) {
+            void *sym = dl_sym(handle, "obc_protocol_decode");
+            if (!sym) {
+                LOG_ERROR("module", "Missing protocol decoder in %s", mcfg->dll);
+                dl_close(handle);
+                goto fail;
+            }
+            memcpy(&s_decoder, &sym, sizeof(s_decoder));
+        }
+
         /* Call the module's load function */
         int ret = load_fn(&loader->api, &lm->module);
         if (ret != 0) {
@@ -844,6 +860,7 @@ fail:
 
 void obc_module_loader_shutdown(obc_module_loader_t *loader)
 {
+    if (s_api_self == &loader->api) s_decoder = NULL;
     while (loader->binding_count) {
         obc_bound_handler_t *b = &loader->bindings[--loader->binding_count];
         obc_event_unbind(b->spec.event, b);

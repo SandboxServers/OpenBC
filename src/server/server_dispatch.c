@@ -8,6 +8,7 @@
 #include "openbc/client_fix.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/module_loader.h"
 #include "openbc/server_dock.h"
 #include "openbc/server_mode.h"
 #include "openbc/server_scripts.h"
@@ -2260,12 +2261,10 @@ static bool fire_flood_drops(int peer_slot)
     return true;
 }
 
-static void note_start_firing(int peer_slot, const u8 *payload, int len)
+static void note_start_firing(int peer_slot, bc_firing_event_t ev)
 {
     bc_peer_t *peer = &g_peers.peers[peer_slot];
-    bc_firing_event_t ev;
     if (!g_registry_loaded || !peer->has_ship) return;
-    if (!bc_parse_start_firing(payload, len, &ev)) return;
 
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, peer->class_index);
@@ -2294,12 +2293,10 @@ static void note_start_firing(int peer_slot, const u8 *payload, int len)
              peer_name(peer_slot), peer_name(target_slot));
 }
 
-static void note_stop_firing(int peer_slot, const u8 *payload, int len)
+static void note_stop_firing(int peer_slot, bc_firing_event_t ev)
 {
     bc_peer_t *peer = &g_peers.peers[peer_slot];
-    bc_firing_event_t ev;
     if (!g_registry_loaded || !peer->has_ship) return;
-    if (!bc_parse_stop_firing(payload, len, &ev)) return;
 
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, peer->class_index);
@@ -2316,13 +2313,10 @@ static void note_stop_firing(int peer_slot, const u8 *payload, int len)
 
 /* A player lowered or raised the shields, by hand or with the alert level, or
  * switched another system. */
-static void note_system_switch(int peer_slot, const u8 *payload, int len)
+static void note_system_switch(int peer_slot, i32 id, bool on)
 {
     bc_peer_t *peer = &g_peers.peers[peer_slot];
-    i32 id;
-    bool on;
-    if (!g_registry_loaded || !peer->has_ship ||
-        !bc_parse_system_switch(payload, len, &id, &on)) return;
+    if (!g_registry_loaded || !peer->has_ship) return;
 
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, peer->class_index);
@@ -2818,22 +2812,18 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
 /* A warp to another place of the map. The message names the region's script, as
  * "Systems.Albirea.Albirea1", and after it come the place to arrive and the warp time.
  * The event filter has seen that the length fits the name. */
-static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
+static void note_warp(int slot, bc_peer_t *peer, const obc_packet_t *packet)
 {
-    if (len < 34 || !peer->has_ship || len != 34 + payload[17]) return;
-    const char *name = (const char *)payload + 18;
-    int from = payload[17];
+    if (!peer->has_ship) return;
+    const obc_wire_slice_t set = packet->data.start_warp.set_name;
+    const char *name = (const char *)set.bytes;
+    int from = set.len;
     while (from > 0 && name[from - 1] != '.') from--;
-    const int to = bc_world_visit(&g_world, name + from, payload[17] - from);
+    const int to = bc_world_visit(&g_world, name + from, set.len - from);
     if (to < 0) return;
-    f32 warp_time;
-    memcpy(&warp_time, payload + len - 4, sizeof(warp_time));
-    bc_ship_warp(&peer->ship, (u8)to, warp_time);
-    /* Before the warp time, where to arrive: the exit point, three floats. */
-    bc_vec3_t exit;
-    memcpy(&exit.x, payload + len - 16, sizeof(exit.x));
-    memcpy(&exit.y, payload + len - 12, sizeof(exit.y));
-    memcpy(&exit.z, payload + len - 8, sizeof(exit.z));
+    bc_ship_warp(&peer->ship, (u8)to, packet->data.start_warp.time);
+    bc_vec3_t exit = {packet->data.start_warp.x, packet->data.start_warp.y,
+                      packet->data.start_warp.z};
     if (isfinite(exit.x) && isfinite(exit.y) && isfinite(exit.z) &&
         fabsf(exit.x) < BC_POS_LIMIT && fabsf(exit.y) < BC_POS_LIMIT &&
         fabsf(exit.z) < BC_POS_LIMIT) {
@@ -2855,13 +2845,8 @@ static u8 place_of_create(const u8 *payload, int len)
 }
 
 static void handle_collision_effect(int peer_slot, bc_peer_t *peer,
-                                    const u8 *payload, int payload_len)
+                                    bc_collision_event_t cev)
 {
-    bc_collision_event_t cev;
-    if (!bc_parse_collision_effect(payload, payload_len, &cev)) {
-        LOG_WARN("game", "slot=%d failed to parse CollisionEffect", peer_slot);
-        return;
-    }
     TEL("collision.report", peer_slot, TEL_N("force", cev.collision_force),
         TEL_N("contacts", cev.contact_count), TEL_N("target_object", cev.target_object_id),
         TEL_N("source_object", cev.source_object_id));
@@ -3027,15 +3012,15 @@ static bool newer(f32 *last, f32 time)
 }
 
 static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
-                                      const u8 *payload, int payload_len)
+                                      const bc_state_update_t *input)
 {
     /* A burning ship still drifts, and its client still says where. */
     if (peer->state != PEER_REFUSED && g_registry_loaded &&
         (peer->has_ship || peer->ship.dying_time > 0.0f)) {
         const bc_ship_class_t *cls =
             bc_registry_get_ship(&g_registry, peer->class_index);
-        bc_state_update_t su;
-        if (bc_parse_state_update(payload, payload_len, &su)) {
+        if (input) {
+            const bc_state_update_t su = *input;
             /* Validate before mutating authoritative ship state:
              *  1. The update must target the sender's *current* ship object
              *     (reject stale/pre-respawn packets or spoofs for another
@@ -3169,10 +3154,7 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
     } else {
         /* Server is authoritative for downstream 0x1C shape/cadence.
          * Never forward owner payload bytes verbatim. */
-        if (payload_len > 0 && payload[0] == BC_OP_STATE_UPDATE) {
-            LOG_TRACE("state", "slot=%d StateUpdate absorbed (no registry/ship)",
-                      peer_slot);
-        }
+        LOG_TRACE("state", "slot=%d StateUpdate absorbed (no registry/ship)", peer_slot);
     }
 }
 
@@ -3359,16 +3341,13 @@ static void mend_first_switch(int peer_slot, const u8 *state, int len)
 /* A switch the owner made while ours were on their way may have been undone by them on
  * the owner's screen. Told back, it stands again; where nothing undid it, this changes
  * nothing. */
-static void echo_early_switch(int peer_slot, const u8 *payload, int len)
+static void echo_early_switch(int peer_slot, i32 id, bool on)
 {
     const bc_peer_t *peer = &g_peers.peers[peer_slot];
     const bc_ship_class_t *cls;
-    i32 id;
-    bool on;
     if (!g_mended[peer_slot].ship || !peer->has_ship ||
         g_mended[peer_slot].ship != (u32)peer->ship.object_id ||
-        bc_ms_now() - g_mended[peer_slot].at_ms > MEND_ECHO_MS ||
-        !bc_parse_system_switch(payload, len, &id, &on)) return;
+        bc_ms_now() - g_mended[peer_slot].at_ms > MEND_ECHO_MS) return;
     cls = bc_registry_get_ship(&g_registry, peer->class_index);
     if (!cls) return;
     for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++)
@@ -3498,24 +3477,39 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         return;
     }
 
-    switch (opcode) {
+    /* A configured DLL replaces the built-in copy of the same parser. Keep
+     * admission checks above the bus, including correction of chat identity.
+     * Custom mission messages may have no stock decoder. */
+    obc_packet_t packet = {0};
+    obc_decoder_fn decode = obc_module_decoder();
+    if (!decode) decode = obc_protocol_decode;
+    bool decoded = decode(payload, payload_len, &packet);
+    bool chat = opcode == BC_MSG_CHAT || opcode == BC_MSG_TEAM_CHAT;
+    if (chat) {
+        if (!decoded) return;
+        i32 sender_id = bc_player_id_of(&g_player_ids, peer_slot);
+        if (packet.data.chat.sender_id != sender_id) {
+            LOG_WARN("cheat", "slot=%d spoofed chat sender=%d, correcting",
+                     peer_slot, (int)packet.data.chat.sender_id);
+            for (int i = 0; i < 4; i++)
+                msg->payload[1 + i] = (u8)((u32)sender_id >> (8 * i));
+            packet.data.chat.sender_id = sender_id;
+        }
+    }
+    bool relay = true;
+    if (decoded) {
+        obc_event_result_t result = obc_event_fire(obc_module_api_current(), packet.name,
+                                                   peer_slot, &packet);
+        if (result.cancelled) return;
+        relay = !result.suppress_relay;
+    }
 
-    /* --- Chat echo to all including sender (reliable) --- */
+    switch (opcode) {
     case BC_MSG_CHAT:
     case BC_MSG_TEAM_CHAT: {
         bool team = opcode == BC_MSG_TEAM_CHAT;
-        bc_chat_event_t ev;
-        if (!bc_parse_chat_message(payload, payload_len, &ev)) {
-            LOG_WARN("chat", "slot=%d malformed chat, len=%d", peer_slot, payload_len);
-            break;
-        }
-        i32 sender_id = bc_player_id_of(&g_player_ids, peer_slot);
-        if (ev.sender_id != sender_id) {
-            LOG_WARN("cheat", "slot=%d spoofed chat sender=%d, correcting",
-                     peer_slot, (int)ev.sender_id);
-            for (int i = 0; i < 4; i++)
-                msg->payload[1 + i] = (u8)((u32)sender_id >> (8 * i));
-        }
+        const bc_chat_event_t ev = packet.data.chat;
+        if (!relay) break;
         LOG_INFO("chat", "[%s] %s: %s", team ? "TEAM" : "ALL",
                  peer_name(peer_slot), ev.message);
         if (team)
@@ -3548,9 +3542,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
          * the others (read from the original's source). The original's host takes
          * one that arrives as it is, and its script gives the named player the kill.
          * We do so only where our own record has a hit of theirs on that ship. */
-        bc_exploding_event_t expl_ev;
-        if (!g_game_ended &&
-            bc_parse_python_exploding_event(payload, payload_len, &expl_ev)) {
+        if (!g_game_ended && decoded && packet.data.python_event.has_exploding) {
+            const bc_exploding_event_t expl_ev = packet.data.python_event.exploding;
             int victim_slot = -1;
             int vgs = bc_object_id_to_slot(expl_ev.dest_object_id);
             if (vgs >= 0 && vgs + 1 < BC_MAX_PLAYERS) victim_slot = vgs + 1;
@@ -3618,23 +3611,23 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     /* --- Weapon/combat events: relay to all others (reliable) --- */
     case BC_OP_START_FIRING:
         bc_dock_shot(peer_slot);
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
-        note_start_firing(peer_slot, payload, payload_len);
+        if (relay) bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (decoded) note_start_firing(peer_slot, packet.data.start_firing);
         break;
 
     case BC_OP_STOP_FIRING:
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
-        note_stop_firing(peer_slot, payload, payload_len);
+        if (relay) bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (decoded) note_stop_firing(peer_slot, packet.data.stop_firing);
         break;
 
     case BC_OP_SUBSYS_STATUS:
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
-        note_system_switch(peer_slot, payload, payload_len);
-        echo_early_switch(peer_slot, payload, payload_len);
+        if (relay) bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (decoded) note_system_switch(peer_slot, packet.data.subsys_status.system_id, packet.data.subsys_status.on);
+        if (decoded) echo_early_switch(peer_slot, packet.data.subsys_status.system_id, packet.data.subsys_status.on);
         break;
 
     case BC_OP_STOP_FIRING_AT:
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (relay) bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
 
     /* StartCloak/StopCloak: DEAD CODE in stock MP (zero instances across 54 min
@@ -3652,7 +3645,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             }
             LOG_DEBUG("game", "slot=%d starting cloak", peer_slot);
         }
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (relay) bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
 
     case BC_OP_STOP_CLOAK:
@@ -3660,21 +3653,21 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             bc_cloak_stop(&peer->ship);
             LOG_DEBUG("game", "slot=%d stopping cloak", peer_slot);
         }
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (relay) bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
 
     case BC_OP_START_WARP:
         /* As the original's host: passed on without a look at the drive. That it is
          * working is for the player's own helm to see to (HelmMenuHandlers.py). */
-        note_warp(peer_slot, peer, payload, payload_len);
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (decoded) note_warp(peer_slot, peer, &packet);
+        if (relay) bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
 
     case BC_OP_TORP_TYPE_CHANGE: {
-        u8 slot;
+        u8 slot = packet.data.torp_type_change;
         const bc_ship_class_t *cls = peer->has_ship
             ? bc_registry_get_ship(&g_registry, peer->class_index) : NULL;
-        if (cls && bc_parse_torpedo_type_change(payload, payload_len, &slot) &&
+        if (cls && decoded &&
             slot < BC_MAX_AMMO_TYPES) {
             /* Only a kind the ship carries. */
             if (cls->torpedo_types[slot] == 0) {
@@ -3687,29 +3680,28 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             LOG_INFO("combat", "%s loads torpedo type %d",
                      peer_name(peer_slot), slot);
         }
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (relay) bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
     }
 
     case BC_OP_REPAIR_PRIORITY: {
         /* A click in the engineering menu; the system's number comes last. */
         const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
-        if (cls && peer->has_ship && payload_len == 21) {
-            u32 id = (u32)payload[17] | (u32)payload[18] << 8 |
-                     (u32)payload[19] << 16 | (u32)payload[20] << 24;
+        if (cls && peer->has_ship && decoded) {
+            i32 id = packet.data.repair_priority.system_id;
             for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
                 if (peer->ship.subsys_obj_id[i] != (i32)id || id == 0) continue;
                 bc_repair_toggle(&peer->ship, cls, (u8)i);
                 break;
             }
         }
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (relay) bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
     }
 
     case BC_OP_SET_PHASER_LEVEL: {
-        bc_phaser_level_event_t pl;
-        if (bc_parse_set_phaser_level(payload, payload_len, &pl)) {
+        if (decoded) {
+            bc_phaser_level_event_t pl = packet.data.set_phaser_level;
             /* A client only speaks for its own ship, whatever object it names. */
             if (peer->has_ship) {
                 peer->ship.phaser_level = pl.phaser_level;
@@ -3717,15 +3709,15 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                          peer_name(peer_slot), pl.phaser_level);
             }
         }
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (relay) bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
     }
 
     case BC_OP_TORPEDO_FIRE: {
         if (fire_flood_drops(peer_slot)) break;
         bc_dock_shot(peer_slot);
-        bc_torpedo_event_t ev;
-        if (!bc_parse_torpedo_fire(payload, payload_len, &ev)) {
+        bc_torpedo_event_t ev = packet.data.torpedo_fire;
+        if (!decoded) {
             LOG_WARN("combat", "slot=%d malformed TorpedoFire", peer_slot);
             break;
         }
@@ -3749,7 +3741,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                                      .weapon = ev.shooter_id,
                                      .target = ev.has_target ? ev.target_id : 0,
                                      .at_ms = bc_ms_now() };
-            bc_shot_fired(peer_slot, &shot, payload, payload_len);
+            if (relay) bc_shot_fired(peer_slot, &shot, payload, payload_len);
         }
 
         if (g_registry_loaded && peer->has_ship) {
@@ -3790,8 +3782,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     case BC_OP_PULSE_FIRE: {
         if (fire_flood_drops(peer_slot)) break;
         bc_dock_shot(peer_slot);
-        bc_pulse_event_t ev;
-        if (!bc_parse_pulse_fire(payload, payload_len, &ev)) {
+        bc_pulse_event_t ev = packet.data.pulse_fire;
+        if (!decoded) {
             LOG_WARN("combat", "slot=%d malformed PulseFire", peer_slot);
             break;
         }
@@ -3805,7 +3797,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                                      .weapon = ev.shooter_id,
                                      .target = ev.has_target ? ev.target_id : 0,
                                      .at_ms = bc_ms_now() };
-            bc_shot_fired(peer_slot, &shot, payload, payload_len);
+            if (relay) bc_shot_fired(peer_slot, &shot, payload, payload_len);
         }
         if (!g_registry_loaded || !peer->has_ship) break;
 
@@ -3838,19 +3830,18 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
     /* --- StateUpdate: owner input only (server builds downstream stream) --- */
     case BC_OP_STATE_UPDATE:
-        handle_state_update_input(peer_slot, peer, payload, payload_len);
+        handle_state_update_input(peer_slot, peer, decoded ? &packet.data.state_update : NULL);
         /* Always absorb incoming 0x1C; downstream is generated server-side. */
         break;
 
     /* --- Object creation: relay + cache + init server ship state --- */
     case BC_OP_OBJ_CREATE_TEAM:
     case BC_OP_OBJ_CREATE: {
-        bc_object_create_header_t hdr;
+        if (!decoded) break;
+        bc_object_create_header_t hdr = packet.data.obj_create.header;
         u8 auth_owner_slot = (u8)(peer_slot > 0 ? peer_slot - 1 : 0);
-        bool header_ok = bc_parse_object_create_header(payload, payload_len, &hdr);
-        bc_ship_blob_header_t bhdr;
-        bool have_ship_blob = opcode == BC_OP_OBJ_CREATE_TEAM && payload_len >= 4 &&
-            bc_parse_ship_blob_header(payload + 3, payload_len - 3, &bhdr);
+        bc_ship_blob_header_t bhdr = packet.data.obj_create.ship;
+        bool have_ship_blob = opcode == BC_OP_OBJ_CREATE_TEAM && packet.data.obj_create.has_ship;
         /* A place that is no number, or one so far out the follow step would overflow to
          * NaN, would stay with the ship, and nothing could hit it. */
         if (have_ship_blob && (!isfinite(bhdr.pos_x) || !isfinite(bhdr.pos_y) ||
@@ -3904,30 +3895,26 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 }
             }
         }
-        if (header_ok) {
-            if (hdr.owner_slot != auth_owner_slot) {
-                LOG_WARN("cheat",
-                         "slot=%d spoofed ObjCreate owner=%d, rejecting",
-                         peer_slot, hdr.owner_slot);
-                break;
-            }
-            if (hdr.has_team)
-                LOG_INFO("game", "%s spawned object (owner=%s, team=%d)",
-                         peer_name(peer_slot),
-                         peer_name(peer_slot), hdr.team_id);
-            else
-                LOG_INFO("game", "%s spawned object (owner=%s)",
-                         peer_name(peer_slot),
-                         peer_name(peer_slot));
-        } else {
-            LOG_INFO("game", "%s spawned object", peer_name(peer_slot));
+        if (hdr.owner_slot != auth_owner_slot) {
+            LOG_WARN("cheat",
+                     "slot=%d spoofed ObjCreate owner=%d, rejecting",
+                     peer_slot, hdr.owner_slot);
+            break;
         }
+        if (hdr.has_team)
+            LOG_INFO("game", "%s spawned object (owner=%s, team=%d)",
+                     peer_name(peer_slot),
+                     peer_name(peer_slot), hdr.team_id);
+        else
+            LOG_INFO("game", "%s spawned object (owner=%s)",
+                     peer_name(peer_slot),
+                     peer_name(peer_slot));
         /* The third byte of a ship's create is its sender's player number. Clients act on
          * it unchecked: a ship in the host's name (1) hangs a stock client, and the
          * original's host too. So it goes out as the sender's own, whatever was sent. */
         u8 owned[sizeof(peer->spawn_payload)];
         const u8 own_number = (u8)bc_player_id_of(&g_player_ids, peer_slot);
-        if (header_ok && hdr.has_team && hdr.team_id != own_number) {
+        if (hdr.has_team && hdr.team_id != own_number) {
             if (payload_len > (int)sizeof(owned)) break;
             LOG_WARN("cheat", "slot=%d ship created for player %d, sent on as its own",
                      peer_slot, hdr.team_id);
@@ -4009,7 +3996,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             clear_wreck_under(peer_slot, bhdr.object_id,
                               (bc_vec3_t){ bhdr.pos_x, bhdr.pos_y, bhdr.pos_z },
                               appearing);
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (relay) bc_relay_to_others(peer_slot, payload, payload_len, true);
         if (have_ship_blob) {
             /* The original names every new ship to everyone, its owner too; who
              * lacks it asks for it with a 0x1E. */
@@ -4030,8 +4017,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
     /* --- Object destruction: LOCAL-ONLY per stock binary RE --- */
     case BC_OP_DESTROY_OBJ: {
-        bc_destroy_event_t ev;
-        if (bc_parse_destroy_obj(payload, payload_len, &ev)) {
+        if (decoded) {
+            const bc_destroy_event_t ev = packet.data.destroy_object;
             LOG_INFO("combat", "Client DestroyObj: %s's ship",
                      object_owner_name(ev.object_id));
         }
@@ -4148,12 +4135,10 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
     /* --- Team assignment (team modes): [0x41][player_id:i32][team_id:u8] --- */
     case BC_MSG_TEAM_MESSAGE: {
-        if (payload_len >= 6) {
-            i32 player_id = (i32)((u32)payload[1] |
-                                  ((u32)payload[2] << 8) |
-                                  ((u32)payload[3] << 16) |
-                                  ((u32)payload[4] << 24));
-            u8 team_id = payload[5];
+        if (!decoded) break;
+        {
+            i32 player_id = packet.data.team_message.player_id;
+            u8 team_id = packet.data.team_message.team_id;
             int team_slot = bc_player_slot_of(&g_player_ids, player_id);
             /* A client chooses for its own player only. */
             if (team_slot != peer_slot) {
@@ -4171,7 +4156,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         }
         if (bc_script_mission_on())                     /* it sends it on */
             bc_script_mission_team(peer_slot, payload, payload_len);
-        else bc_send_to_all(payload, payload_len, true);     /* the sender too */
+        else if (relay) bc_send_to_all(payload, payload_len, true);     /* the sender too */
         break;
     }
 
@@ -4203,7 +4188,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
      * Gate: must have an alive ship and the game registry loaded.
      * Scoring: a death for the sender; see process_ship_kill for Mission5. */
     case BC_OP_HOST_MSG: {
-        if (!bc_parse_host_msg(payload, payload_len)) {
+        if (!decoded) {
             LOG_WARN("game", "slot=%d malformed HostMsg", peer_slot);
             break;
         }
@@ -4224,14 +4209,14 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
      * Not relayed: observers see the result in StateUpdate health. */
     case BC_OP_COLLISION_EFFECT:
         LOG_DEBUG("game", "slot=%d collision effect len=%d", peer_slot, payload_len);
-        if (g_registry_loaded && g_collision_dmg)
-            handle_collision_effect(peer_slot, peer, payload, payload_len);
+        if (decoded && g_registry_loaded && g_collision_dmg)
+            handle_collision_effect(peer_slot, peer, packet.data.collision_effect);
         break;
 
     /* --- Request object (C->S, server responds with object data) --- */
     case BC_OP_REQUEST_OBJ: {
-        i32 requested_id;
-        if (!bc_parse_request_obj(payload, payload_len, &requested_id)) {
+        i32 requested_id = packet.data.request_obj;
+        if (!decoded) {
             LOG_WARN("game", "slot=%d malformed RequestObj", peer_slot);
             break;
         }

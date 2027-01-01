@@ -5,6 +5,7 @@
 #include "openbc/config.h"
 #include "openbc/lua_module.h"
 #include "openbc/handler_config.h"
+#include "openbc/protocol_module.h"
 
 /*
  * Module Loader -- loads C DLL modules via LoadLibrary/dlopen, calls their
@@ -30,6 +31,9 @@ typedef struct {
     obc_binding_t spec;
     obc_lua_t *lua;
 } obc_bound_handler_t;
+
+/* NULL selects the linked decoder. The pointer is borrowed until shutdown. */
+obc_decoder_fn obc_module_decoder(void);
 
 /* Module loader state. */
 typedef struct {

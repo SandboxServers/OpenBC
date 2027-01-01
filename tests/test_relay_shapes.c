@@ -1,4 +1,6 @@
 #include "test_util.h"
+#include "fixtures/module_path.h"
+#include "openbc/module_loader.h"
 #include "openbc/game_events.h"
 #include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
@@ -662,7 +664,44 @@ TEST(a_clients_end_of_the_game_reaches_nobody)
     for (int slot = 1; slot <= 3; slot++) ASSERT(holds(slot, sent, 0));
 }
 
+static int observed_chat;
+
+static void intercept(const obc_engine_api_t *api, obc_event_ctx_t *ctx)
+{
+    const obc_packet_t *p = ctx->event_data;
+    if (api && ctx->sender_slot == 1 && p->data.chat.sender_id == 2 &&
+        p->wire[1] == 2 && !strcmp(p->data.chat.message, "hi!"))
+        observed_chat++;
+    ctx->cancelled = true;
+}
+
+TEST(protocol_dll_sees_only_complete_chat_with_corrected_sender)
+{
+    static obc_module_loader_t loader;
+    static obc_server_cfg_t cfg;
+    obc_event_bus_init();
+    obc_config_defaults(&cfg);
+    cfg.module_count = 1;
+    snprintf(cfg.modules[0].name, sizeof(cfg.modules[0].name), "protocol");
+    snprintf(cfg.modules[0].dll, sizeof(cfg.modules[0].dll), "build/modules/protocol" MODULE_EXT);
+    ASSERT_EQ_INT(0, obc_module_loader_init(&loader, &cfg));
+    ASSERT(obc_module_decoder() != NULL);
+    ASSERT_EQ_INT(0, obc_event_subscribe("chat", intercept, 50));
+    three_players();
+    observed_chat = 0;
+    u8 chat[] = { BC_MSG_CHAT, 99,0,0,0, 3,0, 'h','i','!' };
+    bc_handle_payload(1, chat, sizeof(chat) - 1);
+    ASSERT_EQ_INT(0, observed_chat);
+    bc_handle_payload(1, chat, sizeof(chat));
+    ASSERT_EQ_INT(1, observed_chat);
+    for (int i = 1; i <= 3; ++i) ASSERT(holds(i, NULL, 0));
+    obc_module_loader_shutdown(&loader);
+    ASSERT(!obc_module_decoder());
+    obc_event_bus_shutdown();
+}
+
 TEST_MAIN_BEGIN()
+    RUN(protocol_dll_sees_only_complete_chat_with_corrected_sender);
     RUN(a_shot_or_an_order_reaches_every_other_player_in_order_and_not_its_sender);
     RUN(chat_and_a_team_choice_reach_everybody_the_sender_too);
     RUN(a_clients_end_of_the_game_reaches_nobody);

@@ -70,7 +70,7 @@ TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c sr
 LUA_SRC := src/lua/runtime.c src/server/lua_module.c
 MODULE_LOADER_SRC := src/server/module_loader.c src/server/handler_config.c $(LUA_SRC)
 SCRIPT_SRC   := $(wildcard src/server/script/*.c)
-SERVER_SRC   := src/server/mode_toml.c src/server/main.c src/server/server_state.c \
+SERVER_SRC   := src/modules/protocol.c src/server/mode_toml.c src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
                 src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_captains.c src/server/server_scripts.c src/server/server_admin.c src/server/server_rcon.c src/server/server_random.c src/server/server_rotation.c src/server/server_dock.c src/server/shot_record.c src/server/server_script_game.c src/server/server_script_mission.c src/server/server_script_math.c src/server/server_script_ship.c src/server/server_script_helm.c src/server/server_script_orders.c src/server/server_script_native.c src/server/server_script_guns.c src/server/server_script_events.c src/server/server_script_parts.c src/server/server_script_story.c \
@@ -288,6 +288,17 @@ else
     MODULE_EXT := so
     MODULE_FLAGS := -shared -fPIC
 endif
+
+# The default server and the optional DLL use the same decoder.
+$(BUILD)/src/modules/protocol.o: CFLAGS += -DOBC_BUILTIN
+PROTOCOL_MODULE := $(BUILD)/modules/protocol.$(MODULE_EXT)
+$(PROTOCOL_MODULE): src/modules/protocol.c src/shared/protocol/game_events.c src/shared/protocol/buffer.c $(wildcard include/openbc/*.h)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(MODULE_FLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) $(LDLIBS)
+
+server all tests: $(PROTOCOL_MODULE)
+$(BUILD)/tests/test_protocol_module$(EXE): src/modules/protocol.c
+$(BUILD)/tests/test_relay_shapes$(EXE): | $(PROTOCOL_MODULE)
 
 $(BUILD)/tests/binding.$(MODULE_EXT): tests/fixtures/binding.c include/openbc/module_api.h
 	@mkdir -p $(@D)
