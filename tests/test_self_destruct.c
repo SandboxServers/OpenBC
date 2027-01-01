@@ -388,7 +388,7 @@ cleanup:
 #undef CHECK
 }
 
-TEST(weapon_kill_emits_score_change)
+TEST(beam_kill_sends_death_event_and_score_without_explosion_packet)
 {
     bool net_ok = false;
     bool srv_ok = false;
@@ -492,6 +492,7 @@ TEST(weapon_kill_emits_score_change)
             int msg_len = 0;
             const u8 *msg = test_client_recv_msg(&killer, &msg_len, 100);
             if (!msg || msg_len <= 0) continue;
+            CHECK(msg[0] != BC_OP_EXPLOSION);
             if (msg[0] != BC_MSG_SCORE_CHANGE) continue;
 
             CHECK(parse_score_change(msg, msg_len,
@@ -511,7 +512,8 @@ TEST(weapon_kill_emits_score_change)
     CHECK(killed_deaths == 1);
     CHECK(extra_count == 0);
 
-    /* SCORE_CHANGE must be broadcast to all clients, including victim. */
+    /* Check the victim's death event and score broadcast over the full
+     * receive window so a later Explosion packet also fails the test. */
     {
         i32 v_killer_id = 0;
         i32 v_killer_kills = 0;
@@ -520,22 +522,31 @@ TEST(weapon_kill_emits_score_change)
         i32 v_killed_deaths = 0;
         u8 v_extra_count = 0;
         bool got_victim_score_change = false;
+        bool got_victim_death_event = false;
         u32 wait_start = bc_ms_now();
 
         while ((int)(bc_ms_now() - wait_start) < 2000) {
             int msg_len = 0;
             const u8 *msg = test_client_recv_msg(&victim, &msg_len, 100);
             if (!msg || msg_len <= 0) continue;
-            if (msg[0] != BC_MSG_SCORE_CHANGE) continue;
+            CHECK(msg[0] != BC_OP_EXPLOSION);
+            if (msg[0] == BC_OP_PYTHON_EVENT && msg_len >= 25 &&
+                read_i32_le(msg + 1) == BC_FACTORY_OBJECT_EXPLODING &&
+                read_i32_le(msg + 5) == BC_EVENT_OBJECT_EXPLODING &&
+                read_i32_le(msg + 13) == victim_ship_id) {
+                got_victim_death_event = true;
+            }
+            if (msg[0] != BC_MSG_SCORE_CHANGE || got_victim_score_change)
+                continue;
 
             CHECK(parse_score_change(msg, msg_len,
                                      &v_killer_id, &v_killer_kills,
                                      &v_killer_score, &v_killed_id,
                                      &v_killed_deaths, &v_extra_count));
             got_victim_score_change = true;
-            break;
         }
 
+        CHECK(got_victim_death_event);
         CHECK(got_victim_score_change);
         CHECK(v_killer_id == killer_id);
         CHECK(v_killer_kills == killer_kills);
@@ -722,7 +733,7 @@ cleanup:
 TEST_MAIN_BEGIN()
     RUN(self_destruct_pipeline_matches_stock);
     RUN(collision_death_no_auto_respawn_and_repair_events_bounded);
-    RUN(weapon_kill_emits_score_change);
+    RUN(beam_kill_sends_death_event_and_score_without_explosion_packet);
     RUN(mission_init_total_slots_matches_server_limit);
     RUN(respawn_collision_uses_new_object_id);
 TEST_MAIN_END()

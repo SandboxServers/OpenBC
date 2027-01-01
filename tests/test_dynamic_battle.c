@@ -689,7 +689,7 @@ TEST(bop_cloak_attack_cycle)
     f32 initial_shield = bop.shield_hp[0];
     ASSERT(initial_shield > 0.0f);
 
-    /* 1. Cloak (shields preserved per spec, just functionally disabled) */
+    /* 1. Start cloaking with shield HP preserved */
     ASSERT(bc_cloak_start(&bop, bop_cls));
     ASSERT_EQ((int)bop.cloak_state, BC_CLOAK_CLOAKING);
     ASSERT(bop.shield_hp[0] == initial_shield); /* shields preserved */
@@ -723,7 +723,9 @@ TEST(bop_cloak_attack_cycle)
     /* 6. Now can fire (alpha strike) */
     ASSERT(bc_combat_can_fire_phaser(&bop, bop_cls, 0));
 
-    /* Shields were preserved and can now recharge */
+    /* Shields can recharge once the post-decloak delay expires. */
+    bc_cloak_tick(&bop, 1.0f, 1.0f);
+    ASSERT(bc_cloak_shields_active(&bop));
     bc_combat_shield_tick(&bop, bop_cls, 1.0f, 1.0f);
     ASSERT(bop.shield_hp[0] > 0.0f); /* shields active */
 }

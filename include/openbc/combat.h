@@ -111,7 +111,8 @@ f32 bc_combat_collision_damage_path2(f32 collision_energy, f32 ship_mass,
 /* --- Shield recharge --- */
 
 /* Tick shield recharge with power budget and overflow redistribution.
- * power_level: 0.0-1.0, scales recharge rate. Only when not cloaked. */
+ * power_level: 0.0-1.0, scales recharge rate.
+ * Call before bc_cloak_tick() for the same dt. */
 void bc_combat_shield_tick(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls,
                            f32 power_level, f32 dt);
@@ -128,13 +129,13 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
  * drops below this, the cloak fails and decloaking begins. */
 #define BC_CLOAK_ENERGY_THRESHOLD 0.5f
 
-/* Begin cloaking. Shields functionally disabled (stop absorbing/recharging)
- * but HP preserved. Weapons disabled.
+/* Begin cloaking. Shields drop after ShieldDelay and retain their HP.
+ * Weapons are disabled immediately.
  * Returns false if ship cannot cloak (no device, dead, already cloaking/cloaked). */
 bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
-/* Begin decloaking. Ship becomes visible but shields/weapons stay offline
- * until transition completes (vulnerability window).
+/* Begin decloaking. Weapons become available at transition completion.
+ * Shields are restored one ShieldDelay after completion.
  * Returns false if not cloaked/cloaking. */
 bool bc_cloak_stop(bc_ship_state_t *ship);
 
@@ -148,7 +149,7 @@ void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt);
 /* Check if ship can fire weapons (only when fully DECLOAKED). */
 bool bc_cloak_can_fire(const bc_ship_state_t *ship);
 
-/* Check if shields are active (only when fully DECLOAKED). */
+/* Check the shield activity allowed by the cloak state and ShieldDelay. */
 bool bc_cloak_shields_active(const bc_ship_state_t *ship);
 
 /* --- Tractor beams --- */
@@ -189,10 +190,17 @@ void bc_repair_remove(bc_ship_state_t *ship, u8 subsys_idx);
  * raw_repair = max_repair_points * repair_system_health_pct * dt
  * per_sub = raw_repair / min(queue_count, num_repair_teams)
  * condition_gain = per_sub / repair_complexity
- * Destroyed subsystems (0 HP) are skipped but remain in queue. */
+ * Completed and destroyed subsystems are removed from the queue. */
 void bc_repair_tick(bc_ship_state_t *ship,
                     const bc_ship_class_t *cls,
                     f32 dt);
+
+/* Host variant. The optional sink broadcasts each terminal PythonEvent to NoMe.
+ * The sink must consume or copy the payload before returning. */
+void bc_repair_tick_host(bc_ship_state_t *ship,
+                        const bc_ship_class_t *cls,
+                        f32 dt,
+                        void (*send_event)(const u8 *, int, bool));
 
 /* Auto-queue any subsystem below its disabled threshold. */
 void bc_repair_auto_queue(bc_ship_state_t *ship,

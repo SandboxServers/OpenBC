@@ -3,6 +3,7 @@
 #include <string.h>
 #include <signal.h>
 #include <math.h>
+#include <errno.h>
 
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
@@ -656,7 +657,17 @@ int main(int argc, char **argv)
             for (int i = 0; i < user_master_count; i++)
                 bc_master_add(&g_masters, user_masters[i], port);
         } else {
-            bc_master_init_defaults(&g_masters, port);
+            FILE *master_file = fopen("masterserver.txt", "rb");
+            if (master_file) {
+                bc_master_load_txt(&g_masters, master_file, port);
+                if (ferror(master_file))
+                    LOG_WARN("master", "Error reading masterserver.txt");
+                fclose(master_file);
+            } else if (errno == ENOENT) {
+                bc_master_init_defaults(&g_masters, port);
+            } else {
+                LOG_WARN("master", "Could not open masterserver.txt: %s", strerror(errno));
+            }
         }
         if (g_masters.count > 0)
             bc_master_probe(&g_masters, &g_socket, &g_info);
@@ -711,19 +722,17 @@ int main(int argc, char **argv)
 
     /* Initialize event bus and load modules */
     obc_event_bus_init();
-    if (g_server_cfg.module_count > 0) {
-        if (obc_module_loader_init(&g_module_loader, &g_server_cfg) != 0) {
-            LOG_ERROR("init", "Module loading failed -- aborting");
-            obc_event_bus_shutdown();
-            if (g_query_socket_open) {
-                bc_socket_close(&g_query_socket);
-                g_query_socket_open = false;
-            }
-            bc_socket_close(&g_socket);
-            bc_net_shutdown();
-            bc_log_shutdown();
-            return 1;
+    if (obc_module_loader_init(&g_module_loader, &g_server_cfg) != 0) {
+        LOG_ERROR("init", "Module loading failed -- aborting");
+        obc_event_bus_shutdown();
+        if (g_query_socket_open) {
+            bc_socket_close(&g_query_socket);
+            g_query_socket_open = false;
         }
+        bc_socket_close(&g_socket);
+        bc_net_shutdown();
+        bc_log_shutdown();
+        return 1;
     }
 
     /* Diagnostic: check for ghost peers created during startup/probe.
@@ -884,7 +893,8 @@ int main(int argc, char **argv)
                                  /* dt */ dt);
 
                     /* Repair */
-                    bc_repair_tick(&p->ship, cls, dt);
+                    /* NoMe excludes the dedicated host and includes the ship owner. */
+                    bc_repair_tick_host(&p->ship, cls, dt, bc_send_to_all);
                     bc_repair_auto_queue(&p->ship, cls);
 
                     /* Tractor beam physics: drag target if engaged */

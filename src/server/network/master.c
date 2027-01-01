@@ -120,6 +120,46 @@ bool bc_master_add(bc_master_list_t *ml, const char *host_port, u16 game_port)
     return true;
 }
 
+void bc_master_load_txt(bc_master_list_t *ml, FILE *file, u16 game_port)
+{
+    const char *whitespace = " \t\r";
+    const char *host_chars =
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-";
+    char line[256];
+    int ch = 0;
+
+    while (ch != EOF && ml->count < BC_MAX_MASTERS) {
+        size_t len = 0;
+        bool invalid = false;
+        /* Consume the entire line even when it cannot fit in the buffer. */
+        while ((ch = fgetc(file)) != EOF && ch != '\n') {
+            if (ch == '\0' || len == sizeof(line) - 1)
+                invalid = true;
+            else
+                line[len++] = (char)ch;
+        }
+        if (invalid || ferror(file)) continue;
+
+        while (len > 0 && strchr(whitespace, line[len - 1])) len--;
+        line[len] = '\0';
+        const char *entry = line + strspn(line, whitespace);
+        if (*entry == '\0' || *entry == '#') continue;
+
+        const char *colon = strchr(entry, ':');
+        if (!colon || colon == entry || strlen(entry) >= sizeof(ml->entries[0].hostname) ||
+            strspn(entry, host_chars) != (size_t)(colon - entry))
+            continue;
+
+        const char *port_text = colon + 1;
+        if (*port_text == '\0' || port_text[strspn(port_text, "0123456789")] != '\0')
+            continue;
+        unsigned long port = strtoul(port_text, NULL, 10);
+        if (port == 0 || port > 65535ul) continue;
+
+        bc_master_add(ml, entry, game_port);
+    }
+}
+
 int bc_master_init_defaults(bc_master_list_t *ml, u16 game_port)
 {
     memset(ml, 0, sizeof(*ml));

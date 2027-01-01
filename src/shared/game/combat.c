@@ -308,7 +308,7 @@ void bc_combat_apply_damage(bc_ship_state_t *target,
 
     f32 overflow = 0.0f;
 
-    /* Bug 9: shields don't absorb while cloaked */
+    /* Shield absorption follows the delayed cloak shield state. */
     if (!bc_cloak_shields_active(target)) {
         overflow = damage;
     } else if (area_effect) {
@@ -419,7 +419,14 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
                            f32 power_level, f32 dt)
 {
     if (!ship->alive || dt <= 0.0f) return;
-    if (ship->cloak_state != BC_CLOAK_DECLOAKED) return;
+    /* Recharge only for the active portion of this simulation step. */
+    if (ship->cloak_state == BC_CLOAK_DECLOAKED) {
+        dt -= ship->shield_delay_timer;
+        if (dt <= 0.0f) return;
+    } else {
+        if (!bc_cloak_shields_active(ship)) return;
+        dt = fminf(dt, ship->shield_delay_timer);
+    }
 
     /* Special recovery path: if shield subsystem is destroyed/disabled,
      * recharge surviving facings using backup battery directly. */
@@ -557,6 +564,8 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
 
 /* --- Cloaking device --- */
 
+#define BC_CLOAK_SHIELD_DELAY 1.0f
+
 /* Find the cloaking subsystem index, or -1 */
 static int find_cloak_subsys(const bc_ship_class_t *cls)
 {
@@ -574,12 +583,11 @@ bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
     int ss = find_cloak_subsys(cls);
     if (ss >= 0 && ship->subsystem_hp[ss] <= 0.0f) return false;
 
+    /* Recloaking during the grace period cancels the pending restore. */
+    ship->shield_delay_timer = bc_cloak_shields_active(ship)
+        ? BC_CLOAK_SHIELD_DELAY : 0.0f;
     ship->cloak_state = BC_CLOAK_CLOAKING;
     ship->cloak_timer = BC_CLOAK_TRANSITION_TIME;
-
-    /* Shield HP preserved — shields are functionally disabled via
-     * bc_cloak_shields_active() returning false, which causes
-     * apply_damage to skip absorption and shield_tick to skip recharge. */
 
     return true;
 }
@@ -598,6 +606,14 @@ bool bc_cloak_stop(bc_ship_state_t *ship)
 void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt)
 {
     if (dt <= 0.0f) { return; }
+
+    /* Advance existing delays before scheduling a new one. Clamp small
+     * rounding residues so a split second doesn't cost an extra tick. */
+    if (ship->shield_delay_timer > 0.0f) {
+        ship->shield_delay_timer -= dt;
+        if (ship->shield_delay_timer < 1e-6f)
+            ship->shield_delay_timer = 0.0f;
+    }
 
     /* Sanitize efficiency: NaN/inf → 0, then clamp to [0,1] */
     if (!isfinite(cloak_efficiency) || cloak_efficiency < 0.0f) {
@@ -626,6 +642,7 @@ void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt)
         if (ship->cloak_timer <= 0.0f) {
             ship->cloak_timer = 0.0f;
             ship->cloak_state = BC_CLOAK_DECLOAKED;
+            ship->shield_delay_timer = BC_CLOAK_SHIELD_DELAY;
             /* Any shield facing at 0 HP gets reset to 1.0 */
             for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) {
                 if (ship->shield_hp[i] <= 0.0f)
@@ -645,7 +662,13 @@ bool bc_cloak_can_fire(const bc_ship_state_t *ship)
 
 bool bc_cloak_shields_active(const bc_ship_state_t *ship)
 {
-    return ship->cloak_state == BC_CLOAK_DECLOAKED;
+    if (ship->cloak_state == BC_CLOAK_DECLOAKED)
+        return ship->shield_delay_timer <= 0.0f;
+
+    /* An early stop lets the original shield-disable delay finish. */
+    return (ship->cloak_state == BC_CLOAK_CLOAKING ||
+            ship->cloak_state == BC_CLOAK_DECLOAKING) &&
+           ship->shield_delay_timer > 0.0f;
 }
 
 /* --- Tractor beams --- */
@@ -799,19 +822,50 @@ void bc_repair_remove(bc_ship_state_t *ship, u8 subsys_idx)
     }
 }
 
+static void repair_terminal_event(const bc_ship_state_t *ship, u8 ss_idx,
+                                  i32 event_type,
+                                  void (*send_event)(const u8 *, int, bool))
+{
+    i32 source = ship->repair_subsys_obj_id;
+    i32 subsystem = ship->subsys_obj_id[ss_idx];
+    if (!send_event || source == 0 || source == -1 ||
+        subsystem == 0 || subsystem == -1) return;
+
+    u8 payload[21];
+    int len = bc_build_python_obj_ptr_event(payload, sizeof(payload),
+                                           event_type, source,
+                                           subsystem, subsystem);
+    if (len > 0) send_event(payload, len, true);
+}
+
 /* Bug 5: repair rate formula per spec.
  * raw_repair = max_repair_points * repair_sys_health_pct * dt
  * active = min(queue_count, num_repair_teams)
  * per_sub = raw_repair / active
  * condition_gain = per_sub / repair_complexity
- * Multiple subsystems repaired simultaneously; destroyed (0 HP) skipped. */
-void bc_repair_tick(bc_ship_state_t *ship,
-                    const bc_ship_class_t *cls,
-                    f32 dt)
+ * Destroyed entries do not consume repair team slots. */
+void bc_repair_tick_host(bc_ship_state_t *ship,
+                        const bc_ship_class_t *cls,
+                        f32 dt,
+                        void (*send_event)(const u8 *, int, bool))
 {
-    if (!ship->alive || dt <= 0.0f) return;
-    if (ship->repair_count == 0) return;
-    if (cls->max_repair_points <= 0.0f || cls->num_repair_teams <= 0) return;
+    if (!ship->alive || dt <= 0.0f || ship->repair_count == 0) return;
+
+    /* Remove destroyed entries throughout the queue, even if repairs are offline. */
+    int remaining = 0;
+    for (int q = 0; q < ship->repair_count; q++) {
+        u8 ss_idx = ship->repair_queue[q];
+        if (ss_idx >= BC_MAX_SUBSYSTEMS || ss_idx >= cls->subsystem_count)
+            continue;
+        if (ship->subsystem_hp[ss_idx] <= 0.0f) {
+            repair_terminal_event(ship, ss_idx, BC_EVENT_REPAIR_CANNOT, send_event);
+            continue;
+        }
+        ship->repair_queue[remaining++] = ss_idx;
+    }
+    ship->repair_count = remaining;
+    if (remaining == 0 || cls->max_repair_points <= 0.0f ||
+        cls->num_repair_teams <= 0) return;
 
     /* Find the repair subsystem and its health ratio */
     f32 repair_sys_hp_pct = 1.0f;
@@ -834,14 +888,10 @@ void bc_repair_tick(bc_ship_state_t *ship,
 
     f32 per_sub = raw_repair / (f32)active;
 
-    /* Process the first 'active' queue entries */
-    int repaired = 0;
-    for (int q = 0; q < active && q < ship->repair_count; q++) {
+    /* Heal the active entries and retain unfinished work in queue order. */
+    remaining = 0;
+    for (int q = 0; q < active; q++) {
         u8 ss_idx = ship->repair_queue[q];
-        if (ss_idx >= (u8)cls->subsystem_count) continue;
-
-        /* Skip destroyed subsystems (0 HP) but keep in queue */
-        if (ship->subsystem_hp[ss_idx] <= 0.0f) continue;
 
         f32 complexity = cls->subsystems[ss_idx].repair_complexity;
         if (complexity <= 0.0f) complexity = 1.0f;
@@ -851,22 +901,23 @@ void bc_repair_tick(bc_ship_state_t *ship,
         ship->subsystem_hp[ss_idx] += gain;
         if (ship->subsystem_hp[ss_idx] >= max_hp) {
             ship->subsystem_hp[ss_idx] = max_hp;
-            /* Mark for removal (defer to avoid modifying while iterating) */
-            ship->repair_queue[q] = 0xFF; /* sentinel */
-            repaired++;
+            repair_terminal_event(ship, ss_idx, BC_EVENT_REPAIR_COMPLETED,
+                                  send_event);
+            continue;
         }
+        ship->repair_queue[remaining++] = ss_idx;
     }
 
-    /* Remove fully repaired entries (marked 0xFF) */
-    if (repaired > 0) {
-        int w = 0;
-        for (int r = 0; r < ship->repair_count; r++) {
-            if (ship->repair_queue[r] != 0xFF) {
-                ship->repair_queue[w++] = ship->repair_queue[r];
-            }
-        }
-        ship->repair_count = w;
-    }
+    for (int q = active; q < ship->repair_count; q++)
+        ship->repair_queue[remaining++] = ship->repair_queue[q];
+    ship->repair_count = remaining;
+}
+
+void bc_repair_tick(bc_ship_state_t *ship,
+                    const bc_ship_class_t *cls,
+                    f32 dt)
+{
+    bc_repair_tick_host(ship, cls, dt, NULL);
 }
 
 void bc_repair_auto_queue(bc_ship_state_t *ship,

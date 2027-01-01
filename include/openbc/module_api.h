@@ -114,6 +114,10 @@ typedef struct obc_engine_api {
     obc_event_result_t (*event_fire)(const char *event_name, int sender_slot,
                                       const void *data);
 
+    /* The server fires "new_peer_connected" with the accepted peer's slot as
+     * sender_slot and NULL event_data before starting checksum exchange.
+     * Cancelling dispatch stops later subscribers and leaves admission intact. */
+
     /* ------------------------------------------------------------------ */
     /* Peer / Player                                                         */
     /* ------------------------------------------------------------------ */

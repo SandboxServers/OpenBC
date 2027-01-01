@@ -1,6 +1,8 @@
 #ifndef OPENBC_MASTER_H
 #define OPENBC_MASTER_H
 
+#include <stdio.h>
+
 #include "openbc/types.h"
 #include "openbc/net.h"
 #include "openbc/gamespy.h"
@@ -44,6 +46,9 @@ int bc_master_init_defaults(bc_master_list_t *ml, u16 game_port);
 
 /* Add a single master server by "host:port". Returns true if DNS resolved. */
 bool bc_master_add(bc_master_list_t *ml, const char *host_port, u16 game_port);
+
+/* Append valid host:port entries from an open masterserver.txt stream. */
+void bc_master_load_txt(bc_master_list_t *ml, FILE *file, u16 game_port);
 
 /* Startup probe: heartbeat all masters, wait for responses, log results.
  * If info is non-NULL, responds to GameSpy queries received during probe. */

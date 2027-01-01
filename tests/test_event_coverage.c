@@ -12,6 +12,7 @@
  */
 
 #include "test_util.h"
+#include "openbc/combat.h"
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
 #include "openbc/opcodes.h"
@@ -206,6 +207,81 @@ TEST(stop_at_target_event_layout)
     ASSERT_EQ_INT(read_i32_le(buf + 17), target);
 }
 
+/* === Host repair tick notifications === */
+
+static struct {
+    u8 payload[21];
+    int len;
+    bool reliable;
+} repair_events[3];
+static int repair_event_count;
+
+static void capture_repair_event(const u8 *payload, int len, bool reliable)
+{
+    int index = repair_event_count++;
+    if (index >= 3) return;
+
+    repair_events[index].len = len;
+    repair_events[index].reliable = reliable;
+    if (len == (int)sizeof(repair_events[index].payload))
+        memcpy(repair_events[index].payload, payload, sizeof(repair_events[index].payload));
+}
+
+TEST(repair_tick_terminal_events)
+{
+    static const bc_ship_class_t cls = {
+        .max_repair_points = 2.0f,
+        .num_repair_teams = 1,
+        .subsystem_count = 5,
+        .subsystems = {
+            { .type = "repair", .max_condition = 10.0f },
+            { .max_condition = 10.0f },
+            { .max_condition = 10.0f },
+            { .max_condition = 10.0f },
+            { .max_condition = 10.0f },
+        },
+    };
+    bc_ship_state_t ship = {
+        .alive = true,
+        .subsystem_hp = { 10.0f, 0.0f, 9.0f, 0.0f, 4.0f },
+        .repair_subsys_obj_id = 0x12345678,
+        .subsys_obj_id = { 0x12345678, 0x12345679, 0x1234567A, 0x1234567B, 0x1234567C },
+    };
+    ASSERT(bc_repair_add(&ship, 1)); /* Destroyed at the head. */
+    ASSERT(bc_repair_add(&ship, 2)); /* Completes once its slot is available. */
+    ASSERT(bc_repair_add(&ship, 3)); /* Destroyed in the waiting zone. */
+    ASSERT(bc_repair_add(&ship, 4)); /* Keeps its place for the next tick. */
+
+    repair_event_count = 0;
+    bc_repair_tick_host(&ship, &cls, 1.0f, capture_repair_event);
+    ASSERT_EQ_INT(repair_event_count, 3);
+    ASSERT_EQ_INT(ship.repair_count, 1);
+    ASSERT_EQ_INT(ship.repair_queue[0], 4);
+    ASSERT(ship.subsystem_hp[1] == 0.0f);
+    ASSERT(ship.subsystem_hp[2] == 10.0f);
+    ASSERT(ship.subsystem_hp[3] == 0.0f);
+    ASSERT(ship.subsystem_hp[4] == 4.0f);
+
+    const i32 event_types[] = { 0x00800075, 0x00800075, 0x00800074 };
+    const i32 subsystem_ids[] = { 0x12345679, 0x1234567B, 0x1234567A };
+    for (int i = 0; i < 3; i++) {
+        const u8 *payload = repair_events[i].payload;
+        ASSERT_EQ_INT(repair_events[i].len, 21);
+        ASSERT(repair_events[i].reliable);
+        ASSERT_EQ(payload[0], 0x06);
+        ASSERT_EQ_INT(read_i32_le(payload + 1), 0x010C);
+        ASSERT_EQ_INT(read_i32_le(payload + 5), event_types[i]);
+        ASSERT_EQ_INT(read_i32_le(payload + 9), 0x12345678);
+        ASSERT_EQ_INT(read_i32_le(payload + 13), subsystem_ids[i]);
+        ASSERT_EQ_INT(read_i32_le(payload + 17), subsystem_ids[i]);
+    }
+
+    bc_repair_tick_host(&ship, &cls, 1.0f, capture_repair_event);
+    ASSERT_EQ_INT(repair_event_count, 3);
+    ASSERT_EQ_INT(ship.repair_count, 1);
+    ASSERT(ship.subsystem_hp[4] == 6.0f);
+}
+
 /* === Run all tests === */
 
 TEST_MAIN_BEGIN()
@@ -228,6 +304,8 @@ TEST_MAIN_BEGIN()
     /* SubsystemEvent variants */
     RUN(repair_completed_event_layout);
     RUN(repair_cannot_event_layout);
+
+    RUN(repair_tick_terminal_events);
 
     /* StopAtTarget */
     RUN(stop_at_target_event_layout);

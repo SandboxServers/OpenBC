@@ -171,8 +171,8 @@ static void wrap_event_unsubscribe(const char *event_name,
     obc_event_unsubscribe(event_name, fn);
 }
 
-static obc_event_result_t wrap_event_fire(const char *event_name,
-                                          int sender_slot, const void *data)
+obc_event_result_t obc_module_event_fire(const char *event_name, int sender_slot,
+                                         const void *data)
 {
     return obc_event_fire(s_api_self, event_name, sender_slot, data);
 }
@@ -579,7 +579,7 @@ void obc_module_api_build(obc_engine_api_t *api, const obc_server_cfg_t *cfg)
     /* Event system */
     api->event_subscribe   = wrap_event_subscribe;
     api->event_unsubscribe = wrap_event_unsubscribe;
-    api->event_fire        = wrap_event_fire;
+    api->event_fire        = obc_module_event_fire;
 
     /* Peer / Player */
     api->peer_count       = wrap_peer_count;
@@ -762,5 +762,9 @@ void obc_module_loader_shutdown(obc_module_loader_t *loader)
         }
     }
 
+    if (s_api_self == &loader->api) {
+        s_api_self = NULL;
+        s_cfg = NULL;
+    }
     loader->count = 0;
 }

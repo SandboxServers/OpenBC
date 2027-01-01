@@ -9,6 +9,7 @@
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/gamespy.h"
+#include "openbc/master.h"
 #include <string.h>
 
 /* --- Helper: initialize a test bc_server_info_t --- */
@@ -896,6 +897,42 @@ TEST(sanitize_hostname_spoof_attempt)
     ASSERT(gs_has_value((char *)buf, len, "hostname", "RealHost"));
 }
 
+TEST(masterserver_txt_entries)
+{
+    const char *path = "build/test_gamespy_masterserver.txt";
+    FILE *file = fopen(path, "wb+");
+    ASSERT(file != NULL);
+
+    bool fixture_ok =
+        fputs(" \t# ignored\r\n\r\n \t\r\n"
+              "127.0.0.1:0\n"
+              "127.0.0.1:65536\n"
+              "127.0.0.1:27900junk\n"
+              "127.0.0.1\n"
+              " \t127.0.0.1:27900 \t\r\n", file) >= 0 &&
+        fprintf(file, "%260s127.0.0.1:27901\n", "") > 0 &&
+        fputs("127.0.0.2:65535", file) >= 0 &&
+        fseek(file, 0, SEEK_SET) == 0;
+
+    bc_master_list_t masters = {0};
+    bool net_ok = fixture_ok && bc_net_init();
+    if (net_ok) {
+        bc_master_load_txt(&masters, file, 22101);
+        bc_net_shutdown();
+    }
+    fclose(file);
+    remove(path);
+
+    ASSERT(fixture_ok);
+    ASSERT(net_ok);
+    ASSERT_EQ_INT(masters.count, 2);
+    ASSERT_EQ_INT(masters.game_port, 22101);
+    ASSERT(strcmp(masters.entries[0].hostname, "127.0.0.1:27900") == 0);
+    ASSERT(strcmp(masters.entries[1].hostname, "127.0.0.2:65535") == 0);
+    ASSERT_EQ_INT(masters.entries[0].addr.port, htons(27900));
+    ASSERT_EQ_INT(masters.entries[1].addr.port, htons(65535));
+}
+
 /* ======================================================================
  * Test runner
  * ====================================================================== */
@@ -942,6 +979,8 @@ TEST_MAIN_BEGIN()
     RUN(server_responds_to_lan_query);
     RUN(server_responds_with_queryid);
     RUN(server_responds_to_secure_challenge);
+
+    RUN(masterserver_txt_entries);
 
     /* Mock master server test */
     RUN(mock_master_full_handshake);
