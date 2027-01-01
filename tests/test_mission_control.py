@@ -1178,11 +1178,16 @@ class Reading(unittest.TestCase):
 
     def test_a_pull_request_says_what_it_waits_for(self):
         self.assertEqual([repo.says(b) for b in ('x\n\nWaits for: #293\n\ny', '- **Waits for:** ten pairs of flights  ', 'It waits for: nothing', 'Waits for: nobody', 'Waits for:\nmore', None, 'Waits for: #1\r\nWaits for: someone (reads it)')],
-                         ['#293', 'ten pairs of flights', '', '', 'more', '', '#1; someone (reads it)'])
+                         ['#293', 'ten pairs of flights', '', '', '', '', '#1; someone (reads it)'])
+        began = time.monotonic()
+        self.assertEqual(repo.says('\n' * 60000 + 'waits for:' + ' ' * 60000 + 'x' + '*' * 60000 + '!'), 'x' + '*' * 60000 + '!')
+        self.assertLess(time.monotonic() - began, 5)
         one = lambda n, says='', state='open': {'number': n, 'state': state, 'says': says}
         got = repo.chained([one(5, '#3, #4 and #5'), one(4, state='merged'), one(3), one(2, '#3'), one(9)])
         self.assertEqual([(p['number'], p['on'], p['past'], p['holds_up']) for p in got],
                          [(3, [], [], [2, 5]), (9, [], [], []), (5, [3], [4], []), (2, [3], [], []), (4, [], [], [])])
+        long = repo.chained([one(1, 'x' * 198 + '#293'), one(2), one(293)])
+        self.assertEqual([(p['number'], p['holds_up'], len(p['says'])) for p in long], [(293, [1], 0), (2, [], 0), (1, [], 200)])
         self.assertEqual(repo.waits_for({'baseRefName': 'pr/x'}, 1)[0], ['1 remark not answered', 'points at pr/x, not at main, so it gets no builds'])
 
     def test_an_open_pull_request_that_does_not_move_is_told(self):

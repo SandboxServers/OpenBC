@@ -14,13 +14,16 @@ def run(args, cwd, timeout=60):
                           timeout=timeout, check=True, creationflags=NO_WINDOW).stdout
 
 
-SAYS = re.compile(r'^[\s>*_-]*waits for\s*:[\s*_]*(.*?)[\s*_]*$', re.I | re.M)
-
-
 def says(body):
-    """What a pull request says it waits for, by its line "Waits for: ..."; '' where it has none."""
-    found = [w for w in SAYS.findall(body or '') if w and not re.fullmatch(r'(nobody|nothing|none|-+)\W*', w, re.I)]
-    return '; '.join(found)[:200]
+    """What a pull request says it waits for, by its line "Waits for: ..."; '' where it has none. Anybody can
+    write such a text: it is read line by line, without a pattern that long ones could keep busy."""
+    found = []
+    for line in (body or '').splitlines():
+        head, colon, rest = line.strip(' \t>*_-').partition(':')
+        what = rest.strip(' \t*_')
+        if colon and head.rstrip(' \t*_').lower() == 'waits for' and what.rstrip('.! ').lower() not in ('', 'nobody', 'nothing', 'none', '-'):
+            found.append(what)
+    return '; '.join(found)
 
 
 THREADS = ('query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:100){nodes{'
@@ -46,6 +49,7 @@ def chained(pulls):
         p['on'], p['past'] = [n for n in named if n in is_open], [n for n in named if n not in is_open]
     for p in pulls:
         p['holds_up'] = sorted(q['number'] for q in pulls if p['number'] in q['on'])
+        p['says'] = p['says'][:200]                 # for the page; the numbers were read from all of it
     return sorted(pulls, key=lambda p: (p['state'] != 'open', -len(p['holds_up']), -p['number']))
 
 
