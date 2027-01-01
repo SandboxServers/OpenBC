@@ -198,6 +198,72 @@ TEST(a_ship_made_here_and_one_warped_here_meet)
     }
 }
 
+static f32 wreck_shields(void)
+{
+    int class_index;
+    const bc_ship_state_t *s = bc_updates_left_wreck(0, &class_index);
+    f32 sum = 0.0f;
+    for (int i = 0; s && i < 6; i++) sum += s->shield_hp[i];
+    return sum;
+}
+
+/* The wreck of somebody who has left stays in the way, as on the original: torpedoes,
+ * pulse and beams meet it and wear it down, though the seat is empty. */
+TEST(shots_meet_the_wreck_somebody_left)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    memset(&g_world, 0, sizeof(g_world));
+    bc_updates_drop_wreck(-1);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, 0);
+    for (int i = 1; i <= 2; i++) {
+        bc_peer_t *p = &g_peers.peers[i];
+        p->class_index = 0;
+        bc_ship_init(&p->ship, cls, 0, bc_make_ship_id(i - 1), (u8)i, 0);
+        p->has_ship = true;
+    }
+    bc_peer_t *leaver = &g_peers.peers[2];
+    bc_ship_place(&leaver->ship, 0.0f, 30.0f, 0.0f);
+    const i32 id = leaver->ship.object_id;
+    leaver->has_ship = false;
+    leaver->ship.alive = false;
+    leaver->ship.dying_time = 60.0f;
+    bc_updates_keep_wreck(2);
+    memset(leaver, 0, sizeof(*leaver));         /* gone, the seat empty */
+
+    const bc_vec3_t from = { 0.0f, 0.0f, 0.0f }, to = { 0.0f, 100.0f, 0.0f };
+    i32 met = 0;
+    bc_vec3_t point;
+    ASSERT(bc_torpedo_meet(1, 0, from, to, &met, &point, NULL));
+    ASSERT_EQ_INT(id, met);
+    bc_torpedo_target_t target;
+    ASSERT(bc_torpedo_target(id, from, &target, NULL));
+
+    const f32 fresh = wreck_shields();
+    bc_torpedo_t torpedo;
+    memset(&torpedo, 0, sizeof(torpedo));
+    torpedo.shooter_slot = 1;
+    torpedo.target_id = id;
+    torpedo.damage = 500.0f;
+    torpedo.damage_radius = 0.2f;
+    torpedo.pos = (bc_vec3_t){ 0.0f, 40.0f, 0.0f };
+    torpedo.from = (bc_vec3_t){ 0.0f, 10.0f, 0.0f };
+    bc_torpedo_hit(&torpedo, id, point, NULL);
+    const f32 struck = wreck_shields();
+    ASSERT(struck < fresh);
+
+    bc_ship_state_t *shooter = &g_peers.peers[1].ship;
+    shooter->phaser_target_id = id;
+    for (int i = 0; i < 30; i++) bc_phaser_hold_step(1, 0.1f);
+    ASSERT(shooter->phaser_target_id == id);    /* not let go of */
+    ASSERT(wreck_shields() < struck);
+
+    bc_updates_drop_wreck(-1);
+    ASSERT(!bc_torpedo_meet(1, 0, from, to, &met, &point, NULL));
+    ASSERT(!bc_torpedo_target(id, from, &target, NULL));
+}
+
 /* A docked ship meets nothing, and a contact it had is forgotten whichever of the two
  * has the lower slot. */
 TEST(docking_forgets_a_contact_in_either_slot_order)
@@ -6033,6 +6099,7 @@ TEST_MAIN_BEGIN()
     RUN(a_player_is_announced_only_after_the_introduction);
     RUN(ships_in_different_places_do_not_bump);
     RUN(a_ship_made_here_and_one_warped_here_meet);
+    RUN(shots_meet_the_wreck_somebody_left);
     RUN(docking_forgets_a_contact_in_either_slot_order);
     RUN(a_warp_takes_the_ship_to_another_place);
     RUN(a_ship_is_not_destroyed_while_it_arrives_from_warp);
