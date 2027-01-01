@@ -120,6 +120,9 @@ void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt);
 /* What bot_ship_fly does once it knows where to: turn to `aim`, take up `wanted`
  * speed and move, clear of ships if it is dodging one. */
 void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt);
+/* A dead ship's way while it burns: no engines and no helm, on as it went, but for
+ * what bot_ship_bump gives it. */
+void bot_ship_drift(bot_ship_t *s, f32 dt);
 
 /* Before that: is a ship too near for one that attacks, and where to turn. */
 void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count);

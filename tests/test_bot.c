@@ -1017,6 +1017,42 @@ TEST(a_slowed_bot_gets_out_as_fast)
     ASSERT(fabsf(force[2] - force[0]) < 0.1f * force[0]);
 }
 
+/* A captain's wreck that drifts into a ship is stopped by it, as a player's is: it does
+ * not go on through. */
+TEST(a_wreck_is_stopped_by_a_ship_it_meets)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+    s->st.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    s->st.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    s->st.speed = 6.0f;
+
+    bot_obstacle_t other;
+    memset(&other, 0, sizeof(other));
+    other.cls = s->cls;
+    other.radius = bot_hull_reach(s->cls);
+    other.size = s->cls->radius;
+    other.mass = s->cls->mass;
+    other.fwd = s->st.fwd;
+    other.up = s->st.up;
+    other.pos = (bc_vec3_t){ 0.0f, 30.0f, 0.0f };
+
+    bool touching = false;
+    bot_impact_t hit;
+    int blows = 0;
+    f32 nearest = 30.0f;
+    for (int tick = 0; tick < 150; tick++) {            /* the 15 s it burns */
+        const bool was = touching;
+        if (bot_ship_bump(s, &other, &touching, 0.1f, &hit) && !was) blows++;
+        bot_ship_drift(s, 0.1f);
+        nearest = fminf(nearest, bc_vec3_dist(s->st.pos, other.pos));
+    }
+    ASSERT_EQ_INT(blows, 1);
+    ASSERT(nearest > 3.0f);                             /* it never went into it */
+    ASSERT(s->st.pos.y < other.pos.y);
+    ASSERT(fabsf(s->st.speed) < 1.0f);
+}
+
 /* A heavier ship pushes harder. The first contact counts in full; while the
  * ships stay in contact they are only nudged apart. */
 TEST(being_rammed_pushes_the_bot_away)
@@ -3517,6 +3553,7 @@ TEST_MAIN_BEGIN()
     RUN(orders_name_players_with_spaces);
     RUN(a_ship_inside_another_gets_out);
     RUN(a_starved_ship_comes_to_speed_as_a_players_does);
+    RUN(a_wreck_is_stopped_by_a_ship_it_meets);
     RUN(being_rammed_pushes_the_bot_away);
     RUN(being_rammed_off_the_middle_turns_the_bot);
     RUN(a_slowed_bot_gets_out_as_fast);
