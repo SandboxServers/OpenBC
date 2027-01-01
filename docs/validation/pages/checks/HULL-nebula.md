@@ -1,4 +1,4 @@
-# HULL-nebula: 1 January 2027, longer watch: small shield or part differences remain.
+# HULL-nebula: 1 January 2027, longer watch: small shield or part differences remain. The closing rule is agreed (hull-rule.md); its flights are not flown.
 
 [All checks](../README.md) > [Ship roster](../categories/ship-roster.md) > HULL-nebula
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Flown as scene roster1 2: every weapon group fired, shot on all six faces and the hull, repair, flight and turns, death and respawn, the other player joining late; original and ours, 3 or more runs each. No reading of ours (c57a110) lies outside the original's runs. To do: child IDs, arcs and special abilities are not compared reading by reading; per-run grading still finds single readings apart
+Flown as scene roster1 2: every weapon group fired, shot on all six faces and the hull, repair, flight and turns, death and respawn, the other player joining late; original and ours, 3 or more runs each. No reading of ours (c57a110) lies outside the original's runs. To do: child IDs, arcs and special abilities are not compared reading by reading; per-run grading still finds single readings apart 1 January: the rule under which this row closes is agreed (hull-rule.md); no flight under it yet.
 
 **Test or tool:** data/vanilla-1.1/ships/nebula/ship.json
 
