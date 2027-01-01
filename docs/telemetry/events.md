@@ -86,7 +86,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `round.end` | server | a round ended | reason |
 | `round.start` | server | the next round began | |
 | `score.part` | server | a player's share of a kill | damage done, score |
-| `script.call` | server | a mod's script was called, for a hit or by a mission whose rules are its script's | hook, us, steps, memory, ok, trial (as the server starts, with no ship), why it failed: steps, memory, depth, refused (it wants what the server does not have) or error; looks: it was ended on purpose where it only goes on with pictures and sounds |
+| `script.call` | server | a mod's script was called, for a hit, for what a hit has put off (hook is then that function's name), or by a mission whose rules are its script's | hook, us, steps, memory, ok, trial (as the server starts, with no ship), why it failed: steps, memory, depth, refused (it wants what the server does not have) or error; looks: it was ended on purpose where it only goes on with pictures and sounds |
 | `script.files` | server | the server began with --scripts | the mod, how many script files were checked, how many are not known |
 | `script.system` | server | a mod's script set the health of the hull, the reactor or the impulse engines | index, before, after; taken back like `script.shield` |
 | `script.shield` | server | a mod's script changed a shield facing | facing, before, after; taken back if the call then ends with steps, memory or depth |

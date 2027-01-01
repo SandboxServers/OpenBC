@@ -4,6 +4,8 @@
  * TorpedoHullHit is called as the game calls them, after the plain damage is done. What can
  * change on the server is in the tables SHIELDS and SYSTEM below and nowhere else: the shields
  * of the ship that was hit, and the health of its hull, reactor and impulse engines.
+ * A script may put a part of it off (server_script_later.c): it is called again then, and the
+ * ship is the one it kept.
  * Everything for the eye and the ear is there to be asked for and does nothing. Whatever else
  * a script wants it does not get: the call ends there, and the hit stays the plain one it was. */
 #include "openbc/log.h"
@@ -12,6 +14,7 @@
 #include "openbc/server_state.h"
 #include "openbc/telemetry.h"
 #include "server_script_game.h"
+#include "server_script_later.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -37,6 +40,15 @@ static const char *const HOOK[HOOKS] = { "TorpedoShieldHit", "TorpedoHullHit" };
 
 /* The systems a script can have of a ship */
 enum { HULL, REACTOR, ENGINES, SYSTEMS };
+enum { CHANGED_SHIPS = 4 };
+
+/* How a ship was before a call touched it, and which systems that left damaged, in that order */
+typedef struct {
+    int slot;
+    f32 shield[BC_MAX_SHIELD_FACINGS], drained[BC_MAX_SHIELD_FACINGS], health[BC_MAX_SUBSYSTEMS], hull;
+    u8 changed[BC_MAX_SUBSYSTEMS];
+    int changes;
+} was;
 
 /* A kind of hit whose script does more to the ship than a picture and a sound. The game's
  * scripts know a projectile by nothing but its damage. */
@@ -52,8 +64,10 @@ static struct {
     f32 damage, radius;
     bool asked;                                 /* it went for the ship itself */
     bool asked_kind, never_said;                /* what kind of ship it is; the data has no word on it */
-    u8 changed[SYSTEMS];                        /* systems it left damaged, in that order */
-    int changes;
+    bool later, later_said;                     /* a clock's call: any ship it kept will do */
+    int at;                                     /* the slot of the ship looked up last */
+    was was[CHANGED_SHIPS];
+    int touched;
     const bc_ship_class_t *trial_class;         /* NULL: no ship is known at all */
     f32 trial[BC_MAX_SHIELD_FACINGS], trial_system[SYSTEMS], trial_most, trial_radius;
     f32 tick;                                   /* game time of the last call */
@@ -98,13 +112,52 @@ static bool ship_is_there(py_vm *vm, py_val self, bc_ship_state_t **ship, const 
     *ship = NULL;
     *cls = NULL;
     if (!g_run.slot && py_host_id(self) == 0) return true;
-    if (!g_run.slot || py_host_id(self) != g_run.ship || find_hit_ship(g_run.ship) != g_run.slot) {
+    const int slot = g_run.slot ? find_hit_ship(py_host_id(self)) : 0;
+    if (slot <= 0 || (!g_run.later && (py_host_id(self) != g_run.ship || slot != g_run.slot))) {
         py_raise(vm, "RuntimeError", "that is not the ship that was hit");
         return false;
     }
-    *ship = &g_peers.peers[g_run.slot].ship;
-    *cls = bc_registry_get_ship(&g_registry, g_peers.peers[g_run.slot].class_index);
+    g_run.at = slot;
+    *ship = &g_peers.peers[slot].ship;
+    *cls = bc_registry_get_ship(&g_registry, g_peers.peers[slot].class_index);
+    if (!*cls) py_raise(vm, "RuntimeError", "nothing is known of that ship");
     return *cls != NULL;
+}
+
+/* Before the ship looked up last is changed. NULL: raised, they are too many. */
+static was *remember(py_vm *vm)
+{
+    for (int i = 0; i < g_run.touched; i++) if (g_run.was[i].slot == g_run.at) return &g_run.was[i];
+    if (g_run.touched == CHANGED_SHIPS) {
+        py_raise(vm, "RuntimeError", "too many ships at once");
+        return NULL;
+    }
+    const bc_ship_state_t *ship = &g_peers.peers[g_run.at].ship;
+    was *w = &g_run.was[g_run.touched++];
+    w->slot = g_run.at;
+    w->hull = ship->hull_hp;
+    w->changes = 0;
+    memcpy(w->shield, ship->shield_hp, sizeof(w->shield));
+    memcpy(w->drained, ship->shield_drained, sizeof(w->drained));
+    memcpy(w->health, ship->subsystem_hp, sizeof(w->health));
+    return w;
+}
+static void take_back(void)
+{
+    for (int i = 0; i < g_run.touched; i++) {
+        const was *w = &g_run.was[i];
+        bc_ship_state_t *ship = &g_peers.peers[w->slot].ship;
+        memcpy(ship->shield_hp, w->shield, sizeof(w->shield));
+        memcpy(ship->shield_drained, w->drained, sizeof(w->drained));
+        memcpy(ship->subsystem_hp, w->health, sizeof(w->health));
+        ship->hull_hp = w->hull;
+    }
+    bc_script_later_undo();
+}
+static void announce(void)
+{
+    for (int i = 0; i < g_run.touched; i++)
+        for (int k = 0; k < g_run.was[i].changes; k++) bc_announce_damage(g_run.was[i].slot, g_run.was[i].changed[k]);
 }
 
 static bool facing_of(py_vm *vm, const py_val *arg, int n, int want, int *facing)
@@ -149,7 +202,8 @@ static py_val set_cur_shields(py_vm *vm, py_val self, const py_val *arg, int n)
         return py_none();
     }
     if (now == ship->shield_hp[i]) return py_none();
-    TEL("script.shield", g_run.slot, TEL_N("facing", i), TEL_N("before", ship->shield_hp[i]),
+    if (!remember(vm)) return nothing();
+    TEL("script.shield", g_run.at, TEL_N("facing", i), TEL_N("before", ship->shield_hp[i]),
         TEL_N("after", now));
     ship->shield_drained[i] += ship->shield_hp[i] - now;
     ship->shield_hp[i] = now;
@@ -268,12 +322,14 @@ static py_val change(py_vm *vm, py_val self, const py_val *arg, int n, bool shar
         g_run.trial_system[which] = now;
         return py_none();
     }
-    TEL("script.system", g_run.slot, TEL_N("index", s.at), TEL_N("before", s.now), TEL_N("after", now));
+    was *w = remember(vm);
+    if (!w) return nothing();
+    TEL("script.system", g_run.at, TEL_N("index", s.at), TEL_N("before", s.now), TEL_N("after", now));
     if (which == HULL) bc_ship_set_hull_hp(s.ship, s.cls, now);
     else s.ship->subsystem_hp[s.at] = now;
     int k = 0;
-    while (k < g_run.changes && g_run.changed[k] != s.at) k++;
-    if (k == g_run.changes && now < s.most) g_run.changed[g_run.changes++] = (u8)s.at;
+    while (k < w->changes && w->changed[k] != s.at) k++;
+    if (k == w->changes && now < s.most) w->changed[w->changes++] = (u8)s.at;
     return py_none();
 }
 static py_val set_condition(py_vm *vm, py_val self, const py_val *arg, int n)
@@ -350,6 +406,7 @@ static py_val ship_attr(py_vm *vm, py_val self, const char *name)
         { "GetShipProperty", get_property },
     };
     py_val v = FIND(LOOKS, name, self);
+    if (!v.kind) v = bc_script_later_ship(vm, self, name);
     if (v.kind || name[0] == '_') return v;
     g_run.asked = true;
     return FIND(SHIP, name, self);
@@ -447,7 +504,8 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
     };
     for (size_t i = 0; i < sizeof(THINGS) / sizeof(THINGS[0]); i++)
         if (!strcmp(THINGS[i].name, name)) return py_host_obj(vm, THINGS[i].type, 0, 0);
-    return FIND(APP, name, self);
+    const py_val later = bc_script_later_app(vm, name);
+    return later.kind ? later : FIND(APP, name, self);
 }
 static const py_type APP_TYPE = { "App", app_attr };
 
@@ -475,12 +533,74 @@ static bool call(int hook, u32 steps, bool looks)
     py_keep(vm, "event", arg[1]);
     const u64 began = bc_us_now();
     g_run.acted = 0;
+    g_run.touched = 0;
+    bc_script_later_mark();
     const bool whole = py_get(vm, effects, HOOK[hook], &fn) && py_call(vm, fn, arg, 2, &result);
     const bool ok = whole || (looks && !strcmp(why_not(), "steps"));
     TEL("script.call", g_run.slot ? g_run.slot : -1, TEL_S("hook", HOOK[hook]),
         TEL_N("us", bc_us_now() - began), TEL_N("steps", py_steps(vm)), TEL_N("memory", py_memory(vm)),
         TEL_N("ok", ok), TEL_N("trial", !g_run.slot), TEL_S("why", whole ? "" : ok ? "looks" : why_not()));
     return ok;
+}
+
+/* The function that waited at the ship for what a clock was to send it. */
+static bool call_later(const char *name, i32 ship, u32 steps)
+{
+    py_vm *vm = g_run.vm;
+    char module[96];
+    const char *dot = strrchr(name, '.');
+    py_val in, fn, result;
+    bool ok = false;
+    g_run.touched = 0;
+    bc_script_later_mark();
+    py_budget(vm, steps);
+    snprintf(module, sizeof(module), "%.*s", dot ? (int)(dot - name) : 0, name);
+    const py_val arg[2] = { py_host_obj(vm, &SHIP_TYPE, ship, 0), py_host_obj(vm, &EVENT_TYPE, 0, 0) };
+    py_keep(vm, "ship", arg[0]);
+    py_keep(vm, "event", arg[1]);
+    const u64 began = bc_us_now();
+    if (!dot) py_raise(vm, "ValueError", "not the name of a function");
+    else ok = py_import(vm, module, &in) && py_get(vm, in, dot + 1, &fn) && py_call(vm, fn, arg, 2, &result);
+    TEL("script.call", g_run.slot ? g_run.slot : -1, TEL_S("hook", dot ? dot + 1 : name),
+        TEL_N("us", bc_us_now() - began), TEL_N("steps", py_steps(vm)), TEL_N("memory", py_memory(vm)),
+        TEL_N("ok", ok), TEL_N("trial", !g_run.slot), TEL_S("why", ok ? "" : why_not()));
+    return ok;
+}
+
+enum { WAITING = 8 };
+typedef char waiting[WAITING][96];
+static int who_waits(i32 ship, int type, waiting names)
+{
+    const char *name;
+    int count = 0;
+    while (count < WAITING && (name = bc_script_later_waits(ship, type, count)) != NULL)
+        snprintf(names[count++], sizeof(names[0]), "%s", name);
+    return count;
+}
+/* One may have sent another away in the meantime. */
+static bool still_waits(i32 ship, int type, const char *fn)
+{
+    const char *name;
+    for (int i = 0; (name = bc_script_later_waits(ship, type, i)) != NULL; i++) if (!strcmp(name, fn)) return true;
+    return false;
+}
+
+/* All that the trial's call has put off, at once. */
+static bool try_later(void)
+{
+    i32 ship;
+    int type;
+    bool good = true;
+    for (int k = 0; good && k < WAITING && bc_script_later_due(0.0f, true, &ship, &type); k++) {
+        waiting names;
+        const int count = who_waits(ship, type, names);
+        for (int i = 0; good && i < count; i++) {
+            if (!still_waits(ship, type, names[i])) continue;
+            good = call_later(names[i], ship, CALL_STEPS);
+            g_run.tried += py_steps(g_run.vm);
+        }
+    }
+    return good;
 }
 
 static const f32 MOST[] = { 1.0f, 100.0f, 500.0f, 1000.0f, 3000.0f, 10000.0f, 200000.0f };
@@ -501,10 +621,12 @@ static bool try_once(int hook, f32 damage, int m, int part, const bc_ship_class_
     g_run.asked = false;
     const bool good = call(hook, TRIAL_STEPS, false);
     g_run.tried += py_steps(g_run.vm);
-    *asked |= g_run.asked;
     if (py_steps(g_run.vm) > g_run.dearest) g_run.dearest = py_steps(g_run.vm);
     if (g_run.acted > g_run.settled) g_run.settled = g_run.acted;
-    return good;
+    const bool whole = good && try_later();
+    *asked |= g_run.asked;
+    bc_script_later_forget();
+    return whole;
 }
 
 /* One kind of hit on ships that are not there: with shields and systems from none to more than
@@ -627,6 +749,7 @@ void bc_script_game_stop(void)
 {
     py_free(g_run.vm);
     memset(&g_run, 0, sizeof(g_run));
+    bc_script_later_forget();
 }
 
 static void tick_is_full(void)
@@ -634,6 +757,58 @@ static void tick_is_full(void)
     if (!g_run.tick_said) LOG_WARN("script", "The scripts have used up their time in this tick: the hits "
                                    "left in it are plain ones (said once)");
     g_run.tick_said = true;
+}
+
+static u32 steps_left(void)
+{
+    if (g_run.tick != g_game_time) {
+        g_run.tick = g_game_time;
+        g_run.tick_steps = 0;
+    }
+    return TICK_STEPS - g_run.tick_steps;
+}
+/* A call is over. False: our limits stopped it, and nothing of it is left. An error of its own
+ * leaves what it did, as in the game. Our limits do not: half of what it was to do is nothing
+ * the game ever does. */
+static bool finish(bool ok, u32 left)
+{
+    const char *why = ok ? "" : why_not();
+    const u32 took = py_steps(g_run.vm);
+    const bool stopped = !strcmp(why, "steps") || !strcmp(why, "memory") || !strcmp(why, "depth");
+    g_run.slot = g_run.ship = 0;
+    g_run.later = false;
+    g_run.tick_steps += took < left ? took : left;
+    if (stopped) take_back();
+    else announce();
+    return !stopped;
+}
+
+static bool is_there(i32 ship) { return find_hit_ship(ship) > 0; }
+
+/* What hits have put off, once its time has come: as the game sends the event of a timer. What
+ * this tick has no time for waits for the next. */
+void bc_scripts_tick(void)
+{
+    i32 ship;
+    int type;
+    if (!g_run.vm || !bc_script_later_any()) return;
+    bc_script_later_tidy(is_there);
+    while (steps_left() >= CALL_STEPS && bc_script_later_due(g_game_time, false, &ship, &type)) {
+        waiting names;
+        const int count = who_waits(ship, type, names);
+        for (int i = 0; i < count; i++) {
+            if (!still_waits(ship, type, names[i])) continue;
+            const u32 left = steps_left();
+            g_run.slot = find_hit_ship(ship);
+            g_run.ship = ship;
+            g_run.later = true;
+            const bool ok = call_later(names[i], ship, left < CALL_STEPS ? left : CALL_STEPS);
+            finish(ok, left);
+            if (!ok && !g_run.later_said) LOG_WARN("script", "%s, put off by a hit, failed: %s (said once)", names[i],
+                                                   py_error(g_run.vm));
+            g_run.later_said |= !ok;
+        }
+    }
 }
 
 void bc_scripts_torpedo_hit(int slot, f32 damage, f32 radius, bool hull)
@@ -645,11 +820,7 @@ void bc_scripts_torpedo_hit(int slot, f32 damage, f32 radius, bool hull)
             k = &g_run.kind[i];
     if (!k || k->off) return;
 
-    if (g_run.tick != g_game_time) {
-        g_run.tick = g_game_time;
-        g_run.tick_steps = 0;
-    }
-    const u32 left = TICK_STEPS - g_run.tick_steps;
+    const u32 left = steps_left();
     if (left < k->dearest) {
         tick_is_full();
         return;
@@ -658,38 +829,17 @@ void bc_scripts_torpedo_hit(int slot, f32 damage, f32 radius, bool hull)
     g_run.ship = g_peers.peers[slot].ship.object_id;
     g_run.damage = damage;
     g_run.radius = radius;
-    bc_ship_state_t *ship = &g_peers.peers[slot].ship;
-    f32 had[BC_MAX_SHIELD_FACINGS], drained[BC_MAX_SHIELD_FACINGS], health[BC_MAX_SUBSYSTEMS];
-    const f32 hull_had = ship->hull_hp;
-    memcpy(health, ship->subsystem_hp, sizeof(health));
-    g_run.changes = 0;
-    memcpy(had, ship->shield_hp, sizeof(had));
-    memcpy(drained, ship->shield_drained, sizeof(drained));
     const u64 began = bc_us_now();
     const bool ok = call(k->hook, k->ends ? k->ends : left < CALL_STEPS ? left : CALL_STEPS, k->ends != 0);
     const u32 took = py_steps(g_run.vm);
-    g_run.slot = g_run.ship = 0;
-    g_run.tick_steps += took < left ? took : left;
+    const bool stopped = !finish(ok, left);
     if (took > k->dearest) k->dearest = took;
     if (ok) {
-        for (int i = 0; i < g_run.changes; i++) bc_announce_damage(slot, g_run.changed[i]);
         LOG_DEBUG("script", "%s, damage %g, on slot %d: %u steps, %u us", HOOK[k->hook], (double)damage, slot,
                   (unsigned)took, (unsigned)(bc_us_now() - began));
         return;
     }
-    /* An error of its own leaves what it did, as in the game. Our limits do not: half of
-     * what it was to do is nothing the game ever does, so the hit is a plain one. */
-    const char *why = why_not();
-    const bool stopped = !strcmp(why, "steps") || !strcmp(why, "memory") || !strcmp(why, "depth");
-    if (stopped) {
-        memcpy(ship->shield_hp, had, sizeof(had));
-        memcpy(ship->shield_drained, drained, sizeof(drained));
-        memcpy(ship->subsystem_hp, health, sizeof(health));
-        ship->hull_hp = hull_had;
-    } else {
-        for (int i = 0; i < g_run.changes; i++) bc_announce_damage(slot, g_run.changed[i]);
-    }
-    if (left < CALL_STEPS && !strcmp(why, "steps")) {   /* the tick's end, not its own */
+    if (left < CALL_STEPS && !strcmp(why_not(), "steps")) {   /* the tick's end, not its own */
         tick_is_full();
         return;
     }

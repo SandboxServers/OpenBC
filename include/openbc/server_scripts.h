@@ -22,4 +22,7 @@ void bc_scripts_close(void);
  * Does nothing without --scripts, or for a projectile whose script only looks and sounds. */
 void bc_scripts_torpedo_hit(int slot, f32 damage, f32 radius, bool hull);
 
+/* Each tick: what such a script has put off, as giving back after 20 s what it took. */
+void bc_scripts_tick(void);
+
 #endif

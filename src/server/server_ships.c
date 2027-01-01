@@ -12,6 +12,7 @@
 #include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_mode.h"
+#include "openbc/server_scripts.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
 #include "openbc/ship_power.h"
@@ -468,6 +469,7 @@ bool bc_server_ship_scores(int slot)
 void bc_server_ships_tick(f32 dt)
 {
     map_ships_tick(dt);
+    bc_scripts_tick();
     bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
     if (bc_script_mission_on()) {               /* the round is the script's to end */
         bc_script_mission_tick();
