@@ -310,6 +310,63 @@ TEST(what_stops_a_shot)
     ASSERT(bc_world_stops(&g_world, 0, a, b, true, &point) == NULL);
 }
 
+TEST(fixed_asteroids_stop_beams_and_torpedoes_on_multi1_and_multi6)
+{
+    static const int maps[] = { 1, 6 };
+    for (int m = 0; m < 2; m++) {
+        const bc_world_t *world = &g_maps[maps[m]];
+        ASSERT_EQ_INT(54, world->body_count);
+        for (int i = 0; i < world->body_count; i++) {
+            const bc_body_t *rock = &world->bodies[i];
+            ASSERT_EQ_INT(BC_BODY_ASTEROID, rock->kind);
+
+            bc_vec3_t from = rock->pos, to = rock->pos;
+            from.y -= rock->radius + 0.5f;
+            to.y += rock->radius + 0.5f;
+            bc_vec3_t surface = rock->pos;
+            surface.y -= rock->radius;
+            bc_vec3_t short_of_rock = surface;
+            short_of_rock.y -= 0.25f;
+            bc_vec3_t beside_from = from, beside_to = to;
+            beside_from.x += rock->radius + 0.5f;
+            beside_to.x = beside_from.x;
+
+            ASSERT(!bc_world_hides(world, rock->place, from, to));
+            /* Beams check rocks only. Torpedoes check all solid bodies. */
+            for (int beam = 0; beam < 2; beam++) {
+                bc_vec3_t point;
+                ASSERT(bc_world_stops(world, rock->place, from, to,
+                                      beam != 0, &point) == rock);
+                ASSERT(bc_vec3_dist(point, surface) < 0.001f);
+                ASSERT(bc_world_stops(world, rock->place, from, short_of_rock,
+                                      beam != 0, &point) == NULL);
+                ASSERT(bc_world_stops(world, rock->place, beside_from, beside_to,
+                                      beam != 0, &point) == NULL);
+            }
+        }
+    }
+
+    /* Cross two rocks in either direction, including the later entry first. */
+    static const int pairs[][2] = { { 12, 29 }, { 2, 35 } };
+    const bc_world_t *world = &g_maps[6];
+    for (int i = 0; i < 2; i++) {
+        const bc_body_t *a = &world->bodies[pairs[i][0]];
+        const bc_body_t *b = &world->bodies[pairs[i][1]];
+        ASSERT_EQ_INT(a->place, b->place);
+        bc_vec3_t dir = bc_vec3_normalize(bc_vec3_sub(b->pos, a->pos));
+        bc_vec3_t from = bc_vec3_sub(a->pos, bc_vec3_scale(dir, a->radius + 0.5f));
+        bc_vec3_t to = bc_vec3_add(b->pos, bc_vec3_scale(dir, b->radius + 0.5f));
+
+        for (int beam = 0; beam < 2; beam++) {
+            bc_vec3_t point;
+            ASSERT(bc_world_stops(world, a->place, from, to, beam != 0, &point) == a);
+            ASSERT(close_to(bc_vec3_dist(from, point), 0.5f, 0.001f));
+            ASSERT(bc_world_stops(world, b->place, to, from, beam != 0, &point) == b);
+            ASSERT(close_to(bc_vec3_dist(to, point), 0.5f, 0.001f));
+        }
+    }
+}
+
 TEST(a_hidden_bank_does_not_fire_and_keeps_its_charge)
 {
     static bc_ship_state_t target;
@@ -714,6 +771,7 @@ TEST_MAIN_BEGIN()
     RUN(the_nebula_of_multi6_burns_once);
     RUN(shields_burn_before_the_hull);
     RUN(what_stops_a_shot);
+    RUN(fixed_asteroids_stop_beams_and_torpedoes_on_multi1_and_multi6);
     RUN(a_hidden_bank_does_not_fire_and_keeps_its_charge);
     RUN(no_ship_dies_where_it_starts);
     RUN(a_planet_ends_a_ship_and_nobody_gets_points);
