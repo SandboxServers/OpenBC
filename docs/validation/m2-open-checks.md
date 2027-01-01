@@ -57,6 +57,10 @@ The places the game picks are its own draw, so they are not compared between ser
 The scene puts Beta at `0 60 0` and Gamma at `0 72 0`, at their first join and at their
 return; Alpha stays at the origin. Three pairs, drawn, link tapped.
 
+Version 3 created the two 6.4 s apart in its first pair (one game loads slower), so no run of it
+counts. Version 4, set before flying it: they wait at the ship menu and are given their ships one
+after the other; the rules below are unchanged.
+
 | Reading | A run counts if |
 |---|---|
 | The two returners' creation | within 1 s of each other |

@@ -1224,15 +1224,20 @@ def run(a):
                 left.append(gone.crashes())
                 games.remove(gone)
                 answer = "killed"
-            elif words[0] == "return":      # return Beta [with Gamma]: in again
-                again = start(client(a.lab, log_of("Beta"), copy="client2", **pilot("Beta")),
-                              "127.0.0.2")
+            elif words[0] == "return":      # return Beta [with Gamma] [choosing]: in again
+                # choosing: they stay at the ship menu until "ship NAME N", so that two
+                # whose games load at different speeds can take their ships together
+                choosing = words[-1] == "choosing"
+                state = "choosing" if choosing else "flying"
+                menu = {"ship": 0} if choosing else {}
+                again = start(client(a.lab, log_of("Beta"), copy="client2",
+                                     **{**pilot("Beta"), **menu}), "127.0.0.2")
                 since = game_clock.now()
                 other = None
-                if words[2:] == ["with", "Gamma"]:  # both at once: needs --third
+                if words[2:4] == ["with", "Gamma"]:     # both at once: needs --third
                     other = start(client(a.third, log_of("Gamma"), copy="client",
-                                         **pilot("Gamma")), "127.0.0.3")
-                got = bool(again.state("flying", patience))
+                                         **{**pilot("Gamma"), **menu}), "127.0.0.3")
+                got = bool(again.state(state, patience))
                 if got:
                     step["in after"] = round(game_clock.now() - since, 1)
                     in_now(again)
@@ -1247,7 +1252,7 @@ def run(a):
                     games.remove(again)
                 answer = "got in" if got else "not let in"
                 if other:
-                    step["Gamma got in"] = bool(other.state("flying", patience))
+                    step["Gamma got in"] = bool(other.state(state, patience))
                     step["Gamma heard"] = [f[2:4] for f in other.lines
                                            if f[2] in ("told", "network", "state")]
                     print(f"Gamma {'got in' if step['Gamma got in'] else 'was not let in'}")
