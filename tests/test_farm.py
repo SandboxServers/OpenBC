@@ -740,7 +740,9 @@ def test_scheduler_lost():
         w = worker.Worker(folder)
         out = r.submit({})
         w.once()
-        w.running["t-0"]["thread"].join(30)     # flown; then the scheduler is gone
+        flight = w.running["t-0"]["thread"]
+        flight.join(180)                        # a loaded machine is slow to fly it
+        assert not flight.is_alive()            # flown; then the scheduler is gone
         r.server.shutdown()
         r.server.server_close()
         w.deliver()
