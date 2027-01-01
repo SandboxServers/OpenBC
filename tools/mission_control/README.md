@@ -151,7 +151,8 @@ gives them, else "nobody named yet".
 
 An exit code says only that the lab's program got through. `outcomes.py` reads each recording of the last day once and says whether
 a game or the server crashed, a game hung, or an order found no ship, so that the scene missed what it was for. A hang is what the lab wrote
-(`games hung` in run.json); in older recordings three signs have to agree. What else a scene may have missed only the scene knows: it isn't told.
+(`games hung` in run.json); in older recordings three signs have to agree. A server
+of ours that refused to start is told as broke, with its reason, and not as a crash. What else a scene may have missed only the scene knows: it isn't told.
 
 ## Which flights everybody may see
 

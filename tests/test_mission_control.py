@@ -1637,6 +1637,18 @@ class HowItEnded(unittest.TestCase):
         self.assertEqual(self.kind({}, ['never lost', 'never over', 'failed', 'disabled'])['kind'], 'clean')       # only the scene knows what it wanted
         self.assertEqual(outcomes.told({'halt ms': None}, None, True)['kind'], 'clean')
 
+    def test_a_server_that_refused_to_start_did_not_crash(self):
+        run = {'server': 'ours', 'server stopped': True}
+        for log, why in (('a\n[00:00:00.353] [ERROR] [init] --x: needs --y\n\n', '--x: needs --y'), ('a\n==== 2026-12-31 22:55:03 not starting: cannot play this ====\n', 'cannot play this')):
+            got = outcomes.told(run, [], False, log)
+            self.assertEqual((got['kind'], got['why']), ('broke', 'our server didn’t start: ' + why))
+        for where in ('Q:\\some\\place\\data/modes/', '/some/place/data/modes/', '.\\place\\'):
+            self.assertEqual(outcomes.refused(f'==== not starting: cannot play this: {where}four.json: it is odd ===='), 'cannot play this: four.json: it is odd')
+        self.assertEqual(outcomes.refused('[0] [ERROR] [init] Cannot use the scripts of that game: The script Some/Mod.py is odd'), 'it can’t use the scripts of that game')
+        for log in ('', '[00:00:00.353] [ERROR] [init] x\n[00:01:00.000] [INFO ] [net] y'):        # it ran
+            self.assertEqual(outcomes.told(run, [], False, log)['kind'], 'crash')
+        self.assertEqual(outcomes.told(dict(run, server='stock'), [], False, '[1] [ERROR] [init] x')['kind'], 'crash')
+
     def test_what_is_read_of_a_recording(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertIsNone(outcomes.of(d))
