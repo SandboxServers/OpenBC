@@ -1,4 +1,4 @@
-/* ports: 29834-29836 */
+/* ports: 29834-29835, 29837 */
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/game_builders.h"
@@ -304,8 +304,8 @@ TEST(objcreate_foreign_seat_number_is_dropped)
     bool c0_ok = false;
     bool c1_ok = false;
     int fail = 0;
-    const int port = ID_PORT_BASE + 2;
-    const char *log_path = "server_test_29836.log";
+    const int port = ID_PORT_BASE + 3;
+    const char *log_path = "server_test_29837.log";
 
     bc_test_server_t srv;
     bc_test_client_t c0, c1;
