@@ -6,14 +6,14 @@ A tractor beam first takes the target's speed off it, and only then draws it in.
 
 ## Claim and scope
 
-The server's tractor model in OpenBC at `b1a00877`, with ship data. Numbers and order checked against ed287389. Each game also simulates the beam for itself; this
+The server's tractor model in OpenBC at `b1a00877`; what has changed since was read at `c64fb007`, with ship data. Numbers and order checked against ed287389. Each game also simulates the beam for itself; this
 paper is about the server's copy.
 
 ## Vocabulary and state
 
 | State | Meaning | Reset |
 |---|---|---|
-| Held target and aim point | What the owner's fire message named | Stop message, loss of the system, target gone or cloaked, holder gone |
+| Held target and aim point | What the owner's fire message named | Stop message, loss of the system, target gone, cloaked or in another place (a warp), holder gone |
 | Active projector | Which emitter is on it now, or none | Each step |
 
 A hold can last while no projector reaches: the beam is off, the hold isn't ended.
@@ -82,7 +82,7 @@ The mass and range are in
 - The target's own movement reports and follower work against the pull ([movement](movement.md)).
 - The beam draws power ([power](../engineering/power.md)) and repairs act on the same projectors
   ([repair](../engineering/repair.md)).
-- A cloaked target is forgotten: the hold doesn't come back.
+- A target that cloaks or warps away is forgotten: the hold doesn't come back.
 - Two beams on one target: each is applied in turn. Not tried.
 
 ## Reproduction and limits
