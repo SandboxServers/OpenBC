@@ -35,6 +35,7 @@ FILES = {
     'src/server/server_scripts.c': [NOTHING],   # only with --scripts
     'src/server/server_script_game.c': [NOTHING],       # the same
     'src/server/server_script_mission.c': [NOTHING],    # the same, and for no mission of the original's
+    'src/server/server_script_later.c': [NOTHING],      # what it puts off
     'src/server/server_script_math.c': [NOTHING],       # their points and matrices
     'src/server/server_script_events.c': [NOTHING],     # who hears of what in them
     'src/server/server_script_parts.c': [NOTHING],      # the ships' systems

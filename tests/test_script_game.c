@@ -18,6 +18,7 @@ static py_vm *new_with_compiler(const py_host *host)
 /* As a mod has it: by the damage, 15 takes 300 of every side, others are only heard. */
 static const char HEAD[] =
     "import App\n"
+    "import Later\n"
     "kept = []\n"
     "def drain(ship, much):\n"
     "\tshields = ship.GetShields()\n"
@@ -85,31 +86,74 @@ static const char HEAD[] =
     "\t\tdrain(ship, 100.0)\n"
     "\telif d == 22.0:\n"                              /* a system this ship has not */
     "\t\tif ship.GetImpulseEngineSubsystem() == None: ship.GetHull().SetCondition(77)\n"
+    "\telif d == 26.0: Later.half_for_a_while(ship)\n"
+    "\telif d == 29.0:\n"                              /* what it puts off never ends, on one ship */
+    "\t\tLater.put_off(ship, 1.0, 'Later.for_ever')\n"
+    "\telif d == 31.0: Later.put_off(ship, 1.0, 'Later.wants_more')\n"
+    "\telif d == 32.0: Later.again_and_again(ship)\n"
     "def TorpedoHullHit(it, event):\n"
     "\tif event.GetDamage() == 15.0: drain(App.ShipClass_Cast(it), 200.0)\n";
+/* A module of its own, as the mod has them: effects that end after a while */
+static const char LATER[] =
+    "import App\n"
+    "kind = 0\n"
+    "def put_off(ship, seconds, name, every = 0.0):\n"
+    "\tglobal kind\n"
+    "\tkind = App.UtopiaModule_GetNextEventType()\n"
+    "\tship.AddPythonFuncHandlerForInstance(kind, name)\n"
+    "\tevent = App.TGIntEvent_Create()\n"
+    "\tevent.SetEventType(kind)\n"
+    "\tevent.SetDestination(ship)\n"
+    "\ttimer = App.TGTimer_Create()\n"
+    "\ttimer.SetEvent(event)\n"
+    "\ttimer.SetTimerStart(App.g_kUtopiaModule.GetGameTime() + seconds)\n"
+    "\tif every > 0: timer.SetDelay(every); timer.SetDuration(-1.0)\n"
+    "\tApp.g_kTimerManager.AddTimer(timer)\n"
+    "last = None\n"                                  /* the mod remembers one ship only */
+    "had = 0\n"
+    "def half_for_a_while(ship):\n"
+    "\tglobal last, had\n"
+    "\tlast = ship\n"
+    "\tcore = ship.GetPowerSubsystem()\n"
+    "\thad = core.GetCondition()\n"
+    "\tcore.SetCondition(core.GetMaxCondition() * 0.5)\n"
+    "\tput_off(ship, 25.0, __name__ + '.give_back')\n"
+    "def give_back(it = None, event = None):\n"
+    "\tlast.GetPowerSubsystem().SetCondition(had)\n"
+    "\tlast.RemoveHandlerForInstance(kind, __name__ + '.give_back')\n"
+    "def for_ever(it, event):\n"
+    "\tit.GetPowerSubsystem().SetCondition(5)\n"
+    "\tif it.GetRadius() == 2.0:\n"
+    "\t\twhile 1: pass\n"
+    "def wants_more(it, event): it.GetWarpCore()\n"
+    "def again_and_again(ship): put_off(ship, 1.0, 'Later.a_bit', 1.0)\n"
+    "def a_bit(it, event):\n"
+    "\thull = it.GetHull()\n"
+    "\thull.SetCondition(hull.GetCondition() - 10)\n";
 static const char *g_text;
 
 static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
 {
     (void)ctx;
-    if (strcmp(path, "Effects.py")) return NULL;
-    char *text = malloc(strlen(g_text) + 1);
+    const char *from = !strcmp(path, "Effects.py") ? g_text : !strcmp(path, "Later.py") ? LATER : NULL;
+    if (!from) return NULL;
+    char *text = malloc(strlen(from) + 1);
     if (!text) return NULL;
-    strcpy(text, g_text);
-    *len = strlen(g_text);
+    strcpy(text, from);
+    *len = strlen(from);
     *when = 1;
     return text;
 }
 
 static bc_ship_class_t g_class;
 static bc_ship_class_t g_kinds[3];              /* ours, a station and one of another people */
-enum { SHOTS = 19 };
+enum { SHOTS = 24 };
 static bc_projectile_def_t g_shots[SHOTS];
 
 static bool begin(const char *text)
 {
     static const f32 DAMAGE[SHOTS] = { 15, 25, 30, 40, 50, 60, 500, 70, 80, 90, 95, 65,
-                                      17, 18, 19, 21, 22, 23, 24 };
+                                      17, 18, 19, 21, 22, 23, 24, 26, 29, 31, 32, 33 };
     static char why[600];
     memset(&g_class, 0, sizeof(g_class));
     memset(g_shots, 0, sizeof(g_shots));
@@ -207,7 +251,7 @@ TEST(a_torpedo_that_hits_does_its_damage_and_calls_the_script)
 TEST(a_plain_projectile_calls_nothing)
 {
     ASSERT(begin(HEAD));
-    ASSERT(g_run.kinds == 14);                  /* 15 twice, 17 to 23, 30, 40, 50, 60, 65, 70 */
+    ASSERT(g_run.kinds == 17);                  /* 15 twice, and not one a plain hit has */
     const u32 before = g_run.tick_steps;
     bc_scripts_torpedo_hit(1, 500.0f, 0.1f, false);
     bc_scripts_torpedo_hit(1, 14.0f, 0.1f, false);
@@ -459,7 +503,83 @@ TEST(scripts_that_do_not_load_or_have_no_hits)
     end();
 }
 
+/* --- what a hit puts off --- */
+
+static void at(f32 when)
+{
+    g_game_time = when;
+    bc_scripts_tick();
+}
+
+TEST(a_weapon_takes_half_the_reactor_for_a_while)
+{
+    ASSERT(begin(HEAD) && is_called(26.0f));
+    g_peers.peers[1].ship.subsystem_hp[1] = 500.0f;
+    bc_scripts_torpedo_hit(1, 26.0f, 0.1f, false);
+    ASSERT(health(1, 4000, 300));
+    at(25.9f);
+    ASSERT(health(1, 4000, 300) && health(2, 4000, 600));
+    at(26.0f);
+    ASSERT(health(1, 4000, 500));
+    ASSERT(!bc_script_later_any());                 /* and it has taken itself away */
+    g_peers.peers[1].ship.subsystem_hp[1] = 100.0f;
+    at(60.0f);
+    ASSERT(health(1, 4000, 100));
+    end();
+}
+
+/* As such a script goes wrong in the game too: it remembers the last ship only, and that one
+ * gets both. */
+TEST(the_first_of_two_ships_hit_does_not_get_it_back)
+{
+    ASSERT(begin(HEAD));
+    bc_scripts_torpedo_hit(1, 26.0f, 0.1f, false);
+    g_game_time = 5.0f;
+    bc_scripts_torpedo_hit(2, 26.0f, 0.1f, false);
+    ASSERT(health(1, 4000, 300) && health(2, 4000, 300));
+    at(26.5f);
+    ASSERT(health(1, 4000, 300) && health(2, 4000, 600));
+    at(31.0f);
+    ASSERT(health(1, 4000, 300) && health(2, 4000, 600));
+    end();
+}
+
+TEST(a_ship_that_is_gone_gets_nothing)
+{
+    ASSERT(begin(HEAD));
+    bc_scripts_torpedo_hit(1, 26.0f, 0.1f, false);
+    g_peers.peers[1].ship.object_id = 1001;         /* the same player's next one */
+    at(30.0f);
+    ASSERT(health(1, 4000, 300) && !bc_script_later_any());
+    end();
+}
+
+TEST(what_is_put_off_has_its_limits_too)
+{
+    ASSERT(begin(HEAD) && is_called(29.0f) && !is_called(31.0f) && is_called(32.0f));
+    bc_scripts_torpedo_hit(1, 29.0f, 0.1f, false);
+    at(2.0f);
+    ASSERT(health(1, 4000, 600) && g_run.later_said);
+    /* One that goes on, and more hits than there is room for: never more than one a tick each */
+    for (int i = 0; i < 300; i++) bc_scripts_torpedo_hit(2, 32.0f, 0.1f, false);
+    ASSERT(bc_script_later_any());
+    g_peers.peers[2].ship.object_id = 2001;
+    at(3.0f);
+    ASSERT(health(2, 4000, 600));
+    bc_scripts_torpedo_hit(3, 32.0f, 0.1f, false);
+    at(4.0f);
+    at(4.5f);
+    ASSERT(health(3, 3990, 600));
+    at(5.0f);
+    ASSERT(health(3, 3980, 600));
+    end();
+}
+
 TEST_MAIN_BEGIN()
+    RUN(a_weapon_takes_half_the_reactor_for_a_while);
+    RUN(the_first_of_two_ships_hit_does_not_get_it_back);
+    RUN(a_ship_that_is_gone_gets_nothing);
+    RUN(what_is_put_off_has_its_limits_too);
     RUN(a_weapon_that_drains_all_sides_does);
     RUN(a_torpedo_that_hits_does_its_damage_and_calls_the_script);
     RUN(a_plain_projectile_calls_nothing);
