@@ -1569,3 +1569,20 @@ And the lab learned some manners. On some of our machines it used to pull the pl
 > One of these changes broke one of our own tools, and another mended it within the hour. Both are in this list. We don't hide the broom closet.
 
 Happy New Year from the bridge.
+
+## pr 333 334 338 302 303 317 319 323 326 327 329 330 331 332 335 336 337 339 340 341 344 345 | merged | 2027-01-01T02:45Z | One more before midnight
+= A host can now run BC Remastered's AI Deathmatch, where computer ships fight on both sides. Captains no longer come out of warp inside a starbase. And the server can run its first story mission, though not yet one of the original campaign.
+
+AI Deathmatch is the mod's own mode: two teams, and each has ships that nobody flies. They go for the other team's ships first. Then they go for you. The host writes down which ships each side gets, and the mod's own script does the rest. We flew three rounds on the original server and three on ours, with two original games each time, and on both servers the computer ships turned on the enemy player in every first round. Like everything with mods it's experimental, and no people have played it yet.
+
+One of our captains had a bad evening. It followed a player into warp, came out inside a starbase, and sat there with one percent of its hull left. It had aimed for the spot where the player used to be, and it had checked that spot for planets and rocks, but not for stations. Now it arrives near where you are, and looks out for hulls first. Our tests say so. We haven't flown it again yet.
+
+And the campaign. The server can now load a mission with a story: goals, lines, cutscenes, ships in their places, an end that's won or lost. What has run so far is a small mission we made up ourselves, in our tests. The first original mission we tried stops while loading, because it asks for something our server doesn't have. So you can't play any of the campaign yet. But it has somewhere to run now.
+
+Starbase 12 also got its real outline, measured on the original game. We drew 400 lines at it. The original's station is hit by 394 of them, and so is ours. The last six slip past the original and still hit ours, so there's a little left to shave off.
+
+> For hosts of AI Deathmatch: play it in full screen. In a window, a fault in the mod's own menu can stop a player's game for good when a round ends. We saw that on the original server, too.
+
+> On the original, a new round brings no new computer ships. On ours every round starts with all of them. We think that's what you'd want, but it isn't decided yet.
+
+> The rest was a broom again: guide pages checked against the code, new test scenes, and records. Three more questions are answered, one of them by choice: during the results, a full server of ours tells a newcomer why they can't come in. That makes 89 of 347.
