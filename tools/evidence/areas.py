@@ -146,7 +146,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'.*tractor.*', 'tractor'),
     (r'.*repair.*', 'repair'),
     (r'generate_damage_events|(bc_)?announce_damage|total_shields', 'damage repair messages'),
-    (r'same_team_slots|on_ships_team|record_gone_damage|class_damage_modifier|.*ledger.*|sync_peer_score_slot|check_limit_after_kill|seat_of_name|credit_the_gone|'
+    (r'same_team_slots|on_ships_team|record_gone_damage|class_damage_modifier|.*ledger.*|sync_peer_score_slot|check_limit_after_kill|bc_check_score_limit|heir_of|hand_score_on|seat_of_name|credit_the_gone|'
      r'tell_score|process_ship_kill|broadcast_team_scores|bc_mission_limit_rules|bc_ff_.*', 'scoring'),
     (r'end_game_locked|send_end_game|log_scoreboard|end_or_say_again|bc_check_time_limit|bc_end_round|reset_round_for_restart|bc_restart_round|start_new_round|bc_next_round_tick|'
      r'bc_keep_empty_server_open|in_the_game|somebody_warping|warp_settled|nobody_in_warp|watch_warps|tick_waiting_round|ask_not_to_warp|end_held_back|send_owed_end|send_end_game_to|owes_end', 'round'),

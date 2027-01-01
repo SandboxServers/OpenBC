@@ -38,6 +38,9 @@ bool bc_script_mission_tell(int slot, int system, int player_limit, int time_lim
  * is a lot of work. */
 bool bc_script_mission_rests(void);
 
+/* A story that has ended stays ended: no next round comes of itself. */
+bool bc_script_mission_is_story(void);
+
 /* What has happened. A player's number is 0 for nobody, a ship is named by its slot. A
  * player who causes this more often than anybody can mean it is not heard each time; of
  * such a player's ship the script knows, but its making is told later. */

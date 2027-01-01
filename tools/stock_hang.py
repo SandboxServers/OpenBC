@@ -51,8 +51,34 @@ def read_console(pid):
     return "\n".join(lines).strip()
 
 
-def report(exe, folder):
-    """Say in the folder where the program at `exe` stands. Returns how many were found."""
+def same_place(one, other):
+    """Is it the same program in the same folder? A drive of a folder's own gives it a second
+    path; and one file can stand in the folders of several games at once."""
+    folders = [os.path.split(os.path.abspath(path)) for path in (one, other)]
+    if folders[0][1].lower() != folders[1][1].lower():
+        return False
+    try:
+        return os.path.samefile(folders[0][0], folders[1][0])
+    except OSError:
+        return os.path.normcase(folders[0][0]) == os.path.normcase(folders[1][0])
+
+
+def started_by(rows, first, name):
+    """The programs of this name that `first` started, itself or through others. rows: of every
+    process its number, its parent's and its name."""
+    family = {first}
+    while True:
+        more = {pid for pid, parent, _ in rows if parent in family} - family
+        if not more:
+            return sorted(pid for pid, _, called in rows
+                          if pid in family and called.lower() == name.lower())
+        family |= more
+
+
+def report(exe, folder, started=None):
+    """Say in the folder where the program at `exe` stands. Returns how many were found.
+    started: the number of the process that started it. Without it the program is known by its
+    path, and that can be another copy's where several folders share one file."""
     if sys.platform != "win32":
         return 0
     from ctypes import wintypes
@@ -63,7 +89,26 @@ def report(exe, folder):
     k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
     k.CloseHandle.argtypes = [wintypes.HANDLE]
 
+    def processes():
+        class Entry(ctypes.Structure):
+            _fields_ = [("size", wintypes.DWORD), ("usage", wintypes.DWORD), ("pid", wintypes.DWORD),
+                        ("heap", ctypes.c_size_t), ("module", wintypes.DWORD),
+                        ("threads", wintypes.DWORD), ("parent", wintypes.DWORD),
+                        ("pri", ctypes.c_long), ("flags", wintypes.DWORD),
+                        ("name", ctypes.c_wchar * 260)]
+        snap = wintypes.HANDLE(k.CreateToolhelp32Snapshot(2, 0))
+        entry = Entry()
+        entry.size = ctypes.sizeof(entry)
+        more = k.Process32FirstW(snap, ctypes.byref(entry))
+        while more:
+            yield entry.pid, entry.parent, entry.name
+            more = k.Process32NextW(snap, ctypes.byref(entry))
+        k.CloseHandle(snap)
+
     def pids():
+        if started:
+            yield from started_by(list(processes()), started, os.path.basename(exe))
+            return
         ids, got = (wintypes.DWORD * 4096)(), wintypes.DWORD()
         ps.EnumProcesses(ids, ctypes.sizeof(ids), ctypes.byref(got))
         for pid in ids[:got.value // 4]:
@@ -72,7 +117,7 @@ def report(exe, folder):
                 continue
             name, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
             if k.QueryFullProcessImageNameW(wintypes.HANDLE(h), 0, name, ctypes.byref(size)) \
-                    and os.path.normcase(name.value) == os.path.normcase(os.path.abspath(exe)):
+                    and same_place(name.value, exe):
                 yield pid
             k.CloseHandle(h)
 
@@ -115,6 +160,9 @@ def report(exe, folder):
         """(eip, esp) of one thread, and the 16 KB of its stack from esp on."""
         t = wintypes.HANDLE(k.OpenThread(0x004A, False, tid))     # suspend, get, query
         if not t:
+            return None
+        if not hasattr(k, "Wow64SuspendThread"):                  # not every Windows has it
+            k.CloseHandle(t)
             return None
         held = k.Wow64SuspendThread(t) != 0xFFFFFFFF
         raw = ctypes.create_string_buffer(716)                    # WOW64_CONTEXT

@@ -6,10 +6,12 @@ import io
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ProcessPoolExecutor
 from unittest import mock
@@ -1748,7 +1750,9 @@ def main():
 # scenes with a ship the original game does not have
 OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground", "breenhit",
             "breendown", "boprearmod", "krenimhit", "krenimdown", "krenimlast", "wavedefense",
-            "wavebase", "captainsfight")
+            "wavebase", "captainsfight",
+            "aideathmatch", "aideathmatchfleet",
+            "aideathmatchscreen", "aideathmatchwindow", "wavewhole", "wavetwice")
 
 
 def checks(verdicts, by_scene):
@@ -1866,6 +1870,46 @@ def checks(verdicts, by_scene):
               INCONCLUSIVE if name in OF_A_MOD else MATCHED)
         if idle is not None:
             check(f"{name}: no step may come to nothing on both", idle, [])
+    # Both servers are told of the same ships nobody flies: ours by name, the original by number
+    with tempfile.TemporaryDirectory() as data:
+        for number, name in ((7, "Falke"), (9, "Habicht"), (12, "Turm")):
+            os.makedirs(os.path.join(data, "ships", name))
+            with open(os.path.join(data, "ships", name, "ship.json"), "w") as f:
+                json.dump({"name": name, "species_id": number}, f)
+        setup = {"computer_ships": [[9, 9], [7, 12]], "captain_ships": ["Falke"]}
+        check("our server's file names the ships", stock_controls.own_settings(setup, data),
+              '[server]\ncaptain_ships = ["Falke"]\n[game]\nteam1_ships = ["Habicht", "Habicht"]\n'
+              'team2_ships = ["Falke", "Turm"]\n')
+        check("the original's pilot has their numbers", stock_controls.computer_ships(setup),
+              {"team1ships": "9,9", "team2ships": "7,12"})
+        # The pilot reads only the words of its list; one left out is dropped without a word
+        with open(os.path.join(os.path.dirname(os.path.abspath(stock_controls.__file__)),
+                               "stock_pilot", "Local.py")) as f:
+            pilot = f.read()
+        listed = set(re.findall(r'"(\w+)"', pilot[pilot.index("WORDS = ("):].split(")")[0]))
+        asked = set(re.findall(r'\bOrder\("(\w+)"', pilot)) | set(stock_controls.computer_ships(setup))
+        check("the pilot reads every order it asks for", sorted(asked - listed), [])
+        with mock.patch.object(stock_controls.stock_hang, "report", side_effect=OSError("gone")):
+            check("a stopped game nobody can look into ends no flight",
+                  stock_controls.where_it_stands(mock.Mock(), data), None)
+        game = mock.Mock(folder=data)
+        with open(os.path.join(data, "pilot.cfg"), "w") as f:
+            f.write("")
+        os.utime(os.path.join(data, "pilot.cfg"), (1, 1))
+        with mock.patch.object(stock_controls, "where_it_stands") as look:
+            stock_controls.look_when_still("alpha", game, data, threading.Event(), 0.0)
+            check("a game that stands still is looked into, but not for ever",
+                  look.call_count, stock_controls.LOOKS)
+            over = threading.Event()
+            over.set()
+            stock_controls.look_when_still("alpha", game, data, over, 0.0)
+            check("and not after the scene", look.call_count, stock_controls.LOOKS)
+        # 7 starts 8 starts 9; 10 is the same program in another copy's folder
+        family = [(8, 7, "play.exe"), (9, 8, "Game.exe"), (10, 1, "game.exe"), (7, 1, "python.exe")]
+        check("a game is found by who started it",
+              stock_controls.stock_hang.started_by(family, 7, "game.exe"), [9])
+        check("a scene without them says nothing",
+              (stock_controls.own_settings({}, data), stock_controls.computer_ships({})), ("", {}))
     # Calibrating, the second run is the original's as well (LAB-04, LAB-11)
     for server, want in (("stock", MATCHED), ("ours", NO_COMPARISON)):
         check(f"calibrating against a run of {server}",

@@ -58,8 +58,8 @@ static bool in_space(const bc_peer_t *p)
     return p->has_ship ? p->ship.alive : p->ship.dying_time > 0.0f;
 }
 
-/* The star system the player's client put its ship in, NULL if it did not say. */
-const u8 *bc_star_system_of(const bc_peer_t *p, int *len)
+/* The region the ship's create message names, NULL if it names none. */
+static const u8 *made_in(const bc_peer_t *p, int *len)
 {
     /* see bc_send_ship_as_it_is */
     const int NAME = p->spawn_payload[0] == BC_OP_OBJ_CREATE ? 46 : 47;
@@ -69,6 +69,20 @@ const u8 *bc_star_system_of(const bc_peer_t *p, int *len)
     *len = p->spawn_payload[at];
     if (*len == 0 || at + 1 + *len > p->spawn_len) return NULL;
     return p->spawn_payload + at + 1;
+}
+
+/* The star system the ship is in now, NULL if its client did not say one. A warp never
+ * rewrites the create message, so the ship's place names it; the message's name stands
+ * only where the map has no such place. */
+const u8 *bc_star_system_of(const bc_peer_t *p, int *len)
+{
+    const u8 *made = made_in(p, len);
+    if (!made || (!p->ship.place && bc_world_place(&g_world, (const char *)made, *len) < 0))
+        return made;
+    const char *now = bc_world_place_name(&g_world, p->ship.place);
+    if (!*now) return made;
+    *len = (int)strlen(now);
+    return (const u8 *)now;
 }
 
 static bool same_names(const u8 *a_name, int a_len, const u8 *b_name, int b_len)

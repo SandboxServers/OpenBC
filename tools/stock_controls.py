@@ -532,6 +532,64 @@ def switching(game, what, every, first):
                          f"{type(wrong[0]).__name__} {wrong[0]}") from wrong[0]
 
 
+def ship_names(numbers, data):
+    """What the ship data in this folder calls the ships of these numbers."""
+    names = {}
+    for file in glob.glob(os.path.join(data, "ships", "*", "ship.json")):
+        with open(file, encoding="utf-8") as f:
+            ship = json.load(f)
+        names[ship["species_id"]] = ship["name"]
+    return [names[n] for n in numbers]
+
+
+def own_settings(setup, data):
+    """What our server's owner would write in server.toml for this scene, or ""."""
+    said = ""
+    if "captain_ships" in setup:
+        said += f"[server]\ncaptain_ships = {json.dumps(setup['captain_ships'])}\n"
+    if "computer_ships" in setup:       # the numbers of the ships nobody flies, by side
+        said += "[game]\n" + "".join(
+            f"team{side}_ships = {json.dumps(ship_names(numbers, data))}\n"
+            for side, numbers in enumerate(setup["computer_ships"], 1))
+    return said
+
+
+def computer_ships(setup):
+    """The same for an original server: the pilot's orders."""
+    return {f"team{side}ships": ",".join(map(str, numbers))
+            for side, numbers in enumerate(setup.get("computer_ships", []), 1)}
+
+
+def where_it_stands(game, folder):
+    """Writes down where a stopped game is. That it can't is no part of the flight."""
+    try:
+        stock_hang.report(game.exe, folder, game.process.pid)
+    except Exception as error:
+        print(f"where it stands is not known: {error!r}")
+
+
+STANDS_STILL = 8.0      # seconds without a word from a game that reports every second
+LOOKS = 2               # so often one game is looked into: a look takes half a minute
+one_look = threading.Lock()
+
+
+def look_when_still(name, game, folder, over, nap=1.0):
+    """Looks into a game whenever it has reported nothing for a while, until `over` is set."""
+    looks = 0
+    while looks < LOOKS and not over.wait(nap):
+        try:
+            still = time.time() - os.path.getmtime(os.path.join(game.folder, "pilot.cfg"))
+        except OSError:
+            continue
+        if still < STANDS_STILL:
+            continue
+        looks += 1
+        with one_look:
+            with open(os.path.join(folder, "hang.txt"), "a", encoding="utf-8") as out:
+                out.write(f"{name} has said nothing for {still:.0f} s\n")
+            where_it_stands(game, folder)
+
+
 def run(a):
     a.out = os.path.abspath(a.out)      # the launcher starts a program in its own folder
     os.makedirs(a.out)
@@ -618,6 +676,7 @@ def run(a):
     if not os.path.isdir(data):
         data = os.path.join(ROOT, "data", "vanilla-1.1")
     data = os.path.abspath(data)
+    scene_over = threading.Event()
     done, pending = [], []      # pending: the orders of "later" steps, see order_later
     server = "ORIGINAL" if a.server == "stock" else "OPENBC"
     about = facts(a, data)
@@ -630,7 +689,11 @@ def run(a):
     system, mission, limits = setup["map"], setup["mission"], setup["limits"]
 
     def pilot(name):
-        return dict(name=name, do="hold", **setup[name])
+        orders = dict(name=name, do="hold", **setup[name])
+        if "settings" in orders:            # lines of that game's options.cfg
+            orders["settings"] = {start.encode(): value.encode()
+                                  for start, value in orders["settings"].items()}
+        return orders
 
     joins = {"Alpha": 0, "Beta": 0, "Gamma": 0}
 
@@ -772,6 +835,7 @@ def run(a):
                 client(a.lab, log_of("Alpha"), copy=a.copy, **orders)))
         alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
         if not alpha.state("flying", patience):
+            where_it_stands(alpha, a.out)
             raise SystemExit("Alpha got no ship")
         in_now(alpha)
         return alpha
@@ -786,6 +850,7 @@ def run(a):
             got = watch_join(beta, a.out, "joining", patience) if pictured \
                 else beta.state("choosing" if choosing else "flying", patience)
             if not got:
+                where_it_stands(beta, a.out)
                 raise SystemExit("Beta got no " + ("menu" if choosing else "ship"))
             in_now(beta)
             return beta
@@ -846,6 +911,7 @@ def run(a):
             in_now(gamma)
             return gamma
         if "gamma_from" not in setup:
+            where_it_stands(gamma, a.out)
             raise SystemExit("Gamma got no ship")
         gamma.__exit__()
         left.append(gamma.crashes())
@@ -864,9 +930,10 @@ def run(a):
                 os.makedirs(path("record"), exist_ok=True)
                 return path("record")
 
-            if "captain_ships" in setup:    # as its owner's server.toml would say it
-                with open(path("captains.toml"), "w", encoding="utf-8") as f:
-                    f.write(f"[server]\ncaptain_ships = {json.dumps(setup['captain_ships'])}\n")
+            told = own_settings(setup, data)
+            if told:
+                with open(path("own.toml"), "w", encoding="utf-8") as f:
+                    f.write(told)
 
             def start_server(again=""):
                 return program("openbc-server.exe", "-p", str(a.port), "--no-master",
@@ -883,7 +950,7 @@ def run(a):
                         *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
                         # the server's own, as its owner would run them
                         *(["--captains", str(setup["captains"])] if "captains" in setup else []),
-                        *(["--config", path("captains.toml")] if "captain_ships" in setup else []),
+                        *(["--config", path("own.toml")] if told else []),
                         *server_rounds(scene),
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
                         *(["--all-maps"] if setup.get("all_maps") else []),
@@ -915,7 +982,7 @@ def run(a):
             time.sleep(1)
         else:
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, system,
-                                        mission=mission, **limits,
+                                        mission=mission, **limits, **computer_ships(setup),
                                         **({"seats": setup["seats"]} if "seats" in setup else {})))
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
@@ -943,6 +1010,9 @@ def run(a):
         watch(5)
         # A bot has no game to look into: it is no side.
         sides = {"alpha": alpha, **({"beta": beta} if beta and a.other == "client" else {})}
+        for name, game in sides.items() if setup.get("still") else ():
+            threading.Thread(target=look_when_still, args=(name, game, a.out, scene_over),
+                             daemon=True).start()
 
         counted = False
         for at, rule in enumerate(scene["steps"]):
@@ -1230,8 +1300,8 @@ def run(a):
                 answer = "done"
             else:
                 answer = alpha.act(what)
-                if answer == "no answer" and not os.path.exists(path("hang.txt")):
-                    stock_hang.report(alpha.exe, a.out)     # where the stopped game is
+            if answer in ("no answer", "never over") and not os.path.exists(path("hang.txt")):
+                where_it_stands(dedi if words[0] == "host" and a.server != "ours" else alpha, a.out)
             step["watched"] = game_clock.now()
             # The count to the next action is part of this one's time, so that each
             # action lasts as long as it does when nobody has to be asked.
@@ -1281,6 +1351,7 @@ def run(a):
         crashes = sum(left) + sum(g.crashes() for g in games)
         print(f"{crashes} crash reports")
     finally:
+        scene_over.set()
         # Before anything is closed: what stopped by itself. A run in which no game ever
         # reached the server says nothing about it.
         if any(g.last("network") for g in games if g.role != "dedi"):

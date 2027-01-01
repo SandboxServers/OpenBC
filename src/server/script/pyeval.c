@@ -389,6 +389,12 @@ static bool set_item(py_vm *vm, py_val of, py_val key, py_val value)
         return pyi_apply(vm, pyi_attr(vm, of, py_str(vm, value.kind ? "__setitem__" : "__delitem__")),
                          arg, value.kind ? 2 : 1, NULL, 0).kind != PY_NULL;
     }
+    if (of.kind == PY_HOST && value.kind) {     /* a thing of the host's that takes items says so */
+        const py_type *type = py_host_type(of);
+        const py_val take = type && type->attr ? type->attr(vm, of, "__setitem__") : (py_val){ .kind = PY_NULL };
+        py_val arg[2] = { key, value };
+        if (take.kind == PY_NATIVE) return pyi_apply(vm, take, arg, 2, NULL, 0).kind != PY_NULL;
+    }
     if (of.kind != PY_LIST || key.kind != PY_INT) {
         py_raise(vm, "TypeError", "'%.100s' items cannot be set so", pyi_kind(of));
         return false;
