@@ -1586,3 +1586,75 @@ Starbase 12 also got its real outline, measured on the original game. We drew 40
 > On the original, a new round brings no new computer ships. On ours every round starts with all of them. We think that's what you'd want, but it isn't decided yet.
 
 > The rest was a broom again: guide pages checked against the code, new test scenes, and records. Three more questions are answered, one of them by choice: during the results, a full server of ours tells a newcomer why they can't come in. That makes 89 of 347.
+
+## pr 350 355 363 369 | merged | 2027-01-01T05:42Z | Nineteen lines and a fight
+= The first mission of the original campaign gets going on our server: its opening plays and its ships fight. You still can't play it, because it stops after a few minutes.
+
+Yesterday it stopped while loading. Today it waits for its first captain, puts its ships in place, and plays its opening: nineteen lines, and three looks through the camera. Then the shooting starts. For some minutes you could almost think we were done.
+
+Then the mission asks for something our server doesn't know, and that's the end of it. We'd like a story to stop and say why, and not to carry on with half of the plot missing.
+
+So far only a computer captain has sat in that chair, in our tests, and we had to tell the server to overlook a thing or two to get that far. The next big piece is warping. Skipping it would be quicker, but what's Star Trek without it?
+
+> For hosts: the page about the campaign lists what the server lacks. Some things a mission can do without, and the log names each one once.
+
+## pr 325 383 | merged | 2027-01-01T06:13Z | You're back already?
+= If your connection drops and you're back within a few seconds, your points now come back too.
+
+You drop out in the middle of a fight. You're back in ten seconds. The server hasn't noticed that you were gone, so your old self is still sitting in your chair. You get another one, a "1" behind your name, and no points.
+
+The other chair is given up when it's been silent for long enough. That's when your points, kills and deaths now move over to you, on top of what you've made since. Your team too, if you haven't picked another.
+
+Our tests cover it. Nobody has fallen out of a real game for it yet.
+
+## pr 352 360 367 380 384 | merged | 2027-01-01T06:14Z | All twenty-one waves
+= Wave Defense from BC Remastered runs to the end on our server, boss included. In AI Deathmatch, whoever comes to an empty server finds all the computer ships waiting. Both are experimental.
+
+Twenty-one waves, and then the boss. Our test pilots went through all of it three times out of three. We helped them along, though: the waves were ended by order, so this says nothing yet about how hard they are.
+
+On the original server, we didn't get past wave 17 in four tries. Lose your ship in the pause between two waves, and the mod's script starts the next wave twice, trips over itself, and the server stops for good. On ours the script trips in the same place. The server writes it down, and the game goes on.
+
+AI Deathmatch had another problem. With nobody there, the computer ships went on fighting, and they only come back with a new round. So the first guest found a few leftovers, or nobody at all. Now the round begins again when somebody comes to an empty server.
+
+> Going on where the original stops is a difference, and it isn't decided yet whether we keep it.
+
+> AI Deathmatch again: play it in full screen. In a window, your game can stand still at the end of a round.
+
+## pr 373 378 386 389 394 398 | merged | 2027-01-01T08:26Z | Caught in the web
+= For people who play the Orion Delta mod: its special weapons now do on our server what they do on the original's. Experimental, and the host has to turn the mod's scripts on.
+
+Some weapons don't just make a hole. The Tholian web weakens your engines, torpedoes and cannons, and lets you go after 25 seconds. A plasma cannon slows you down for 20. The Breen torpedo takes half of your reactor for a while, unless you're Klingon. Klingons shrug it off.
+
+Our server could do the hole. It couldn't do "for a while", so most of this was lost. Now it keeps the time, and it knows that Klingons don't care.
+
+We fired seven of these weapons on both servers, three times at each target. Shields came out within half a point of each other, and the web and the plasma let go at the same second.
+
+And in the mod's oldest era, Romulan torpedoes hit something again. They used to vanish the moment they were fired. The mod's file gives them a life of a hundredth of a second, but the game never uses that number. We did.
+
+> For hosts: if you've already made Orion Delta's data with our tool, make it again. That's where the Romulan torpedoes were lost.
+
+> Not tried: two ships caught within the same few seconds, and most other ships as shooter or target.
+
+## pr 349 368 371 382 399 | merged | 2027-01-01T08:26Z | Look where you're going
+= Computer captains fly around a starbase now instead of into it. Their wrecks stop when they hit something. And after a warp, you see every ship that's there.
+
+In fifty minutes of fighting around Starbase 12, our captains hit the station 24 times. Ten of them didn't walk away. They knew exactly where it was. They just started to brake too late, and then turned away from one arm and into the next.
+
+Now they look ahead, fly no faster than they can stop, and turn to the side that's free. In the next fifty minutes: no hits at all.
+
+Dead captains had a habit, too. Their wrecks flew straight on, through ships. If one drifted through yours, it hit you again and again, and in two of three tries that was the end of you. Now a captain's wreck behaves like a player's: you take one hit, and it stops or bounces off.
+
+And if you warped to a place where a ship had been made before you came, that ship could stand still on your screen, and you could fly right through it. That's mended.
+
+> The braking was tried at Starbase 12 only. Asteroids are as dangerous to captains as ever.
+
+## pr 343 321 346 347 348 351 353 354 356 357 358 359 361 362 364 365 366 370 372 374 375 376 377 379 385 387 388 390 391 393 395 396 397 400 402 403 404 405 | merged | 2027-01-01T10:25Z | Lower decks
+= Thirty-eight changes you won't see in the game: more questions answered, more of the guide put right, and a test lab that tests itself.
+
+Most of the night belonged to the people who ask "and is that the same on the original?". Ten more of our questions are answered, which makes 99 of 347. A game with another version number is turned away with the same words on both servers. If your game stands still for 44 seconds, both servers keep your seat. After 46 seconds, both have given it up. And if you land on a planet very, very slowly, you explode all the same.
+
+Dozens of pages about how the server works were read again beside the code, and mended where the code had moved on. And when a change goes through its checks, the lab's own tests can now run there too.
+
+One of our tools got hungry. It works out which of our answers still hold, and last night it ate more than ten gigabytes of memory doing that. Now it takes about a third of one.
+
+> We're still not done with the other 248.
