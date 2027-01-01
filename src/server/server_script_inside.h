@@ -258,6 +258,7 @@ void   bc_script_story_failed(const char *what);    /* it needs that: the round 
 py_val bc_script_story_app(py_vm *vm, const char *name);
 py_val bc_script_story_mission_lib(py_vm *vm, const char *name);
 py_val bc_script_story_manager(py_vm *vm, const char *name);
+py_val bc_script_story_mission(py_vm *vm, const char *name);   /* the mission's own */
 py_val bc_script_story_helper(py_vm *vm, const char *name);   /* loadspacehelper's */
 
 /* --- server_script_mission.c --- */

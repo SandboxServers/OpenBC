@@ -573,7 +573,8 @@ static py_val mission_attr(py_vm *vm, py_val self, const char *name)
         { "GetCurrentMission", game_mission }, { "CallNextHandler", mission_next },
         { "GetPrecreatedShip", no_answer }, { "AddPersistentModule", no_answer },
     };
-    return FIND(LIST);
+    const py_val story = bc_script_story_mission(vm, name);
+    return story.kind ? story : FIND(LIST);
 }
 static const py_type MISSION = { "Mission", mission_attr };
 
@@ -776,6 +777,11 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
     if (!its.kind) its = bc_script_events_app(vm, name);
     if (!its.kind) its = bc_script_story_app(vm, name);
     if (its.kind) return its;
+    /* A story's menus of regions, which its players' games have: nothing here warps. */
+    if (bc_script_story_on() && (begins(name, "SortedRegionMenu") || begins(name, "STButton") ||
+                                  begins(name, "TacticalControlWindow") || begins(name, "STMenu") ||
+                                  begins(name, "STCharacterMenu")))
+        return py_native_named(vm, "of the menus", a_thing, self);
     if (begins(name, "SPECIES_") || begins(name, "MWT_")) return py_int(0);  /* a picture's, a window's */
     if (finishes(name, "_Cast")) return py_native_named(vm, "a cast", same, self);
     if (!strcmp(name, "TGSequence_Create") || !strcmp(name, "TGScriptAction_Create"))
@@ -1073,6 +1079,8 @@ static bool load(bool first, char *why, size_t room)
     bool good = our_modules();
     /* A story mission has no menus and none of the multiplayer's scripts beside it. */
     if (bc_script_story_on()) {
+        /* Its menus of regions are the players' to have; nothing here warps. */
+        LOG_WARN("script", "The story goes on without warping to other regions: the server does not have it");
         if (good && py_import(g_m.vm, g_m.module, &m)) {
             if (first) load_orders();
             return true;

@@ -51,6 +51,8 @@ static struct {
     waiting_event events[MANY_EVENTS];
     bool broken;
     i32 lead;                       /* the player whose ship is "the player" */
+    int mission_text;               /* the mission's own text file: one more than its number */
+    u32 left_out;                   /* a bit for each of LEFT_OUT that has been said */
     /* What still holds, for who joins later: by name, as it could be saved. */
     char goals[MANY_GOALS][64], watched[64];
 } g_s;
@@ -271,7 +273,10 @@ FN(new_script_action)
 
 static py_val character_attr(py_vm *vm, py_val self, const char *name)
 {
-    static const entry LIST[] = { { "GetObjID", object_id } };
+    static const entry LIST[] = {
+        { "GetObjID", object_id }, { "SetLocation", nothing_to_do },       /* for the eye */
+        { "SetCharacterName", nothing_to_do },
+    };
     return FIND(LIST);
 }
 static const py_type CHARACTER = { "CharacterClass", character_attr };
@@ -307,9 +312,11 @@ static const py_type CHARACTER_ACTION = { "CharacterAction", kinds_of_character_
 static py_val database_attr(py_vm *vm, py_val self, const char *name);
 static const py_type DATABASE = { "TGLocalizationDatabase", database_attr };
 FN(its_name) { IDLE; return n ? arg[0] : py_str(vm, ""); }
+FN(has_no_string) { IDLE; return py_int(0); }
 static py_val database_attr(py_vm *vm, py_val self, const char *name)
 {
-    static const entry LIST[] = { { "GetString", its_name } };
+    /* The words are the players': to the server a name stands for itself, and none is looked up. */
+    static const entry LIST[] = { { "GetString", its_name }, { "HasString", has_no_string } };
     return FIND(LIST);
 }
 FN(load_database)
@@ -640,6 +647,15 @@ bool bc_script_story_place(const char *region, const char *name,
     return false;
 }
 
+/* The bridge and the sets one is called from are the players' games' to show: names here. */
+FN(setup_bridge_set) { IDLE; return a_region(vm, n ? py_text(arg[0]) : ""); }
+FN(setup_character)
+{
+    (void)self;
+    const char *module = n ? py_text(arg[0]) : "", *dot = strrchr(module, '.');
+    const int i = name_number(g_s.names[0], MANY_NAMES, sizeof(g_s.names[0]), dot ? dot + 1 : module);
+    return i < 0 ? py_none() : py_host_obj(vm, &CHARACTER, i, 0);
+}
 py_val bc_script_story_app(py_vm *vm, const char *name)
 {
     static const entry LIST[] = {
@@ -658,7 +674,8 @@ py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
 {
     static const entry LIST[] = {
         { "QueueActionToPlay", queue_action }, { "GetPlayer", get_player }, { "AddGoal", add_goal }, { "RemoveGoal", remove_goal },
-        { "SetupSpaceSet", setup_region },
+        { "SetupSpaceSet", setup_region }, { "SetupBridgeSet", setup_bridge_set },
+        { "SetupCharacter", setup_character },
     };
     py_val self = py_none();
     if (!g_s.on) return nothing();
@@ -674,9 +691,56 @@ py_val bc_script_story_helper(py_vm *vm, const char *name)
 }
 
 /* The game's managers load the mission's text files. */
+/* --- the mission itself, the bridge sets and who is in them --- */
+
+FN(set_database)
+{
+    const py_val it = load_database(vm, self, arg, n);
+    if (n) g_s.mission_text = py_host_id(it) + 1;
+    return it;
+}
+FN(get_database)
+{
+    (void)self; (void)arg; (void)n;
+    return g_s.mission_text ? py_host_obj(vm, &DATABASE, g_s.mission_text - 1, 0) : py_none();
+}
+py_val bc_script_story_mission(py_vm *vm, const char *name)
+{
+    static const entry LIST[] = { { "SetDatabase", set_database }, { "GetDatabase", get_database } };
+    py_val self = py_none();
+    if (!g_s.on) return nothing();
+    return FIND(LIST);
+}
+
+FN(get_named_set)
+{
+    IDLE;
+    const char *name = n ? py_text(arg[0]) : "";
+    if (!strcmp(name, g_world.name)) return bc_script_the_set(vm);
+    for (int i = 0; i < g_region_count; i++)
+        if (!strcmp(g_regions[i], name)) return a_region(vm, name);
+    return !strcmp(name, "bridge") ? a_region(vm, name) : py_none();
+}
+
+/* Rules of the single player's that the server does not have. A mission goes on without
+ * them, and the log says which: it is a different mission by that much. */
+static const char *const LEFT_OUT[] = {
+    "friendly fire limits",
+};
+static py_val left_out(int what)
+{
+    if (!(g_s.left_out & 1u << what))
+        LOG_WARN("script", "The story goes on without %s: the server does not have it", LEFT_OUT[what]);
+    g_s.left_out |= 1u << what;
+    return py_none();
+}
+FN(friendly_fire) { IDLE; return left_out(0); }
+
 py_val bc_script_story_manager(py_vm *vm, const char *name)
 {
-    static const entry LIST[] = { { "Load", load_database } };
+    static const entry LIST[] = { { "Load", load_database }, { "GetSet", get_named_set },
+                                  { "SetMaxFriendlyFire", friendly_fire },
+                                  { "SetFriendlyFireWarningPoints", friendly_fire } };
     py_val self = py_none();
     if (!g_s.on) return nothing();
     return FIND(LIST);
