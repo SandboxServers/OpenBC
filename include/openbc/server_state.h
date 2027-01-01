@@ -93,6 +93,7 @@ extern bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE];
 extern bool        g_collision_dmg;
 extern bool        g_clear_wrecks;    /* see clear_wreck_under() */
 extern bool        g_mend_first_switch;   /* see mend_first_switch() */
+extern bool        g_warp_beam_guard;     /* see stop_beams_of_warp() */
 extern bool        g_fresh_music;     /* see start_music_afresh() */
 extern u32 g_warn_at[2];    /* shots at which the two warnings are said */
 extern bool        g_clock_fix;       /* offer the clock part of that file too */
