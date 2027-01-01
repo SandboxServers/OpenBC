@@ -643,13 +643,21 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     if (peer->state == PEER_REFUSED) return;
     if (peer->renamed && !first) return;     /* the old name does not come back */
     if (body && len >= 10) {
-        int n = len < room ? len : room;
-        memcpy(peer->keepalive_data, body, (size_t)n);
-        if (n < len) {                       /* very long name: cut it short */
-            peer->keepalive_data[room - 2] = 0;
-            peer->keepalive_data[room - 1] = 0;
+        if (first) {
+            int n = len < room ? len : room;
+            memcpy(peer->keepalive_data, body, (size_t)n);
+            if (n < len) {                       /* very long name: cut it short */
+                peer->keepalive_data[room - 2] = 0;
+                peer->keepalive_data[room - 1] = 0;
+            }
+            peer->keepalive_len = n;
+        } else if (len >= 8 && peer->keepalive_len >= 8) {
+            /* A later identity may refresh the network address, but the name is
+             * kept as first learned: a seated player cannot re-introduce itself to
+             * newcomers under another name. The name is fixed when the player
+             * joins, as in the original. */
+            memcpy(peer->keepalive_data + 4, body + 4, 4);
         }
-        peer->keepalive_len = n;
     } else if (first) {
         u8 *d = peer->keepalive_data;
         d[0] = 0xC0;
