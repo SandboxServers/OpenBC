@@ -67,6 +67,7 @@ typedef struct {
                                           the file-box timer on state_time cannot move it */
     char                name[BC_PLAYER_NAME_SIZE];
     bool                renamed;         /* Somebody here had the name already */
+    char                asked_name[BC_PLAYER_NAME_SIZE];  /* the name its game gave */
     /* The client's identity message, to tell the others: 8 bytes, then the name,
      * two bytes a letter, with its end. */
     u8                  keepalive_data[8 + 2 * BC_PLAYER_NAME_SIZE];
