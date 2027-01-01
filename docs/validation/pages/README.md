@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 248 of 347 checks are not closed.
+**This is not an all-clear:** 247 of 347 checks are not closed.
 
 0 are final and 30 are ready for the next release.
 
@@ -32,7 +32,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  |  |  | 1 | 10 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  |  |  |  | 9 |  | 9 |
 | [Helm and host simulation](categories/helm-and-host-simulation.md) |  |  | 1 |  |  | 8 |  | 9 |
-| [What each observer receives](categories/what-each-observer-receives.md) |  |  |  |  |  | 7 |  | 7 |
+| [What each observer receives](categories/what-each-observer-receives.md) |  |  | 1 |  |  | 6 |  | 7 |
 | [Sensors, tactical selection and automation](categories/sensors-tactical-selection-and-automation.md) |  |  |  |  |  | 7 |  | 7 |
 | [Engineering and resource accounting](categories/engineering-and-resource-accounting.md) |  |  | 1 |  |  | 6 |  | 7 |
 | [Damage control](categories/damage-control.md) |  | 1 |  |  |  | 6 |  | 7 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 16 |  |  | 12 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 22 |  |  | 17 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 30 | 69 | 3 | 1 | 198 | 46 | 347 |
+| **All** |  | 30 | 70 | 3 | 1 | 197 | 46 | 347 |
