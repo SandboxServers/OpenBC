@@ -637,6 +637,7 @@ def Pilot():
             State("round over")
         else:
             State("hosting")
+            Added(pMenus)
         if Order("survey", "0") == "1":
             Survey()
         elif Order("survey", "0") == "2":
@@ -1289,6 +1290,25 @@ def Computers(pMenus):
             for sShip in string.split(Order(sOrder, ""), ","):
                 kGroup[len(kGroup)] = string.atoi(sShip)
     Log("computers", len(pMenus.groupTeam1), len(pMenus.groupTeam2))
+
+
+# A mod whose host adds such ships during the game, one by one with the button of a side.
+g_bAdded = 0
+def Added(pMenus):
+    global g_bAdded
+    import sys
+    if g_bAdded:
+        return
+    g_bAdded = 1
+    pMission = sys.modules[pMenus.__name__[:-len("Menus")]]
+    if hasattr(pMenus, "groupTeam1") or not hasattr(pMission, "AddToTeam1"):
+        return
+    for sOrder, pAdd in (("team1ships", pMission.AddToTeam1), ("team2ships", pMission.AddToTeam2)):
+        if Order(sOrder, ""):
+            for sShip in string.split(Order(sOrder, ""), ","):
+                pMission.g_iSpecies = string.atoi(sShip)
+                pAdd()
+                Log("added", sOrder, sShip)
 
 
 # A mod's menu that takes a side and not a ship: the mod then gives the smallest of that

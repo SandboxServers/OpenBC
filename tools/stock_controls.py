@@ -30,6 +30,7 @@ import shutil
 import signal
 import random
 import re
+import shutil
 import socket
 import subprocess
 import threading
@@ -556,6 +557,30 @@ def own_settings(setup, data):
     return said
 
 
+def inside(folder, name):
+    """The path of what a scene names, which may not lead out of that folder."""
+    base = os.path.abspath(folder)
+    full = os.path.abspath(os.path.join(base, name))
+    if not full.startswith(base + os.sep):
+        raise ValueError(f"a scene names a path outside its game: {name}")
+    return full
+
+
+def empty_folders(setup, lab):
+    """Folders a mod's archive has with nothing in them, which no copy of its files brings."""
+    for folder in setup.get("folders", []):
+        for copy in ("client", "client2", "dedi"):
+            os.makedirs(inside(os.path.join(lab, copy), folder), exist_ok=True)
+
+
+def bring_kept(setup, lab, out):
+    """Files the original writes as it runs, put beside the flight's own."""
+    for name in setup.get("keep", []):
+        full = inside(os.path.join(lab, "dedi"), name)
+        if os.path.isfile(full):
+            shutil.copy2(full, out)
+
+
 def computer_ships(setup):
     """The same for an original server: the pilot's orders."""
     return {f"team{side}ships": ",".join(map(str, numbers))
@@ -689,6 +714,8 @@ def run(a):
     scene = scenes.SCENES[a.scene][-1]
     setup = scene["setup"]
     system, mission, limits = setup["map"], setup["mission"], setup["limits"]
+    empty_folders(setup, a.lab)
+    atexit.register(bring_kept, setup, a.lab, a.out)
 
     def pilot(name):
         orders = dict(name=name, do="hold", **setup[name])
@@ -944,7 +971,7 @@ def run(a):
                         *(["--manifest", os.path.join(data, "hashes.json")]
                           if os.path.isfile(os.path.join(data, "hashes.json")) else []),
                         *(["--scripts", mod_scripts(a)] if mod_scripts(a) else []),
-                        "--log-file", path(f"server{again}.log"), "--track", path(f"server{again}.tsv"), "-v",
+                        "--tick-report", "--log-file", path(f"server{again}.log"), "--track", path(f"server{again}.tsv"), "-v",
                         "--record", path(f"sent{again}.tsv"), "--system", str(system),
                         *(["--lab-orders", path("host.orders")] if host_orders else []),
                         "-m", f"Multiplayer.Episode.{mission}.{mission}",
@@ -986,7 +1013,8 @@ def run(a):
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, system,
                                         mission=mission, **limits, **computer_ships(setup),
                                         **({"seats": setup["seats"]} if "seats" in setup else {})))
-            if not dedi.state("hosting", 40):
+            if not dedi.state("hosting", 75):
+                where_it_stands(dedi, a.out)
                 raise SystemExit("the original server did not start")
         lose = getattr(a, "lose", 0.0)
         faults = link_faults(a)
