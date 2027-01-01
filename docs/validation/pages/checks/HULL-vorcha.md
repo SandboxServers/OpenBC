@@ -1,4 +1,4 @@
-# HULL-vorcha: Flown on 1 January 2027: the ship scene still shows shield or part differences. To be flown again with a longer watch after each firing order.
+# HULL-vorcha: 1 January 2027, longer watch: the ship scene's main differences are gone. The closing rule is agreed; its flights are not flown.
 
 [All checks](../README.md) > [Ship roster](../categories/ship-roster.md) > HULL-vorcha
 
@@ -15,9 +15,9 @@
 
 ## Proof
 
-**Undrawn, not proven the same as drawn:** 3 of the 9 runs listed here (scene roster2) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+**Undrawn, not proven the same as drawn:** 3 of the 12 runs listed here (scene roster2) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-Fires, dies, respawns: kills, deaths and new ships the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: team choice, every weapon group alone, repair, joining late Flown as scene roster2 2: every weapon group fired, shot on all six faces and the hull, repair, flight and turns, death and respawn, the other player joining late; original and ours, 3 or more runs each. No reading of ours (c57a110) lies outside the original's runs. To do: child IDs, arcs and special abilities are not compared reading by reading; per-run grading still finds single readings apart
+Fires, dies, respawns: kills, deaths and new ships the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). To do: team choice, every weapon group alone, repair, joining late Flown as scene roster2 2: every weapon group fired, shot on all six faces and the hull, repair, flight and turns, death and respawn, the other player joining late; original and ours, 3 or more runs each. No reading of ours (c57a110) lies outside the original's runs. To do: child IDs, arcs and special abilities are not compared reading by reading; per-run grading still finds single readings apart 1 January: the rule under which this row closes is agreed (hull-rule.md); no flight under it yet.
 
 **Test or tool:** data/vanilla-1.1/ships/vorcha/ship.json
 
@@ -25,6 +25,7 @@ Fires, dies, respawns: kills, deaths and new ships the same, in three pairs (sce
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-w8-1-roster2-vorcha"></a>w8-1-roster2-vorcha<br><a id="run-w8-2-roster2-vorcha"></a>w8-2-roster2-vorcha<br><a id="run-w8-3-roster2-vorcha"></a>w8-3-roster2-vorcha | 2027-01-01 | 124a3331 roster2 longer watch | roster2 6 7f0e9a53 | 81d884e1922c | 124a3331 3d65a9068905 | Inconclusive | Per ship over 3 pairs (tools/roster_table.py): no reading of all three of ours beyond the original's. The scene's own grade still finds small differences |
 | <a id="run-inv1-roster2-vorcha"></a>inv1-roster2-vorcha<br><a id="run-inv2-roster2-vorcha"></a>inv2-roster2-vorcha<br><a id="run-inv3-roster2-vorcha"></a>inv3-roster2-vorcha | 2027-01-01 | 124a3331 roster2 | roster2 5 41a010e7 | 81d884e1922c | 124a3331 3d65a9068905 | Inconclusive | Scene differs; confirmed 8 of 39: shields and parts, mostly the Vor'cha's faces 2 and 3 |
 | <a id="run-y1-roster2-vorcha"></a>y1-roster2-vorcha<br><a id="run-y2-roster2-vorcha"></a>y2-roster2-vorcha<br><a id="run-y3-roster2-vorcha"></a>y3-roster2-vorcha | 2026-12-28 | roster scene | roster2 3 c59f4eb3 | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
 | <a id="run-a1-deaths"></a>a1-deaths<br><a id="run-a2-deaths"></a>a2-deaths<br><a id="run-a3-deaths"></a>a3-deaths | 2026-12-27 | fires, dies, respawns | deaths 1 a2e23536 | original 1.1 dedicated server | d751882 (bin26) | Matched | Kills, deaths and new ships the same |
