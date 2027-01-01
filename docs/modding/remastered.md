@@ -35,6 +35,13 @@ players on one map. Some runs used earlier builds.
 | Some shots start up to half a unit away from where they do on the original. | The Cardassian outpost, the Krenim timeship |
 | The Borg rectangle's steering pulse bolts always hit; the original loses some of them. Kept on purpose ([DIFF-26](../validation/deliberate-differences.md)). | Borg rectangle |
 
+## Long battles
+
+**Without the torpedo fix a long fight closes the game after about half an hour.** In three-hour Deathmatch tests with
+one game with the mod among seven computer captains on our server: without the fix the game closed after 25 and 32
+minutes; with it, both games were still running after three hours. A host turns it on with `--torpedo-fix`, and each
+player is asked once to accept [one small file](../play/long-battles-file.md). Two runs each way, on our server only.
+
 ## Not ready
 
 - **AI Deathmatch:** not on the main branch.
