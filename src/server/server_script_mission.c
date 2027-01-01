@@ -14,6 +14,7 @@
 #include "server_ships.h"
 
 #include "openbc/game_builders.h"
+#include "openbc/handshake.h"
 #include "openbc/log.h"
 #include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
@@ -69,6 +70,7 @@ static struct {
     py_vm *vm;
     py_host host;
     bool on, begun, renewed;
+    bool waits;                                     /* a story, for its first captain */
     bool picks;                                     /* its host picks ships, see pick_ships() */
     char module[PATH_ROOM];                         /* Multiplayer.Episode.Mission6.Mission6 */
     char menus[PATH_ROOM + 8];
@@ -230,7 +232,7 @@ FN(create_ship)
     if (!s) return py_raise(vm, "RuntimeError", "there is no room for another ship");
     if (name[0]) snprintf(s->name, sizeof(s->name), "%s", name);
     bc_vec3_t pos, fwd, up;
-    if (n > 3 && bc_script_story_place(g_world.name, text(arg, n, 3), &pos, &fwd, &up)) {
+    if (n > 3 && bc_script_story_place(bc_script_story_region_of(arg[1]), text(arg, n, 3), &pos, &fwd, &up)) {
         bc_server_ships_put(slot, pos);
         g_peers.peers[slot].ship.fwd = fwd;
         g_peers.peers[slot].ship.up = up;
@@ -573,7 +575,8 @@ static py_val mission_attr(py_vm *vm, py_val self, const char *name)
         { "GetCurrentMission", game_mission }, { "CallNextHandler", mission_next },
         { "GetPrecreatedShip", no_answer }, { "AddPersistentModule", no_answer },
     };
-    return FIND(LIST);
+    const py_val story = bc_script_story_mission(vm, name);
+    return story.kind ? story : FIND(LIST);
 }
 static const py_type MISSION = { "Mission", mission_attr };
 
@@ -776,6 +779,11 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
     if (!its.kind) its = bc_script_events_app(vm, name);
     if (!its.kind) its = bc_script_story_app(vm, name);
     if (its.kind) return its;
+    /* A story's menus of regions, which its players' games have: nothing here warps. */
+    if (bc_script_story_on() && (begins(name, "SortedRegionMenu") || begins(name, "STButton") ||
+                                  begins(name, "TacticalControlWindow") || begins(name, "STMenu") ||
+                                  begins(name, "STCharacterMenu")))
+        return py_native_named(vm, "of the menus", a_thing, self);
     if (begins(name, "SPECIES_") || begins(name, "MWT_")) return py_int(0);  /* a picture's, a window's */
     if (finishes(name, "_Cast")) return py_native_named(vm, "a cast", same, self);
     if (!strcmp(name, "TGSequence_Create") || !strcmp(name, "TGScriptAction_Create"))
@@ -1073,6 +1081,8 @@ static bool load(bool first, char *why, size_t room)
     bool good = our_modules();
     /* A story mission has no menus and none of the multiplayer's scripts beside it. */
     if (bc_script_story_on()) {
+        /* Its menus of regions are the players' to have; nothing here warps. */
+        bc_script_story_left_out(STORY_WARP);
         if (good && py_import(g_m.vm, g_m.module, &m)) {
             if (first) load_orders();
             return true;
@@ -1177,7 +1187,9 @@ bool bc_script_mission_start(const py_host *host, char *why, size_t room)
     g_m.host = *host;
     g_m.dice = bc_ms_now();
     if (!load(true, why, room)) return false;
-    if (!initialize() || !make_ships() || !ring_timers(true)) {           /* for its files: nothing comes of it yet */
+    /* A story is not tried out: it expects its first captain to be there. */
+    if (!bc_script_story_on() &&
+        (!initialize() || !make_ships() || !ring_timers(true))) {  /* for its files: nothing comes of it yet */
         snprintf(why, room, "The script %s does not run here: %.300s", g_m.module, py_error(g_m.vm));
         return false;
     }
@@ -1209,11 +1221,23 @@ void bc_script_mission_renew(void)
     g_m.on = g_m.begun = g_m.renewed = true;
     bc_script_ships_clear(true);
     g_m.began = g_game_time;
-    initialize();
+    g_m.waits = bc_script_story_on();               /* for the first captain's ship */
+    if (!g_m.waits) initialize();
     py_settle(g_m.vm);
 }
 
 bool bc_script_mission_is_story(void) { return bc_script_mission_on() && bc_script_story_on(); }
+
+void bc_script_mission_try(void) { bc_story_try = true; }
+
+/* A story that began, and nobody is left to play it. */
+bool bc_script_mission_deserted(void)
+{
+    if (!bc_script_mission_is_story() || !g_m.begun || g_m.waits) return false;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_IN_GAME) return false;
+    return true;
+}
 
 bool bc_script_mission_rests(void)
 {
@@ -1301,6 +1325,14 @@ bool bc_script_mission_tell(int slot, int system, int player_limit, int time_lim
 {
     static const char SHARED[] = "Multiplayer.MissionMenusShared";
     if (!g_m.begun) return false;
+    if (bc_script_story_on()) {             /* a campaign mission has no message of its own for it */
+        u8 msg[32];
+        int len = bc_mission_init_build(msg, sizeof(msg), system, player_limit, time_limit, end_time,
+                                        g_frag_limit);
+        if (len <= 0) return false;
+        if (bc_mode()->spectators) msg[len++] = 0;
+        return bc_queue_reliable(slot, msg, len);
+    }
     set_in(SHARED, "g_iSystem", py_int(system));
     pick_map(system);
     set_in(SHARED, "g_iPlayerLimit", py_int(player_limit));
@@ -1342,6 +1374,13 @@ void bc_script_mission_ship(int slot)
     if (!g_m.begun) return;
     bc_script_mission_took_away(slot);              /* the one before it; most are gone already */
     if (!new_ship(slot)) LOG_WARN("script", "slot=%d: the mission's script cannot be told of this ship", slot);
+    else if (g_m.waits && slot < BC_MAX_PLAYERS) {
+        g_m.waits = false;
+        LOG_INFO("script", "The story begins: %s has a ship", g_peers.peers[slot].name);
+        py_budget(g_m.vm, BEGIN_STEPS);
+        initialize();
+        py_budget(g_m.vm, CALL_STEPS);
+    }
     after_a_call();
 }
 
