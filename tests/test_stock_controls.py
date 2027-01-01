@@ -1710,8 +1710,9 @@ def scene_by_itself(name):
     whole = compare(name, run, run, starbase=middle)
     if not any(r["events"] for r in steps):
         return name, whole, None
-    if name == "contribreturns":
-        return name, whole, None    # by packets too; flown before its events named the leave
+    if name in ("contribreturns", "leaveralive", "leaverwreck"):
+        # by packets too, or by what the shots did; flown before its events named the leave
+        return name, whole, None
     # What the screens listed was held together just above and is the same for every step.
     with mock.patch.object(stock_controls.world_check, "against_originals", return_value=[]):
         return name, whole, [
