@@ -1229,6 +1229,8 @@ static void send_settings_and_gameinit(int peer_slot)
     u8 payload[512];
     int len;
 
+    if (!peer->captain) bc_round_for_accepted_person();
+
     /* Opcode 0x28 -- sent before Settings (observed in all stock dedi traces).
      * Purpose unclear (possibly "checksum exchange complete" signal).
      * Wire format: 1 byte, just the opcode, no payload. */
