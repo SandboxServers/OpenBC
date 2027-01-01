@@ -15,6 +15,7 @@ meant. Only a comparison, or another proof written down, says anything about the
 
 ## Judge what you have
 
+- [How we know a check is true](how-we-know.md): the short version, for a reader from outside
 - [What "proven" means](what-proven-means.md)
 - [Read the validation records](read-the-validation-records.md)
 - [Variation and replication](statistics.md)
