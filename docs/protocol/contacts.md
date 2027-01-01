@@ -22,6 +22,7 @@ The server acts on a report only when collision damage is on and:
 
 - the reporting ship is the sender's (a burning wreck counts)
 - the two ships are less than 26 units apart, surface to surface, if the other object is a ship
+- the ship is in the same place of the map as the other one, and neither is at a station's dock (`--stations`)
 - the force is finite. It is limited to 0 to 100000, and up to eight contacts are used.
 
 Each report hurts only its own ship; the other ship's client reports for that one. The report isn't relayed. Nobody
@@ -34,12 +35,13 @@ The server also sends a [repair-list event](events.md#repair-events) for each sy
 repair, or destroyed.
 
 Damage from planets, suns and nebulae is worked out on the server and has no message of its own. Flying into a body
-destroys the ship.
+destroys the ship. Where a mode puts extra ships of the server's on the map, the blast of one that has burned out hurts
+the ships near it, unless its loss ends the round.
 
 ## Death
 
-A ship lost to a weapon, a collision, the environment, self-destruct (`[13]`, one byte) or its player leaving gets, in
-this order:
+A ship lost to a weapon, a collision, the environment, self-destruct (`[13]`, one byte), its player leaving, or its
+player's game having lost the ship's place (which counts only if it had just been hit) gets, in this order:
 
 1. The exploding event to everyone:
 
@@ -48,7 +50,7 @@ this order:
 [killer's player number:i32, 0 none][seconds it burns:f32]
 ```
 
-The server picks 5 to 14.9 seconds.
+The server picks 5 to 14.9 seconds, unless a mod's data says otherwise.
 
 2. The [score change](rounds.md#scores), if the death counts.
 3. Repair-list events for the systems lost, then "cannot be repaired" for destroyed ones.
@@ -66,12 +68,13 @@ that ship. A stock client never sends one (a comment in the code, from the origi
 [29][ship:i32][where: cv4][radius: cf16][damage: cf16]      14 bytes
 ```
 
-The server sends `0x29` only to a player who joins, one for each hole in each living ship, so the newcomer draws them.
-It only draws; it doesn't hurt. A client's `0x29` is dropped. Lengths are in ship model units, a hundred times game
-units. The radius is twice the weapon's blast and the last field half the hit's damage to the hull
-([`bc_holes_add` call](../../src/server/server_dispatch.c)); the older
-[explosion page](../wire-formats/explosion-wire-format.md) gives 6000 for a collision hole on the original. The code
-writes radius before damage.
+The server sends `0x29` to a player who joins, one for each hole in each living ship, so the newcomer draws them; also
+for a ship a player is first shown when it comes out of warp. It only draws; it doesn't hurt. A client's `0x29` is
+dropped. Lengths are in ship model units, a hundred times game units. For a weapon hit, on a ship whose hull shape the
+server has, the radius is twice the weapon's blast and the last field half the hit's damage to the hull; a lost system's
+share of the damage makes a hole of its own. A collision hole has a radius of 0.1 to 0.5 game units and 6000 in the last
+field, which the older [explosion page](../wire-formats/explosion-wire-format.md) gives for the original
+([`bc_holes_add` calls](../../src/server/server_dispatch.c)). The code writes radius before damage.
 
 ## Wreck removal
 

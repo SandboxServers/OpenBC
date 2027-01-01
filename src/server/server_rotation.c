@@ -7,6 +7,7 @@
 #include "openbc/config.h"
 #include "openbc/log.h"
 #include "openbc/server_state.h"
+#include "openbc/telemetry.h"
 #include "openbc/world.h"
 #include "server_admin.h"
 
@@ -48,6 +49,8 @@ void bc_rotation_leave_out(int system, const char *why)
 {
     if (!g_left_out[system])
         LOG_WARN("init", "Map %d is left out, it is not fit for multiplayer: %s", system, why);
+    if (!g_left_out[system])
+        TEL("map.left_out", -1, TEL_N("system", system), TEL_DATA("why", why));
     g_left_out[system] = true;
 }
 
@@ -162,6 +165,7 @@ static bool play(int system)
         bc_rotation_name_map(system, g_world.name);
     } else if (damaged || !map->key) {
         LOG_ERROR("game", "Map %d cannot be played: its data is missing or damaged", system);
+        TEL("map.play", -1, TEL_N("system", system), TEL_N("ok", 0), TEL_N("data", 0));
         return false;
     } else {
         memset(&g_world, 0, sizeof(g_world));
@@ -170,6 +174,8 @@ static bool play(int system)
     }
     g_system_index = system;
     snprintf(g_info.system, sizeof(g_info.system), "%s", map->key);
+    TEL("map.play", -1, TEL_N("system", system), TEL_N("ok", 1),
+        TEL_N("data", g_world.name[0] != 0), TEL_DATA("name", map->key));
     return true;
 }
 

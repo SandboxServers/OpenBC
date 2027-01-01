@@ -11,11 +11,17 @@ Code: [`bc_handle_peer_disconnect`, `tell_of_leaver`](../../src/server/server_ha
 | How | Leaver gets | Others get | When the seat is free |
 |---|---|---|---|
 | Quits | ACKs, repeated for 15 s if needed | goodbye `0x05` | at once |
-| Silent for 45 s | nothing | boot `0x04`, reason 1 | at once |
-| Booted by the host, or for changed ship data | boot `0x04`, reason 4 | boot `0x04`, then goodbye when the player goes | on its goodbye or after 45 s |
+| Silent for 45 s (60 before the first file answer where a mod is played) | nothing | boot `0x04`, reason 1 | at once |
+| Thrown out: by the host, for changed ship data, far too many shots, warping on while a new round waits, or when it can't be told of a new map | boot `0x04`, reason 4 | boot `0x04`, then goodbye when the player goes | on its goodbye or after 45 s |
+| [Too slow to join](handshake.md#file-check-requests), or the [file box](handshake.md#the-servers-own-file) unanswered | boot `0x04`, reason 1 | goodbye `0x05` when the player goes | on its goodbye or after 45 s |
+| Without a part of our file that the server needs | boot `0x04`, reason 0 | goodbye `0x05` when the player goes | on its goodbye or after 45 s |
 | Refused at the file check | `0x22` or `0x23` | nothing about a ship | on its goodbye or after 45 s |
 
-The server accepts a client's `0x05` or `0x06` as goodbye. The stock game sends `0x05`.
+The server accepts a client's `0x05` or `0x06` as goodbye. The stock game sends `0x05`. A goodbye from an address the
+server doesn't know is acknowledged, at most once in half a second for each address.
+
+A player who is still loading hears of a leaver once it has acknowledged its match settings, and nothing about a player
+it was never introduced to.
 
 ## Boot reasons
 
@@ -55,14 +61,15 @@ which shows that the player has left. Then, if the ship was alive, it is destroy
 exploding event, score and repair events. Their torpedoes fly on and still count under their number. Nobody sends
 `0x17` for a leaver.
 
-The leaver's score is kept by name, for a return.
+The leaver's score is kept by name, for a return (with a mod's mission script, the script keeps the scores).
 
 Test: `who_leaves_loses_the_ship_and_the_number` in [`test_join_flow.c`](../../tests/test_join_flow.c).
 
 ## The server stops
 
 It sends each player `0x05` with player number 1 and address zero, resends it, and waits until each one has said
-goodbye back, has nothing left unacknowledged after at least a second, or 15 seconds have passed. A client that hears
+goodbye back, has nothing left unacknowledged after at least a second, or 15 seconds have passed (4 when its console
+window is closed; asking it to stop a second time ends the wait). A client that hears
 nothing for 45 seconds gives up by itself (a comment in the code).
 
 Tests: `goodbye_is_repeated_until_answered`, `silent_player_is_dropped_after_45_seconds`,
