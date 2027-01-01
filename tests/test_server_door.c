@@ -834,6 +834,7 @@ done:
  * same computer, who is "Beta1" while the first seat stands. */
 static bool back_too_soon(guest_t *a, guest_t *b, int *old, int *now)
 {
+    Sleep(2100);    /* a player may just have left this address, in a test before */
     ask_in(a, 1);
     name_in(a, "Beta");
     *old = seat_of_key(1);
