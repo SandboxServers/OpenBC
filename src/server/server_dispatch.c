@@ -2842,6 +2842,43 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
 /* A warp to another place of the map. The message names the region's script, as
  * "Systems.Albirea.Albirea1", and after it come the place to arrive and the warp time.
  * The event filter has seen that the length fits the name. */
+/* A phaser beam on a ship in the warp set ends a stock game: that set has no proximity
+ * manager, and the beam asks it what it hits without looking (PhaserBank::RetargetBeam).
+ * The original passes fire orders on all through a warp; while the guard is on we don't,
+ * and what is firing from or at a ship that warps is told to stop. DIFF-42. */
+static struct { i32 system, at; } g_fired[BC_SHIP_SLOTS];
+
+static bool ship_warping(int slot)
+{
+    const bc_peer_t *p = &g_peers.peers[slot];
+    return p->has_ship && p->ship.alive && p->ship.place == BC_PLACE_WARPING;
+}
+
+/* Keeps what was ordered to fire; false where the order is not to be passed on. */
+static bool beam_may_go_on(int shooter, const u8 *payload, int len)
+{
+    bc_firing_event_t ev;
+    if (!g_warp_beam_guard || !bc_parse_start_firing(payload, len, &ev)) return true;
+    g_fired[shooter].system = ev.weapon_id;
+    g_fired[shooter].at = ev.target_id;
+    const int target = find_hit_ship(ev.target_id);
+    return !ship_warping(shooter) && !(target >= 0 && ship_warping(target));
+}
+
+static void stop_beams_of_warp(int warper)
+{
+    if (!g_warp_beam_guard) return;
+    const i32 ship = g_peers.peers[warper].ship.object_id;
+    for (int i = 0; i < BC_SHIP_SLOTS; i++) {
+        if (!g_fired[i].system || (i != warper && g_fired[i].at != ship)) continue;
+        u8 msg[32];
+        const int n = bc_build_stop_firing(msg, sizeof(msg), g_fired[i].system);
+        /* to its owner as well: their game draws the beam too */
+        if (n > 0) bc_send_to_all(msg, n, true);
+        g_fired[i].system = 0;
+    }
+}
+
 static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
 {
     if (len < 34 || !peer->has_ship || len != 34 + payload[17]) return;
@@ -2853,6 +2890,7 @@ static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
     f32 warp_time;
     memcpy(&warp_time, payload + len - 4, sizeof(warp_time));
     bc_ship_warp(&peer->ship, (u8)to, warp_time);
+    stop_beams_of_warp(slot);
     /* Before the warp time, where to arrive: the exit point, three floats. */
     bc_vec3_t exit;
     memcpy(&exit.x, payload + len - 16, sizeof(exit.x));
@@ -3642,7 +3680,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     /* --- Weapon/combat events: relay to all others (reliable) --- */
     case BC_OP_START_FIRING:
         bc_dock_shot(peer_slot);
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (beam_may_go_on(peer_slot, payload, payload_len))
+            bc_relay_to_others(peer_slot, payload, payload_len, true);
         note_start_firing(peer_slot, payload, payload_len);
         break;
 
