@@ -26,6 +26,7 @@ import json
 import locale
 import math
 import os
+import shutil
 import signal
 import random
 import re
@@ -43,6 +44,7 @@ import native_server                                        # noqa: E402
 from mods import STOCK_MARKS, known, modded                  # noqa: E402,F401
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
+import stock_crash
 import stock_hang
 import stock_lab                                            # noqa: E402
 import world_check                                            # noqa: E402
@@ -1040,6 +1042,10 @@ def run(a):
         watch(5)
         # A bot has no game to look into: it is no side.
         sides = {"alpha": alpha, **({"beta": beta} if beta and a.other == "client" else {})}
+        if setup.get("crash_stack"):     # a fault's stack, which the game's report lacks
+            for name, game in sides.items():
+                if game.role != "dedi" and getattr(game, "process", None):
+                    stock_crash.watch(game.process.pid, "stbc.exe", a.out, name)
         for name, game in sides.items() if setup.get("still") else ():
             threading.Thread(target=look_when_still, args=(name, game, a.out, scene_over),
                              daemon=True).start()
@@ -1378,8 +1384,16 @@ def run(a):
                     else f"no job: {type(g).__name__}" for n, g in sides.items()}
             done.append(step)
             print(f"{what}: {answer}")
-        crashes = sum(left) + sum(g.crashes() for g in games)
+        # a watched game that fell wrote no report: the debugger had the fault first
+        unwritten = sum(1 for name, g in sides.items() if setup.get("crash_stack")
+                        and not g.crashes() and stock_crash.fell(a.out, name))
+        crashes = sum(left) + sum(g.crashes() for g in games) + unwritten
         print(f"{crashes} crash reports")
+        # A report names where the game fell: kept with the run, the folder is used again.
+        for n, g in enumerate(games):
+            report = os.path.join(getattr(g, "folder", ""), "stbc.RPT")
+            if g.crashes() and os.path.exists(report):
+                shutil.copyfile(report, os.path.join(a.out, f"crash{n}.RPT"))
     finally:
         scene_over.set()
         # Before anything is closed: what stopped by itself. A run in which no game ever
@@ -1388,7 +1402,7 @@ def run(a):
             about["server stopped"] = bool(
                 programs and a.server == "ours" and programs[0].poll() is not None
                 or any(g.role == "dedi" and g.process.poll() is not None for g in games))
-            about["games crashed"] = sum(left) + sum(g.crashes() for g in games)
+            about["games crashed"] = crashes
         # First the orders still to come: none may reach a game that is closing.
         stopped = tear_down(pending, games, programs, links)
         how = [p.how for p in programs if getattr(p, "how", None)]

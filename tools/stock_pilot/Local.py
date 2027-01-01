@@ -21,6 +21,7 @@
 #   at=X Y Z      where to put the ship when it appears
 #   face=random   which way the game turned it; else along the map's Y axis
 #   do=WHAT       hold, ram, phasers, pulse, torpedoes or attack (with all of them)
+#   tunnelfire=1  go on firing from the Warp button to the arrival, which no person can
 #   target=NAME   whom; "nearest" for the nearest other ship
 #   survey=1      when hosting: write down every ship's size and mass, once
 #   survey=2      when hosting: write down the shape of the hulls, from "ship" on
@@ -57,7 +58,7 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog", "nones",
-         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race")
+         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -73,6 +74,8 @@ g_kFindLocation = None
 g_kCreateShip = None
 g_fImpulse = None
 g_sFiring = ""
+g_sWarpFrom = ""                        # the set the Warp button was pressed in
+g_iWarpUntil = 0
 g_sError = ""
 g_sActed = ""
 g_dGear = {}
@@ -1543,9 +1546,27 @@ def PickTarget(pShip):
     return pBest
 
 
+def InWarp(pShip):
+    global g_sWarpFrom
+    pSet = pShip.GetContainingSet()
+    if pSet is None or App.IsNull(pSet):
+        return g_sWarpFrom != ""
+    sAt = pSet.GetName()
+    if sAt == "warp":
+        return 1
+    # arrived elsewhere, or the warp never began
+    if sAt != g_sWarpFrom or g_iTicks > g_iWarpUntil:
+        g_sWarpFrom = ""
+    return g_sWarpFrom != ""
+
+
 def Fly(pShip):
     global g_sFiring, g_fImpulse
     sDo = Order("do", "hold")
+    # A person's keys and mouse are off from the Warp button to the arrival.
+    bAway = InWarp(pShip) and Order("tunnelfire", "0") != "1"
+    if bAway:
+        sDo = "hold"
     pTarget = None
     if sDo != "hold":
         pTarget = PickTarget(pShip)
@@ -1560,6 +1581,8 @@ def Fly(pShip):
             sWant = sDo
             if sDo == "attack" and Distance(pShip, pTarget) > 40.0:
                 fSpeed = 0.5
+    if bAway:
+        fSpeed = g_fImpulse             # neither steered nor throttled
     if fSpeed != g_fImpulse:            # once, as a player sets it
         g_fImpulse = fSpeed
         pShip.SetImpulse(fSpeed, App.TGPoint3_GetModelForward(),
@@ -2204,6 +2227,9 @@ def Act(pShip, sWhat, lArgs):
         else:
             if not pButton.IsEnabled():
                 return "disabled"
+            global g_sWarpFrom, g_iWarpUntil
+            g_sWarpFrom = pShip.GetContainingSet().GetName()
+            g_iWarpUntil = g_iTicks + 900
             pButton.SendActivationEvent()
         Log("course", pShip.GetName(), pButton.IsEnabled(), pShip.IsDoingInSystemWarp())
     elif sWhat == "warp":               # the helm's Intercept button: NAME, or off
