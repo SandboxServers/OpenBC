@@ -19,3 +19,18 @@ after its warp message. A run counts if the ship sends the message and is then a
 The original's own shares, from earlier recordings: `warpwin1` 10 of 23, `warpwin2` 8 of 23,
 `warpshot1` 4 of 4. Computer ships that belong to the server exist only on ours; a torpedo of
 theirs takes the same path as a player's and is covered by the test in `tests/test_late_join.c`.
+
+## First flights, and a fault in the measure (1 January 2027)
+
+The rule above counts a drop. In `warpwin*` the ship starts with 3 points of hull, and a hit on a
+warping ship lifts the hull to the floor of 1 %, so a hit shows as a rise. Counted as a drop the
+mend fails. Counted as any change of hull or shields, 0.3 to 4 s after the warp message:
+
+| | `warpwin1` | `warpwin2` |
+|---|---|---|
+| original, earlier recordings | 13 of 23 | 10 of 23 |
+| ours with the mend | 3 of 9 | 1 of 10 |
+| ours before it (`c24bc48a`) | 0 of 5, both scenes | |
+
+Torpedoes reach the warping ship on ours now. Ours shows fewer hits than the original: beams do
+not reach it (DIFF-47), which may be the whole of the gap; that has not been separated.
