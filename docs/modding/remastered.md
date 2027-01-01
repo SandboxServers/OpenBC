@@ -63,9 +63,13 @@ players on one map. Some runs used earlier builds.
 ## Long battles
 
 **Without the torpedo fix a long fight closes the game after about half an hour.** In three-hour Deathmatch tests with
-one game with the mod among seven computer captains on our server: without the fix the game closed after 25 and 32
-minutes; with it, both games were still running after three hours. A host turns it on with `--torpedo-fix`, and each
-player is asked once to accept [one small file](../play/long-battles-file.md). Two runs each way, on our server only.
+one game with the mod among seven computer captains fighting without a pause: without the fix the game closed after 25
+and 32 minutes; with it, both games were still running after three hours. A host turns it on with `--torpedo-fix`, and
+each player is asked once to accept [one small file](../play/long-battles-file.md).
+
+**A new round doesn't start the count anew.** Without the fix, with 20-minute rounds and changing maps, the game closed
+after 36 and 38 minutes; with rounds that ended on score, on one map, after 25 and 44. A quieter game takes longer. All
+of this is a few runs each, on OpenBC only.
 
 ## Not ready
 
