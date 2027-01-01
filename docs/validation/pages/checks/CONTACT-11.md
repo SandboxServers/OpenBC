@@ -1,9 +1,9 @@
-# CONTACT-11: Not tested: shots blocked by the fixed asteroids on two maps, which each machine places by itself.
+# CONTACT-11: On Multi1 a ship behind a fixed asteroid loses nothing, as on the original. Multi6, shots at the asteroid and a torpedo that meets one in flight are untried.
 
 [All checks](../README.md) > [Ramming and environments](../categories/ramming-and-environments.md) > CONTACT-11
 
 > [!WARNING]
-> **Open. This is not final.** Not looked at yet. What follows is the proof so far.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
 **How it is known:** Recorded notes, no paired runs.
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Each machine makes them from the same random seed and nothing is sent (Multi1.py:84, Multi6_S.py:45). CONTACT-07 is about asteroid fields, which these two maps do not use
+Each machine makes them from the same random seed and nothing is sent (Multi1.py:84, Multi6_S.py:45). CONTACT-07 is about asteroid fields, which these two maps do not use. Multi1, asteroid 27, three pairs (scene asteroidshot, fights-m0 RL1 to RL3, 31 December): with the rock between, phasers held and a torpedo ordered, the other ship loses nothing and the stock game launches no torpedo, on both servers; 15 off that line the same orders take the front shield to about 72 and launch four torpedoes, on both. To do: Multi6, firing at the asteroid itself, a torpedo already flying into one, and whether all 54 places are the same on every machine.
 
 **Note:** Found by the source audit of 2026-12-27
 

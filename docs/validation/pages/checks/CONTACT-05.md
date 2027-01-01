@@ -1,4 +1,4 @@
-# CONTACT-05: Hitting a planet or a star works as on the original. Other planets and slow landings are untried.
+# CONTACT-05: Hitting a planet or a star works as on the original, fast or slow. Other stars and other maps are untried.
 
 [All checks](../README.md) > [Ramming and environments](../categories/ramming-and-environments.md) > CONTACT-05
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Three pairs each on a planet and a star (z-planet, z-sun): shots stop at the planet, touching it destroys the ship, and the glow of the star burns shields as on the original. To do: other planets and stars, landing slowly
+Three pairs each on a planet and a star (z-planet, z-sun): shots stop at the planet, touching it destroys the ship, and the glow of the star burns shields as on the original. Landing slowly (scene slowlanding, fights-m0 SM1 to SM3, 31 December): at a fifth of full impulse into Planet 8 of Multi2, radius 149, the ship is destroyed 151.5 from the centre on both servers, shields and hull whole until then, one death and no kill; about 80 seconds inside its atmosphere before that cost nothing. To do: other stars and maps. Note for scenes: a ship that the pilot moves a long way also hits what lies on the straight line between.
 
 **Finding:** checked
 
@@ -23,7 +23,7 @@ Three pairs each on a planet and a star (z-planet, z-sun): shots stop at the pla
 
 **Issue:** 218
 
-**Fixed or seen in:** 3b2e4b5
+**Fixed or seen in:** f9fcfd8e
 
 ## Paired runs
 
