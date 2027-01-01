@@ -61,7 +61,8 @@ def reckon(report):
     """What tools/evidence says, one short entry for each check; main: whether each stands on main's newest; builds: the tool's own word for each, on every build asked for."""
     t = report['targets'][0]
     m = next((x for x in report['targets'][1:] if x.get('name') != 'before'), t)
-    return {'commit': t['target'], 'made': report['made'], 'main': {'commit': m['target'], 'checks': {c['id']: c['state'] in STANDS for c in m['checks']}},
+    return {'commit': t['target'], 'frozen': m is not t, 'made': report['made'],       # main is asked about beside it only when a build is frozen
+            'main': {'commit': m['target'], 'checks': {c['id']: c['state'] in STANDS for c in m['checks']}},
             'checks': {c['id']: {'stands': c['state'] in STANDS, 'closed': c.get('status') in records.CLOSED, 'by': c.get('by'),
                                  'way': 'itself' if c['state'] in STANDS and c.get('by') in ITSELF else None if c['state'] in STANDS else way(c, t['jobs'])}
                        for c in t['checks']},
@@ -98,10 +99,10 @@ def by_day(tables, stood, today, days=10, on=None):
         ever, was = ever | closed, closed
     marks = sorted(stood)
     for before, d in zip(marks, marks[1:]):
+        r = told.setdefault(d, {'day': d, **empty})
         if on.get(before) != on.get(d):
             continue
         a, b = stood[before], stood[d]
-        r = told.setdefault(d, {'day': d, **empty})
         r['renewed'] = sum(k in a and not a[k] and v for k, v in b.items())
         r['grew_old'] = sum(k in a and a[k] and not v for k, v in b.items())
     told.setdefault(today, {'day': today, **empty})
@@ -180,11 +181,10 @@ class Standing:
 
     def make(self):
         try:
-            frozen = self.frozen()[0] or ''
             inputs = self.inputs()                              # before it is asked: what comes meanwhile is asked for again
             got = dict(reckon(self.ask()), inputs=inputs)
             days = dict(self.kept['days'], **{day(got['made']): {k: c['stands'] for k, c in got['checks'].items() if c['closed']}})
-            on = dict(self.kept.get('on', {}), **{day(got['made']): frozen})
+            on = dict(self.kept.get('on', {}), **{day(got['made']): got['commit'] if got['frozen'] else ''})
             kept = {'now': got, 'days': {d: days[d] for d in sorted(days)[-30:]}, 'on': {d: on[d] for d in sorted(on)[-30:]}}
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             with open(self.path + '.new', 'w', encoding='utf-8') as f:
