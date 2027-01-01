@@ -31,10 +31,11 @@ looks at it. That is so on the original server as well, and we leave it as the m
 trials with four a side and one player, the battle was over three to five minutes after it began. Whoever comes to an
 empty server gets a new round with all ships: they fight on while nobody is there.
 
-**Tell your players to play it full screen.** When a round ends, the mod's own menu script fails in every player's game,
-with the original server as with ours. A full-screen game goes on into the next round. A game in a window stops for good,
-with an error console open, and its player has to close it and join again. We tried each once on our server with that
-aim, in a game that drew no picture, and saw the stop in a window on both servers. We don't change the mod's script.
+**Tell your players to play in full screen.** When a round ends, the mod's own menu script fails in every player's game,
+with the original server as with ours. A full-screen game goes on into the next round. A game in a window stands still,
+with an error console open. Typing `resume` there and pressing Enter brings it back only sometimes; if it doesn't, its
+player has to close the game and join again. With eight-minute rounds and four ships a side, all four tries in full
+screen on OpenBC went on into the next round, and the one in a window stopped. We don't change the mod's script.
 
 ## What was compared
 
