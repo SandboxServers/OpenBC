@@ -21,8 +21,6 @@ Another App.pyc: refused alike with the file's name, three pairs (fights-m1-file
 
 **Issue:** 220
 
-**Fixed or seen in:** fb9dea44
-
 ## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
