@@ -171,7 +171,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'scuttle|bc_lose_leaving_ship|bc_world_step', 'world wrecks'),
     (r'apply_collision.*|handle_collision_effect', 'collision damage'),
     (r'system_of_type|announce_switch|note_system_switch', 'power'),
-    (r'note_warp|place_of_create|tell_arrival|still_coming_in|ship_warping|beam_may_go_on|stop_beams_of_warp', 'movement'),
+    (r'note_warp|place_of_create|tell_arrival|still_coming_in|ship_warping|beam_may_go_on|stop_beams_of_warp|bc_server_beam|bc_server_warp', 'movement'),
     (r'anybody_hit|tell_no_place|lost_its_place', 'movement wrecks'),
     (r'handle_state_update_input|first_drop|creates_unreadably|names_anothers|a_ships_number|system_numbers|states_no_system|newer', 'updates ships'),
     # combat.c: beams, what flies, what a hit does, shields, cloak, the repair queue

@@ -1,4 +1,5 @@
 #include "server_gunnery.h"
+#include "server_script_inside.h"
 
 #include "openbc/combat.h"
 #include "openbc/telemetry.h"
@@ -177,6 +178,12 @@ static void tell_targets(int slot, const char *why, i32 target_id, int targets)
         TEL_N("targets", targets));
 }
 
+/* In a campaign mission computer ships warp: no game may be told of a beam from or at one. */
+static bool may_beam(int slot, i32 system, i32 target_id)
+{
+    return !bc_script_story_on() || bc_server_beam(slot, system, target_id);
+}
+
 void bc_gunnery_add(bc_gunnery_t *g, int slot, i32 target_id)
 {
     for (int i = 0; i < g->count; i++)
@@ -191,7 +198,7 @@ void bc_gunnery_add(bc_gunnery_t *g, int slot, i32 target_id)
     u8 msg[32];
     int len = system < 0 ? 0
             : bc_build_start_firing(msg, sizeof(msg), system, target_id);
-    if (len > 0) bc_send_to_all(msg, len, true);
+    if (len > 0 && may_beam(slot, system, target_id)) bc_send_to_all(msg, len, true);
 }
 
 void bc_gunnery_aim(bc_gunnery_t *g, int slot, i32 target_id, bc_vec3_t at)
@@ -216,7 +223,7 @@ void bc_gunnery_aim(bc_gunnery_t *g, int slot, i32 target_id, bc_vec3_t at)
     u8 msg[32];
     const int len = bc_build_start_firing_at(msg, sizeof(msg), system, target_id,
                                              bc_hull_point_of(cls, at));
-    if (len > 0) bc_send_to_all(msg, len, true);
+    if (len > 0 && may_beam(slot, system, target_id)) bc_send_to_all(msg, len, true);
 }
 
 void bc_gunnery_drop(bc_gunnery_t *g, int slot, i32 target_id)
