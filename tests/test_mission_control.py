@@ -35,6 +35,10 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
 from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, public, records, repo, scoreboard, seen, sessions, standing, telemetry, views, web  # noqa: E402
 
+# The board runs git below the others' priority, so as not to disturb flights. On a full machine such a git may wait for
+# minutes, and here it is its answer that counts.
+repo.LOW = repo.NO_WINDOW
+
 NOW = 1_800_000_000.0
 
 
