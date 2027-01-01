@@ -33,6 +33,21 @@ def says(g, text):
     return [line[2] for line in g.poll()]
 
 
+def flying_though_the_word_is_lost(folder):
+    """The one line that says "flying" leaves the file unread: the game's own ship
+    does as well, but only then."""
+    g = StockGame(folder, ["-Name", "Alpha"], os.path.join(folder, "game.log"))
+    g.process = type("Running", (), {"poll": lambda self: None})()
+    ship = ["ship", "Alpha", "1", "10", "0", "0", "0", "0", "0", "0", "*", "*", "0"]
+    says(g, "[Pilot Log]\n" + "".join(f"L{n}=" + "\t".join([str(n), "1.0"] + ship) + "\n" for n in (0, 1)))
+    unsaid = g.state("flying", 0.1) is None       # nothing was lost: the word counts
+    says(g, "[Pilot Log]\nL5=" + "\t".join(["500", "2.0"] + ship) + "\n")
+    ok = unsaid and bool(g.state("flying", 0.1)) and g.state("round over", 0.1) is None
+    g.log.close()
+    g.track.close()
+    return ok
+
+
 def cut_line(folder):
     """A line the game has not finished is read when it is whole, and only then."""
     g = game(folder)
@@ -416,6 +431,7 @@ def main():
     cases.append(("a command line names no option twice", one_of_each))
     cases.append(("two order at once", two_at_once))
     cases.append(("a place that is no number is noted", place_lost))
+    cases.append(("flying, though the word for it is lost", flying_though_the_word_is_lost))
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

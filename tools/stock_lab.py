@@ -268,6 +268,7 @@ class StockGame:
         self.lost = []              # the ships shown at a place that is no number
         self.lines = []             # every line reported, split at the tabs
         self.next = 0
+        self.missed = False         # lines left the file before they were read
         self.acts = 0
         self.process = None
         # The players side by side. The host has nothing to show but its messages.
@@ -524,6 +525,7 @@ class StockGame:
         new = []
         if found and min(found) > self.next:
             self.next = min(found)      # more came than the file holds
+            self.missed = True
         while self.next in found:
             fine_time(found[self.next])
             new.append(found[self.next])
@@ -558,8 +560,19 @@ class StockGame:
 
     def state(self, name, seconds):
         # Mostly for a game to start or load, which is not done sooner at speed.
-        return self.wait(lambda f: f[2] == "state" and f[3].startswith(name), seconds,
-                         clock=time.time)
+        me = (self.options[self.options.index("-Name") + 1]
+              if "-Name" in self.options else None)
+
+        def said(f):
+            if f[2] == "state":
+                return f[3].startswith(name)
+            # A state is said once, and a burst of lines can push it out of the file
+            # before it is read. A game that has lost lines and tells where its own
+            # live ship is, is flying. (Two of one name cannot be told apart here.)
+            return (name == "flying" and self.missed and f[2] == "ship"
+                    and f[3] == me and f[14] == "0")
+
+        return self.wait(said, seconds, clock=time.time)
 
 
 GAME_PORT = 22101       # the original's own; only the launcher can give it another
