@@ -34,7 +34,7 @@ its ship data.
 A client's create is dropped unless all of these hold:
 
 - It is `0x03` with a readable ship header. A client's `0x02` is always dropped.
-- Its class is a ship's, the two names fit in the message, and the position is finite.
+- Its class is a ship's, the two names fit in the message, and the position is finite and below a billion on each axis.
 - The object ID is in the sender's own range and isn't the server's ship.
 - The sender doesn't already have a ship with that number.
 - The species is one the server knows and a player may fly.
@@ -56,7 +56,8 @@ owner included:
 `0x1D` names a ship that is in the game; it goes out once for each new ship. Never answer a request with `0x1D`: the
 client would ask again without end. A client that lacks the ship asks with `[1E][object ID:i32]`, and the server
 answers with the create as the ship is now: position, rotation, speed and system health. If the ship isn't there, the
-server says nothing. The original also sends the ship's [holes](contacts.md#holes-in-hulls) after such an answer; we
+server says nothing. A ship in warp isn't sent, here or to a joiner; whoever missed it gets the create, and its holes,
+when it comes out. The original also sends the ship's [holes](contacts.md#holes-in-hulls) after such an answer; we
 don't.
 
 The original uses `0x02` for objects no player owns. Teams are told separately with [`0x41`](rounds.md#teams) before the create.
@@ -80,11 +81,14 @@ A player who joins gets each torpedo and bolt that is on its way:
 
 ```text
 [02][seat of the ID][class:i32 = 0x8009][ID:i32][type:u8][position: 3 f32]
-[rotation: 4 f32][velocity direction: 3 bytes][speed:f32][00]
+[rotation: 4 f32][velocity direction: 3 bytes][speed:f32][length:u8][name]
 [length:u8][star system][shooter's ship:i32][target:i32, -1 none]
 [shooter's player number:u8][seconds to homing:u8 = 0]
 [aim direction: 3 bytes][aim length as a part of the target's radius:u8]
 ```
+
+The name is usually empty (length 0). Where the [torpedo fix](handshake.md#the-servers-own-file) is offered, or
+`--named-shots-after` is given, a player without it may get a name here.
 
 Their IDs come from the range of the 16th seat (`0x3FFFFFFF + 15 * 0x40000`), where nobody sits on a server of up to
 15 players. On a server of 16 they start `0x30000` into that range, or into the 15th for the player in the 16th seat

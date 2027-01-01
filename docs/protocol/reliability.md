@@ -57,8 +57,8 @@ it again.
 
 An unacknowledged message is sent again after 1, 2, 3, 4 and 5 seconds, then after 1 again, and so on, counted from
 when a packet carrying it left, not from when it was queued. It is given up
-after 6 minutes. Nobody is dropped for not acknowledging, only for 45 seconds of silence
-([`reliable.h`](../../include/openbc/reliable.h)). Each tick (33 ms) a player gets at most one packet of resends,
+after 6 minutes. Nobody is dropped for not acknowledging; a player is dropped for 45 seconds of silence
+([`reliable.h`](../../include/openbc/reliable.h), and [departure](departure.md#four-ways-out) for the other limits). Each tick (33 ms) a player gets at most one packet of resends,
 oldest first. A player's queue holds at most 4096 messages or parts and 512 KiB; past that a message is refused and
 logged.
 

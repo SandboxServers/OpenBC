@@ -4,7 +4,8 @@ The server asks for hashes of five sets of game files, then sends the game's set
 gets the match and everything already in it.
 
 Code: [`handshake.c`](../../src/shared/protocol/handshake.c),
-[`bc_handle_checksum_response`, `send_settings_and_gameinit`, `bc_send_late_join_state`](../../src/server/server_handshake.c).
+[`bc_handle_checksum_response`, `fix_answer`, `send_settings_and_gameinit`,
+`bc_send_late_join_state`](../../src/server/server_handshake.c).
 
 ## File check requests
 
@@ -23,6 +24,9 @@ Code: [`handshake.c`](../../src/shared/protocol/handshake.c),
 Rounds run one at a time: the next request goes out when the answer is accepted. A client that gets them all at once
 may get the order wrong. The folder names are as recorded from the original, including the slash after `scripts/` and
 the capital S. The recursive bit alone in its byte is `0x20` (no) or `0x21` (yes).
+
+A join has time limits: the first round's answer within 30 seconds (60 where a mod is played), and all rounds within 3
+minutes. Past either, the player is booted as [timed out](departure.md#four-ways-out).
 
 ## Answers
 
@@ -56,6 +60,27 @@ shows it and leaves by itself; the seat stays taken until its goodbye, or 45 sec
 
 Tests: [`test_stock_checksums.c`](../../tests/test_stock_checksums.c).
 
+## The server's own file
+
+Where the owner turns it on (`--torpedo-fix` or `--clock-fix`; off by default), the server can give a game one script
+of ours before the first check.
+
+```text
+S  [20][04][length:u16][scripts/Multiplayer][0:u16][recursive:bit, no]
+C  [21][04]...                          the files in that folder
+S  [25][length:u16][Scripts/Multiplayer/OpenBCTorpedoFix.py][the file]
+C  [27]                                 one byte: the file was dealt with
+S  [28]
+S  [20][04]...                          asked again, to see whether it was kept
+```
+
+A game that already has what is offered goes straight to round 0. A game that lacks it asks its player before it keeps
+the file; after 120 seconds without an answer the player is booted as timed out. A player who was offered it before in
+this run of the server, or whose game could not keep it, goes on without. Where the server needs a part of the file
+(`--all-systems`, `--stations`), such a player is booted instead, with reason 0. Where maps change and rounds are timed,
+the server may send the first of these requests only to see who has the file,
+and offers nothing.
+
 ## Settings
 
 After the last round, the server sends three messages, in this order:
@@ -86,7 +111,7 @@ other says the player's program is not the original game, which the server logs 
 
 1. [Match settings](rounds.md#match-settings) (`0x35`)
 2. [Scores](rounds.md#scores) of players in the game and of those who have left
-3. Every ship as it is now ([objects](objects.md))
+3. Every ship as it is now ([objects](objects.md)); one in warp follows when it arrives
 4. Torpedoes and bolts in flight
 5. Holes in the hulls (`0x29`, [contacts](contacts.md#holes-in-hulls))
 6. The new-player event, `0x17`, to the newcomer and everyone else in the game
@@ -95,13 +120,14 @@ other says the player's program is not the original game, which the server logs 
 [17][class:i32 = 0x866][event:i32 = 0x8000F1][source:i32 = 0][destination:i32 = the seat's ship ID][player number:u8]
 ```
 
-A repeated "ready" gets `0x35` and `0x17` again, and the state (steps 2 to 5) at most once in 5 seconds. The server
+A repeated "ready" gets `0x35` and `0x17` again, and the state (steps 2 to 5) at most once in 5 seconds (with a mod's
+mission script, that also goes for `0x35`, and the script sends the scores). The server
 never sends a `0x2A`, and never sends `0x17` with another event code.
 
 ## Peer states
 
 The server takes a player through: connecting, waiting (between rounds), checking, checking the last round, lobby,
-in game; or refused. Game messages other than the check answers are rejected before the lobby. Relays and
+in game; or refused. Game messages other than the check answers and `0x27` are rejected before the lobby. Relays and
 broadcasts go to players in game, except a new ship, which also goes to players in the lobby
 ([`peer.h`](../../include/openbc/peer.h)).
 
