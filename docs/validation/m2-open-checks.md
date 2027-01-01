@@ -77,8 +77,8 @@ change said in the result, before the original's and ours are compared.
 ## MOTION-03: a rule proposed on 1 January, for new flights only
 
 The runs of 1 January are judged by the rules above and stay so; this was written after
-seeing them and judges none of them. It is a proposal, not adopted: the flights of version 2
-are judged by the rules above too.
+seeing them and judges none of them. Adopted the same day (the orchestrator) for flights made
+after that; the flights of 1 January before it are judged by the rules above.
 
 - Scene: 10 s between each power order and `fly 100`, so that a part measures a steady
   state and not the power still moving (on the original the 25 percent part's top speed
@@ -90,3 +90,15 @@ are judged by the rules above too.
   the owner's own; ours' median within the original's range of that ratio, margin 0.05.
 - Top speed and rate of turn: as above.
 
+## SPAWN-02, scene `m2moving`: joining onto a ship under way
+
+Written on 1 January before it was flown. The host leaves one ship with half its hull and
+two hurt systems, the ship flies full ahead, the other player leaves and comes back while
+it flies, and then it stops. Three flights on each server.
+
+| Reading, the late joiner's screen against the owner's at the same moment | Ours passes if |
+|---|---|
+| Species, name, ship number, cloak | the same |
+| Place, while under way and after stopping | no further apart than in the original's three runs, margin 1 unit |
+| Velocity and facing | no further apart than in the original's runs, margin 0.3 units/s and 2 degrees |
+| Hull, shields, every system's health | within 2 points, or no further apart than in the original's runs |
