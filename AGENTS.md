@@ -66,6 +66,8 @@ Run the full suite before opening a PR:
 make all && make test
 ```
 
+`make tests` only builds the C test binaries. `make test-lab` runs the Python lab tests and the records in `docs/validation`. CI builds with `make -j4 all tests` and then runs `tools/run_tests.py` (see `azure-pipelines.yml`). Count the C suites with `ls tests/test_*.c`.
+
 The build must produce **zero warnings** (`-Wall -Wextra -Wpedantic`).
 
 **All tests must pass before you open a PR. No exceptions.** If a test is failing -- whether your changes caused it or not -- fix it before proceeding. Do not open a PR with a failing test suite.
@@ -116,12 +118,20 @@ make all
 # Cross-compile to Win32 from Linux/WSL2
 make PLATFORM=Windows
 
-# Run all tests
+# Build the C test binaries
+make tests
+
+# Run all C tests, one suite after another
 make test
+
+# Python lab tests and docs/validation records (no C build required)
+make test-lab
 
 # Clean (but NEVER delete build/*.log files -- they contain session logs)
 make clean
 ```
+
+CI builds with `make -j4 all tests`, then runs the C suites in parallel with `tools/run_tests.py`.
 
 | Platform | Toolchain | Notes |
 |---|---|---|
@@ -132,12 +142,19 @@ All platforms use `-std=c11 -Wall -Wextra -Wpedantic`. Zero warnings policy.
 
 ## Project Structure
 
-- `src/` -- C source (checksum, game, json, network, protocol, server)
-- `tests/` -- 19 test suites (unit via `test_util.h`, integration via `test_harness.h`)
+- `src/server/` -- Main loop, config, logging, dispatch, handshake, updates, missions
+- `src/server/network/` -- UDP transport, peers, reliability, GameSpy, master servers
+- `src/server/script/` -- Python bytecode runner for original and mod scripts (`--scripts`)
+- `src/shared/protocol/` -- Wire codec, opcodes, handshake, game events
+- `src/shared/game/` -- Ship data, state, power, movement, combat, world, viewer updates
+- `src/bot/`, `src/client/`, `src/toml/` -- Headless bot, stub client, TOML parser
+- `tests/` -- C suites (`tests/test_*.c`; unit via `test_util.h`, integration via `test_harness.h`) and Python lab tests (`tests/**/*.py`)
 - `docs/` -- Protocol documentation (the single source of truth)
 - `data/` -- Ship/projectile registry (JSON, machine-generated)
 - `manifests/` -- Hash manifests for file integrity verification
 - `tools/` -- Python 3 CLI tools (data scraper, trace comparison, diagnostics)
+
+Lua scripting and TOML game modes are not built. Original and mod Python bytecode is what `--scripts` runs.
 
 ## Key Conventions
 

@@ -1,17 +1,18 @@
 # OpenBC Test Suite
 
-45 test suites, about 590 tests. The table lists the older ones. All tests cross-compile from WSL2 to Win32 and run natively.
+The C suites are the `tests/test_*.c` files; count them with `ls tests/test_*.c`. The table lists the older ones. All tests cross-compile from WSL2 to Win32 and run natively.
 
 ## Running Tests
 
 ```
-make test                            # all suites
-./build/tests/test_checksum.exe      # single suite (verbose)
+make tests                           # build the C test binaries
+make test                            # run every C suite, one after another
+./build/tests/test_checksum          # single suite (verbose); `.exe` on Windows
 make test-lab                        # the Python tests, and the records in docs/validation
+python3 -B tools/run_tests.py        # the C suites side by side (what CI runs after the build)
 ```
 
-A Python test is any `.py` file here. It prints `N/N passed` at the end; one that does not
-counts as not run and fails `make test-lab`. `PYTHON=...` picks another Python.
+A Python test is any `.py` file under `tests/`. `tools/test_lab.py` walks that tree. Each Python test prints `N/N passed` at the end; one that does not counts as not run and fails `make test-lab`. `PYTHON=...` picks another Python.
 
 ## Test Suites
 
@@ -39,6 +40,8 @@ counts as not run and fails `make test-lab`. `PYTHON=...` picks another Python.
 | `test_serialization_parity.c` | 6 | 25 | Per-ship serialization order vs wire format spec |
 | `test_restart_authorization.c` | 1 | 1 | Game restart authorization flow |
 | **Total** | **299** | **1,397** | |
+
+Those totals cover only the older suites listed above. Count the current C suites with `ls tests/test_*.c`.
 
 ## Test Frameworks
 
