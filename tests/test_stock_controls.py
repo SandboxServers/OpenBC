@@ -1762,7 +1762,9 @@ OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground
             "aidmliveone8", "aidmlivetwo8", "aidmlivewindow8", "orionborg", "orionbreen",
             "orionbreenklingon", "orionplasma", "orionround",
             "orionbreenborg", "orionfmpa", "orionhellbore", "orionsnare", "orionweb",
-            "orionroundent", "orionroundfilm", "orionsidesfrags", "orionteamfrags")
+            "orionroundfirst", "orionroundfilm", "orionsidesfrags", "orionteamfrags",
+            "orionentbird", "orionentnx", "orionentraptor", "orionfilmalone", "orionfilmkill",
+            *(f"orionmap{n:02}" for n in range(1, 37) if n not in (16, 21)))
 
 
 def checks(verdicts, by_scene):
