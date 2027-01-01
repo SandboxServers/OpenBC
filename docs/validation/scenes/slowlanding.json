@@ -7,7 +7,7 @@
    "Alpha",
    "Beta"
   ],
-  "about": "A Sovereign flown at low speed onto Multi2's smallest planet (radius 110 at 777 500 128): what happens on touching it slowly (CONTACT-05).",
+  "about": "A Sovereign flown at a fifth of full impulse into Multi2's Planet 4 (radius 110 at 777 500 128) from 300 away, outside its atmosphere: where and how it is lost on a slow approach (CONTACT-05).",
   "setup": {
    "mission": "Mission1",
    "map": 2,
@@ -32,30 +32,37 @@
     "events": []
    },
    {
-    "do": "beta place 777 900 128",
+    "do": "beta place 777 -100 128",
     "watch": 1,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
-    "do": "place 777 372 128",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "face Beta",
+    "do": "place 777 200 128",
     "watch": 3,
     "answer": "done",
     "look": "",
     "events": []
    },
    {
-    "do": "fly 5",
-    "watch": 20,
+    "do": "fly 20",
+    "watch": 30,
     "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
     "look": "",
     "events": []
    },
