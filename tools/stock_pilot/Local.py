@@ -269,10 +269,27 @@ def Hush():
         App.g_kSoundManager.SetMasterVolume(0.0)
 
 
+# A mod whose server starts its round by itself, from a file of settings: the orders go there.
+def Settings():
+    try:
+        import DedicatedServer
+    except ImportError:
+        return
+    if not hasattr(DedicatedServer, "FragLimit"):
+        return
+    DedicatedServer.System = string.atoi(Order("system", "1"))
+    DedicatedServer.TimeLimit = string.atoi(Order("time", "-1"))
+    DedicatedServer.FragLimit = string.atoi(Order("frags", "-1"))
+    if Order("points", ""):
+        DedicatedServer.UseScoreLimit = string.atoi(Order("points", ""))
+    Log("settings", DedicatedServer.System, DedicatedServer.TimeLimit, DedicatedServer.FragLimit)
+
+
 def Start(pTopWindow):
     global ET_BEGIN, ET_TICK
     Log("state", "started")
     ReadOrders()
+    Settings()
     Hush()
     ET_BEGIN = App.UtopiaModule_GetNextEventType()
     ET_TICK = App.UtopiaModule_GetNextEventType()
