@@ -31,8 +31,7 @@
         },
         "players": [
             "Alpha",
-            "Beta",
-            "Gamma"
+            "Beta"
         ],
         "tolerance": {
             "hull": 3.0,
