@@ -104,6 +104,9 @@ with stock games and a test server flying 64 computer captains, the games' windo
 
 - A game without the file closed after 8 to 9 minutes, all three times.
 - All six games with the file were still running at the end of the hour.
+- Later, in three-hour Deathmatch games with one stock game among seven computer captains: without the file, a game
+  stopped after 69 to 85 minutes of constant fighting, all seven times. With the file, all four games were still
+  running after three hours.
 - The game closes when an internal count, about 10,000 in these tests, runs out. With the file, each new ship of yours
   still took about 50 to 150 of it.
 
