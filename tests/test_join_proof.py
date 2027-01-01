@@ -76,6 +76,15 @@ def test_a_delayed_rejoin_has_its_delay_on_top():
     assert rejoin_limit("in", 90, 120) == 90 == rejoin_limit("start", 90, 0)
 
 
+def test_a_wrong_password_is_kept_out():
+    asked = {"expect": "kept out", "flew": False, "reached": ["menu", "found", "start"],
+             "crashes": []}
+    assert as_expected(asked)
+    assert not as_expected({**asked, "reached": ["menu"]})      # it never asked
+    assert not as_expected({**asked, "flew": True})
+    assert not as_expected({**asked, "crashes": ["dump"]})
+
+
 if __name__ == "__main__":
     test_the_servers_word()
     test_joined()
@@ -83,4 +92,5 @@ if __name__ == "__main__":
     test_a_refusal_needs_the_gate()
     test_the_right_player_left()
     test_a_delayed_rejoin_has_its_delay_on_top()
-    print("6/6 passed")
+    test_a_wrong_password_is_kept_out()
+    print("7/7 passed")
