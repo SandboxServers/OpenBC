@@ -4,6 +4,7 @@ import argparse
 import collections
 import contextlib
 import io
+import base64
 import json
 import os
 import sys
@@ -462,17 +463,29 @@ SHIPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data",
                      "vanilla-1.1", "ships")
 
 
+def filled_cells(packed):
+    """The filled cells of a layer of hull.json: see packed() in tools/nif.py."""
+    cell, run, shift, filled = 0, 0, 0, False
+    for byte in base64.b64decode(packed + "=" * (-len(packed) % 4)):
+        run |= (byte & 127) << shift
+        shift += 7
+        if byte < 128:
+            if filled:
+                yield from range(cell, cell + run)
+            cell, run, shift, filled = cell + run, 0, 0, not filled
+
+
 def station_reach():
     """How far the corner of a filled cell of the starbase's hull is from its origin."""
     import math
     with open(os.path.join(SHIPS, "fedstarbase", "hull.json"), encoding="utf-8") as f:
         hull = json.load(f)
-    low, cells, bits = hull["low"], hull["cells"], bytes.fromhex("".join(hull["filled"]))
+    low, cells = hull["low"], hull["cells"]
     size = [(hull["high"][i] - low[i]) / cells[i] for i in range(3)]
     far = 0.0
-    for cell in range(cells[0] * cells[1] * cells[2]):
-        if bits[cell // 8] >> (cell % 8) & 1:
-            at = (cell % cells[0], cell // cells[0] % cells[1], cell // cells[0] // cells[1])
+    for z, packed in enumerate(hull["runs"]):
+        for cell in filled_cells(packed):
+            at = (cell % cells[0], cell // cells[0], z)
             far = max(far, math.hypot(*(max(abs(low[i] + at[i] * size[i]),
                                             abs(low[i] + (at[i] + 1) * size[i]))
                                         for i in range(3))))

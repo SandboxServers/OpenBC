@@ -97,6 +97,10 @@ A recording from before the scripts' digest was kept (`records` 2 and less) is s
 and the verdict says that nothing shows the scripts were the same. It cannot be spread with
 (`--scatter`) a newer one.
 
+A scene that lowers shields by the alert level, or that tows, flies on Windows 11, or makes
+the switch twice: on Windows 10 the original often keeps a ship's first switch to itself
+([original-defects.md](original-defects.md)).
+
 ## Rules of the original
 
 A check says what to prove. A rule says one thing the original decides, with its
