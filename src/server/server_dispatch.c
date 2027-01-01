@@ -1698,7 +1698,7 @@ void bc_next_round_tick(f32 dt)
         tick_waiting_round();
         return;
     }
-    if (!g_game_ended || g_restart_after <= 0) {
+    if (!g_game_ended || g_restart_after <= 0 || bc_script_mission_is_story()) {
         waited = 0.0f;
         return;
     }

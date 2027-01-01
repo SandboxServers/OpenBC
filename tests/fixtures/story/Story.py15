@@ -1,0 +1,147 @@
+# A made-up story mission, for tests: two captains meet, raiders arrive and are looked at,
+# they are to be destroyed, and the round ends. The server runs it; what a game is to show is
+# named in messages of the mission's own (docs: tests/test_story_mission.c). The names of
+# text files, lines and goals here are made up.
+import App
+import loadspacehelper
+import MissionLib
+import Multiplayer.MissionShared
+import Multiplayer.MissionMenusShared
+import AI.Compound.BasicAttack
+
+shared = Multiplayer.MissionShared
+menus = Multiplayer.MissionMenusShared
+
+STORY = App.MAX_MESSAGE_TYPES + 53
+LINE = 1
+GOAL_ADD = 2
+GOAL_DONE = 3
+CUTSCENE = 4
+CUTSCENE_END = 5
+WORDS = 6
+
+MISSION_TEXT = 'data/TGL/Story/Lines.tgl'
+GOAL_TEXT = 'data/TGL/Story/Goals.tgl'
+GOAL = 'MadeUpRaidersGoal'
+
+# The story waits for this many ships of players before it goes on.
+CAPTAINS = 2
+RAIDERS = 2
+# Seconds from their arrival until the raiders get away, and the story is lost.
+LIMIT = 300
+
+ET_ARRIVE = App.Mission_GetNextEventType()
+ET_LOOKED = App.Mission_GetNextEventType()
+ET_END = App.Mission_GetNextEventType()
+ET_LATE = App.Mission_GetNextEventType()
+
+players = None
+raiders = None
+ids = []
+gone = []		# those of ids that are destroyed: told twice, counted once
+# 0: for the captains, 1: they are here and nothing has happened yet, 2: the fight, 3: over
+step = 0
+
+def Initialize(mission):
+	global players, raiders
+	shared.Initialize(mission)
+	events = App.g_kEventManager
+	events.AddBroadcastPythonFuncHandler(App.ET_OBJECT_CREATED_NOTIFY, mission, __name__ + '.Made')
+	events.AddBroadcastPythonFuncHandler(App.ET_OBJECT_EXPLODING, mission, __name__ + '.Lost')
+	events.AddBroadcastPythonFuncHandler(App.ET_NEW_PLAYER_IN_GAME, mission, __name__ + '.Joined')
+	players = App.ObjectGroupWithInfo()
+	raiders = App.ObjectGroupWithInfo()
+
+def CreateStarbase():
+	pass
+
+def Tell(to, kind, texts):
+	stream = App.TGBufferStream()
+	stream.OpenBuffer(512)
+	stream.WriteChar(chr(STORY))
+	stream.WriteChar(chr(kind))
+	stream.WriteChar(chr(len(texts)))
+	for text in texts:
+		stream.WriteChar(chr(len(text)))
+		for letter in text: stream.WriteChar(letter)
+	message = App.TGMessage_Create()
+	message.SetGuaranteed(1)
+	message.SetDataFromStream(stream)
+	net = App.g_kUtopiaModule.GetNetwork()
+	if to: net.SendTGMessage(to, message)
+	else: net.SendTGMessageToGroup('NoMe', message)
+	stream.CloseBuffer()
+
+def Joined(it, event):
+	# A late comer is told where the story stands.
+	# Before the fight there is nothing to tell: what comes, comes to all.
+	if step != 2: return
+	Tell(event.GetPlayerID(), GOAL_ADD, [GOAL_TEXT, GOAL])
+	Tell(event.GetPlayerID(), WORDS, ['Raiders left: %d' % (len(ids) - len(gone))])
+
+def Made(it, event):
+	global step
+	ship = App.ShipClass_Cast(event.GetDestination())
+	if not ship.IsPlayerShip(): return
+	players.AddName(ship.GetName())
+	if step == 0 and len(players.GetNameTuple()) >= CAPTAINS:
+		step = 1
+		MissionLib.CreateTimer(ET_ARRIVE, __name__ + '.Arrive', App.g_kUtopiaModule.GetGameTime() + 8, 0, 0)
+
+def Arrive(it, event):
+	global step
+	step = 2
+	Tell(0, LINE, [MISSION_TEXT, 'MadeUpArrival1', 'Comm'])
+	Tell(0, GOAL_ADD, [GOAL_TEXT, GOAL])
+	come = []
+	for i in range(RAIDERS):
+		ship = loadspacehelper.CreateShip('Galor', shared.g_pStartingSet, 'Raider-%d' % (i + 1), '')
+		at = App.TGPoint3()
+		at.SetXYZ(150.0 + 40 * i, 250.0, 20.0)
+		ship.SetTranslate(at)
+		raiders.AddName(ship.GetName())
+		ids.append(ship.GetObjID())
+		come.append(ship)
+	for ship in come:
+		ship.SetAI(AI.Compound.BasicAttack.CreateAI(ship, players))
+	Tell(0, CUTSCENE, [come[0].GetName()])
+	MissionLib.CreateTimer(ET_LOOKED, __name__ + '.Looked', App.g_kUtopiaModule.GetGameTime() + 8, 0, 0)
+	MissionLib.CreateTimer(ET_LATE, __name__ + '.Late', App.g_kUtopiaModule.GetGameTime() + LIMIT, 0, 0)
+
+def Looked(it, event):
+	Tell(0, CUTSCENE_END, [])
+
+def Over(words):
+	global step
+	step = 3
+	Tell(0, WORDS, [words])
+	MissionLib.CreateTimer(ET_END, __name__ + '.End', App.g_kUtopiaModule.GetGameTime() + 10, 0, 0)
+
+def Lost(it, event):
+	ship = App.ShipClass_Cast(event.GetDestination())
+	if not ship: return
+	what = ship.GetObjID()
+	if not what in ids or what in gone: return
+	gone.append(what)
+	if len(gone) < len(ids) or step != 2: return
+	Tell(0, GOAL_DONE, [GOAL])
+	Over('The raiders are destroyed. Well done, captains.')
+
+def Late(it, event):
+	if step == 2: Over('The raiders got away. The mission has failed.')
+
+def End(it, event):
+	shared.EndGame()
+
+def InitNetwork(who):
+	stream = App.TGBufferStream()
+	stream.OpenBuffer(64)
+	stream.WriteChar(chr(App.MAX_MESSAGE_TYPES + 10))
+	stream.WriteChar(chr(menus.g_iPlayerLimit))
+	stream.WriteChar(chr(menus.g_iSystem))
+	stream.WriteChar(chr(255))
+	stream.WriteChar(chr(0))
+	message = App.TGMessage_Create()
+	message.SetGuaranteed(1)
+	message.SetDataFromStream(stream)
+	App.g_kUtopiaModule.GetNetwork().SendTGMessage(who, message)
