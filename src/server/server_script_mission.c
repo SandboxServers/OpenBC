@@ -33,7 +33,8 @@
  * and choices of a team. See server_script_game.c for what that is in time. A new game walks
  * its starbase out of the middle step by step, and is no tick's. */
 #define CALL_STEPS   100000u
-#define CLOCK_STEPS  500000u                        /* what its own clocks start: a wave with all its orders */
+#define CLOCK_STEPS  500000u                        /* what its own clocks start: a wave with all its orders, and a
+                                                     * new ship: a script may give all ships new ones */
 #define DEAR_STEPS 20000u           /* what the clocks took: the rest of such a tick is kept short */
 #define HITS_STEPS   200000u
 #define ORDERS_STEPS 100000u                        /* no further ship's orders are asked after these */
@@ -96,6 +97,7 @@ static struct {
     bool put_off;                               /* the last tick did much and left the rest for this one */
     allowance asks[BC_MAX_PLAYERS], tells[BC_MAX_PLAYERS];
     u32 tick_steps;
+    u32 came_steps;                                 /* what this tick's new ships took */
     bool full_said, refused_said, call_said, asks_said;
     bool told_init;                                 /* what became of the start message */
     int telling;
@@ -602,9 +604,9 @@ FN(ship_handler_off)
 }
 py_val bc_script_mission_ship_attr(py_vm *vm, py_val self, const char *name)
 {
-    static const entry LIST[] = { { "AddPythonFuncHandlerForInstance", ship_handler },
-                                  { "RemoveHandlerForInstance", ship_handler_off } };
-    if (!bc_script_story_on()) return nothing();
+    static const entry LIST[] = { { "RemoveHandlerForInstance", ship_handler_off },
+                                  { "AddPythonFuncHandlerForInstance", ship_handler } };
+    if (!bc_script_story_on() && strcmp(name, LIST[0].name)) return nothing();   /* orders take off what none put on */
     return FIND(LIST);
 }
 static py_val mission_attr(py_vm *vm, py_val self, const char *name)
@@ -1040,13 +1042,21 @@ static void after_a_call(void)
         const i32 id = g_m.created[i];
         const bc_script_ship_t *s = bc_script_ship_by_id(id);
         if (!s) continue;                           /* gone again */
-        if (s->player > 0 && !may_ask(s->slot)) {
+        /* What a new ship takes is no part of the time for hits. The rest wait for the next tick. */
+        if (g_m.came_steps > CALL_STEPS || (s->player > 0 && !may_ask(s->slot))) {
             g_m.created[kept++] = id;
             continue;
         }
         bc_script_ship_came(s);
         bc_script_natives_ship_came(s);
+        const u32 before = g_m.tick_steps;
+        if (g_m.begun) py_budget(g_m.vm, CLOCK_STEPS);
         happens("ET_OBJECT_CREATED_NOTIFY", about(id));
+        if (g_m.begun) {
+            py_budget(g_m.vm, CALL_STEPS);
+            g_m.came_steps += g_m.tick_steps - before;
+            g_m.tick_steps = before;
+        }
     }
     g_m.created_count = kept;
     bc_script_events_deliver();
@@ -1373,7 +1383,7 @@ static bool burns_still(const bc_script_ship_t *s)
 void bc_script_mission_tick(void)
 {
     if (!g_m.begun) return;
-    g_m.tick_steps = 0;
+    g_m.tick_steps = g_m.came_steps = 0;
     u32 clocks = 0;
     py_tidy_later(g_m.vm, true);                /* once a tick is enough, and not in one that did much */
     if (!g_game_ended) {                            /* the round is over: nothing more comes */
@@ -1410,7 +1420,7 @@ void bc_script_mission_tick(void)
     after_a_call();
     /* A wave has come, say, or a ship is gone: the orders get the time of both next tick. Never
      * twice in a row, or a mission that always does much would leave its ships without any. */
-    g_m.put_off = !g_m.put_off && (gone || clocks + (g_m.tick_steps - before) > DEAR_STEPS);
+    g_m.put_off = !g_m.put_off && (gone || clocks + g_m.came_steps + (g_m.tick_steps - before) > DEAR_STEPS);
     if (g_m.put_off) return;
     py_tidy_later(g_m.vm, false);
     /* Then the ships' orders, which have a time of their own; what they cause is told at once. */

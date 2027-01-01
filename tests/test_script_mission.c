@@ -1501,6 +1501,25 @@ TEST(hits_are_told_apart_and_one_that_hangs_is_ended)
     ASSERT(g_m.tick_steps <= CALL_STEPS + HITS_STEPS && g_m.full_said);
 }
 
+/* A script that gives every ship new orders whenever one comes: each gets its time, in a tick of its own. */
+TEST(what_new_ships_take_is_spread_over_ticks)
+{
+    static char slow[sizeof(WAVES) + 400];
+    snprintf(slow, sizeof(slow), "%sheard = []\nMakes = Made\ndef Made(it, event):\n"
+             "\tfor i in range(150):\n\t\tfor j in range(150): pass\n"
+             "\theard.append('%%.1f' %% App.g_kUtopiaModule.GetGameTime())\n\tMakes(it, event)\n", WAVES);
+    ASSERT(round_begins(slow));
+    time_goes(5.5f);
+    ASSERT_EQ_INT(2, g_peers.more_ships);               /* two raiders at once */
+    py_val m, heard;
+    ASSERT(py_import(g_m.vm, "Multiplayer.Episode.Waves.Waves", &m) && py_get(g_m.vm, m, "heard", &heard));
+    const int count = py_len(heard);
+    ASSERT(count >= 2);
+    ASSERT(strcmp(py_text(py_at(heard, count - 1)), py_text(py_at(heard, count - 2))));
+    for (int i = 0; i < g_m.handler_count; i++) ASSERT(!g_m.handlers[i].said);
+    ASSERT(!g_m.full_said);
+}
+
 TEST(its_station_fires_at_whom_the_script_names)
 {
     i32 who[8];
@@ -2706,6 +2725,7 @@ TEST_MAIN_BEGIN()
     RUN(who_chose_a_team_is_said_by_the_server);
     RUN(a_new_game_is_left_alone_for_a_while);
     RUN(hits_are_told_apart_and_one_that_hangs_is_ended);
+    RUN(what_new_ships_take_is_spread_over_ticks);
     RUN(its_station_fires_at_whom_the_script_names);
     RUN(a_script_sends_only_scripts_messages);
     RUN(more_ships_than_there_is_room_for_are_not_made);
