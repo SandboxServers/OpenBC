@@ -1,4 +1,4 @@
-# HULL-marauder: Flown on 1 January 2027: the ship scene still shows shield or part differences. To be flown again with a longer watch after each firing order.
+# HULL-marauder: 1 January 2027, longer watch: the ship scene's main differences are gone. Not enough to close: arcs, part ids and special abilities still to be shown under a rule agreed first.
 
 [All checks](../README.md) > [Ship roster](../categories/ship-roster.md) > HULL-marauder
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-**Undrawn, not proven the same as drawn:** 3 of the 6 runs listed here (scene roster3) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+**Undrawn, not proven the same as drawn:** 3 of the 9 runs listed here (scene roster3) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
 Flown as scene roster3 2: every weapon group fired, shot on all six faces and the hull, repair, flight and turns, death and respawn, the other player joining late; original and ours, 3 or more runs each. No reading of ours (c57a110) lies outside the original's runs. To do: child IDs, arcs and special abilities are not compared reading by reading; per-run grading still finds single readings apart
 
@@ -25,5 +25,6 @@ Flown as scene roster3 2: every weapon group fired, shot on all six faces and th
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-w8-1-roster3-marauder"></a>w8-1-roster3-marauder<br><a id="run-w8-2-roster3-marauder"></a>w8-2-roster3-marauder<br><a id="run-w8-3-roster3-marauder"></a>w8-3-roster3-marauder | 2027-01-01 | 124a3331 roster3 longer watch | roster3 5 5986bfbd | 81d884e1922c | 124a3331 3d65a9068905 | Inconclusive | Per ship over 3 pairs (tools/roster_table.py): no reading of all three of ours beyond the original's. The scene's own grade still finds small differences |
 | <a id="run-inv1-roster3-marauder"></a>inv1-roster3-marauder<br><a id="run-inv2-roster3-marauder"></a>inv2-roster3-marauder<br><a id="run-inv3-roster3-marauder"></a>inv3-roster3-marauder | 2027-01-01 | 124a3331 roster3 | roster3 4 31afb72f | 81d884e1922c | 124a3331 3d65a9068905 | Inconclusive | Scene differs; confirmed 6 of 20: Galor part 7, Cardassian hybrid shield 3 |
 | <a id="run-y1-roster3-marauder"></a>y1-roster3-marauder<br><a id="run-y2-roster3-marauder"></a>y2-roster3-marauder<br><a id="run-y3-roster3-marauder"></a>y3-roster3-marauder | 2026-12-28 | roster scene | roster3 2 52e24ea6 | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
