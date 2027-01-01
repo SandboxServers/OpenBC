@@ -786,7 +786,8 @@ static struct {
 
 /* killer_gone: the player number of a killer who has left, whose torpedo arrived
  * afterwards; 0 otherwise. The original names that number and counts the kill. */
-static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
+static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot,
+                              const char *reason)
 {
     /* A kill after the end of the round counts, and everybody is told. The original's
      * scripts stop scoring once they are sent the end, which its dedicated host is not
@@ -808,6 +809,11 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
                : killer_slot > 0 ? bc_player_id_of(&g_player_ids, killer_slot) : 0;
         if (!bc_is_valid_player_id(by)) by = 0;
         bc_script_mission_lost(by, killer_gone ? 0 : killer_slot, victim_slot, g_peers.peers[victim_slot].ship.dying_time);
+        const obc_ship_killed_t loss = {
+            victim_slot, by && !killer_gone ? killer_slot : -1,
+            bc_player_id_of(&g_player_ids, victim_slot), by, reason
+        };
+        obc_event_fire(obc_module_api_current(), OBC_EVENT_SHIP_KILLED, -1, &loss);
         bc_note_kill(bc_ms_now());
         TEL("kill", by && !killer_gone ? killer_slot : -1, TEL_OTHER(victim_slot),
             TEL_N("team0_score", g_team_scores[0]), TEL_N("team1_score", g_team_scores[1]),
@@ -939,6 +945,11 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
         TEL_N("team1_kills", g_team_kills[1]));
     if (g_team_mode) broadcast_team_scores();
     clear_target_damage_ledger(victim_slot);
+    const obc_ship_killed_t loss = {
+        victim_slot, has_killer && !gone ? killer_slot : -1,
+        victim_player_id, killer_player_id, reason
+    };
+    obc_event_fire(obc_module_api_current(), OBC_EVENT_SHIP_KILLED, -1, &loss);
     check_limit_after_kill();
 }
 
@@ -1318,7 +1329,7 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     peer->respawn_class = -1;
     bc_ship_start_dying(&peer->ship, cls, seconds);
     g_ship_losses[slot]++;
-    if (!g_uncounted_loss) process_ship_kill(killer_slot, killer_gone, slot);
+    if (!g_uncounted_loss) process_ship_kill(killer_slot, killer_gone, slot, why);
     else bc_script_mission_took_away(slot);
     generate_damage_events(slot, hp_before, cls);
 
@@ -3400,6 +3411,33 @@ static bool names_no_weapon(int peer_slot, const u8 *payload, int len)
 
 static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg);
 
+/* Some messages can be decoded for tools and tests but are never client
+ * commands. Don't let a client turn a server announcement into an event.
+ * Object, team and restart events wait for their additional checks below. */
+static bool immediate_event(u8 opcode)
+{
+    switch (opcode) {
+    case BC_OP_SETTINGS: case BC_OP_GAME_INIT: case BC_OP_OBJ_CREATE:
+    case BC_OP_OBJ_CREATE_TEAM: case BC_OP_ADD_REPAIR_LIST: case BC_OP_CLIENT_EVENT:
+    case BC_OP_UI_SETTINGS: case BC_OP_DELETE_PLAYER_UI: case BC_OP_DELETE_PLAYER_ANIM:
+    case BC_OP_HOST_MSG: case BC_OP_VERIFY_OBJECT: case BC_OP_ENTER_SET: case BC_OP_EXPLOSION:
+    case BC_MSG_MISSION_INIT: case BC_MSG_SCORE_CHANGE: case BC_MSG_SCORE:
+    case BC_MSG_END_GAME: case BC_MSG_RESTART: case BC_MSG_SCORE_INIT:
+    case BC_MSG_TEAM_SCORE: case BC_MSG_TEAM_MESSAGE:
+        return false;
+    default:
+        return true;
+    }
+}
+
+static bool event_allowed(int slot, const obc_packet_t *packet, bool *relay)
+{
+    obc_event_result_t result = obc_event_fire(obc_module_api_current(), packet->name,
+                                               slot, packet);
+    *relay = !result.suppress_relay;
+    return !result.cancelled;
+}
+
 static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 {
     if (msg->payload_len < 1) return;
@@ -3493,12 +3531,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         }
     }
     bool relay = true;
-    if (decoded) {
-        obc_event_result_t result = obc_event_fire(obc_module_api_current(), packet.name,
-                                                   peer_slot, &packet);
-        if (result.cancelled) return;
-        relay = !result.suppress_relay;
-    }
+    if (decoded && immediate_event(opcode) && !event_allowed(peer_slot, &packet, &relay))
+        return;
 
     switch (opcode) {
     case BC_MSG_CHAT:
@@ -3594,7 +3628,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                                                          : "someone gone",
                          self_destruct ? " [self-destruct]" : "");
 
-                process_ship_kill(killer_slot, 0, victim_slot);
+                process_ship_kill(killer_slot, 0, victim_slot,
+                                  self_destruct ? "self-destruct" : "reported loss");
             }
         }
         break;
@@ -3912,10 +3947,16 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             memcpy(owned, payload, (size_t)payload_len);
             owned[2] = own_number;
             payload = owned;
+            packet.wire = owned;
+            packet.data.obj_create.header.team_id = own_number;
         }
+        if (!event_allowed(peer_slot, &packet, &relay)) break;
 
         /* Cache the spawn payload so we can forward it to late joiners */
-        if (payload_len <= (int)sizeof(peer->spawn_payload)) {
+        if (!relay) {
+            /* A suppressed creation must not be replayed on request or join. */
+            peer->spawn_len = 0;
+        } else if (payload_len <= (int)sizeof(peer->spawn_payload)) {
             memcpy(peer->spawn_payload, payload, (size_t)payload_len);
             peer->spawn_len = payload_len;
         } else {
@@ -3988,7 +4029,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                               (bc_vec3_t){ bhdr.pos_x, bhdr.pos_y, bhdr.pos_z },
                               appearing);
         if (relay) bc_relay_to_others(peer_slot, payload, payload_len, true);
-        if (have_ship_blob) {
+        if (relay && have_ship_blob) {
             /* The original names every new ship to everyone, its owner too; who
              * lacks it asks for it with a 0x1E. */
             u8 verify[8];
@@ -4135,6 +4176,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                          peer_slot, player_id);
                 break;
             }
+            if (!event_allowed(peer_slot, &packet, &relay)) break;
             if (team_slot > 0 && team_slot < BC_MAX_PLAYERS && team_id < 2) {
                 g_player_teams[team_slot] = team_id;
                 if (g_peers.peers[team_slot].has_ship)
@@ -4143,9 +4185,10 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                          team_slot, team_id);
             }
         }
+        if (!relay) break;
         if (bc_script_mission_on())                     /* it sends it on */
             bc_script_mission_team(peer_slot, payload, payload_len);
-        else if (relay) bc_send_to_all(payload, payload_len, true);     /* the sender too */
+        else bc_send_to_all(payload, payload_len, true);     /* the sender too */
         break;
     }
 
@@ -4165,6 +4208,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             break;
         }
 
+        if (!event_allowed(peer_slot, &packet, &relay)) break;
         LOG_INFO("game", "slot=%d requested restart", peer_slot);
 
         start_new_round(true);
@@ -4187,6 +4231,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             break;
         }
 
+        if (!event_allowed(peer_slot, &packet, &relay)) break;
         LOG_INFO("combat", "%s self-destructed", peer_name(peer_slot));
         scuttle(peer_slot);
         break;

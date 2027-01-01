@@ -65,6 +65,17 @@ typedef struct obc_peer_info {
     unsigned short addr_port;
 } obc_peer_info_t;
 
+/* Authoritative loss notification. A departed killer keeps their player
+ * number but has no slot (-1). Environmental losses have killer_id zero.
+ * reason is borrowed only for the duration of synchronous dispatch. */
+typedef struct {
+    int victim_slot, killer_slot;
+    int victim_id, killer_id;
+    const char *reason;
+} obc_ship_killed_t;
+
+#define OBC_EVENT_SHIP_KILLED "ship_killed"
+
 /* Canonical event name for the transport-level connect notification (#202). */
 #define OBC_EVENT_PLAYER_CONNECTED "player_connected"
 

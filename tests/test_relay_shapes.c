@@ -701,25 +701,92 @@ TEST(protocol_dll_sees_only_complete_chat_with_corrected_sender)
     obc_event_bus_shutdown();
 }
 
-static int pulse_count;
-static void cancel_pulse(const obc_engine_api_t *api, obc_event_ctx_t *ctx)
+static int callback_count;
+static void count_and_cancel(const obc_engine_api_t *api, obc_event_ctx_t *ctx)
 {
     (void)api;
-    pulse_count++;
+    callback_count++;
     ctx->cancelled = true;
+}
+
+static void suppress_create(const obc_engine_api_t *api, obc_event_ctx_t *ctx)
+{
+    (void)api;
+    ctx->suppress_relay = true;
+}
+
+TEST(a_suppressed_spawn_is_not_replayed_and_a_loss_is_reported_once)
+{
+    static obc_module_loader_t loader;
+    static obc_server_cfg_t cfg;
+    obc_config_defaults(&cfg);
+    ASSERT(obc_config_load_str(
+        "[game]\nmission_file='tests/fixtures/binding-kill.toml'\n"
+        "[[modules]]\nname='native'\ndll='build/tests/binding" MODULE_EXT "'\n"
+        "[[modules]]\nname='filter'\nlua='tests/fixtures/wave2.lua'\n", &cfg));
+    obc_event_bus_init();
+    ASSERT_EQ_INT(0, obc_module_loader_init(&loader, &cfg));
+    ASSERT_EQ_INT(0, obc_event_subscribe("obj_create", suppress_create, 0));
+    ASSERT_EQ_INT(0, obc_event_subscribe("observed_loss", count_and_cancel, 0));
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    g_registry_loaded = true;
+    three_players();
+    u8 create[516] = { BC_OP_OBJ_CREATE_TEAM, 0, 2 };
+    FILE *f = fopen("tests/fixtures/stock_ship_creates.txt", "r");
+    ASSERT(f != NULL);
+    char line[1024];
+    do { ASSERT(fgets(line, sizeof(line), f) != NULL); } while (line[0] == '#');
+    fclose(f);
+    int len = 0;
+    unsigned v;
+    while (sscanf(line + 2 * len, "%2x", &v) == 1) create[3 + len++] = (u8)v;
+    u32 id = (u32)bc_make_ship_id(0) + 0x80;
+    u8 request[5] = { BC_OP_REQUEST_OBJ };
+    for (int i = 0; i < 4; i++) request[i+1] = create[7+i] = (u8)(id >> (8 * i));
+    bc_handle_payload(1, create, 3 + len);
+    ASSERT(g_peers.peers[1].has_ship && !g_peers.peers[1].spawn_len);
+    bc_handle_payload(2, request, sizeof(request));
+    ASSERT(holds(2, NULL, 0));
+    callback_count = 0;
+    u8 destruct = BC_OP_HOST_MSG;
+    bc_handle_payload(1, &destruct, 1);
+    bc_handle_payload(1, &destruct, 1);
+    ASSERT_EQ_INT(1, callback_count);
+    obc_module_loader_shutdown(&loader);
+    obc_event_bus_shutdown();
+    g_registry_loaded = false;
+}
+
+TEST(rejected_client_messages_do_not_fire_events)
+{
+    three_players();
+    obc_event_bus_init();
+    callback_count = 0;
+    ASSERT_EQ_INT(0, obc_event_subscribe("end_game", count_and_cancel, 10));
+    ASSERT_EQ_INT(0, obc_event_subscribe("restart_game", count_and_cancel, 10));
+    ASSERT_EQ_INT(0, obc_event_subscribe("team_message", count_and_cancel, 10));
+    u8 end[] = { BC_MSG_END_GAME, 1, 0, 0, 0 };
+    u8 restart[] = { BC_MSG_RESTART, 1 };
+    u8 team[] = { BC_MSG_TEAM_MESSAGE, 3, 0, 0, 0, 1 };
+    bc_handle_payload(1, end, sizeof(end));
+    bc_handle_payload(1, restart, sizeof(restart));
+    bc_handle_payload(2, restart, 1);
+    bc_handle_payload(1, team, sizeof(team));
+    ASSERT_EQ_INT(0, callback_count);
+    obc_event_bus_shutdown();
 }
 
 TEST(cancelled_shots_still_spend_the_fire_budget)
 {
     three_players();
     obc_event_bus_init();
-    pulse_count = 0;
-    ASSERT_EQ_INT(0, obc_event_subscribe("pulse_fire", cancel_pulse, 10));
+    callback_count = 0;
+    ASSERT_EQ_INT(0, obc_event_subscribe("pulse_fire", count_and_cancel, 10));
     u8 pulse[] = { 0x1A, 0x06,0,0,0x40, 2, 0,0,0x7F, 0x00 };
     g_peers.peers[1].fire_bucket = (bc_token_t){ .tokens = 1, .last = bc_ms_now() + 1000, .init = true };
     bc_handle_payload(1, pulse, sizeof(pulse));
     bc_handle_payload(1, pulse, sizeof(pulse));
-    ASSERT_EQ_INT(1, pulse_count);
+    ASSERT_EQ_INT(1, callback_count);
     ASSERT_EQ_INT(1, g_peers.peers[1].fire_bucket.held);
     ASSERT(holds(2, NULL, 0));
     obc_event_bus_shutdown();
@@ -759,9 +826,19 @@ TEST(loaded_chat_filters_by_team_and_configuration)
 }
 
 TEST_MAIN_BEGIN()
+    RUN(a_suppressed_spawn_is_not_replayed_and_a_loss_is_reported_once);
+    RUN(rejected_client_messages_do_not_fire_events);
     RUN(cancelled_shots_still_spend_the_fire_budget);
     RUN(loaded_chat_filters_by_team_and_configuration);
     RUN(protocol_dll_sees_only_complete_chat_with_corrected_sender);
+    /* Replay the existing stock and malformed-message corpus through the DLL. */
+    static obc_module_loader_t loader;
+    static obc_server_cfg_t cfg;
+    obc_event_bus_init();
+    obc_config_defaults(&cfg);
+    if (!obc_config_load_str("[[modules]]\nname='protocol'\ndll='build/modules/protocol"
+                             MODULE_EXT "'\n", &cfg) ||
+        obc_module_loader_init(&loader, &cfg) || !obc_module_decoder()) return 1;
     RUN(a_shot_or_an_order_reaches_every_other_player_in_order_and_not_its_sender);
     RUN(chat_and_a_team_choice_reach_everybody_the_sender_too);
     RUN(a_clients_end_of_the_game_reaches_nobody);
@@ -793,4 +870,6 @@ TEST_MAIN_BEGIN()
     RUN(a_torpedo_type_no_ship_has_reaches_nobody);
     RUN(a_name_without_an_end_is_told_with_one);
     two_players();
+    obc_module_loader_shutdown(&loader);
+    obc_event_bus_shutdown();
 TEST_MAIN_END()

@@ -1,0 +1,11 @@
+[[handlers]]
+event = "ship_killed"
+module = "native"
+handler = "record_loss"
+priority = 50
+
+[[handlers]]
+event = "ship_killed"
+module = "filter"
+handler = "mark_loss"
+priority = 10

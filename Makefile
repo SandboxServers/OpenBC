@@ -305,7 +305,7 @@ server all tests: $(PROTOCOL_MODULE) $(CHAT_MODULE)
 $(BUILD)/tests/test_chat_module$(EXE): src/modules/chat.c
 $(BUILD)/tests/test_join_flow$(EXE): | $(PROTOCOL_MODULE) $(CHAT_MODULE)
 $(BUILD)/tests/test_protocol_module$(EXE): src/modules/protocol.c
-$(BUILD)/tests/test_relay_shapes$(EXE): | $(PROTOCOL_MODULE) $(CHAT_MODULE)
+$(BUILD)/tests/test_relay_shapes$(EXE): | $(PROTOCOL_MODULE) $(CHAT_MODULE) $(BUILD)/tests/binding.$(MODULE_EXT)
 
 $(BUILD)/tests/binding.$(MODULE_EXT): tests/fixtures/binding.c include/openbc/module_api.h
 	@mkdir -p $(@D)
