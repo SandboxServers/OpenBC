@@ -110,7 +110,9 @@ FN(ship_set_player)
 {
     WITH_SHIP;
     const i32 id = whole(arg, n, 0);
-    if (s->slot >= BC_BASE_SLOT && id <= 0) s->player = id;
+    if (s->slot < BC_BASE_SLOT || id > 0 || id < -128) return py_none();
+    s->player = id;
+    bc_server_ships_side(s->slot, id);
     return py_none();
 }
 FN(ship_is_players) { WITH_SHIP; return py_int(s->player != 0); }

@@ -2787,6 +2787,40 @@ TEST(the_first_to_come_finds_all_picked_ships)
 
 /* Every other game goes on as it was: one without such a script, as all of the game's own modes
  * and a mod's Deathmatch are, and one whose script brings its own ships. */
+/* A ship that a script gave a side is sent with it, as the original does: who plays when it
+ * comes is told, and who joins later; in the next round too. One without has no such number. */
+TEST(players_are_told_which_side_a_ship_is_on)
+{
+    static const char *const NAME[] = { "Galaxy 0", "Warbird 1", "Warbird 2" };
+    ASSERT(fleets_meet("Galaxy", "Warbird,Warbird"));
+    for (int round = 0; round < 2; round++) {
+        for (int viewer = 1; viewer <= 2; viewer++) {
+            ASSERT_EQ_INT(3, waits(viewer, BC_OP_OBJ_CREATE_TEAM, NULL));
+            ASSERT_EQ_INT(0, waits(viewer, BC_OP_OBJ_CREATE, NULL));
+        }
+        for (int k = 0; k < 3; k++) {
+            const u8 *m = NULL;
+            bc_server_ships_put(FIRST + k, (bc_vec3_t){ 10.0f, 20.0f, 30.0f });     /* moved, it keeps its side */
+            forget();
+            ASSERT(bc_send_ship_as_it_is(1, FIRST + k));
+            ASSERT_EQ_INT(1, waits(1, BC_OP_OBJ_CREATE_TEAM, &m));
+            ASSERT_EQ_INT(k ? 0xFE : 0xFF, m[2]);
+            ASSERT_EQ_INT(g_peers.peers[FIRST + k].ship.object_id, long_at(m + 7));
+            ASSERT(m[47] == strlen(NAME[k]) && !memcmp(m + 48, NAME[k], m[47]));
+        }
+        bc_script_mission_renew();
+        bc_server_ships_leave(false);
+        forget();
+        bc_server_ships_start();
+    }
+    /* A ship in the same place of a round without sides */
+    ASSERT(round_begins(WAVES));
+    forget();
+    time_goes(6.0f);
+    ASSERT_EQ_INT(2, waits(1, BC_OP_OBJ_CREATE, NULL));
+    ASSERT_EQ_INT(0, waits(1, BC_OP_OBJ_CREATE_TEAM, NULL));
+}
+
 TEST(other_rounds_wait_as_they_did)
 {
     bc_script_mission_stop();
@@ -3006,6 +3040,7 @@ TEST_MAIN_BEGIN()
     RUN(the_ships_a_host_picks_come_each_round);
     RUN(the_ships_a_host_adds_come_each_round);
     RUN(the_first_to_come_finds_all_picked_ships);
+    RUN(players_are_told_which_side_a_ship_is_on);
     RUN(other_rounds_wait_as_they_did);
     RUN(what_a_host_picks_is_looked_at_first);
     RUN(a_side_counts_as_who_did_it);

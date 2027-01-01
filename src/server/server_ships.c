@@ -109,12 +109,18 @@ static void tell_made(int slot, const bc_ship_state_t *s, const char *name, int 
         TEL_N("hull", s->hull_hp));
 }
 
+/* The side a script gave it, or 0: the original then sends it as it sends a player's ship, with
+ * that in the place of the player's number. A mod's menus go by it. */
+static i8 g_side[BC_SHIP_SLOTS];
+
 static void write_create(bc_peer_t *p, const char *region)
 {
+    const i8 side = g_side[p - g_peers.peers];
     const int len = bc_ship_build_create(&p->ship, bc_registry_get_ship(&g_registry, p->class_index),
-                                         &p->ship, false, p->name, region, p->spawn_payload,
+                                         &p->ship, side != 0, p->name, region, p->spawn_payload,
                                          (int)sizeof(p->spawn_payload));
     p->spawn_len = len > 0 ? len : 0;
+    if (side && p->spawn_len) p->spawn_payload[2] = (u8)side;
 }
 
 /* Anywhere, and any way up; or, for a script that has its own idea of that, in the middle. */
@@ -158,6 +164,7 @@ static void start_starbase(bool drawn_place)
     memset(&g_guns, 0, sizeof(g_guns));
     g_wait = STARBASE_WAITS_SEC;
     g_base_untold = true;
+    g_side[BC_BASE_SLOT] = 0;
     write_create(p, g_system_table[g_system_index].key);
     g_base_dead_told = false;
     tell_made(BC_BASE_SLOT, &p->ship, p->name, species, STARBASE_TEAM);
@@ -208,6 +215,7 @@ static void make_map_ship(int slot)
     memset(&g_map_ship[slot - BC_BASE_SLOT - 1], 0, sizeof(g_map_ship[0]));
     g_map_ship[slot - BC_BASE_SLOT - 1].wait = def->fires_after;
     g_map_ship[slot - BC_BASE_SLOT - 1].untold = true;
+    g_side[slot] = 0;
     /* Named after the place the players start in: bc_send_ship_as_it_is() puts its own. */
     write_create(p, g_world.name);
     tell_made(slot, &p->ship, p->name, def->species, def->team);
@@ -263,12 +271,24 @@ int bc_server_ships_call(u16 species, const char *name)
     return g_peers.peers[first + k].has_ship ? first + k : -1;
 }
 
+static void write_again(int slot)
+{
+    write_create(&g_peers.peers[slot], slot == BC_BASE_SLOT ? g_system_table[g_system_index].key : g_world.name);
+}
+
+void bc_server_ships_side(int slot, int side)
+{
+    if (slot < BC_BASE_SLOT || slot >= bc_ship_slots() || !g_peers.peers[slot].has_ship) return;
+    g_side[slot] = (i8)side;
+    write_again(slot);
+}
+
 void bc_server_ships_put(int slot, bc_vec3_t at)
 {
     bc_peer_t *p = &g_peers.peers[slot];
     if (slot < BC_BASE_SLOT || slot >= bc_ship_slots() || !p->has_ship) return;
     bc_ship_place(&p->ship, at.x, at.y, at.z);
-    write_create(p, slot == BC_BASE_SLOT ? g_system_table[g_system_index].key : g_world.name);
+    write_again(slot);
     LOG_INFO("game", "%s at %.0f %.0f %.0f", p->name, (double)at.x, (double)at.y, (double)at.z);
 }
 
