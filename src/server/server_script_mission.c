@@ -679,7 +679,7 @@ FN(database_text)
 {
     static const struct { const char *key, *says; } FILLED[] = {
         { "Team Killed By", "%s (%s) by %s (%s)" }, { "Team Was Killed", "%s (%s)" },
-        { "Killed By", "%s by %s" }, { "Was Killed", "%s" }, { "Num Frags", "%s" },
+        { "Killed By", "%s by %s" }, { "Was Killed", "%s" }, { "Killed", "%s" }, { "Num Frags", "%s" },
         { "Ships Left", "%s" }, { "Frag Limit", "%s" },
     };
     IDLE;

@@ -696,6 +696,8 @@ static const char FLEETS[] =
     "shared = Multiplayer.MissionShared\n"
     "NAMES = {3: 'Galaxy', 8: 'Warbird', 10: 'Galor'}\n"
     "made = []\n"
+    "words = App.g_kLocalizationManager.Load('FBCMP.tgl')\n"
+    "gone = [words.GetString('Killed').GetCString() % 'Ann']\n"
     "did = []\n"
     "said = []\n"
     "def Initialize(mission):\n"
@@ -2369,6 +2371,7 @@ TEST(the_ships_a_host_picks_come_each_round)
 {
     const u8 *m = NULL;
     ASSERT(fleets_meet("Galaxy", "Warbird,Warbird"));
+    ASSERT(!strcmp(says("gone"), "Ann"));           /* a name fits into what is said of a death */
     for (int round = 0; round < 2; round++) {
         ASSERT(!strcmp(says("made"), MADE));
         ASSERT(!g_peers.peers[BC_BASE_SLOT].has_ship && g_peers.peers[FIRST + 2].has_ship && !g_peers.peers[FIRST + 3].has_ship);
