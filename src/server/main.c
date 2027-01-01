@@ -227,6 +227,7 @@ static void usage(const char *prog)
         "  --clock-fix        Offer it with the part against the round clock that\n"
         "                     runs ever faster, too. One question for both\n"
         "  --no-clock-fix     Do not (default)\n"
+        "  --no-warp-beam-guard  Beams on warping ships, as the original\n"
         "  --keep-wrecks      Leave a wreck on the others' screens even where it keeps\n"
         "                     them from seeing its player's or seat's next ship\n"
         "                     right, and start a newcomer while the seat's wreck\n"
@@ -328,6 +329,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--no-collision", false },
     { "--keep-wrecks", false },
     { "--mend-first-switch", false },
+    { "--no-warp-beam-guard", false },
     { "--fresh-music", false },
     { "--no-fresh-music", false },
     { "--clock-fix", false },
@@ -584,6 +586,7 @@ int main(int argc, char **argv)
     g_friendly_fire  = g_server_cfg.friendly_fire;
     g_clear_wrecks   = g_server_cfg.clear_wrecks;
     g_mend_first_switch = g_server_cfg.mend_first_switch;
+    g_warp_beam_guard = g_server_cfg.warp_beam_guard;
     g_fresh_music    = g_server_cfg.fresh_music;
     g_all_maps       = g_server_cfg.all_maps;
     g_all_systems    = g_server_cfg.all_systems;
@@ -734,6 +737,8 @@ int main(int argc, char **argv)
             g_clear_wrecks = false;
         } else if (strcmp(argv[i], "--mend-first-switch") == 0) {
             g_mend_first_switch = true;
+        } else if (strcmp(argv[i], "--no-warp-beam-guard") == 0) {
+            g_warp_beam_guard = false;
         } else if (strcmp(argv[i], "--fresh-music") == 0) {
             g_fresh_music = true;
         } else if (strcmp(argv[i], "--no-fresh-music") == 0) {

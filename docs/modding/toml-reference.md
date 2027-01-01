@@ -44,6 +44,7 @@ frag_limit = -1             # Points that end the round, in ten thousands, 1-254
 collision_damage = true     # Enable collision damage
 clear_wrecks = true         # See --keep-wrecks
 mend_first_switch = false   # See --mend-first-switch
+warp_beam_guard = true      # See --no-warp-beam-guard
 fresh_music = true          # See --no-fresh-music
 torpedo_fix = false         # See --torpedo-fix
 shot_record = ""            # See --shot-record
