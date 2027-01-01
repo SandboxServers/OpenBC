@@ -5,9 +5,11 @@ when and what can be done. Three kinds, loudest first:
   watch   not wrong yet, worth a look
 Pure functions of the snapshot, so that each has a test with the thing taken away."""
 import datetime
+import re
 import time
 
 STUCK = 6 * 3600         # seconds without a change after which an open pull request is told
+BUILD_OLD = 12 * 3600     # seconds a server change may be in main before the campaigns should fly it
 ORDER = {'you': 0, 'broken': 1, 'watch': 2}
 
 
@@ -74,6 +76,13 @@ def standstill(snap, now):
     return now - written if written and now - written > 120 else 0
 
 
+def off(m):
+    """Whether a machine is off on purpose: paused by hand, lent to no one, and nothing of ours still flies there.
+    Its silence is no fault then. (app.js says the same.)"""
+    held = m.get('by_hand')
+    return bool(held and not held.get('only') and not m.get('flying') and not m['campaign']['live'])
+
+
 def of_machines(snap, now):
     farm = snap.get('farm')
     if not farm:
@@ -91,7 +100,7 @@ def of_machines(snap, now):
     if room.get('state') == 'stop':
         yield alarm('broken', 'farm:room', 'No test flight starts: the drive for the recordings is full',
                     f'{room.get("free gb")} GB free', 0, 'fleet')
-    silent = [now - m['heard'] for m in farm['machines']]
+    silent = [now - m['heard'] for m in farm['machines'] if not off(m)]
     hush = len(silent) > 1 and min(silent) > 120                # all at once: that is the scheduler, not the machines
     if hush:
         yield alarm('broken', 'handsout', 'The scheduler hands out nothing',
@@ -100,14 +109,18 @@ def of_machines(snap, now):
         name = m['name']
         if hush:
             continue
+        if off(m):                  # the fleet view says so; told here only where work waits for it
+            only = [(s['jobs'], re.match('only (.+?) could take it', s['why'])) for s in farm.get('stuck') or []]
+            n = sum(jobs for jobs, said in only if said and name in said[1].split(', '))
+            if n:
+                yield alarm('watch', f'paused:{name}', f'{n} waiting flight{"" if n == 1 else "s"} could go to {name}, which is off on purpose',
+                            m['by_hand'].get('why', ''), m['by_hand'].get('since', 0), 'fleet')
+            continue
         if now - m['heard'] > 180:
             yield alarm('broken', f'lost:{name}', f'{name} is not heard from',
                         f'last word {ago(now - m["heard"])} ago', m['heard'], 'fleet')
             continue
-        if m.get('by_hand'):
-            yield alarm('watch', f'paused:{name}', f'{name} is paused by hand', m['by_hand'].get('why', ''),
-                        m['by_hand'].get('since', 0), 'fleet')
-        elif m.get('paused'):
+        if m.get('paused') and not m.get('by_hand'):
             yield alarm('watch', f'paused:{name}', f'{name} takes no new work', m['paused'], 0, 'fleet')
         if m.get('disk_gb') is not None and m['disk_gb'] < 15:
             yield alarm('broken', f'disk:{name}', f'{name} has {m["disk_gb"]:.0f} GB free', 'recordings need room',
@@ -117,11 +130,18 @@ def of_machines(snap, now):
             yield alarm('broken', f'failing:{name}', f'Most fights on {name} fail',
                         f'{m["failed_hour"]} of {n} in the last hour', 0, 'fleet')
         c = m['campaign']
-        if c['on'] and not c['live']:
+        if c['on'] and not c['live'] and not m.get('by_hand'):      # a lent one flies what it was lent for
             last = c.get('last') or {}
             if not last or now - last['ended'] > 900:
                 yield alarm('broken', f'campaign:{name}', f'{name} should run a campaign session and does not',
                             last.get('note', ''), last.get('ended', 0), 'campaign')
+
+
+def of_campaign_build(snap, now):
+    b = snap.get('campaign_build') or {}
+    if b.get('on') and b.get('missing') and now - b['since'] > BUILD_OLD:
+        yield alarm('watch', 'old-build', f'The campaigns fly an old build: {b["missing"]} server change{"" if b["missing"] == 1 else "s"} of main not in it',
+                    f'{b["name"]}; the first of them came in {ago(now - b["since"])} ago', b['since'], 'campaign')
 
 
 def of_flights(snap, now):
@@ -270,7 +290,7 @@ def of_code(snap, now):
 def look(snap, now=None):
     now = now or time.time()
     out = []
-    for part in (of_sources, of_decisions, of_sessions, of_machines, of_flights, of_host, of_telemetry, of_sending, of_code):
+    for part in (of_sources, of_decisions, of_sessions, of_machines, of_campaign_build, of_flights, of_host, of_telemetry, of_sending, of_code):
         try:
             out.extend(part(snap, now))
         except Exception as e:          # one part wrong must not silence the others
