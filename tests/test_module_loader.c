@@ -1,4 +1,5 @@
 #include "test_util.h"
+#include "fixtures/module_path.h"
 #include "openbc/module_loader.h"
 #include "openbc/event_bus.h"
 #include "openbc/config.h"
@@ -360,6 +361,35 @@ TEST(loader_zero_modules_succeeds)
     obc_event_bus_shutdown();
 }
 
+TEST(loader_binds_lua_before_native_and_rolls_back)
+{
+    static obc_server_cfg_t cfg;
+    static obc_module_loader_t loader;
+    obc_config_defaults(&cfg);
+    cfg.module_count = 2;
+    snprintf(cfg.modules[0].name, sizeof(cfg.modules[0].name), "native");
+    snprintf(cfg.modules[0].dll, sizeof(cfg.modules[0].dll), "build/tests/binding" MODULE_EXT);
+    snprintf(cfg.modules[1].name, sizeof(cfg.modules[1].name), "filter");
+    snprintf(cfg.modules[1].lua, sizeof(cfg.modules[1].lua), "tests/fixtures/wave2.lua");
+    snprintf(cfg.mode_file, sizeof(cfg.mode_file), "tests/fixtures/binding-mode.toml");
+    snprintf(cfg.mission_file, sizeof(cfg.mission_file), "%s", cfg.mode_file);
+    obc_event_bus_init();
+    ASSERT_EQ_INT(-1, obc_module_loader_init(&loader, &cfg));
+    ASSERT_EQ_INT(0, loader.binding_count);
+    ASSERT(!obc_event_fire(NULL, "chat", 1, NULL).cancelled);
+
+    snprintf(cfg.mission_file, sizeof(cfg.mission_file), "tests/fixtures/binding-mission.toml");
+    ASSERT_EQ_INT(0, obc_module_loader_init(&loader, &cfg));
+    obc_event_result_t r = obc_event_fire(&loader.api, "chat", 1, NULL);
+    ASSERT(r.cancelled && r.suppress_relay);
+    r = obc_event_fire(&loader.api, "chat", 2, NULL);
+    ASSERT(!r.cancelled && !r.suppress_relay);
+    obc_module_loader_shutdown(&loader);
+    r = obc_event_fire(NULL, "chat", 1, NULL);
+    ASSERT(!r.cancelled && !r.suppress_relay);
+    obc_event_bus_shutdown();
+}
+
 TEST(loader_missing_lua_fails)
 {
     obc_server_cfg_t cfg;
@@ -559,6 +589,7 @@ int main(void)
 
     /* Loader lifecycle */
     RUN(loader_zero_modules_succeeds);
+    RUN(loader_binds_lua_before_native_and_rolls_back);
     RUN(loader_missing_lua_fails);
     RUN(loader_invalid_path_fails);
     RUN(loader_missing_dll_fails);

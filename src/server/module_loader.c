@@ -674,6 +674,67 @@ void obc_module_api_build(obc_engine_api_t *api, const obc_server_cfg_t *cfg)
  * Section E: obc_module_loader_init
  * ========================================================================= */
 
+static void invoke_lua(const obc_engine_api_t *api, obc_event_ctx_t *ctx)
+{
+    (void)api;
+    const obc_bound_handler_t *b = ctx->binding;
+    if (!obc_lua_call(b->lua, b->spec.handler, ctx))
+        LOG_ERROR("module", "Lua handler %s.%s failed", b->spec.module, b->spec.handler);
+}
+
+static bool bind_file(obc_module_loader_t *loader, const char *path)
+{
+    if (!*path) return true;
+    char why[256];
+    obc_handlers_t list;
+    if (!obc_handlers_read(path, &list, why, sizeof(why))) {
+        LOG_ERROR("module", "%s: %s", path, why);
+        return false;
+    }
+    for (int i = 0; i < list.count; ++i) {
+        const obc_binding_t *spec = &list.items[i];
+        obc_loaded_module_t *target = NULL;
+        for (int m = 0; m < loader->count; ++m) {
+            if (!strcmp(spec->module, loader->modules[m].module.name))
+                target = &loader->modules[m];
+        }
+        if (!target && spec->optional) continue;
+        for (int j = 0; j < loader->binding_count; ++j) {
+            const obc_binding_t *prev = &loader->bindings[j].spec;
+            if (!strcmp(prev->module, spec->module) && !strcmp(prev->event, spec->event) &&
+                !strcmp(prev->handler, spec->handler)) {
+                LOG_ERROR("module", "Duplicate binding in %s for %s.%s", path,
+                          spec->module, spec->handler);
+                return false;
+            }
+        }
+        obc_event_handler_fn fn = NULL;
+        if (target && target->lua) {
+            if (obc_lua_has(target->lua, spec->handler)) fn = invoke_lua;
+        } else if (target) {
+            void *sym = dl_sym(target->dl_handle, "obc_find_handler");
+            obc_find_handler_fn resolve;
+            memcpy(&resolve, &sym, sizeof(resolve));
+            if (resolve) fn = resolve(spec->handler);
+        }
+        if (!fn) {
+            LOG_ERROR("module", "%s: unknown handler %s.%s", path, spec->module, spec->handler);
+            return false;
+        }
+        if (loader->binding_count >= (int)(sizeof(loader->bindings) / sizeof(loader->bindings[0])))
+            return false;
+        obc_bound_handler_t *b = &loader->bindings[loader->binding_count];
+        b->spec = *spec;
+        b->lua = target->lua;
+        if (obc_event_bind(spec->event, fn, spec->priority, b) != 0) {
+            LOG_ERROR("module", "Cannot bind %s in %s", spec->event, path);
+            return false;
+        }
+        loader->binding_count++;
+    }
+    return true;
+}
+
 int obc_module_loader_init(obc_module_loader_t *loader,
                            const obc_server_cfg_t *cfg)
 {
@@ -765,6 +826,8 @@ int obc_module_loader_init(obc_module_loader_t *loader,
         LOG_INFO("module", "Module '%s' loaded successfully", mcfg->name);
     }
 
+    if (!bind_file(loader, cfg->mode_file) || !bind_file(loader, cfg->mission_file))
+        goto fail;
     if (loader->count > 0) {
         LOG_INFO("module", "%d module(s) loaded", loader->count);
     }
@@ -781,6 +844,10 @@ fail:
 
 void obc_module_loader_shutdown(obc_module_loader_t *loader)
 {
+    while (loader->binding_count) {
+        obc_bound_handler_t *b = &loader->bindings[--loader->binding_count];
+        obc_event_unbind(b->spec.event, b);
+    }
     /* Shut down in reverse order */
     for (int i = loader->count - 1; i >= 0; i--) {
         obc_loaded_module_t *lm = &loader->modules[i];

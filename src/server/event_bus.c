@@ -13,6 +13,7 @@
 typedef struct {
     obc_event_handler_fn fn;
     int                  priority;
+    const void          *binding;
 } obc_event_sub_t;
 
 typedef struct {
@@ -87,7 +88,8 @@ static obc_event_entry_t *find_or_create_entry(const char *name)
 }
 
 /* Insert one subscriber into e->subs in sorted priority order. */
-static int insert_sub(obc_event_entry_t *e, obc_event_handler_fn fn, int priority)
+static int insert_sub(obc_event_entry_t *e, obc_event_handler_fn fn, int priority,
+                      const void *binding)
 {
     if (e->sub_count >= OBC_EVENT_MAX_SUBS) return -1;
 
@@ -110,15 +112,16 @@ static int insert_sub(obc_event_entry_t *e, obc_event_handler_fn fn, int priorit
 
     e->subs[insert].fn       = fn;
     e->subs[insert].priority = priority;
+    e->subs[insert].binding  = binding;
     e->sub_count++;
     return 0;
 }
 
 /* Remove one subscriber by function pointer (first occurrence). */
-static void remove_sub(obc_event_entry_t *e, obc_event_handler_fn fn)
+static void remove_sub(obc_event_entry_t *e, obc_event_handler_fn fn, const void *binding)
 {
     for (int i = 0; i < e->sub_count; i++) {
-        if (e->subs[i].fn == fn) {
+        if (e->subs[i].binding == binding && (binding || e->subs[i].fn == fn)) {
             int tail = e->sub_count - i - 1;
             if (tail > 0)
                 memmove(&e->subs[i], &e->subs[i + 1],
@@ -133,7 +136,7 @@ static void remove_sub(obc_event_entry_t *e, obc_event_handler_fn fn)
 static void flush_removals(obc_event_entry_t *e)
 {
     for (int r = 0; r < e->remove_count; r++)
-        remove_sub(e, e->remove_pending[r]);
+        remove_sub(e, e->remove_pending[r], NULL);
     e->remove_count = 0;
 }
 
@@ -145,7 +148,7 @@ static void flush_removals(obc_event_entry_t *e)
 static void flush_additions(obc_event_entry_t *e)
 {
     for (int a = 0; a < e->add_count; a++) {
-        if (insert_sub(e, e->add_pending[a].fn, e->add_pending[a].priority) != 0)
+        if (insert_sub(e, e->add_pending[a].fn, e->add_pending[a].priority, NULL) != 0)
             break;  /* remaining entries would also fail */
     }
     e->add_count = 0;
@@ -176,6 +179,22 @@ void obc_event_bus_shutdown(void)
     g_event_count = 0;
 }
 
+int obc_event_bind(const char *name, obc_event_handler_fn fn, int priority,
+                   const void *binding)
+{
+    if (!fn || !binding || priority < 0 || priority > 255) return -1;
+    obc_event_entry_t *e = find_or_create_entry(name);
+    if (!e || e->fire_depth) return -1;
+    return insert_sub(e, fn, priority, binding);
+}
+
+void obc_event_unbind(const char *name, const void *binding)
+{
+    if (!binding || !validate_event_name(name, NULL)) return;
+    obc_event_entry_t *e = find_entry(name);
+    if (e && !e->fire_depth) remove_sub(e, NULL, binding);
+}
+
 int obc_event_subscribe(const char *event_name, obc_event_handler_fn fn,
                         int priority)
 {
@@ -197,7 +216,7 @@ int obc_event_subscribe(const char *event_name, obc_event_handler_fn fn,
         return 0;
     }
 
-    return insert_sub(e, fn, priority);
+    return insert_sub(e, fn, priority, NULL);
 }
 
 void obc_event_unsubscribe(const char *event_name, obc_event_handler_fn fn)
@@ -214,7 +233,7 @@ void obc_event_unsubscribe(const char *event_name, obc_event_handler_fn fn)
         return;
     }
 
-    remove_sub(e, fn);
+    remove_sub(e, fn, NULL);
 }
 
 obc_event_result_t obc_event_fire(const obc_engine_api_t *api,
@@ -250,6 +269,7 @@ obc_event_result_t obc_event_fire(const obc_engine_api_t *api,
 
         ctx.cancelled      = cancelled_latched;
         ctx.suppress_relay = suppress_latched;
+        ctx.binding = e->subs[i].binding;
         e->subs[i].fn(api, &ctx);
 
         if (ctx.cancelled)

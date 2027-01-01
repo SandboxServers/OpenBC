@@ -68,7 +68,7 @@ NET_SHARED_SRC := src/shared/net/token_bucket.c
 EVENT_BUS_SRC := src/server/event_bus.c
 TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c src/shared/telemetry/zstd/zstdenc.c
 LUA_SRC := src/lua/runtime.c src/server/lua_module.c
-MODULE_LOADER_SRC := src/server/module_loader.c $(LUA_SRC)
+MODULE_LOADER_SRC := src/server/module_loader.c src/server/handler_config.c $(LUA_SRC)
 SCRIPT_SRC   := $(wildcard src/server/script/*.c)
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
@@ -274,7 +274,25 @@ test-lab:
 	$(PYTHON) -B tools/test_lab.py
 	$(PYTHON) -B tools/test_shot_types.py
 
+$(BUILD)/tests/test_handler_config$(EXE): $(BUILD)/src/server/handler_config.o
 $(BUILD)/tests/test_lua_module$(EXE): $(LUA_SRC:%.c=$(BUILD)/%.o)
+
+ifeq ($(PLATFORM),Darwin)
+    MODULE_EXT := dylib
+    MODULE_FLAGS := -dynamiclib -fPIC
+else ifeq ($(PLATFORM),Windows)
+    MODULE_EXT := dll
+    MODULE_FLAGS := -shared
+else
+    MODULE_EXT := so
+    MODULE_FLAGS := -shared -fPIC
+endif
+
+$(BUILD)/tests/binding.$(MODULE_EXT): tests/fixtures/binding.c include/openbc/module_api.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(MODULE_FLAGS) $(LDFLAGS) -o $@ $<
+
+$(BUILD)/tests/test_module_loader$(EXE): | $(BUILD)/tests/binding.$(MODULE_EXT)
 
 # test_module_loader needs module_loader.o + server_state.o (provides globals)
 # in addition to LIB_OBJ. It also needs DL_LIBS for dlopen/dlclose.

@@ -1,0 +1,5 @@
+[[handlers]]
+event = "ship_killed"
+module = "scoring"
+handler = "on_ffa_kill"
+optional = 1

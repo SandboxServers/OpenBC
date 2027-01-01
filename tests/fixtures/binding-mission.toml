@@ -1,0 +1,5 @@
+[[handlers]]
+event = "chat"
+module = "filter"
+handler = "mute"
+priority = 10

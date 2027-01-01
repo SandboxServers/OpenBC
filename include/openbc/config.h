@@ -94,6 +94,7 @@ typedef struct {
     double friendly_fire_warning_points;  /* FF damage that fires a warning */
     int  difficulty;          /* 0=Easy, 1=Normal, 2=Hard */
     int  respawn_time;        /* Seconds */
+    char mission_file[256];   /* Additional mission-specific event bindings */
     char mode_file[256];      /* Optional game-mode TOML path */
 
     /* [data] */

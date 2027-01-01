@@ -1,0 +1,14 @@
+[mode]
+name = "Free for all"
+
+[[handlers]]
+event = "ship_killed"
+module = "scoring"
+handler = "on_ffa_kill"
+
+[[handlers]]
+event = "ship_killed"
+module = "rules"
+handler = "on_kill"
+priority = 0
+optional = true

@@ -372,6 +372,10 @@ typedef int (*obc_module_load_fn)(const obc_engine_api_t *api,
 #define obc_module_load obc_module_load_4
 #define OBC_MODULE_ENTRY_SYMBOL "obc_module_load_4"
 
+/* Optional DLL export for [[handlers]]. Only return callbacks that implement
+ * obc_event_handler_fn. A TOML name must never select an arbitrary DLL symbol. */
+typedef obc_event_handler_fn (*obc_find_handler_fn)(const char *name);
+
 /* Kill method constants for ship_kill(). */
 #define OBC_KILL_WEAPON       0
 #define OBC_KILL_COLLISION    1

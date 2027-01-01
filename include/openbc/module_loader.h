@@ -4,6 +4,7 @@
 #include "openbc/module_api.h"
 #include "openbc/config.h"
 #include "openbc/lua_module.h"
+#include "openbc/handler_config.h"
 
 /*
  * Module Loader -- loads C DLL modules via LoadLibrary/dlopen, calls their
@@ -25,10 +26,17 @@ typedef struct {
     char          dll_path[256]; /* Path used to load the DLL */
 } obc_loaded_module_t;
 
+typedef struct {
+    obc_binding_t spec;
+    obc_lua_t *lua;
+} obc_bound_handler_t;
+
 /* Module loader state. */
 typedef struct {
     obc_loaded_module_t modules[OBC_MODULE_MAX];
     int                 count;
+    obc_bound_handler_t bindings[128]; /* 64 each from mode and mission */
+    int binding_count;
     obc_engine_api_t    api;   /* Shared engine API table for all modules */
 } obc_module_loader_t;
 

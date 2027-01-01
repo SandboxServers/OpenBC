@@ -280,9 +280,15 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
     take_int(cfg, game, "game", "difficulty", 0, 2, false, &cfg->difficulty);
     take_int(cfg, game, "game", "respawn_time", 0, 3600, false, &cfg->respawn_time);
 
-    value = toml_table_string(game, "mode_file");
-    if (value.ok) {
-        str_copy(cfg->mode_file, sizeof(cfg->mode_file), value.u.s);
+    const char *keys[] = { "mode_file", "mission_file" };
+    char *paths[] = { cfg->mode_file, cfg->mission_file };
+    for (int i = 0; i < 2; ++i) {
+        value = toml_table_string(game, keys[i]);
+        if (!value.ok) continue;
+        if (strlen(value.u.s) >= sizeof(cfg->mode_file))
+            cfg->refused = true;
+        else
+            str_copy(paths[i], sizeof(cfg->mode_file), value.u.s);
         free(value.u.s);
     }
 }
@@ -512,7 +518,7 @@ static const known_key_t KEYS[] = {
     { "game", "friendly_fire_tolerance", KEY_DECIMAL },
     { "game", "friendly_fire_warning_points", KEY_DECIMAL },
     { "game", "difficulty", KEY_NUMBER }, { "game", "respawn_time", KEY_NUMBER },
-    { "game", "mode_file", KEY_TEXT },
+    { "game", "mode_file", KEY_TEXT }, { "game", "mission_file", KEY_TEXT },
     { "game", "team1_ships", KEY_LIST }, { "game", "team2_ships", KEY_LIST },
     { "data", "registry", KEY_TEXT }, { "data", "manifest", KEY_TEXT },
     { "data", "scripts", KEY_TEXT }, { "data", "allow_unknown_scripts", KEY_BOOL },

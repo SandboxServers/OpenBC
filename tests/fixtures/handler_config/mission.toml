@@ -1,0 +1,9 @@
+[mission]
+name = "Training"
+
+[[handlers]]
+event = "ship_killed"
+module = "training"
+handler = "on_training_kill"
+priority = 255
+optional = false

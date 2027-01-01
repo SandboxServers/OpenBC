@@ -42,6 +42,7 @@ typedef struct obc_event_ctx {
     const void *event_data;     /* Read-only typed payload; cast by event_name     */
     bool        cancelled;      /* One-way latch: once true, further dispatch stops. */
     bool        suppress_relay; /* One-way latch: once true, later handlers cannot clear. */
+    const void *binding;       /* Per-subscription data, NULL for direct handlers. */
 } obc_event_ctx_t;
 
 /*
@@ -86,6 +87,13 @@ void obc_event_bus_init(void);
 
 /* Reset all subscriptions and release internal state. */
 void obc_event_bus_shutdown(void);
+
+/* The loader binds at startup and detaches before module shutdown. The
+ * binding must remain live throughout dispatch. Neither operation may be
+ * performed while this event is firing. */
+int obc_event_bind(const char *name, obc_event_handler_fn fn, int priority,
+                   const void *binding);
+void obc_event_unbind(const char *name, const void *binding);
 
 /* --- Core API ------------------------------------------------------------- */
 

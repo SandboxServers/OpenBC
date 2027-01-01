@@ -1,0 +1,5 @@
+[[handlers]]
+event = "chat"
+module = "native"
+handler = "after_mute"
+priority = 90

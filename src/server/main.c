@@ -1559,7 +1559,7 @@ int main(int argc, char **argv)
     bc_server_ships_tell_all();         /* nobody is there yet */
     /* Initialize event bus and load modules */
     obc_event_bus_init();
-    if (g_server_cfg.module_count > 0) {
+    if (g_server_cfg.module_count > 0 || g_server_cfg.mode_file[0] || g_server_cfg.mission_file[0]) {
         if (obc_module_loader_init(&g_module_loader, &g_server_cfg) != 0) {
             LOG_ERROR("init", "Module loading failed -- aborting");
             obc_event_bus_shutdown();
