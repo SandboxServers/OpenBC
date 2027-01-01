@@ -32,13 +32,19 @@ import os
 DOCS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "validation")
 
 
+def files(docs=DOCS):
+    """Every file the scenes are in: scenes.json first, then those with a file of their own."""
+    return [os.path.join(docs, "scenes.json"), *sorted(glob.glob(os.path.join(docs, "scenes", "*.json")))]
+
+
 def read(docs=DOCS):
     """The scenes by name, and the names that are both in scenes.json and in a file of
     their own (scenes.json's is taken; validation.py reports them)."""
-    with open(os.path.join(docs, "scenes.json"), encoding="utf-8") as f:
+    shared, *own = files(docs)
+    with open(shared, encoding="utf-8") as f:
         scenes = json.load(f)
     twice = []
-    for path in sorted(glob.glob(os.path.join(docs, "scenes", "*.json"))):
+    for path in own:
         name = os.path.splitext(os.path.basename(path))[0]
         if name in scenes:
             twice.append(name)
