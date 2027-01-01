@@ -6,7 +6,9 @@
 #include "openbc/server_state.h"
 #include "script/pyrun.h"
 #include "openbc/log.h"
+#include "openbc/movement.h"
 
+#include <math.h>
 #include <stdio.h>
 
 /* What a story mission has and a multiplayer mission does not: sequences, lines, goals and
@@ -587,12 +589,20 @@ FN(new_place)
     return py_host_obj(vm, &PLACE, i, 0);
 }
 #define THE_PLACE place_t *p = &g_places[py_host_id(self) % MANY_PLACES]
+/* Finite and not too far: what a ship at a place is told to the players as. */
+static bool sensible(bc_vec3_t v)
+{
+    return fabsf(v.x) <= BC_POS_LIMIT && fabsf(v.y) <= BC_POS_LIMIT && fabsf(v.z) <= BC_POS_LIMIT;
+}
 FN(place_put)
 {
     IDLE; THE_PLACE;
     if (n < 3) return py_raise(vm, "TypeError", "three numbers");
-    p->pos = (bc_vec3_t){ (f32)py_number(arg[0], 0.0), (f32)py_number(arg[1], 0.0),
-                          (f32)py_number(arg[2], 0.0) };
+    const bc_vec3_t to = { (f32)py_number(arg[0], 0.0), (f32)py_number(arg[1], 0.0),
+                           (f32)py_number(arg[2], 0.0) };
+    /* A ship put there goes to the players as it is: no number that is none, none too far. */
+    if (!sensible(to)) return py_raise(vm, "ValueError", "no place is there");
+    p->pos = to;
     return py_none();
 }
 FN(place_align)
@@ -601,6 +611,7 @@ FN(place_align)
     const bc_vec3_t *fwd = n > 1 ? bc_script_point_of(arg[0]) : NULL;
     const bc_vec3_t *up = n > 1 ? bc_script_point_of(arg[1]) : NULL;
     if (!fwd || !up) return py_raise(vm, "TypeError", "two directions");
+    if (!sensible(*fwd) || !sensible(*up)) return py_raise(vm, "ValueError", "no direction is that");
     p->fwd = *fwd;
     p->up = *up;
     return py_none();

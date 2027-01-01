@@ -119,6 +119,8 @@ static const char *const SOURCE =
     "\ts = App.TGSequence_Create()\n"
     "\ts.AppendAction(App.TGScriptAction_Create('Actions.CameraScriptActions', 'DropAndWatch', 'Set', 'Ship'))\n"
     "\ts.Play()\n"
+    "def far_place():\n"
+    "\tApp.Waypoint_Create('Far', 'Here', None).SetTranslateXYZ(1e30, 0, 0)\n"
     "def many():\n"
     "\tfor i in range(1100):\n"
     "\t\tApp.TGSequence_Create().Play()\n";
@@ -302,6 +304,9 @@ TEST(places_are_kept_by_region_and_name)
     ASSERT(bc_script_story_place("Away", "Start", &pos, &fwd, &up));
     ASSERT(pos.x == 7.0f);
     ASSERT(!bc_script_story_place("Here", "Nowhere", &pos, &fwd, &up));
+    py_val fn, result;
+    ASSERT(py_get(g_vm, g_module, "far_place", &fn) && !py_call(g_vm, fn, NULL, 0, &result));
+    ASSERT(strstr(py_error(g_vm), "no place is there"));
     stop();
 }
 
