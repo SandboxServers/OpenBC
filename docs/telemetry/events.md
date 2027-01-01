@@ -88,7 +88,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `score.part` | server | a player's share of a kill | damage done, score |
 | `script.call` | server | a mod's script was called, for a hit, for what a hit has put off (hook is then that function's name), or by a mission whose rules are its script's | hook, us, steps, memory, ok, trial (as the server starts, with no ship), why it failed: steps, memory, depth, refused (it wants what the server does not have) or error; looks: it was ended on purpose where it only goes on with pictures and sounds |
 | `script.files` | server | the server began with --scripts | the mod, how many script files were checked, how many are not known |
-| `script.system` | server | a mod's script set the health of the hull, the reactor or the impulse engines | index, before, after; taken back like `script.shield` |
+| `script.system` | server | a mod's script set the health of the hull, the reactor, the impulse engines, a weapon system or a part of these | index, before, after; taken back like `script.shield` |
 | `script.shield` | server | a mod's script changed a shield facing | facing, before, after; taken back if the call then ends with steps, memory or depth |
 | `seat.taken` | server | a caller got a seat, before anything else is known of them | seats taken, which arrival, whether the seat had been left before |
 | `seat.rested` | server | a seat whose player had a ship is left to rest | ms |
@@ -106,6 +106,17 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `ban.lookup` | server | a name in the ban list was looked up | name (hashed unless personal), ok, ms |
 | `ban.unread` | server | the ban list cannot be read | entries that stay in force |
 | `ban.hit` | server | an address matched the ban list | from (hashed unless personal), which entry |
+| `manifest.load` | server | the hash manifest was read, or could not be | ok, directories, files, subdirectories, the game version and its hash |
+| `session.summary` | server | as the server ends | how long, connections, most at once, disconnects, timeouts, refusals, queries, resends |
+| `mapship.made` | server | the starbase, or a map's or script's ship, comes into the game | name, species, team, object number, where, hull |
+| `mapship.dead` | server | one of them is destroyed | how long it burns, whether the round ends with it |
+| `mapship.removed` | server | one of them is taken away | whether it was still alive |
+| `mapship.built_twice` | server | a player's game built its own copy of one and is told to drop it | how many since the last such row (at most one a second for a seat), the last one's ship and name |
+| `module.load` | server | a module was loaded, or could not be | name, ok, API version |
+| `module.unload` | server | a module is shut down | name |
+| `module.event` | server | an event with handlers was fired | name, who sent it, handlers run, cancelled, relay held back, time taken |
+| `lab.order` | server | an order of `--lab-orders` was carried out, or not | number, done, the verb |
+| `gunnery.targets` | server | a ship of the server's takes a target on or lets some go | why, the target, how many it has |
 | `server.start` | server | the server began | its settings |
 | `server.stop` | server | the server ends | |
 | `shots.named` | server | a player's game passes the `--named-shots-after` mark | shots it has had without a name |

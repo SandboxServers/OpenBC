@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Reference dispatcher |  | 4 | 15 |  |  | 13 |  | 32 |
+| Reference dispatcher |  | 4 | 16 |  |  | 12 |  | 32 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -23,6 +23,7 @@
 | [RX-SELF_DESTRUCT_REQUEST](../checks/RX-SELF_DESTRUCT_REQUEST.md) | To renew | Measured: the messages of both servers compared | A self-destruct request is kept by both servers, and the sender's ship dies once: one death, no kill for anybody, on every screen. |
 | [RX-SET_PHASER_LEVEL](../checks/RX-SET_PHASER_LEVEL.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
 | [RX-START_FIRING](../checks/RX-START_FIRING.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
+| [RX-START_WARP](../checks/RX-START_WARP.md) | To renew | Measured: the messages of both servers compared | Both servers pass a player's warp to the other player, and take it: the ship arrives in the other place. |
 | [RX-STOP_FIRING](../checks/RX-STOP_FIRING.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
 | [RX-SUBSYSTEM_STATE_CHANGED](../checks/RX-SUBSYSTEM_STATE_CHANGED.md) | To renew | Measured: the messages of both servers compared | A player's system switch is passed to the same players by both servers, and both hosts take it: a later joiner is told the system is off. |
 | [RX-TORPEDO_TYPE_CHANGED](../checks/RX-TORPEDO_TYPE_CHANGED.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
@@ -37,6 +38,5 @@
 | [RX-HOST_EVENT](../checks/RX-HOST_EVENT.md) | In progress | Recorded notes, no paired runs | Repair and death events look alike; ours sent a few to only one player, which is not explained. |
 | [RX-SEND_OBJECT](../checks/RX-SEND_OBJECT.md) | In progress | Recorded notes, no paired runs | This message never appeared in any recording; it needs a lost ship creation. |
 | [RX-SHIP_UPDATE](../checks/RX-SHIP_UPDATE.md) | In progress | Recorded notes, no paired runs | Not compared here; ship movement and power updates are covered by other checks. |
-| [RX-START_WARP](../checks/RX-START_WARP.md) | In progress | Recorded notes, no paired runs | This message never appeared in any recording; the standard multiplayer missions allow no warp. |
 | [RX-STOP_FIRING_AT_TARGET](../checks/RX-STOP_FIRING_AT_TARGET.md) | In progress | Recorded notes, no paired runs | This message never appeared in any recording; a run with docking is needed. |
 | [RX-VERIFY_EXITED_WARP](../checks/RX-VERIFY_EXITED_WARP.md) | In progress | Recorded notes, no paired runs | This message never appeared in any recording; a run with warp is needed. |

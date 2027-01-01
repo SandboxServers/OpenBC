@@ -21,10 +21,10 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/client/client_backend_sdl3_bgfx.c | todo | | frame times, input |
 | src/client/main.c | todo | | start the telemetry |
 | src/server/config.c | todo | | the settings in force, warnings |
-| src/server/event_bus.c | todo | | events fired, handlers' time |
+| src/server/event_bus.c | told | events with handlers, their handlers' time | events nobody listens to |
 | src/server/log.c | told | (through its hook) every line to debug | |
 | src/server/main.c | told | start, stop, ticks and their parts, queries | respawn, track |
-| src/server/module_loader.c | todo | | loads and failures |
+| src/server/module_loader.c | told | loads, failures, unloads |  |
 | src/server/network/access.c | told | the list read, names looked up, hits |  |
 | src/server/network/gamespy.c | told | each datagram of an answer | which keys were asked |
 | src/server/network/inbox.c | told | messages twice, early, refused, passed over |  |
@@ -38,10 +38,10 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_dispatch.c | told | every game message handled and its time, hits, damage, kills, score, phasers, tractor, collisions, rounds, repairs | wrecks, object numbers, cloak orders, system switches, chat, friendly fire, firing orders |
 | src/server/server_dock.c | todo | | a ship repaired at the dock, or refused (its repair events are told by server_dispatch) |
 | src/server/server_door.c | told | refusal of a caller asked their name | other refusals, goodbyes, waiting |
-| src/server/server_gunnery.c | todo | | the server's own ships' fire |
+| src/server/server_gunnery.c | told | whom the server's own ships take on and let go; their shots are told as everybody's are |  |
 | src/server/server_handshake.c | told | connect, leave, refusal, checksum | each checksum round's result, settings, late join state |
 | src/server/server_console.c | told | each line typed, and whether it was done | lines dropped by a full queue |
-| src/server/server_lab.c | todo | | the lab's orders, and whether each was done |
+| src/server/server_lab.c | told | the lab's orders, and whether each was done |  |
 | src/server/server_mode.c | none | what the mission is; the round's own events name it | |
 | src/server/server_random.c | none | random bytes for secrets, which are never told | |
 | src/server/shot_record.c | none | what a game has counted, kept by a hash of the address, which is never told; its folder's troubles go to the log | |
@@ -69,15 +69,15 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/script/script_files.c | none | says which files may run; who calls it tells | |
 | src/server/script/sha256.c | none | a hash | |
 | src/server/server_send.c | told | queued, sent, resent, given up, dropped | |
-| src/server/server_ships.c | todo | | the starbase and a map's own ships: placing, repairs, death |
+| src/server/server_ships.c | told | made, destroyed, taken away, built twice by a game | their repairs and fire |
 | src/server/server_state.c | none | holds the values; who changes them tells | |
-| src/server/server_stats.c | todo | | the session's summary as an event |
+| src/server/server_stats.c | told | the session's summary |  |
 | src/server/server_tel.c | told | packets, acks, ticks, ships and every system, the process | |
 | src/server/server_track.c | none | writes the track file from what ship.state tells | |
 | src/server/server_updates.c | todo | | what each viewer is told about each ship, and when |
 | src/shared/checksum/file_hash.c | none | pure arithmetic; the join tells the result | |
 | src/shared/checksum/hash_tables.c | none | constants | |
-| src/shared/checksum/manifest.c | todo | | which manifest, which file failed |
+| src/shared/checksum/manifest.c | told | which manifest, and whether it was read | which file of a player failed |
 | src/shared/checksum/string_hash.c | none | pure arithmetic | |
 | src/shared/game/collision.c | todo | | contacts found and passed over |
 | src/shared/game/combat.c | told | cloak states, shield absorption | charges, cooldowns, systems reached by a hit |

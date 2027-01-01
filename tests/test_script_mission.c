@@ -2396,11 +2396,11 @@ TEST(the_ships_a_host_picks_come_each_round)
 
 /* They fight on with nobody there, and the clock waits. So the first to come gets a new round,
  * and nobody after that one. */
-static bool come(int port)                  /* true: with a new round */
+static bool come(bool accepted)             /* true: with a new round */
 {
-    const bc_addr_t at = { 0x0100007F, (u16)port };
     const f32 began = g_m.began;
-    bc_round_for_first_person(at.ip);           /* as a connect does */
+    bc_round_for_first_person(0x0100007F);      /* as a connect does */
+    if (accepted) bc_round_for_accepted_person();   /* as it does once the files are right */
     return g_m.began != began;
 }
 TEST(the_first_to_come_finds_all_picked_ships)
@@ -2409,19 +2409,23 @@ TEST(the_first_to_come_finds_all_picked_ships)
     for (int i = 1; i < BC_MAX_PLAYERS; i++) if (i != BC_BASE_SLOT) g_peers.peers[i].state = PEER_EMPTY;
     const int lost = FIRST + 1;
     g_peers.peers[lost].has_ship = g_peers.peers[lost].ship.alive = false;
-    ASSERT(!come(1));                           /* the round has only begun */
+    ASSERT(!come(true));                        /* the round has only begun */
     g_game_time += 400.0f;
-    ASSERT(come(1));
+    ASSERT(!come(false));                       /* turned away for their files */
+    ASSERT(!g_peers.peers[lost].has_ship);
+    g_peers.peers[1].state = PEER_CHECKSUMMING_FINAL;
+    g_peers.peers[2].state = PEER_CHECKSUMMING; /* who stays there keeps nobody from it */
+    ASSERT(come(true));
     ASSERT(g_peers.peers[lost].has_ship && g_peers.peers[lost].ship.alive);
 
-    /* Somebody is there, if only on the way in: the round is theirs. */
+    /* Somebody is there, if only choosing a ship: the round is theirs. */
     g_game_time += 400.0f;
-    g_peers.peers[1].state = PEER_WAITING;
-    ASSERT(!come(2));
+    g_peers.peers[1].state = PEER_LOBBY;
+    ASSERT(!come(true));
     g_peers.peers[1].state = PEER_IN_GAME;
-    ASSERT(!come(2));
-    g_peers.peers[1].state = PEER_EMPTY;
-    ASSERT(come(2));
+    ASSERT(!come(true));
+    g_peers.peers[1].state = g_peers.peers[2].state = PEER_EMPTY;
+    ASSERT(come(true));
 }
 
 /* Every other game goes on as it was: one without such a script, as all of the game's own modes
@@ -2434,11 +2438,12 @@ TEST(other_rounds_wait_as_they_did)
     g_round_end_time = 900.0f;
     g_team_kills[0] = 3;                        /* a new round would forget them */
     bc_round_for_first_person(0x0100007F);
+    bc_round_for_accepted_person();
     ASSERT(g_team_kills[0] == 3 && g_round_end_time == 900.0f);
     ASSERT(round_begins(WAVES));
     for (int i = 1; i < BC_MAX_PLAYERS; i++) if (i != BC_BASE_SLOT) g_peers.peers[i].state = PEER_EMPTY;
     g_game_time += 400.0f;
-    ASSERT(!g_m.picks && !come(1));
+    ASSERT(!g_m.picks && !come(true));
     g_team_kills[0] = 0;
 }
 

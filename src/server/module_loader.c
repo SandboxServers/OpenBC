@@ -7,6 +7,7 @@
  */
 
 #include "openbc/module_loader.h"
+#include "openbc/telemetry.h"
 #include "openbc/event_bus.h"
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
@@ -678,8 +679,10 @@ int obc_module_loader_init(obc_module_loader_t *loader,
     obc_module_api_build(&loader->api, cfg);
     s_api_self = &loader->api;
 
+    const char *trying = "";
     for (int i = 0; i < cfg->module_count; i++) {
         const obc_module_cfg_t *mcfg = &cfg->modules[i];
+        trying = mcfg->name;
 
         /* Skip Lua-only modules */
         if (mcfg->lua[0] != '\0' && mcfg->dll[0] == '\0') {
@@ -747,6 +750,8 @@ int obc_module_loader_init(obc_module_loader_t *loader,
 
         loader->count++;
         LOG_INFO("module", "Module '%s' loaded successfully", mcfg->name);
+        TEL("module.load", -1, TEL_DATA("name", mcfg->name), TEL_N("ok", 1),
+            TEL_N("api", OBC_API_VERSION));
     }
 
     if (loader->count > 0) {
@@ -755,6 +760,7 @@ int obc_module_loader_init(obc_module_loader_t *loader,
     return 0;
 
 fail:
+    TEL("module.load", -1, TEL_DATA("name", trying), TEL_N("ok", 0), TEL_N("api", OBC_API_VERSION));
     obc_module_loader_shutdown(loader);
     return -1;
 }
@@ -774,6 +780,8 @@ void obc_module_loader_shutdown(obc_module_loader_t *loader)
                      lm->module.name ? lm->module.name : "(unknown)");
             lm->module.shutdown(&loader->api, &lm->module);
         }
+
+        TEL("module.unload", -1, TEL_DATA("name", lm->module.name ? lm->module.name : ""));
 
         if (lm->dl_handle) {
             dl_close(lm->dl_handle);

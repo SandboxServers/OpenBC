@@ -141,6 +141,8 @@ void bc_keep_empty_server_open(void);
  * and they were not in this one. Then what tells that they were, and the clock, which
  * stands still while the captains are alone. */
 void bc_round_for_first_person(u32 ip);
+/* A person's files are as they must be, and they have yet to hear of the round. */
+void bc_round_for_accepted_person(void);
 /* Captains with no person among them, or nobody at all on a server with captains. */
 bool bc_captains_alone(void);
 /* Rounds and maps go on with only the captains there: they have a list of maps, or

@@ -973,6 +973,11 @@ def projectile_figures(files, script, kinds):
                 value = plain_number(body[0].value) if body[0].value else None
                 if value is not None:
                     given[node.name] = value
+    # A stated lifetime counts only where the script gives it to the torpedo: the game never asks.
+    if not any(isinstance(n, ast.Call) and dotted(n.func)[-1:] == ["SetLifetime"]
+               for n in ast.walk(tree)):
+        there.discard("GetLifetime")
+        given.pop("GetLifetime", None)
     missing = [name for name in GETTERS if name in there and name not in given]
     if missing:
         raise Unreadable(f"{', '.join(missing)} gives no plain number")
