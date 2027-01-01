@@ -75,6 +75,22 @@ def test_switching_that_fails_ends_the_run():
         raise AssertionError("the block's own failure was lost")
 
 
+def test_games_crashed():
+    """Also counted for a run that failed at a join: run()'s finally once read a count
+    that only the last step set, and died of that in place of saying why."""
+    game = mock.Mock()
+    game.crashes.return_value = 2
+    assert stock_controls.games_crashed([], []) == 0
+    assert stock_controls.games_crashed([1], [game]) == 3
+    # A watched game that fell without a report counts once; one with a report not twice.
+    quiet = mock.Mock()
+    quiet.crashes.return_value = 0
+    sides = {"alpha": quiet, "beta": game}
+    assert stock_controls.games_crashed([], [quiet, game], sides, lambda name: True) == 3
+    game.crashes.side_effect = PermissionError("the report is held")
+    assert stock_controls.games_crashed([1], [game]) is None
+
+
 def test_shared_addresses():
     """No scene puts two who are in the game on one address: the original takes one."""
     wrong = {name: said for name, versions in scenes.SCENES.items()
@@ -1791,6 +1807,23 @@ def test_watch_join():
         assert len([x for x in os.listdir(folder) if x.endswith(".png")]) == 3
 
 
+def test_silent_games(results):
+    """A game still running and long silent at a scene's end has hung."""
+    class Game:
+        def __init__(self, role, folder, ended=None):
+            self.role, self.folder = role, folder
+            self.process = type("P", (), {"poll": lambda s: ended})()
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "pilot.cfg")
+        with open(path, "w", encoding="utf-8"):
+            pass
+        said = [Game("client", folder), Game("dedi", folder), Game("client2", folder, ended=0)]
+        results.append(stock_controls.silent(said) == [])
+        os.utime(path, (time.time() - 60, time.time() - 60))
+        results.append(stock_controls.silent(said) == ["client"])
+
+
 def main():
     # A hundred scenes and the cases take minutes in a row
     with ProcessPoolExecutor(4) as together:
@@ -1856,6 +1889,7 @@ def checks(verdicts, by_scene):
         results.append(got == want)
         print("ok  " if got == want else f"FAIL ({got} instead of {want})", name)
 
+    test_games_crashed()
     test_shared_addresses()
     test_switching_that_fails_ends_the_run()
     test_watch_join()
@@ -2204,6 +2238,7 @@ def checks(verdicts, by_scene):
     test_fine_time()
     test_names()
     test_confirm_readings()
+    test_silent_games(results)
     results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")

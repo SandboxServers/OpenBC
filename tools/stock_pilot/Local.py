@@ -35,6 +35,7 @@
 #   collisions=1  write down every collision this copy raises, or is told of
 #   apart=10      every second ship of this player is put that far to the side of "at",
 #                 so that no new ship appears on the wreck of the last one
+#   overlap=1     appear at "at" even where a ship already is, instead of further back
 #   draws=1       on a flying client: what each system of its ship draws, once a second
 #   shots=1       on a flying client: every torpedo and pulse in its set, at every tick
 #   senses=1      on a flying client: how far its sensors reach and what they see of
@@ -48,6 +49,7 @@
 # Python 1.5.
 
 import App
+import math
 import string
 import time
 
@@ -57,7 +59,7 @@ TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
-         "join", "collisions", "draws", "apart", "dialog", "nones",
+         "join", "collisions", "draws", "apart", "overlap", "dialog", "nones",
          "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire")
 g_dOrders = {}
 g_iLine = 0
@@ -74,6 +76,7 @@ g_kFindLocation = None
 g_kCreateShip = None
 g_fImpulse = None
 g_sFiring = ""
+g_lVolley = None                        # a "volley" order under way
 g_sWarpFrom = ""                        # the set the Warp button was pressed in
 g_iWarpUntil = 0
 g_sError = ""
@@ -1269,7 +1272,7 @@ def PlaceShip(pSet, fRadius):
     while fBack < 200.0:                # further off if somebody is there
         kPos.SetXYZ(string.atof(lAt[0]) + fSide - fBack, string.atof(lAt[1]),
                     string.atof(lAt[2]))
-        if pSet.IsLocationEmptyTG(kPos, fRadius, 1):
+        if Order("overlap", "") != "" or pSet.IsLocationEmptyTG(kPos, fRadius, 1):
             break
         fBack = fBack + 5.0
     if fBack > 0.0:
@@ -1560,9 +1563,69 @@ def InWarp(pShip):
     return g_sWarpFrom != ""
 
 
+# volley WEAPON HOLD [HEADING DX DY DZ DELAY]: the trigger held for HOLD seconds of
+# game time on the target, the same in every run. With a HEADING (degrees, of the
+# target as this game shows it, falling past it) the ship is first put DX DY DZ from
+# the target at that moment, and fires DELAY seconds later. What the tubes hold is
+# written down at the trigger and at its release.
+def Volley(pShip):
+    global g_lVolley
+    if g_lVolley is None:
+        return None
+    pTarget = PickTarget(pShip)
+    if pTarget is None:
+        return None
+    fNow = App.g_kUtopiaModule.GetGameTime()
+    sPhase, sWeapon, fHold = g_lVolley[0], g_lVolley[1], g_lVolley[2]
+    vFwd = pTarget.GetWorldForwardTG()
+    fHeading = math.atan2(vFwd.y, vFwd.x) * 180.0 / math.pi
+    if sPhase == "turning":
+        fOff = fHeading - g_lVolley[3]
+        while fOff > 180.0:
+            fOff = fOff - 360.0
+        while fOff < -180.0:
+            fOff = fOff + 360.0
+        fWas = g_lVolley[6]
+        g_lVolley[6] = fOff
+        if fWas is not None and fWas > 0.0 and fOff <= 0.0 and fWas - fOff < 20.0:
+            vAt, lBy = pTarget.GetWorldLocation(), g_lVolley[4]
+            pShip.SetTranslateXYZ(vAt.x + lBy[0], vAt.y + lBy[1], vAt.z + lBy[2])
+            pShip.UpdateNodeOnly()
+            g_lVolley[0], g_lVolley[5] = "set", fNow + g_lVolley[5]
+        return None
+    if sPhase == "set":
+        if fNow < g_lVolley[5]:
+            return None
+        Face(pShip, pTarget)
+        g_lVolley[0], g_lVolley[5] = "held", fNow + fHold
+        VolleyLog(pShip, pTarget, "trigger", fNow, fHeading)
+    elif fNow >= g_lVolley[5]:
+        VolleyLog(pShip, pTarget, "released", fNow, fHeading)
+        g_lVolley = None
+        return None
+    return sWeapon
+
+
+def VolleyLog(pShip, pTarget, sWhat, fNow, fHeading):
+    lReady, lLeft = [], []
+    pTorpedoes = pShip.GetTorpedoSystem()
+    if Is(pTorpedoes):
+        for iType in range(pTorpedoes.GetNumAmmoTypes()):
+            lLeft.append(str(pTorpedoes.GetNumAvailableTorpsToType(iType)))
+        for iTube in range(pTorpedoes.GetNumChildSubsystems()):
+            pTube = App.TorpedoTube_Cast(pTorpedoes.GetChildSubsystem(iTube))
+            if Is(pTube):
+                lReady.append(str(pTube.GetNumReady()))
+    Log("volley", sWhat, "%.3f" % fNow, "%.1f" % fHeading,
+        "%.2f" % Distance(pShip, pTarget), string.join(lLeft, ","), string.join(lReady, ","))
+
+
 def Fly(pShip):
     global g_sFiring, g_fImpulse
     sDo = Order("do", "hold")
+    sVolley = Volley(pShip)
+    if sVolley is not None:
+        sDo = sVolley
     # A person's keys and mouse are off from the Warp button to the arrival.
     bAway = InWarp(pShip) and Order("tunnelfire", "0") != "1"
     if bAway:
@@ -1892,7 +1955,15 @@ def Gone(pShip):
 
 
 def Act(pShip, sWhat, lArgs):
-    global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
+    global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed, g_lVolley
+    if sWhat == "volley":               # see Volley
+        if len(lArgs) > 2:
+            g_lVolley = ["turning", lArgs[0], string.atof(lArgs[1]), string.atof(lArgs[2]),
+                         (string.atof(lArgs[3]), string.atof(lArgs[4]), string.atof(lArgs[5])),
+                         string.atof(lArgs[6]), None]
+        else:
+            g_lVolley = ["set", lArgs[0], string.atof(lArgs[1]), 0.0, None, 0.0, None]
+        return "done"
     if sWhat == "gone":                 # the distance check, told of a ship that is no more
         if pShip is None or App.IsNull(pShip):
             return "no ship"

@@ -69,6 +69,10 @@ void bc_random_orientation(const u32 drawn[3], f32 angle, bc_vec3_t *fwd, bc_vec
 bc_vec3_t bc_vec3_sub(bc_vec3_t a, bc_vec3_t b);
 bc_vec3_t bc_vec3_add(bc_vec3_t a, bc_vec3_t b);
 bc_vec3_t bc_vec3_scale(bc_vec3_t v, f32 s);
+/* True when every component is a real number (not NaN or infinity). Both ship
+ * integrators check a step's result with this, so a bad number is never stored or
+ * sent on to the players. */
+bool      bc_vec3_finite(bc_vec3_t v);
 f32       bc_vec3_dist(bc_vec3_t a, bc_vec3_t b);
 
 #endif /* OPENBC_MOVEMENT_H */

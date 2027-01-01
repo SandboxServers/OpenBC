@@ -1,4 +1,4 @@
-# HULL-akira: Its hull, shields and systems take damage and repair like the original in repeated flights. Some finer points are not yet compared.
+# HULL-akira: Flown on 1 January 2027: the ship scene still shows shield or part differences. To be flown again with a longer watch after each firing order.
 
 [All checks](../README.md) > [Ship roster](../categories/ship-roster.md) > HULL-akira
 
@@ -23,4 +23,5 @@ Flown as scene roster1 2: every weapon group fired, shot on all six faces and th
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-inv1-roster1-akira"></a>inv1-roster1-akira<br><a id="run-inv2-roster1-akira"></a>inv2-roster1-akira<br><a id="run-inv3-roster1-akira"></a>inv3-roster1-akira | 2027-01-01 | 124a3331 roster1 | roster1 5 7eb9c589 | 81d884e1922c | 124a3331 3d65a9068905 | Inconclusive | Scene differs; confirmed 7 of 8 differing readings: Beta's system 28 and hull up to 4 points lower |
 | <a id="run-y1-roster1-akira"></a>y1-roster1-akira<br><a id="run-y2-roster1-akira"></a>y2-roster1-akira<br><a id="run-y3-roster1-akira"></a>y3-roster1-akira | 2026-12-28 | roster scene | roster1 4 2db717dd | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |

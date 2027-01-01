@@ -735,8 +735,11 @@ void bc_combat_check_lost(bc_ship_state_t *target, const bc_ship_class_t *cls)
 {
     if (!target->alive) return;
 
-    /* An invincible ship keeps its hull and every critical system at a hundredth. */
-    if (target->arriving > 0.0f) {
+    /* An invincible ship keeps its hull and every critical system at a hundredth. The
+     * original's is invincible from the warp effect's start until the arrival is over. */
+    if (target->arriving > 0.0f ||
+        (target->place == BC_PLACE_WARPING &&
+         target->warp_for >= BC_WARP_INVINCIBLE_AFTER)) {
         const int hull = bc_ship_hull_index(cls);
         for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
             if (target->subsystem_hp[i] > 0.0f) continue;
