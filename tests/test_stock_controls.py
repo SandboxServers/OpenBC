@@ -1746,7 +1746,7 @@ def test_watch_join():
         assert len([x for x in os.listdir(folder) if x.endswith(".png")]) == 3
 
 
-def test_silent_games():
+def test_silent_games(results):
     """A game still running and long silent at a scene's end has hung."""
     class Game:
         def __init__(self, role, folder, ended=None):
@@ -1755,7 +1755,8 @@ def test_silent_games():
 
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, "pilot.cfg")
-        open(path, "w").close()
+        with open(path, "w", encoding="utf-8"):
+            pass
         said = [Game("client", folder), Game("dedi", folder), Game("client2", folder, ended=0)]
         results.append(stock_controls.silent(said) == [])
         os.utime(path, (time.time() - 60, time.time() - 60))
@@ -2174,7 +2175,7 @@ def checks(verdicts, by_scene):
     test_fine_time()
     test_names()
     test_confirm_readings()
-    test_silent_games()
+    test_silent_games(results)
     results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")
