@@ -517,6 +517,30 @@ def stale(files, reference):
     return out
 
 
+def name_problems(folder, names=None):
+    """The repository is public and says nothing of whose computers fly: where the records
+    use a test machine's real name, and what to write instead. The list, a line each of
+    real name, tab, neutral name, is kept outside the repository; without it nothing is
+    looked for."""
+    names = names or os.environ.get("OPENBC_NAMES") or os.path.join(
+        validation_screen.shared_folder(), "machine-names.tsv")
+    try:
+        with open(names, encoding="utf-8") as f:
+            known = [line.split("\t") for line in f.read().splitlines() if "\t" in line]
+    except OSError:
+        return []
+    out = []
+    for top, _, files in os.walk(folder):
+        for name in sorted(files):
+            path = os.path.join(top, name)
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            out += [f"{os.path.relpath(path, folder)}: a test machine's real name, write {neutral}"
+                    for real, neutral in known
+                    if re.search(rf"\b{re.escape(real)}\b", text, re.IGNORECASE)]
+    return out
+
+
 def cell(text):
     return text.replace("|", "\\|").replace("\n", " ")
 
@@ -629,6 +653,7 @@ def main():
         return 1
     wrong = problems(checks, runs, closures=closures)
     wrong += rule_problems(rules, checks, runs, closures)
+    wrong += name_problems(HOME)
     wrong += release_problems(validation_pages.table("releases.csv"), checks)
     wrong += [f"scene {name}: in scenes.json and in scenes/{name}.json" for name in scenes.TWICE]
     pages = {"STATUS.md": status_page(checks, runs, closures, rules),
