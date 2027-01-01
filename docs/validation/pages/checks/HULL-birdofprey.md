@@ -1,4 +1,4 @@
-# HULL-birdofprey: 1 January 2027, longer watch: the ship scene's main differences are gone. The closing rule is agreed (hull-rule.md); its flights are not flown.
+# HULL-birdofprey: 1 January 2027, longer watch: the ship scene's main differences are gone. The closing rule is agreed; its flights are not flown.
 
 [All checks](../README.md) > [Ship roster](../categories/ship-roster.md) > HULL-birdofprey
 

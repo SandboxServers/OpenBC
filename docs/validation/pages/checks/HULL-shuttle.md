@@ -1,4 +1,4 @@
-# HULL-shuttle: 1 January 2027, longer watch: small shield or part differences remain. The closing rule is agreed (hull-rule.md); its flights are not flown.
+# HULL-shuttle: 1 January 2027, longer watch: small shield or part differences remain. The closing rule is agreed; its flights are not flown.
 
 [All checks](../README.md) > [Ship roster](../categories/ship-roster.md) > HULL-shuttle
 
