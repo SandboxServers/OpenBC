@@ -201,7 +201,7 @@ def states(host, a):
 
     def note(state):
         found[state] = fields(status(a.port))
-        if state in ("round over", "restarted"):
+        if state in ("choosing", "round over", "restarted"):
             found[f"{state}: questions"] = answers(a.port)
 
     def newcomer(state):
@@ -306,7 +306,7 @@ HELD = {"defaults": ("answered", "at the start", "at the end"),
                     "Alpha told"),
         "ports": ("answered", "answers after it ended",
                   "answered when started again at once", "answered with the port taken"),
-        "states": ("empty", "choosing", "flying", "Beta flies", "full",
+        "states": ("empty", "choosing", "choosing: questions", "flying", "Beta flies", "full",
                    "Beta flies again", "respawned",
                    "full: a newcomer", "the round ended", "round over",
                    "round over: questions", "restarted: questions",
