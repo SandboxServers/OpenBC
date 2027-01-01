@@ -188,19 +188,20 @@ static bool wrong_with(const char *what)
 TEST(what_a_script_asks_for_as_it_starts_is_checked_too)
 {
     static const char *const WHERE[] = { GAME, GAME "/scripts", GAME "/scripts/More",
-                                         GAME "/scripts/More/Extra" };
+                                         GAME "/scripts/More/Extra", GAME "/scripts/More/Bare" };
     static const char *const MADE[] = {
         GAME "/scripts/Effects.pyc", GAME "/scripts/More/Extra/b16.pyc", GAME "/scripts/More/Extra/A15.pyc",
         GAME "/scripts/More/Extra/note.txt", GAME "/scripts/Bare.py", GAME "/scripts/late.pyc" };
-    char hash[65], names[65], end[65], text[1024];
+    char hash[65], names[65], none[65], end[65], text[1024];
     for (int i = 0; i < COUNT(WHERE); i++) MAKE_DIR(WHERE[i]);
     for (int i = 0; i < COUNT(MADE); i++) ASSERT(put(MADE[i], SCRIPT, sizeof(SCRIPT), '\0'));
     script_sha256("a15.pyc\nb16.pyc\nnote.txt\n", 25, names);
+    script_sha256("", 0, none);
     script_sha256(SCRIPT, sizeof(SCRIPT), hash);
     int k = snprintf(text, sizeof(text), "Known\nhashed\tsha256 without the time stamp\nmod\tPebbles 1.0\n"
                      "file\t%s\t%d\tEffects.pyc\nfile\t%s\t%d\tMore/Extra/A15.pyc\nfile\t%s\t%d\tBare.py\n"
-                     "folder\t%s\tmore/extra\n", hash, (int)sizeof(SCRIPT), hash, (int)sizeof(SCRIPT),
-                     hash, (int)sizeof(SCRIPT), names);
+                     "folder\t%s\tmore/extra\nfolder\t%s\tmore/bare\n", hash, (int)sizeof(SCRIPT),
+                     hash, (int)sizeof(SCRIPT), hash, (int)sizeof(SCRIPT), names, none);
     script_sha256(text, (size_t)k, end);
     k += snprintf(text + k, sizeof(text) - (size_t)k, "end\t%s\n", end);
     ASSERT(put(LIST, text, (size_t)k, '\0'));
@@ -210,7 +211,7 @@ TEST(what_a_script_asks_for_as_it_starts_is_checked_too)
     ASSERT(lists("scripts/More/extra", "A15.pyc\nb16.pyc\nnote.txt\n"));
     ASSERT(gives("More/Extra/A15.pyc") && !gives("More/Nowhere.pyc") && !gives("More/Nowhere.py"));
     ASSERT(lists("scripts/../" GAME, NULL) && lists("scripts/", NULL) && lists("data", NULL));
-    ASSERT(lists("scripts/Nowhere", NULL));
+    ASSERT(lists("scripts/Nowhere", NULL) && lists("scripts/More/Bare", ""));       /* empty in the mod */
     ASSERT(wrong_with(NULL));
     ASSERT(put(GAME "/scripts/More/Extra/new.txt", "", 0, '\0'));
     ASSERT(lists("scripts\\more/Extra/", "A15.pyc\nb16.pyc\nnote.txt\n"));

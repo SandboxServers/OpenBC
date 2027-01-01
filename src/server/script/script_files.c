@@ -16,14 +16,14 @@
 #  include <dirent.h>
 #endif
 
-#define MOST_FILES 1000
+#define MOST_FILES 2000
 #define MOST_ONE   (512 * 1024)                 /* bytes in one file */
 #define MOST_BYTES (24 * 1024 * 1024)           /* in all of them */
 #define MOST_LIST  (4 * 1024 * 1024)
 #define MOST_LOOKS 40000                        /* files asked for, there or not */
 #define MODS       32                           /* on the list */
 #define MOST_NAMES 4000                         /* in a folder a script looks into */
-#define MOST_FOLDERS 40
+#define MOST_FOLDERS 200
 #define MOST_PLACES 8                           /* folders the server itself looks into */
 #define NAME_ROOM  224
 #define PUT_BACK   "Put the mod's own files back, or start with --allow-unknown-scripts to "
@@ -319,7 +319,7 @@ static bool each_name(char *full, size_t at, name_fn tell, void *ctx)
     snprintf(all, sizeof(all), "%s/*", full);
     HANDLE folder = FindFirstFileA(all, &e);
     if (folder == INVALID_HANDLE_VALUE) return true;
-    do if (strcmp(e.cFileName, ".") && strcmp(e.cFileName, "..")) good = tell(ctx, e.cFileName);
+    do if (strcmp(e.cFileName, "..")) good = tell(ctx, e.cFileName);
     while (good && FindNextFileA(folder, &e));
     FindClose(folder);
 #else
@@ -345,7 +345,7 @@ static bool each_name(char *full, size_t at, name_fn tell, void *ctx)
     DIR *folder = opendir(full);
     if (!folder) return true;
     for (const struct dirent *e; good && (e = readdir(folder)) != NULL;)
-        if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) good = tell(ctx, e->d_name);
+        if (strcmp(e->d_name, "..")) good = tell(ctx, e->d_name);
     closedir(folder);
 #endif
     return good;
@@ -555,12 +555,13 @@ static int by_name(const void *a, const void *b)
     return toupper((unsigned char)*x) - toupper((unsigned char)*y);
 }
 
-typedef struct { char **name; int count; size_t bytes; bool full; } names;
+typedef struct { char **name; int count; size_t bytes; bool full, found; } names;
 
 static bool add_name(void *ctx, const char *name)
 {
     names *all = ctx;
     size_t n = strlen(name);
+    if (!strcmp(name, ".")) return all->found = true;       /* the folder itself: it may be empty */
     if (all->count == MOST_NAMES || (all->name[all->count] = malloc(n + 1)) == NULL) return !(all->full = true);
     memcpy(all->name[all->count++], name, n + 1);
     all->bytes += n + 1;
@@ -619,8 +620,9 @@ static char *names_in(void *ctx, const char *path)
         if (!all.name) return NULL;
         each_name(full, strlen(f->folder) + 1, add_name, &all);
         qsort(all.name, (size_t)all.count, sizeof(char *), by_name);
-        if (!all.count) { free(all.name); return NULL; }
+        if (!all.found) { free(all.name); return NULL; }
         char *text = !all.full ? malloc(all.bytes + 1) : NULL, *to = text;
+        if (text) *text = '\0';
         const bool known = known_names(f, folder, &all), passed = !known && f->passing && !f->any;
         if (!known && !passed) wrong(f, "The folder scripts/%s has other files in it than the mod. " PUT_BACK
                              "take what is there", folder);

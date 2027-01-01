@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-enum { MANY_GIVEN = 64, MANY_RULES = 64, MANY_SETS = 32, MANY_CREATORS = 128, IN_A_TREE = 512,
+enum { MANY_GIVEN = 64, MANY_RULES = 64, MANY_SETS = 32, MANY_CREATORS = 512, IN_A_TREE = 512,
        NAME_ROOM = 64, MODULE_ROOM = 96, ORDER_CALL = 100000 };
 
 /* Which of its hooks an object has */
