@@ -335,6 +335,11 @@ static const char FLY[] =
     "def Goes(): \n"
     "\ts = ship('Raider 1')\n"
     "\ts.SetAI(plain(s, 'Go', 'Depot'))\n"
+    "has = []\n"
+    "def Has():\n"
+    "\tit = ship('Raider 1').GetAI()\n"
+    "\tif it: has.append('one')\n"
+    "\telse: has.append('none')\n"
     "def Stops(): ship('Raider 1').ClearAI()\n"
     "def Waits():\n"
     "\ts = ship('Raider 1')\n"
@@ -683,6 +688,67 @@ static const char EAR_CALLS[] =
     "\ttube = s.GetTorpedoSystem().GetChildSubsystem(0)\n"
     "\theard.append('%d %d' % (tube.GetNumReady(), tube.CalculateRoughDirection().GetY()))\n"
     "\theard.append('%d%%' % int(100 * s.GetShields().GetShieldPercentage()))\n";
+
+/* A mission without a starbase, whose host picks ships for both sides by their numbers */
+static const char FLEETS[] =
+    "import App\n"
+    "import loadspacehelper\n"
+    "import MissionLib\n"
+    "import WavesMenus\n"
+    "import Orders\n"
+    "import Multiplayer.MissionShared\n"
+    "import Multiplayer.MissionMenusShared\n"
+    "shared = Multiplayer.MissionShared\n"
+    "NAMES = {3: 'Galaxy', 8: 'Warbird', 10: 'Galor'}\n"
+    "made = []\n"
+    "words = App.g_kLocalizationManager.Load('FBCMP.tgl')\n"
+    "gone = [words.GetString('Killed').GetCString() % 'Ann']\n"
+    "did = []\n"
+    "said = []\n"
+    "def Initialize(mission):\n"
+    "\tevents = App.g_kEventManager\n"
+    "\tevents.AddBroadcastPythonFuncHandler(App.ET_WEAPON_HIT, mission, __name__ + '.Hit')\n"
+    "\tevents.AddBroadcastPythonFuncHandler(App.ET_OBJECT_EXPLODING, mission, __name__ + '.Lost')\n"
+    "\tevents.AddBroadcastPythonFuncHandler(App.ET_NETWORK_MESSAGE_EVENT, mission, __name__ + '.Said')\n"
+    "def CreateShips():\n"
+    "\tfor side, picked in ((-1, WavesMenus.groupTeam1), (-2, WavesMenus.groupTeam2)):\n"
+    "\t\tfor i in range(len(picked.keys())):\n"
+    "\t\t\tname = '%s %d' % (NAMES[picked[i]], len(made))\n"
+    "\t\t\tship = loadspacehelper.CreateShip(NAMES[picked[i]], shared.g_pStartingSet, name, '')\n"
+    "\t\t\tat = App.TGPoint3()\n"
+    "\t\t\tat.SetXYZ(300.0 * side, 100.0 * i, 0.0)\n"
+    "\t\t\tship.SetTranslate(at)\n"
+    "\t\t\tship.SetNetPlayerID(side)\n"
+    "\t\t\tif side == -1: MissionLib.GetFriendlyGroup().AddName(name)\n"
+    "\t\t\telse: MissionLib.GetEnemyGroup().AddName(name)\n"
+    "\t\t\tif ship.GetShipProperty().IsStationary():\n"
+    "\t\t\t\timport AI.Compound.StarbaseAttack\n"
+    "\t\t\t\tAI.Compound.StarbaseAttack.CreateAI(ship, MissionLib.GetFriendlyGroup())\n"
+    "\t\t\tif MissionLib.GetShip(name) or not MissionLib.GetShip(name, shared.g_pStartingSet): made.append('wrong')\n"
+    "\t\t\tmade.append('%s %d %s' % (name, MissionLib.GetShip(name, None, 1).GetNetPlayerID(), ship.GetScript()))\n"
+    "\tWavesMenus.groupTeam1 = {}\n"
+    "\tWavesMenus.groupTeam2 = {}\n"
+    "def Hit(it, event): did.append('hit by %d' % event.GetFiringPlayerID())\n"
+    "def Lost(it, event): did.append('lost to %d' % event.GetFiringPlayerID())\n"
+    "def Said(it, event):\n"
+    "\tstream = event.GetMessage().GetBufferStream()\n"
+    "\tkind = ord(stream.ReadChar())\n"
+    "\tship = App.ShipClass_GetObjectByID(None, stream.ReadInt())\n"
+    "\tsaid.append('%d %s' % (kind, ship.GetName()))\n"
+    "\tif kind == 196:\n"
+    "\t\tship.SetScript(stream.ReadChar() + stream.ReadChar())\n"
+    "\t\tsaid.append(ship.GetScript())\n"
+    "def InitNetwork(who):\n"
+    "\tstream = App.TGBufferStream()\n"
+    "\tstream.OpenBuffer(64)\n"
+    "\tstream.WriteChar(chr(App.MAX_MESSAGE_TYPES + 10))\n"
+    "\tstream.WriteInt(WavesMenus.lastSystem)\n"
+    "\tfor one in WavesMenus.g_iSystem: stream.WriteInt(one)\n"
+    "\tstream.WriteInt(0)\n"
+    "\tstream.WriteInt(Multiplayer.MissionMenusShared.g_iFragLimit)\n"
+    "\tmessage = App.TGMessage_Create()\n"
+    "\tmessage.SetDataFromStream(stream)\n"
+    "\tApp.g_kUtopiaModule.GetNetwork().SendTGMessage(who, message)\n";
 
 static char LISTENS[sizeof(EAR) + sizeof(EAR_CALLS)];
 static char WAVES[sizeof(FIRST_HALF) + sizeof(OTHER_HALF)];
@@ -1210,10 +1276,10 @@ TEST(who_has_left_keeps_the_points_that_come_after)
     bc_player_id_leave(&g_player_ids, 1, 0);
     g_peers.peers[1].state = PEER_EMPTY;
     memset(g_gone_scores, 0, sizeof(g_gone_scores));
-    bc_script_mission_lost(who, FIRST, 1.0f);
+    bc_script_mission_lost(who, 0, FIRST, 1.0f);
     ASSERT(!g_gone_scores[who].kills);              /* on no list: of nobody */
     g_gone_scores[who] = (bc_gone_score_t){ .listed = true, .kills = 1, .deaths = 3, .score = 100 };
-    bc_script_mission_lost(who, FIRST + 1, 1.0f);
+    bc_script_mission_lost(who, 0, FIRST + 1, 1.0f);
     ASSERT(g_gone_scores[who].kills == 2 && g_gone_scores[who].score == 200 && g_gone_scores[who].deaths == 3);
     ASSERT(!g_player_kills[1] && !g_player_scores[1]);
     memset(g_gone_scores, 0, sizeof(g_gone_scores));
@@ -1632,8 +1698,10 @@ TEST(a_ship_flies_as_its_order_says)
     time_goes(5.0f);
     ASSERT(bc_vec3_len(bc_vec3_sub(ship->pos, stood)) < 0.001f);    /* without one it stands */
     const f32 away = to_depot(ship);
-    ASSERT(runs("Fly", "Goes"));
+    ASSERT(runs("Fly", "Has") && runs("Fly", "Goes") && runs("Fly", "Has"));
     time_goes(20.0f);
+    ASSERT(runs("Fly", "Has"));
+    SAYS("Fly", "has", "none, one, one");           /* asked before, at once and under way */
     LOGS("Raider 1 to Depot, active");
     ASSERT(to_depot(ship) < away - 20.0f);
     const bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(g_peers.peers[BC_BASE_SLOT].ship.pos, ship->pos));
@@ -2291,6 +2359,146 @@ TEST(an_order_that_fails_does_no_harm)
     ASSERT(!bc_orders_of(bc_script_orders(), ship->object_id) && !bc_script_order_script(order).kind);
 }
 
+/* A round of the mission whose host picks the ships */
+static bool fleets_meet(const char *one, const char *other)
+{
+    memset(g_picked, 0, sizeof(g_picked));
+    if (!begin(FLEETS) || !bc_script_mission_pick(0, one, g_why, sizeof(g_why)) ||
+        !bc_script_mission_pick(1, other, g_why, sizeof(g_why))) {
+        printf("[%s] ", g_why);
+        return false;
+    }
+    bc_server_ships_start();
+    return true;
+}
+#define MADE "Galaxy 0 -1 ships.Galaxy, Warbird 1 -2 ships.Warbird, Warbird 2 -2 ships.Warbird"
+
+/* Each round has the ships that were picked, though the script lets go of the list. */
+TEST(the_ships_a_host_picks_come_each_round)
+{
+    const u8 *m = NULL;
+    ASSERT(fleets_meet("Galaxy", "Warbird,Warbird"));
+    ASSERT(!strcmp(says("gone"), "Ann"));           /* a name fits into what is said of a death */
+    for (int round = 0; round < 2; round++) {
+        ASSERT(!strcmp(says("made"), MADE));
+        ASSERT(!g_peers.peers[BC_BASE_SLOT].has_ship && g_peers.peers[FIRST + 2].has_ship && !g_peers.peers[FIRST + 3].has_ship);
+        forget();
+        ASSERT(bc_script_mission_tell(1, 7, 8, -1, 0));     /* the map, all maps, no more */
+        ASSERT_EQ_INT(1, waits(1, 53, &m));
+        ASSERT(long_at(m + 1) == 7 && long_at(m + 5) == 7 && long_at(m + 9) == 0);
+        ASSERT_EQ_INT(round ? 12 : -1, long_at(m + 13));    /* no limit of kills, then one */
+        g_frag_limit = 12;
+        bc_script_mission_renew();
+        bc_server_ships_leave(false);
+        bc_server_ships_start();
+    }
+}
+
+TEST(what_a_host_picks_is_looked_at_first)
+{
+    char many[BC_SCRIPT_PICKED * 8 + 8] = "";
+    ASSERT(fleets_meet("Galaxy", "Warbird"));
+    ASSERT(!bc_script_mission_pick(0, "Galaxy,Nobody", g_why, sizeof(g_why)) && strstr(g_why, "team1_ships names Nobody"));
+    ASSERT(!bc_script_mission_pick(1, "Gala", g_why, sizeof(g_why)) && strstr(g_why, "team2_ships"));
+    for (int i = 0; i < BC_SCRIPT_PICKED; i++) strcat(many, i ? ",Galaxy" : "Galaxy");
+    ASSERT(bc_script_mission_pick(0, many, g_why, sizeof(g_why)));
+    strcat(many, ",Galaxy");
+    ASSERT(!bc_script_mission_pick(0, many, g_why, sizeof(g_why)) && strstr(g_why, "more than"));
+    ASSERT(bc_script_mission_pick(0, NULL, g_why, sizeof(g_why)) && g_picked[0].count == 2);
+    ASSERT(bc_script_mission_pick(1, "", g_why, sizeof(g_why)) && g_picked[1].count == 2);
+}
+
+/* A ship nobody flies fires and kills under the number of its side. */
+TEST(a_side_counts_as_who_did_it)
+{
+    ASSERT(fleets_meet("Galaxy", "Warbird"));
+    bc_script_mission_hurt(0, FIRST + 1, FIRST, 5.0f, 0.0f);
+    bc_script_mission_hurt(2, 1, FIRST, 5.0f, 0.0f);
+    bc_script_mission_hurt(0, 0, FIRST, 5.0f, 0.0f);
+    bc_script_mission_lost(0, FIRST + 1, FIRST, 1.0f);
+    ASSERT(!strcmp(says("did"), "hit by -2, hit by 2, hit by 0, lost to -2"));
+}
+
+TEST(a_picked_station_fires_at_the_other_side)
+{
+    memset(g_picked, 0, sizeof(g_picked));
+    ASSERT(begin(FLEETS));
+    ((bc_ship_class_t *)bc_registry_get_ship(&g_registry, bc_registry_find_ship_index(&g_registry, 10)))->stationary = true;
+    ASSERT(bc_script_mission_pick(0, "Galaxy", g_why, sizeof(g_why)) && bc_script_mission_pick(1, "Galor", g_why, sizeof(g_why)));
+    bc_server_ships_start();
+    i32 who[4];
+    ASSERT(bc_script_mission_station(FIRST + 1) && !bc_script_mission_station(FIRST) && !bc_script_mission_station(1));
+    ASSERT_EQ_INT(1, bc_script_mission_enemies(g_peers.peers[FIRST + 1].ship.object_id, who, 4));
+    ASSERT_EQ_INT(g_peers.peers[FIRST].ship.object_id, who[0]);
+    bc_ship_place(&g_peers.peers[FIRST].ship, -600.0f, 60.0f, 0.0f);
+    forget();
+    time_goes(8.0f);
+    ASSERT(waits(1, BC_OP_START_FIRING, NULL) > 0);
+}
+
+/* A message about a ship: kind, whose, and a number or a text behind it */
+static bool tells(int slot, u8 kind, i32 ship, i32 more, int len)
+{
+    u8 m[96] = { kind };
+    for (int i = 0; i < 4; i++) { m[1 + i] = (u8)((u32)ship >> (8 * i)); m[5 + i] = (u8)((u32)more >> (8 * i)); }
+    g_game_time += 2.0f;                            /* so that no brake is in the way */
+    g_m.tick_steps = 0;
+    return bc_script_mission_said(slot, m, len);
+}
+TEST(a_player_speaks_for_the_own_ship_only)
+{
+    ASSERT(fleets_meet("Galaxy", "Warbird"));
+    gets_ship(1);
+    gets_ship(2);
+    const i32 own = g_peers.peers[1].ship.object_id, other = g_peers.peers[2].ship.object_id,
+              nobodys = g_peers.peers[FIRST].ship.object_id;
+    const i32 name = 'a' | 'b' << 8;                /* and its end */
+    ASSERT(tells(1, 210, own, 1, 9) && tells(1, 215, own, nobodys, 9) && tells(1, 216, own, 0, 9) && tells(1, 196, own, name, 8));
+    ASSERT(!strcmp(says("said"), "210 Pilot 1, 215 Pilot 1, 216 Pilot 1, 196 Pilot 1, ab"));
+    /* Of others, of none, too short, too long, a level there is none of, a text without an end */
+    static const u8 KINDS[] = { 66, 194, 196, 210, 215, 216 };
+    for (size_t k = 0; k < COUNT(KINDS); k++)
+        ASSERT(tells(1, KINDS[k], other, 1, 9) && tells(1, KINDS[k], nobodys, 1, 9) && tells(1, KINDS[k], 0, 1, 9) &&
+               tells(1, KINDS[k], own, 1, 3) && tells(1, KINDS[k], own, 1, 90));
+    ASSERT(tells(1, 210, own, 3, 9) && tells(1, 210, own, -1, 9) && tells(1, 196, own, name, 7) && tells(1, 196, own, 'a', 9));
+    ASSERT(!strcmp(says("said"), "210 Pilot 1, 215 Pilot 1, 216 Pilot 1, 196 Pilot 1, ab"));
+    static const u8 LOST[] = "aPilot 2";            /* a ship that flies on, by its name */
+    u8 lost[sizeof LOST];
+    memcpy(lost, LOST, sizeof LOST);
+    lost[0] = 97;
+    ASSERT(bc_script_mission_said(1, lost, (int)sizeof lost) && g_peers.peers[2].ship.alive);
+    ASSERT(!strcmp(says("said"), "210 Pilot 1, 215 Pilot 1, 216 Pilot 1, 196 Pilot 1, ab"));
+    ASSERT(!tells(1, 211, own, 1, 9) && !tells(1, 205, own, 1, 9));    /* what only add-ons send */
+    ASSERT(round_begins(WAVES));
+    gets_ship(1);
+    ASSERT(!tells(1, 210, g_peers.peers[1].ship.object_id, 1, 9));     /* a mission without them */
+}
+
+/* Who changes targets fast is not heard without end, and loses neither the team nor the ship by it. */
+TEST(changing_targets_takes_nothing_else_from_a_player)
+{
+    ASSERT(fleets_meet("Galaxy", "Warbird"));
+    gets_ship(1);
+    time_goes(10.0f);
+    const i32 own = g_peers.peers[1].ship.object_id;
+    u8 m[9] = { 216 };
+    for (int i = 0; i < 4; i++) m[1 + i] = (u8)((u32)own >> (8 * i));
+    const int before = g_m.made;
+    for (int i = 0; i < 1000; i++) {
+        g_m.tick_steps = 0;
+        ASSERT(bc_script_mission_said(1, m, 9));
+    }
+    const char *said = says("said");
+    int heard = 0;
+    while ((said = strstr(said, "216 Pilot 1")) != NULL) { heard++; said++; }
+    ASSERT_EQ_INT((int)TELLS, heard);
+    ASSERT(g_m.asks_said && g_m.made - before < 100);
+    for (int i = 0; i < (int)ASKS; i++) ASSERT(bc_script_mission_may_ask(1));
+    ASSERT(!bc_script_mission_may_ask(1));
+    bc_script_mission_seat_free(1);                 /* and both begin anew with the next one there */
+    ASSERT(bc_script_mission_may_ask(1) && g_m.tells[1].used == 0.0f);
+}
+
 /* Without such a mission all of it does nothing, whatever it is told. */
 TEST(no_such_mission)
 {
@@ -2299,11 +2507,12 @@ TEST(no_such_mission)
     i32 who[2];
     bc_script_mission_tick();
     bc_script_mission_hurt(2, 0, 1, 1.0f, 1.0f);
-    bc_script_mission_lost(2, 1, 1.0f);
+    bc_script_mission_lost(2, 0, 1, 1.0f);
     bc_script_mission_joined(2);
     bc_script_mission_renew();
     ASSERT(!bc_script_mission_on() && !bc_script_mission_enemies(1, who, 2) && !g_m.vm);
     ASSERT(!bc_script_mission_tell(1, 1, 8, -1, 0));
+    ASSERT(!bc_script_mission_station(1) && !tells(1, 210, 1, 1, 9));
 }
 
 TEST_MAIN_BEGIN()
@@ -2375,5 +2584,11 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_jumps_within_its_place);
     RUN(a_ship_jumps_to_a_planet_and_as_a_wreck);
     RUN(an_order_that_fails_does_no_harm);
+    RUN(the_ships_a_host_picks_come_each_round);
+    RUN(what_a_host_picks_is_looked_at_first);
+    RUN(a_side_counts_as_who_did_it);
+    RUN(a_picked_station_fires_at_the_other_side);
+    RUN(a_player_speaks_for_the_own_ship_only);
+    RUN(changing_targets_takes_nothing_else_from_a_player);
     RUN(no_such_mission);
 TEST_MAIN_END()

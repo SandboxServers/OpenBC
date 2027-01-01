@@ -14,6 +14,11 @@
 /* Whether the mission is such a one. Everything below does nothing if not. */
 bool bc_script_mission_on(void);
 
+/* Before the server starts, for a mission whose host picks the ships nobody flies: those of a
+ * side (0 or 1) by name, "Galaxy,Warbird"; NULL or empty: the usual ones. False: why says it. */
+#define BC_SCRIPT_PICKED 16
+bool bc_script_mission_pick(int side, const char *names, char *why, size_t room);
+
 /* A new game of it: everything the script remembers is new, and it calls for its first
  * ships. Each round is one: the original's own host never starts a second round of a game
  * on a dedicated server, so there is nothing of a round before to be kept. */
@@ -44,10 +49,12 @@ void bc_script_mission_left(i32 player);
 void bc_script_mission_seat_free(int slot);     /* the connection there is over */
 void bc_script_mission_ship(int slot);
 void bc_script_mission_team(int slot, const u8 *payload, int len);
-/* by: the player's number; from: the seat of the ship that fired, one of the server's has no
- * player and gives 0 there. */
+/* A message of the mission's own from a player's game. False: it has none such. The mod's
+ * script takes them from anybody about any ship; here a player speaks for the own one only. */
+bool bc_script_mission_said(int slot, const u8 *payload, int len);
+/* by: the player's number, 0 for a ship of the server's; from: the seat of the ship that fired. */
 void bc_script_mission_hurt(i32 by, int from, int slot, f32 shields, f32 hull);
-void bc_script_mission_lost(i32 by, int slot, f32 burns);
+void bc_script_mission_lost(i32 by, int from, int slot, f32 burns);
 void bc_script_mission_took_away(int slot);     /* nobody's loss */
 
 /* Moves a ship its orders have flown, or that has blown up while they did. False: it is none. */
@@ -55,5 +62,6 @@ bool bc_script_mission_flies(int slot, f32 dt);
 
 /* Whom a ship's orders are to fire at now: object numbers, how many. */
 int bc_script_mission_enemies(i32 ship, i32 *out, int room);
+bool bc_script_mission_station(int slot);           /* the server fires for it, at those */
 
 #endif

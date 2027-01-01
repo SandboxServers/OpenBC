@@ -473,6 +473,9 @@ void bc_server_ships_tick(f32 dt)
         bc_script_mission_tick();
         if (p->state == PEER_IN_GAME && (!g_game_ended || !p->has_ship))
             defend_as_told(BC_BASE_SLOT, &g_guns, &g_wait, dt);
+        for (int s = BC_BASE_SLOT + 1; s < bc_ship_slots() && !g_game_ended; s++)
+            if (bc_script_mission_station(s))
+                defend_as_told(s, &g_map_ship[s - BC_BASE_SLOT - 1].guns, &g_map_ship[s - BC_BASE_SLOT - 1].wait, dt);
         return;
     }
     if (p->state != PEER_IN_GAME) return;

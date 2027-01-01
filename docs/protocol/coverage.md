@@ -33,23 +33,23 @@ builds it names, not for every build.
 | `0x16` | Collision setting | Not sent; a client's is logged as unhandled | [Handshake](handshake.md) | [RX-COLLISION_ENABLED](../validation/pages/checks/RX-COLLISION_ENABLED.md) |
 | `0x17` | New player | S to C | [Handshake](handshake.md#ready) | [RX-NEW_PLAYER_IN_GAME](../validation/pages/checks/RX-NEW_PLAYER_IN_GAME.md) |
 | `0x18` | Player left | S to C | [Departure](departure.md) | [RX-DELETE_PLAYER_FROM_GAME](../validation/pages/checks/RX-DELETE_PLAYER_FROM_GAME.md) |
-| `0x19` | Torpedo | C to others | [Weapons](weapons.md) | [RX-CREATE_TORP](../validation/pages/checks/RX-CREATE_TORP.md) |
-| `0x1A` | Pulse | C to others | [Weapons](weapons.md) | [RX-CREATE_PULSE](../validation/pages/checks/RX-CREATE_PULSE.md) |
-| `0x1B` | Torpedo type | C to others | [Weapons](weapons.md) | [RX-TORPEDO_TYPE_CHANGED](../validation/pages/checks/RX-TORPEDO_TYPE_CHANGED.md) |
+| `0x19` | Torpedo | C to others; S for ships it flies | [Weapons](weapons.md) | [RX-CREATE_TORP](../validation/pages/checks/RX-CREATE_TORP.md) |
+| `0x1A` | Pulse | C to others; S for ships it flies | [Weapons](weapons.md) | [RX-CREATE_PULSE](../validation/pages/checks/RX-CREATE_PULSE.md) |
+| `0x1B` | Torpedo type | C to others; S for ships it flies | [Weapons](weapons.md) | [RX-TORPEDO_TYPE_CHANGED](../validation/pages/checks/RX-TORPEDO_TYPE_CHANGED.md) |
 | `0x1C` | State update | Input from C; S builds its own | [State](state.md) | [RX-SHIP_UPDATE](../validation/pages/checks/RX-SHIP_UPDATE.md) |
 | `0x1D` | This ship exists | S to C | [Objects](objects.md#telling-everyone) | [RX-VERIFY_ENTER_SET](../validation/pages/checks/RX-VERIFY_ENTER_SET.md) |
 | `0x1E` | Send me this object | C to S | [Objects](objects.md#telling-everyone) | [RX-SEND_OBJECT](../validation/pages/checks/RX-SEND_OBJECT.md) |
 | `0x1F` | Entered a set | S to C, after a warp; a client's is dropped | [Objects](objects.md#entering-a-set) | [RX-VERIFY_EXITED_WARP](../validation/pages/checks/RX-VERIFY_EXITED_WARP.md) |
 | `0x20`, `0x21` | File check | S to C, C to S | [Handshake](handshake.md) | [JOIN-18](../validation/pages/checks/JOIN-18.md) |
 | `0x22`, `0x23` | Refused | S to C | [Handshake](handshake.md#judging) | [JOIN-19](../validation/pages/checks/JOIN-19.md) |
-| `0x28` | Unknown, before settings | S to C | [Handshake](handshake.md#settings) | |
-| `0x29` | Holes | S to a joiner | [Contacts](contacts.md#holes-in-hulls) | [RX-DAMAGE_VOLUME](../validation/pages/checks/RX-DAMAGE_VOLUME.md) |
+| `0x25`, `0x27` | Our own file, and that it arrived (optional) | S to C, C to S | [Handshake](handshake.md#the-servers-own-file) | |
+| `0x28` | Unknown, before settings; also after our own file | S to C | [Handshake](handshake.md#settings) | |
+| `0x29` | Holes | S to a joiner, and after a warp | [Contacts](contacts.md#holes-in-hulls) | [RX-DAMAGE_VOLUME](../validation/pages/checks/RX-DAMAGE_VOLUME.md) |
 | `0x2A` | Ready | C to S | [Handshake](handshake.md#ready) | [RX-CLIENT_READY](../validation/pages/checks/RX-CLIENT_READY.md) |
 | `0x2C` to `0x41` | Script messages | See rounds | [Rounds](rounds.md) | |
 
 Numbers `0x04` and `0x05` are not game messages; boot and goodbye are [transport messages](reliability.md).
-`0x25` and `0x27` are named for file transfer in [`opcodes.h`](../../include/openbc/opcodes.h); the server doesn't send
-files.
+The only file the server ever sends with `0x25` is one script of ours, and only where its owner turns that on.
 
 ## Transport messages
 

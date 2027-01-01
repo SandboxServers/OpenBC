@@ -14,7 +14,12 @@
     "is_targetable": true,
     "repair_complexity": 3.0,
     "normal_power": 0.0,
-    "part": 1
+    "part": 1,
+    "damage_point": [
+      0.0,
+      0.0,
+      7.0
+    ]
   },
   {
     "name": "Shield Generator",
@@ -31,7 +36,12 @@
     "is_targetable": false,
     "repair_complexity": 2.0,
     "normal_power": 1.0,
-    "part": 2
+    "part": 2,
+    "damage_point": [
+      5.0,
+      0.0,
+      -60.0
+    ]
   },
   {
     "name": "Sensor Array",
@@ -48,7 +58,12 @@
     "is_targetable": true,
     "repair_complexity": 1.0,
     "normal_power": 400.0,
-    "part": 3
+    "part": 3,
+    "damage_point": [
+      0.0,
+      0.0,
+      40.0
+    ]
   },
   {
     "name": "Power Plant",
@@ -70,7 +85,12 @@
     "backup_battery_limit": 200000.0,
     "main_conduit_capacity": 5500.0,
     "backup_conduit_capacity": 500.0,
-    "part": 4
+    "part": 4,
+    "damage_point": [
+      4.0,
+      0.0,
+      -170.0
+    ]
   },
   {
     "name": "Dorsal Phaser 1",
@@ -115,7 +135,12 @@
       1.658063,
       -0.261799
     ],
-    "part": 6
+    "part": 6,
+    "damage_point": [
+      4.0,
+      77.0,
+      22.0
+    ]
   },
   {
     "name": "Dorsal Phaser 2",
@@ -160,7 +185,12 @@
       1.658063,
       -0.261799
     ],
-    "part": 7
+    "part": 7,
+    "damage_point": [
+      81.0,
+      0.0,
+      22.0
+    ]
   },
   {
     "name": "Dorsal Phaser 3",
@@ -205,7 +235,12 @@
       1.658063,
       -0.261799
     ],
-    "part": 8
+    "part": 8,
+    "damage_point": [
+      4.0,
+      -77.0,
+      22.0
+    ]
   },
   {
     "name": "Dorsal Phaser 4",
@@ -250,7 +285,12 @@
       1.658063,
       -0.261799
     ],
-    "part": 9
+    "part": 9,
+    "damage_point": [
+      -73.0,
+      0.0,
+      22.0
+    ]
   },
   {
     "name": "Ventral Phaser 1",
@@ -295,7 +335,12 @@
       -0.034907,
       -1.658063
     ],
-    "part": 10
+    "part": 10,
+    "damage_point": [
+      4.3145,
+      89.5258,
+      8.1975
+    ]
   },
   {
     "name": "Ventral Phaser 2",
@@ -340,7 +385,12 @@
       -0.034907,
       -1.658063
     ],
-    "part": 11
+    "part": 11,
+    "damage_point": [
+      93.8732,
+      0.0,
+      8.2004
+    ]
   },
   {
     "name": "Ventral Phaser 3",
@@ -385,7 +435,12 @@
       -0.034907,
       -1.658063
     ],
-    "part": 12
+    "part": 12,
+    "damage_point": [
+      4.3144,
+      -89.5233,
+      8.1973
+    ]
   },
   {
     "name": "Ventral Phaser 4",
@@ -430,7 +485,12 @@
       -0.034907,
       -1.658063
     ],
-    "part": 13
+    "part": 13,
+    "damage_point": [
+      -85.2414,
+      0.0,
+      8.2004
+    ]
   },
   {
     "name": "Engineering",
@@ -449,6 +509,11 @@
     "normal_power": 1.0,
     "max_repair_points": 80.0,
     "num_repair_teams": 4,
-    "part": 14
+    "part": 14,
+    "damage_point": [
+      0.0,
+      0.0,
+      20.0
+    ]
   }
 ]
