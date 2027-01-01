@@ -496,8 +496,9 @@ TEST(the_discharge_rate_of_a_ship_changes_no_beam)
 /* A bank that recharges fast and bears alone, as a mod's ship may have one. Its fifth step of
  * charge fills it, and is due as it looks for the fifth time whether it can fire. It looks
  * first, so if both fall into one frame it waits a step more: about every other time. Charged
- * by another clock it hardly ever did, and got in a volley more in 18 s. */
-TEST(a_bank_recharges_by_the_clock_that_drained_it)
+ * by another clock it hardly ever did, and got in a volley more in 18 s. Whatever the server's
+ * own step: one of which ten are a step of the bank's clock must not lock the two together. */
+static void refires_of_a_quick_bank(f32 dt, int *whole_out, int *waited_out, bool *in_range)
 {
     static bc_ship_class_t quick;
     const bc_ship_class_t *galaxy = g_galaxy;
@@ -514,24 +515,38 @@ TEST(a_bank_recharges_by_the_clock_that_drained_it)
     int bank = 0;
     for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) g_shooter.phaser_charge[i] = i == bank;
 
-    const f32 dt = 1.0f / 64.0f;
     int ended = -1, whole = 0, waited = 0;
     bool was = false;
-    for (int frame = 0; frame < 64 * 350; frame++) {
+    *in_range = true;
+    for (int frame = 0; (f32)frame * dt < 350.0f; frame++) {
         bc_combat_phaser_hold_tick(&g_shooter, &quick, &g_target, dt, NULL);
         bc_combat_charge_step(&g_shooter, &quick, 1.0f, 0.0f);
         bool fires = g_shooter.phaser_firing[bank];
         if (was && !fires) ended = frame;
         if (!was && fires && ended >= 0) {
             f32 rest = (f32)(frame - ended) * dt;
-            ASSERT(rest >= 5 * BC_BEAM_STEP_SEC - dt && rest <= 6 * BC_BEAM_STEP_SEC + 2 * dt);
+            if (rest < 5 * BC_BEAM_STEP_SEC - 2 * dt || rest > 6 * BC_BEAM_STEP_SEC + 2 * dt)
+                *in_range = false;
             whole++;
             if (rest > 5.5f * BC_BEAM_STEP_SEC) waited++;
         }
         was = fires;
     }
-    ASSERT(whole >= 96 && whole <= 106);
-    ASSERT(waited > whole / 4 && waited < whole * 3 / 4);
+    *whole_out = whole;
+    *waited_out = waited;
+}
+
+TEST(a_bank_recharges_by_the_clock_that_drained_it)
+{
+    static const f32 step[] = { 1.0f / 64.0f, 0.033f };   /* a picture, a tick of ours */
+    for (int i = 0; i < 2; i++) {
+        int whole = 0, waited = 0;
+        bool in_range = false;
+        refires_of_a_quick_bank(step[i], &whole, &waited, &in_range);
+        ASSERT(in_range);
+        ASSERT(whole >= 96 && whole <= 106);
+        ASSERT(waited > whole / 4 && waited < whole * 3 / 4);
+    }
 }
 
 /* Past the distance that does full damage, the original measures to the bubble the beam

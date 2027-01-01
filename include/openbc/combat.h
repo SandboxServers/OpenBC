@@ -72,6 +72,7 @@ bool bc_combat_is_phaser_group(const bc_ship_state_t *ship,
  * and by another it loses the charge of so much firing at once. A full bank of
  * 5 therefore fires for 4.95 to 5.28 s after it is charged up. */
 #define BC_BEAM_STEP_SEC   0.33f
+#define BC_GUN_FRAME_SEC   (1.0f / 64.0f)  /* a turn of the original host's loop */
 /* A bank that is not firing opens up only on what is this near (PhaserBank's maximum
  * range, which no script of the game changes); one that fires goes on beyond it. */
 #define BC_PHASER_MAX_RANGE 700.0f
