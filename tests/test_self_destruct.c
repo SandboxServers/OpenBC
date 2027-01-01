@@ -1009,6 +1009,68 @@ TEST(own_hand_of_an_attacker_counts_for_the_defenders)
     ASSERT_EQ_INT(1, g_team_kills_seen[1]);
 }
 
+TEST(respawn_keeps_player_number_and_death_count)
+{
+    const u16 port = SD_PORT + 5;
+    const u8 request[] = { BC_OP_HOST_MSG };
+    bc_test_server_t srv = { 0 };
+    bc_test_client_t cli = { 0 };
+    bool started = false, joined = false, ok = false;
+
+#define NEED(cond) do { if (!(cond)) { printf("FAIL\n    %s:%d: %s\n", \
+    __FILE__, __LINE__, #cond); goto cleanup; } } while (0)
+
+    ASSERT(bc_net_init());
+    started = test_server_start(&srv, port, MANIFEST_PATH);
+    NEED(started);
+    joined = test_client_connect(&cli, port, "TwoLives225", 0, GAME_DIR);
+    NEED(joined);
+    const i32 player = cli.number;
+    NEED(player >= BC_FIRST_PLAYER_ID && player <= BC_LAST_PLAYER_ID);
+
+    for (int life = 0; life < 2; life++) {
+        const i32 ship = bc_ship_number(0, 0, life, BC_SHIP_NUMBER_STEP);
+        u8 verify[8];
+        int n = bc_build_verify_object(verify, sizeof(verify), ship);
+        NEED(spawn_ship(&cli, 0, player, ship, 0x01, 200.0f * life));
+        NEED(n > 0 && test_client_expect_bytes(&cli, BC_OP_VERIFY_OBJECT, verify, n, 3000));
+        NEED(test_client_send_reliable(&cli, request, sizeof(request)));
+
+        const u32 start = bc_ms_now();
+        bool scored = false;
+        f32 burn = 0.0f;
+        while ((!scored || burn == 0.0f) && bc_ms_now() - start < 4000u) {
+            int len = 0;
+            const u8 *msg = test_client_recv_msg(&cli, &len, 100);
+            bc_exploding_event_t ev;
+            if (!msg || len <= 0) continue;
+            if (bc_parse_python_exploding_event(msg, len, &ev)) {
+                NEED(ev.dest_object_id == ship);
+                NEED(ev.lifetime >= 5.0f && ev.lifetime < 15.0f);
+                burn = ev.lifetime;
+            } else if (msg[0] == BC_MSG_SCORE_CHANGE) {
+                i32 killer, kills, score, victim, deaths;
+                u8 extra;
+                NEED(parse_score_change(msg, len, &killer, &kills, &score,
+                                        &victim, &deaths, &extra));
+                NEED(victim == player && deaths == life + 1);
+                NEED(killer == 0 && extra == 0);
+                scored = true;
+            }
+        }
+        NEED(scored && burn > 0.0f);
+        if (life == 0) test_client_drain(&cli, (int)(burn * 1000.0f) + 250);
+    }
+    ok = true;
+
+cleanup:
+    if (joined) test_client_disconnect(&cli);
+    if (started) test_server_stop(&srv);
+    bc_net_shutdown();
+    ASSERT(ok);
+#undef NEED
+}
+
 TEST_MAIN_BEGIN()
     RUN(own_hand_is_nobodys_kill_in_team_games);
     RUN(own_hand_of_an_attacker_counts_for_the_defenders);
@@ -1020,4 +1082,5 @@ TEST_MAIN_BEGIN()
     RUN(leavers_torpedo_kill_is_theirs_when_they_come_back);
     RUN(mission_init_total_slots_matches_server_limit);
     RUN(respawn_collision_uses_new_object_id);
+    RUN(respawn_keeps_player_number_and_death_count);
 TEST_MAIN_END()
