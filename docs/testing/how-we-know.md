@@ -31,13 +31,15 @@ on the current version. The old result isn't wrong; nobody has confirmed it sinc
 
 ## Where it stood
 
-Counted on 1 January 2027 from [`checks.csv`](../validation/checks.csv). "Still holds" is judged against the code of
-29 December 2026, the last time that was worked out, so some of it may have stopped holding since.
+Counted on 1 January 2027 from [`checks.csv`](../validation/checks.csv). "Still holds" is judged against one fixed
+version of that day (`d93e8ea4`), the one the checks are being shown again on. The
+[pages of the checks](../validation/pages/README.md) judge against an older snapshot that is saved in the repository, and
+can name different ones.
 
 | Closed as | Checks | Still holds | Waiting to be shown again |
 |---|---:|---:|---:|
-| Matched | 25 | 3 | 22 |
-| Proven | 50 | 10 | 40 |
+| Matched | 25 | 1 | 24 |
+| Proven | 50 | 12 | 38 |
 | Deviation | 10 | 0 | 10 |
 | Excluded | 17 | 17 | 0 |
 | **All closed** | **102** | **30** | **72** |
