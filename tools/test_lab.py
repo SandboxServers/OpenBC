@@ -19,11 +19,14 @@ def tests(folder):
                   for name in names if name.endswith(".py"))
 
 
-def failed(command, wants_count=True):
-    """Why a script failed, None if it did not."""
+def failed(command, wants_count=True, notes=None):
+    """Why a script failed, None if it did not. Its "note: ... behind ..." lines are
+    added to notes."""
     done = subprocess.run([sys.executable, "-B", *command], stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                           errors="replace", check=False)
+    if notes is not None:
+        notes += [x for x in done.stdout.splitlines() if x.startswith("note: ") and " behind " in x]
     if done.returncode:
         return done.stdout + f"exit code {done.returncode}"
     if not wants_count:
@@ -40,7 +43,7 @@ LONG = {"test_stock_controls.py": 4, "test_farm.py": 2, "test_mission_control.py
         "test_evidence.py": 1}
 
 
-def side_by_side(jobs):
+def side_by_side(jobs, notes=None):
     """Why each job failed, in their order. The longest start first, and then whatever
     fits beside those that run."""
     order = list(LONG)
@@ -52,7 +55,8 @@ def side_by_side(jobs):
     def one(at, needs):
         nonlocal free
         try:
-            reasons[at] = failed(*jobs[at][1:])
+            # only the records check has no count, and only its notes are shown
+            reasons[at] = failed(*jobs[at][1:], None if jobs[at][2] else notes)
         except Exception as error:          # it must not pass for a test that was good
             reasons[at] = f"it could not be run: {error!r}"
         finally:
@@ -84,12 +88,15 @@ def main(folder=os.path.join(ROOT, "tests"), records=True, pages_may_lag=False):
                      [os.path.join(ROOT, "tools", "validation.py"), "check",
                       *(["--pages-may-lag"] if pages_may_lag else [])], False))
     wrong = 0
-    reasons = side_by_side(jobs)
+    notes = []
+    reasons = side_by_side(jobs, notes)
     for (name, _, _), why in zip(jobs, reasons):
         wrong += bool(why)
         print(f"  {name:40} {'FAIL' if why else 'PASS'}")
         if why:
             print(why)
+    for note in notes:     # a check that passed may still have something to say
+        print(note)
     print(f"=== {len(jobs) - wrong} passed, {wrong} failed ===")
     return 1 if wrong else 0
 
