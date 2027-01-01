@@ -401,36 +401,40 @@ TEST(captains_start_where_people_are)
     test_client_drain(&a, 1500);
     CHECK(early.ships >= 3 && early.there == 0);          /* nobody is anywhere: at the start */
 
-    /* A new round, and Ann is in another place before the captains have ships. */
+    /* A new round, and Ann is in another place before the captains have ships. They get
+     * theirs 2 s after the restart, so Ann's is made ready beforehand: reading the ship
+     * data on a busy machine has taken longer than that. */
     const u8 restart[1] = { BC_MSG_RESTART };
-    CHECK(test_client_send_reliable(&a, restart, 1));
-    test_client_drain(&a, 500);
+    u8 blob[256], body[256], msg[320];
+    const i32 cls = 0x00008008, id = bc_make_ship_id(a.slot);
+    memset(blob, 0, sizeof(blob));
+    memcpy(blob, &cls, 4);
+    memcpy(blob + 4, &id, 4);
+    blob[8] = 3;
+    const int len = test_ship_systems(blob, (int)sizeof(blob));
+    CHECK(len > 46 && len + 6 <= (int)sizeof(body));
+    memcpy(body, blob, 45);
+    body[45] = 6;
+    memcpy(body + 46, "Multi2", 6);
+    memcpy(body + 52, blob + 46, (size_t)(len - 46));
+    const int n = bc_build_object_create_team(msg, sizeof(msg), a.slot, 0, body, len + 6);
+    CHECK(n > 0 && test_client_send_reliable(&a, restart, 1));
+    int back = 0;
+    CHECK(test_client_expect_opcode(&a, BC_MSG_RESTART, &back, 30000) != NULL);
     early.ships = early.there = 0;
     early.seen = early.lost = 0;
-    {
-        u8 blob[256], body[256], msg[320];
-        const i32 cls = 0x00008008, id = bc_make_ship_id(a.slot);
-        memset(blob, 0, sizeof(blob));
-        memcpy(blob, &cls, 4);
-        memcpy(blob + 4, &id, 4);
-        blob[8] = 3;
-        const int len = test_ship_systems(blob, (int)sizeof(blob));
-        CHECK(len > 46 && len + 6 <= (int)sizeof(body));
-        memcpy(body, blob, 45);
-        body[45] = 6;
-        memcpy(body + 46, "Multi2", 6);
-        memcpy(body + 52, blob + 46, (size_t)(len - 46));
-        const int n = bc_build_object_create_team(msg, sizeof(msg), a.slot, 0, body, len + 6);
-        CHECK(n > 0 && test_client_send_reliable(&a, msg, n));
-    }
-    test_client_drain(&a, 5000);
+    CHECK(test_client_send_reliable(&a, msg, n));
+    for (int waited = 0; waited < 30000 && early.ships < 3; waited += 200)
+        test_client_drain(&a, 200);
     printf("(%d of %d ships) ", early.there, early.ships);
     CHECK(early.ships == 3 && early.there == 3);
 
     CHECK(test_client_connect_observed(&b, PORT, "Ben", 15, GAME_DIR, hear_where, &late));
     b_ok = true;
-    test_client_drain(&b, 2000);
-    test_client_drain(&a, 200);
+    for (int waited = 0; waited < 30000 && (late.seen | early.lost) != 0xF; waited += 200) {
+        test_client_drain(&b, 200);
+        test_client_drain(&a, 20);
+    }
     /* The three, and Ann; but captains fight, and one shot down meanwhile has no ship to tell of. */
     printf("(%d ships, seats %x, destroyed %x) ", late.ships, late.seen, early.lost);
     CHECK(late.there == late.ships && (late.seen | early.lost) == 0xF &&
