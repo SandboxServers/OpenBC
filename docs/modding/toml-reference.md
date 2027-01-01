@@ -60,6 +60,8 @@ friendly_fire_warning_points = 100.0   # FF damage that fires a one-shot warning
 difficulty = 1              # 0=Easy, 1=Normal, 2=Hard
 respawn_time = 10           # Seconds before respawn
 mode_file = ""              # Optional game mode TOML file
+team1_ships = ["Galaxy"]    # Ships nobody flies on each side, in a mission that has them
+team2_ships = ["Warbird"]
 
 [data]
 registry = "data/vanilla-1.1/"    # Base ship data directory

@@ -69,6 +69,7 @@ typedef struct {
     int  system;              /* Star system index 1-9 */
     bool system_set;          /* it was given, not left as it comes */
     char maps[192];           /* A new map each round, "1,4,9"; empty = off */
+    char team_ships[2][512];  /* Ships nobody flies on each side, "Galaxy,Warbird"; empty = the usual ones */
     bool maps_shuffled;       /* shuffled rather than in the list's order */
     bool all_maps;            /* see --all-maps */
     bool all_systems;         /* see --all-systems */

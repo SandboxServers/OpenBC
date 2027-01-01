@@ -96,6 +96,14 @@ static void take_ships(obc_server_cfg_t *cfg, toml_array_t *ships, const char *k
     }
 }
 
+static void take_team_ships(obc_server_cfg_t *cfg, const toml_table_t *game)
+{
+    take_ships(cfg, toml_table_array(game, "team1_ships"), "[game].team1_ships",
+               cfg->team_ships[0], sizeof(cfg->team_ships[0]));
+    take_ships(cfg, toml_table_array(game, "team2_ships"), "[game].team2_ships",
+               cfg->team_ships[1], sizeof(cfg->team_ships[1]));
+}
+
 /* A number the file may hold: absent leaves *out alone; anything but a whole number
  * from least to most (or -1 where that means none) refuses the file. */
 static void take_int(obc_server_cfg_t *cfg, const toml_table_t *table,
@@ -213,6 +221,7 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
     take_int(cfg, game, "game", "system", 1, OBC_SYSTEM_MAX, false, &cfg->system);
     cfg->system_set = toml_table_int(game, "system").ok;
     take_maps(cfg, game);
+    take_team_ships(cfg, game);
     take_int(cfg, game, "game", "time_limit", 1, OBC_ROUND_LIMIT_MAX, true,
              &cfg->time_limit);
     take_int(cfg, game, "game", "restart_after", 0, OBC_RESTART_MAX, false,
@@ -504,6 +513,7 @@ static const known_key_t KEYS[] = {
     { "game", "friendly_fire_warning_points", KEY_DECIMAL },
     { "game", "difficulty", KEY_NUMBER }, { "game", "respawn_time", KEY_NUMBER },
     { "game", "mode_file", KEY_TEXT },
+    { "game", "team1_ships", KEY_LIST }, { "game", "team2_ships", KEY_LIST },
     { "data", "registry", KEY_TEXT }, { "data", "manifest", KEY_TEXT },
     { "data", "scripts", KEY_TEXT }, { "data", "allow_unknown_scripts", KEY_BOOL },
     { "data", "mod_packs", KEY_LIST },

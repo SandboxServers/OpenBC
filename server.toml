@@ -51,6 +51,8 @@ clock_fix         = false          # ... and one for the round clock running eve
 # difficulty   = 1
 # respawn_time = 10
 # mode_file    = ""
+# team1_ships  = ["Galaxy", "Sovereign"]     # Ships nobody flies on each side, for a mod's mission
+# team2_ships  = ["Warbird", "BirdOfPrey"]   # that has them (BC Remastered's AI Deathmatch)
 
 [data]
 registry  = ""                     # Ship data directory; empty = auto-detect from data/

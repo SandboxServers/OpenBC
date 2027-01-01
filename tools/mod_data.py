@@ -204,7 +204,9 @@ def mode_data(files, mission, teams, ships, tell):
         return {**mode, "unsupported": why}
     tree = files.tree("Multiplayer", "Episode", mission, mission)
     layout = mission_script.start_message(files, tree)
-    if layout not in (mission_script.ORIGINAL, mission_script.SPECTATORS):
+    makes_ships = bool(mission_script.makers_of_ships(tree))
+    if layout not in (mission_script.ORIGINAL, mission_script.SPECTATORS) and not (
+            layout == mission_script.SYSTEMS and makes_ships):    # its own script writes it
         return left_out("it starts with a message the server does not know yet")
     mode["teams"] = teams
     if layout == mission_script.SPECTATORS:
@@ -218,10 +220,10 @@ def mode_data(files, mission, teams, ships, tell):
             mode["starbase"] = number
     except Unreadable as e:
         return left_out(str(e))
-    if mission_script.makers_of_ships(tree):
+    if makes_ships:
         mode["by_script"] = True
         tell.odd(mission, "it has ships the computer flies: its own script brings them, so the "
-                          "server wants --scripts for it. They do not fly or fire yet")
+                          "server wants --scripts for it")
     return mode
 
 

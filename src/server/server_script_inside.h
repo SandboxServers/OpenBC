@@ -58,6 +58,7 @@ typedef struct {
     i32  id, player;
     int  slot, species;
     char name[BC_SCRIPT_NAME];
+    char script[BC_SCRIPT_NAME];                    /* a player's, as that player's game named it */
     f32  radius, burnt;                             /* game time at which it has burned out */
     bool station;                                   /* it fires at the ships of targets */
     py_val targets;
@@ -197,6 +198,7 @@ void   bc_script_orders_stop(void);
 void   bc_script_orders_hold(py_vm *vm);            /* these two for py_watch() */
 void   bc_script_orders_gone(py_val v);
 void   bc_script_orders_give(i32 ship, py_val order);       /* None: no more; done when no script runs */
+py_val bc_script_orders_it_has(py_vm *vm, i32 ship);        /* with what it was given last, or None */
 void   bc_script_orders_settle(void);               /* what waits for that, after a call from outside */
 void   bc_script_orders_ship_goes(i32 ship);
 void   bc_script_orders_tick(f32 dt, u32 steps);    /* no new one is asked after so many steps */
