@@ -1322,8 +1322,8 @@ class Reading(unittest.TestCase):
         said = in_node('const esc = String, now = () => 1.8e9, age = () => "age";', 'function prRow(' + text.split('function prRow(')[1].split('\n}\n')[0] + '\n}', """
             const plain = t => t.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();
             const row = p => console.log(plain(prRow({number: 1, title: 'T', state: 'open', failed: [], waits: [], on: [], past: [], holds_up: [], says: '', ...p})));
-            row({}); row({says: '#3 and #4', on: [3], past: [4], holds_up: [8, 9]}); row({waits: ['still a draft']}); row({says: true, on: [3]}); row({says: true}); row({state: 'merged'});""").splitlines()
-        self.assertEqual(said, ['#1 T ready to merge', '#1 T waits for #3 and #4 (#4 is no longer open) holds up #8, #9 waits', '#1 T still a draft · doesn’t say for whom waits',
+            row({}); row({says: '#3 and #4', on: [3], past: [4], holds_up: [8, 9]}); row({waits: ['still a draft']}); row({waits: ['4 of 5 builds running']}); row({says: true, on: [3]}); row({says: true}); row({state: 'merged'});""").splitlines()
+        self.assertEqual(said, ['#1 T ready to merge', '#1 T waits for #3 and #4 (#4 is no longer open) holds up #8, #9 waits', '#1 T still a draft · doesn’t say for whom waits', '#1 T 4 of 5 builds running waits',
                                 '#1 T waits for #3 waits', '#1 T waits for something it names waits', '#1 T merged'])
 
     def test_differences_stage(self):
