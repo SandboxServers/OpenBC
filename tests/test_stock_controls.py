@@ -1891,6 +1891,10 @@ def checks(verdicts, by_scene):
         with mock.patch.object(stock_controls.stock_hang, "report", side_effect=OSError("gone")):
             check("a stopped game nobody can look into ends no flight",
                   stock_controls.where_it_stands(mock.Mock(), data), None)
+        # 7 starts 8 starts 9; 10 is the same program in another copy's folder
+        family = [(8, 7, "play.exe"), (9, 8, "Game.exe"), (10, 1, "game.exe"), (7, 1, "python.exe")]
+        check("a game is found by who started it",
+              stock_controls.stock_hang.started_by(family, 7, "game.exe"), [9])
         check("a scene without them says nothing",
               (stock_controls.own_settings({}, data), stock_controls.computer_ships({})), ("", {}))
     # Calibrating, the second run is the original's as well (LAB-04, LAB-11)

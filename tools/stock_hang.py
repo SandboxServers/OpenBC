@@ -63,8 +63,22 @@ def same_place(one, other):
         return os.path.normcase(folders[0][0]) == os.path.normcase(folders[1][0])
 
 
-def report(exe, folder):
-    """Say in the folder where the program at `exe` stands. Returns how many were found."""
+def started_by(rows, first, name):
+    """The programs of this name that `first` started, itself or through others. rows: of every
+    process its number, its parent's and its name."""
+    family = {first}
+    while True:
+        more = {pid for pid, parent, _ in rows if parent in family} - family
+        if not more:
+            return sorted(pid for pid, _, called in rows
+                          if pid in family and called.lower() == name.lower())
+        family |= more
+
+
+def report(exe, folder, started=None):
+    """Say in the folder where the program at `exe` stands. Returns how many were found.
+    started: the number of the process that started it. Without it the program is known by its
+    path, and that can be another copy's where several folders share one file."""
     if sys.platform != "win32":
         return 0
     from ctypes import wintypes
@@ -75,7 +89,26 @@ def report(exe, folder):
     k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
     k.CloseHandle.argtypes = [wintypes.HANDLE]
 
+    def processes():
+        class Entry(ctypes.Structure):
+            _fields_ = [("size", wintypes.DWORD), ("usage", wintypes.DWORD), ("pid", wintypes.DWORD),
+                        ("heap", ctypes.c_size_t), ("module", wintypes.DWORD),
+                        ("threads", wintypes.DWORD), ("parent", wintypes.DWORD),
+                        ("pri", ctypes.c_long), ("flags", wintypes.DWORD),
+                        ("name", ctypes.c_wchar * 260)]
+        snap = wintypes.HANDLE(k.CreateToolhelp32Snapshot(2, 0))
+        entry = Entry()
+        entry.size = ctypes.sizeof(entry)
+        more = k.Process32FirstW(snap, ctypes.byref(entry))
+        while more:
+            yield entry.pid, entry.parent, entry.name
+            more = k.Process32NextW(snap, ctypes.byref(entry))
+        k.CloseHandle(snap)
+
     def pids():
+        if started:
+            yield from started_by(list(processes()), started, os.path.basename(exe))
+            return
         ids, got = (wintypes.DWORD * 4096)(), wintypes.DWORD()
         ps.EnumProcesses(ids, ctypes.sizeof(ids), ctypes.byref(got))
         for pid in ids[:got.value // 4]:

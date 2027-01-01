@@ -563,7 +563,7 @@ def computer_ships(setup):
 def where_it_stands(game, folder):
     """Writes down where a stopped game is. That it can't is no part of the flight."""
     try:
-        stock_hang.report(game.exe, folder)
+        stock_hang.report(game.exe, folder, game.process.pid)
     except Exception as error:
         print(f"where it stands is not known: {error!r}")
 
@@ -1275,7 +1275,7 @@ def run(a):
             else:
                 answer = alpha.act(what)
             if answer in ("no answer", "never over") and not os.path.exists(path("hang.txt")):
-                where_it_stands(alpha, a.out)
+                where_it_stands(dedi if words[0] == "host" and a.server != "ours" else alpha, a.out)
             step["watched"] = game_clock.now()
             # The count to the next action is part of this one's time, so that each
             # action lasts as long as it does when nobody has to be asked.
