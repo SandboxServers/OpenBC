@@ -25,6 +25,13 @@ most closely. C changes the model, context reuse and review process together. A 
 3.08 times as fast as B and 2.43 times as fast as C. The [trial record](container-maxxing-evidence.md) gives the
 commits, tests, timings and limits.
 
+## How much of the weekly allowance did we use?
+
+Across the full evaluation, the usage meter on one **OpenAI Pro Lite** subscription rose from **0% to 9% of the
+weekly limit**. That includes the pilot, both Wave 1 runs, the Wave 2 prototype and the controlled replay.
+During the replay alone, including blind review, the meter went from 6% to 9%. These are account-wide readings.
+The [usage record](container-maxxing-evidence.md#weekly-usage) explains what we can attribute to the experiment.
+
 ## What the passing tests missed
 
 All three candidates passed 32 suites and five focused checks on macOS. The repair check used an Akira. A fresh

@@ -13,6 +13,16 @@ for a direct merge. Compare each with its own starting commit.
 | B, sequential pairs | d4956249 | `agent/190-benchmark-b` | [e4a5837f](https://github.com/SandboxServers/OpenBC/tree/e4a5837fc3fecb1d9a9b43d325cfa263d90ac235) |
 | C, one session | d4956249 | `agent/190-benchmark-c` | [bf14edb3](https://github.com/SandboxServers/OpenBC/tree/bf14edb303177d55fe3e95393a4f72d2c3882d70) |
 
+## Weekly usage
+
+The OpenAI Pro Lite meter showed 0% of the weekly allowance used before Wave 0 and 9% after the blind review.
+All readings came from the same weekly window. The controlled replay and its blind review fall within that
+total, with a rise of 3 percentage points from 6% to 9%.
+
+The meter covers the whole account, including the coordinator. It displays whole percentages and can lag.
+Two of the nine points appeared between batches. The CLI reported zero token counts even for completed tasks,
+so we cannot isolate the containers' share or compare usage by model.
+
 ## Wave 0 and Wave 1
 
 Three capacity and audit jobs finished in 99.7 seconds. A write probe returned a read-only filesystem error.
