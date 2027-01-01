@@ -689,6 +689,33 @@ static const char EAR_CALLS[] =
     "\theard.append('%d %d' % (tube.GetNumReady(), tube.CalculateRoughDirection().GetY()))\n"
     "\theard.append('%d%%' % int(100 * s.GetShields().GetShieldPercentage()))\n";
 
+/* One whose host adds ships during the game, and that has its settings from a module when
+ * there is nobody at the host */
+static const char ADDS[] =
+    "import App\n"
+    "import loadspacehelper\n"
+    "import WavesMenus\n"
+    "import Multiplayer.MissionShared\n"
+    "icons = App.g_kIconManager.GetIconGroup('ShipIcons')\n"
+    "icons.SetIconLocation(1, icons.LoadIconTexture('a.tga'), 0, 0, 8, 8)\n"
+    "NAMES = {3: 'Galaxy', 8: 'Warbird'}\n"
+    "made = []\n"
+    "set = []\n"
+    "def Initialize(mission):\n"
+    "\timport DedicatedServer\n"
+    "\tfor name in ('PlayerLimit', 'System', 'UseScoreLimit', 'FragLimit', 'TimeLimit'):\n"
+    "\t\tset.append(str(getattr(DedicatedServer, name)))\n"
+    "\tWavesMenus.StartMission(0, DedicatedServer.System)\n"
+    "def add(side):\n"
+    "\tname = '%s %d' % (NAMES[g_iSpecies], len(made))\n"
+    "\tship = loadspacehelper.CreateShip(NAMES[g_iSpecies], Multiplayer.MissionShared.g_pStartingSet, name, '')\n"
+    "\tat = App.TGPoint3()\n"
+    "\tat.SetXYZ(300.0 * side, 100.0 * len(made), 0.0)\n"
+    "\tship.SetTranslate(at)\n"
+    "\tmade.append('%s %d' % (name, side))\n"
+    "def AddToTeam1(it = None, event = None): add(1)\n"
+    "def AddToTeam2(it = None, event = None): add(2)\n";
+
 /* A mission without a starbase, whose host picks ships for both sides by their numbers */
 static const char FLEETS[] =
     "import App\n"
@@ -2371,6 +2398,35 @@ static bool fleets_meet(const char *one, const char *other)
     bc_server_ships_start();
     return true;
 }
+/* Only those its owner names: a host who adds nothing has none. */
+TEST(the_ships_a_host_adds_come_each_round)
+{
+    memset(g_picked, 0, sizeof(g_picked));
+    ASSERT(bc_script_mission_pick(0, "", g_why, sizeof(g_why)) && bc_script_mission_pick(1, "", g_why, sizeof(g_why)));
+    ASSERT(begin(ADDS));
+    bc_server_ships_start();
+    ASSERT(!strcmp(says("made"), "") && !bc_script_mission_has_picked());
+    ASSERT(!g_peers.peers[FIRST].has_ship);
+
+    memset(g_picked, 0, sizeof(g_picked));
+    g_time_limit = 15;
+    ASSERT(begin(ADDS) && bc_script_mission_pick(0, "Galaxy", g_why, sizeof(g_why)) &&
+           bc_script_mission_pick(1, "Warbird,Warbird", g_why, sizeof(g_why)));
+    bc_server_ships_start();
+    for (int round = 0; round < 2; round++) {
+        ASSERT(!strcmp(says("made"), "Galaxy 0 1, Warbird 1 2, Warbird 2 2"));
+        ASSERT(g_peers.peers[FIRST + 2].has_ship && !g_peers.peers[FIRST + 3].has_ship);
+        ASSERT(bc_script_mission_has_picked());
+        bc_script_mission_renew();
+        bc_server_ships_leave(false);
+        bc_server_ships_start();
+    }
+    char want[64];
+    snprintf(want, sizeof(want), "%d, 1, 1, -1, 15", g_max_players);
+    ASSERT(!strcmp(says("set"), want));
+    g_time_limit = 0;
+}
+
 #define MADE "Galaxy 0 -1 ships.Galaxy, Warbird 1 -2 ships.Warbird, Warbird 2 -2 ships.Warbird"
 
 /* Each round has the ships that were picked, though the script lets go of the list. */
@@ -2638,6 +2694,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_jumps_to_a_planet_and_as_a_wreck);
     RUN(an_order_that_fails_does_no_harm);
     RUN(the_ships_a_host_picks_come_each_round);
+    RUN(the_ships_a_host_adds_come_each_round);
     RUN(the_first_to_come_finds_all_picked_ships);
     RUN(other_rounds_wait_as_they_did);
     RUN(what_a_host_picks_is_looked_at_first);

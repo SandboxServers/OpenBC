@@ -52,6 +52,7 @@ GIVEN = {n.lower() for n in (
     "Fixes20030217", "Bridge", "Bridge.BridgeUtils", "MainMenu", "MainMenu.mainmenu",
     "Tactical", "Tactical.Interface",
     "Tactical.Interface.ShieldPercentages", "Tactical.Interface.ShipDisplay", "AI.Compound.StarbaseAttack",
+    "DedicatedServer",
     "Multiplayer.MissionMenusShared", "Multiplayer.MultiplayerMenus")}
 NEEDED = ("Multiplayer.MissionShared", "Multiplayer.SpeciesToShip", "Multiplayer.Modifier")
 # and beside a mission the mod's own list of its ships, a script for each (load_ship_list there)
@@ -138,6 +139,8 @@ def folders_in(path):
     with zipfile.ZipFile(path) as z:
         for name in z.namelist():
             parts = name.lower().rstrip("/").split("/")
+            if name.endswith("/") and parts[0] == "scripts" and len(parts) > 1:
+                found.setdefault("/".join(parts[1:]), set())        # it may be empty
             for n in range(2, len(parts) if parts[0] == "scripts" else 0):
                 found.setdefault("/".join(parts[1:n]), set()).add(parts[n])
     return found

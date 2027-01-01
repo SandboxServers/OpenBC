@@ -73,6 +73,7 @@ static struct {
     bool on, begun, renewed;
     bool waits;                                     /* a story, for its first captain */
     bool picks;                                     /* its host picks ships, see pick_ships() */
+    bool adds;                                      /* its host adds them one by one, see add_ships() */
     char module[PATH_ROOM];                         /* Multiplayer.Episode.Mission6.Mission6 */
     char menus[PATH_ROOM + 8];
 
@@ -812,6 +813,7 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
         if (!strcmp(NUMBERS[i].name, name)) return py_int(NUMBERS[i].value);
     for (size_t i = 0; i < COUNT(MANAGERS); i++)
         if (!strcmp(MANAGERS[i], name)) return py_host_obj(vm, &MANAGER, 0, 0);
+    if (!strcmp(name, "g_kIconManager")) return py_host_obj(vm, &THING, 0, 0);      /* only for the eye */
     if (!strcmp(name, "TGNetwork")) return py_host_obj(vm, &NETWORK_NUMBERS, 0, 0);
     py_val its = bc_script_math(vm, name);
     if (!its.kind) its = bc_script_orders_app(vm, name);
@@ -870,6 +872,18 @@ static py_val station_attr(py_vm *vm, py_val self, const char *name)
     return FIND(LIST);
 }
 static const py_type STATION = { "module", station_attr };
+/* A mod's host without a player takes its settings from this module: here they are the server's. */
+static py_val settings_attr(py_vm *vm, py_val self, const char *name)
+{
+    const struct { const char *name; i32 value; } LIST[] = {
+        { "PlayerLimit", g_max_players }, { "System", g_system_index }, { "UseScoreLimit", 1 },
+        { "FragLimit", g_frag_limit > 0 ? g_frag_limit : -1 }, { "TimeLimit", g_time_limit > 0 ? g_time_limit : -1 },
+    };
+    (void)vm; (void)self;
+    for (size_t i = 0; i < COUNT(LIST); i++) if (!strcmp(LIST[i].name, name)) return py_int(LIST[i].value);
+    return nothing();
+}
+static const py_type SETTINGS = { "module", settings_attr };
 
 /* A module and those it is in; a package that is the mod's own is read. */
 static const struct { const char *name; const py_type *type; } MODULES[] = {
@@ -883,6 +897,7 @@ static const struct { const char *name; const py_type *type; } MODULES[] = {
     { "Tactical", &WINDOWS }, { "Tactical.Interface", &WINDOWS },
     { "Tactical.Interface.ShieldPercentages", &WINDOWS }, { "Tactical.Interface.ShipDisplay", &WINDOWS },
     { "AI.Compound.StarbaseAttack", &STATION },     /* the server's own gunnery */
+    { "DedicatedServer", &SETTINGS },
     { "Multiplayer.MissionMenusShared", &WINDOWS }, { "Multiplayer.MultiplayerMenus", &WINDOWS },
 };
 
@@ -1046,7 +1061,8 @@ static bool has_time(void)
 /* The windows of the mission's own: they are built and filled for a host without eyes. */
 static const char *const FOR_THE_EYE[] = { "RebuildPlayerList", "RebuildInfoPane", "ResetLimitInfo",
                                            "RebuildShipSelectWindow", "UpdateStartButton",
-                                           "RebuildEnemyMenu", "RebuildFriendlyMenu", "LoadQBautostart" };
+                                           "RebuildEnemyMenu", "RebuildFriendlyMenu", "LoadQBautostart",
+                                           "StartMission" };      /* the server does that itself */
 
 static void held(py_vm *vm)
 {
@@ -1175,6 +1191,23 @@ static void pick_ships(void)
     }
 }
 
+/* A host who adds the computer's ships during the game chooses one and presses the button of a
+ * side. The server does so for each that its owner named, and adds none of its own accord, like
+ * the mod's own host without a player. */
+static bool add_ships(void)
+{
+    bool good = true, said = false;
+    for (int side = 0; side < 2; side++) {
+        char path[PATH_ROOM + 32];
+        snprintf(path, sizeof(path), "%.*s.AddToTeam%d", PATH_ROOM, g_m.module, side + 1);
+        for (int i = 0; good && g_picked[side].asked && i < g_picked[side].count; i++) {
+            set_in(g_m.module, "g_iSpecies", py_int(g_picked[side].species[i]));
+            good = call(path, NULL, 0, &said);
+        }
+    }
+    return good;
+}
+
 /* As the host's StartMission does once its menus are through: the mission is told of, and
  * then it makes its starbase, which starts everything else, or the ships that were picked. */
 static bool initialize(void)
@@ -1197,6 +1230,10 @@ static bool make_ships(void)
     if (bc_script_story_on()) return true;          /* its Initialize makes them */
     py_val m, fn;
     const bool starbase = py_import(g_m.vm, g_m.module, &m) && py_get(g_m.vm, m, "CreateStarbase", &fn);
+    if (!starbase && !py_get(g_m.vm, m, "CreateShips", &fn)) {
+        g_m.adds = py_get(g_m.vm, m, "AddToTeam1", &fn) && py_get(g_m.vm, m, "AddToTeam2", &fn);
+        return !g_m.adds || add_ships();
+    }
     g_m.picks = !starbase;
     if (g_m.picks) pick_ships();
     snprintf(path, sizeof(path), "%.*s.%s", PATH_ROOM, g_m.module, starbase ? "CreateStarbase" : "CreateShips");
@@ -1238,7 +1275,7 @@ bool bc_script_mission_start(const py_host *host, char *why, size_t room)
         snprintf(why, room, "The script %s does not run here: %.300s", g_m.module, py_error(g_m.vm));
         return false;
     }
-    if (!g_m.picks && (g_picked[0].asked || g_picked[1].asked))
+    if (!g_m.picks && !g_m.adds && (g_picked[0].asked || g_picked[1].asked))
         LOG_WARN("script", "team1_ships and team2_ships are not used: %s makes its own ships", g_m.module);
     g_m.on = true;
     LOG_INFO("init", "The rules of this mission are run from the script %s", g_m.module);
@@ -1287,6 +1324,7 @@ bool bc_script_mission_deserted(void)
 /* Any on either side: without one there is nothing that could be lost. */
 bool bc_script_mission_has_picked(void)
 {
+    if (g_m.adds) return g_m.begun && (g_picked[0].asked || g_picked[1].asked);
     return g_m.begun && g_m.picks && (g_picked[0].count || g_picked[1].count);
 }
 
