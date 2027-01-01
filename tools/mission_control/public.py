@@ -95,7 +95,7 @@ def outside(snap, events, games=False):
     for p in (out.get('flights') or {}).get('loose', []):
         p['pid'] = 0
     out['alarms'] = [a for a in out['alarms'] if a['kind'] != 'you']        # who reads it there is not who is waited for
-    out['events'] = [e for e in events if e['kind'] in ('code', 'progress')]
+    out['events'] = [e for e in events if e['kind'] in web.OPEN_EVENTS]
     return clean(web.scrub(out))
 
 
@@ -120,7 +120,7 @@ class Sender(threading.Thread):
         if state.get('hold') != self.hold:                  # first, so that nothing is shown before it is known
             state['hold'] = self.hold
             yield {'kind': 'hold', 'body': {'words': self.hold}}
-        yield {'kind': 'state', 'body': without(outside(self.board.snapshot(), self.board.history.events(300), self.games), self.hold)}
+        yield {'kind': 'state', 'body': without(outside(self.board.snapshot(), self.board.history.events(300, kinds=web.OPEN_EVENTS), self.games), self.hold)}
         if state.get('evidence') is not self.board.evidence.data and self.board.evidence.data:
             state['evidence'] = self.board.evidence.data
             yield {'kind': 'evidence', 'body': without(drill(self.board.evidence), self.hold)}

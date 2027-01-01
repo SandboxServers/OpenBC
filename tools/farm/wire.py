@@ -251,6 +251,13 @@ def locked(path, wait=30.0):
         os.remove(lock)
 
 
+def scene_versions(tools, name):
+    """A scene's versions in a job's tools: in scenes.json, or in a file of its own."""
+    docs = os.path.join(tools, "docs", "validation")
+    return ((read_json(os.path.join(docs, "scenes.json")) or {}).get(name)
+            or read_json(os.path.join(docs, "scenes", name + ".json")) or [])
+
+
 def read_json(path, default=None):
     for attempt in range(50):
         try:

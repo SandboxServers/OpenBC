@@ -269,10 +269,13 @@ class Flights:
     def scenes(self):
         if time.time() - self.about_at > 120:
             d = {}
-            for f in glob.glob(os.path.join(self.config.trees, 'OBC-wt-*/docs/validation/scenes.json')):
+            lab = os.path.join(self.config.trees, 'OBC-wt-*/docs/validation/')
+            own = [(os.path.basename(f)[:-len('.json')], f) for f in glob.glob(lab + 'scenes/*.json')]
+            for name, f in [(None, f) for f in glob.glob(lab + 'scenes.json')] + own:
                 if modded(f):
                     continue
-                for k, v in (read_json(f) or {}).items():
+                said = read_json(f) or {}
+                for k, v in ({name: said} if name else said).items():
                     v = v[-1] if isinstance(v, list) else v
                     if isinstance(v, dict):
                         d[k] = re.split(r'(?<=[.:]) ', v.get('about', ''))[0].rstrip(':')
