@@ -34,3 +34,24 @@ mend fails. Counted as any change of hull or shields, 0.3 to 4 s after the warp 
 
 Torpedoes reach the warping ship on ours now. Ours shows fewer hits than the original: beams do
 not reach it (DIFF-47), which may be the whole of the gap; that has not been separated.
+
+## Second rule, set before the flights of `warphittorp` and `warphitpulse`
+
+The flights above stay as they are and close nothing.
+
+Alpha is a healthy Galaxy without a shield generator, so a hit lowers its hull. Beta, 20 behind,
+fires torpedoes (`warphittorp`) or pulse shots (`warphitpulse`) as Warp is pressed. No beam fires:
+DIFF-47 holds beams back on purpose, and they are judged in scenes of their own. 20 runs a side of
+each scene, not drawn.
+
+A run counts if Alpha sends its warp message and Beta sends a torpedo fire message (0x19) within
+4 s after it (pulses are fired by the same message). A run is hit if, 0.3 to 4 s after the warp
+message, Alpha's hull or a shield face falls on the server's own track (`server.tsv`) and on
+Alpha's screen (`alpha.tsv`). On ours the server's log must name the hit as well.
+
+| Reading, each scene on its own | Pass |
+|---|---|
+| The scene shows the thing: the original's runs that are hit | at least 8 of its counting runs |
+| Ours against the original, share of counting runs that are hit | Fisher's exact test, two-sided, p of 0.05 or more, and ours at least half the original's share |
+
+Twenty a side can tell 57 % from 20 % about two times in three, not a smaller gap.
