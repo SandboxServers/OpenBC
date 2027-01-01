@@ -26,6 +26,7 @@ import json
 import locale
 import math
 import os
+import shutil
 import signal
 import random
 import re
@@ -1352,6 +1353,11 @@ def run(a):
             print(f"{what}: {answer}")
         crashes = sum(left) + sum(g.crashes() for g in games)
         print(f"{crashes} crash reports")
+        # A report names where the game fell: kept with the run, the folder is used again.
+        for n, g in enumerate(games):
+            report = os.path.join(getattr(g, "folder", ""), "stbc.RPT")
+            if g.crashes() and os.path.exists(report):
+                shutil.copyfile(report, os.path.join(a.out, f"crash{n}.RPT"))
     finally:
         scene_over.set()
         # Before anything is closed: what stopped by itself. A run in which no game ever
