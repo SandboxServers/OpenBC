@@ -7,12 +7,13 @@ in progress; HULL-cardfreighter is excluded already (no player can choose it).
 ## Flights and grade
 
 - Three pairs, fixed: 3 drawn flights on each server, one build, one pilot. Every flight counts.
-- Every pair has to grade **MATCHED** in `stock_controls.py --compare`, with the two other
-  original runs as `--scatter` and the two other of ours as `--again`. TO BE CONFIRMED,
-  INCONCLUSIVE (unclear steps, the world check) and DIFFERENT are not a match.
+- Each pair is graded by `stock_controls.py --compare`, with the two other original runs as
+  `--scatter` and the two other of ours as `--again`. A ship's pair matches when no step in its
+  listed range (its join and death steps included) shows DIFFERS or unclear, and no run-level or
+  world-check reading does; only another ship's range may keep the run from MATCHED. An
+  unconfirmed difference in the range counts. All three of a ship's pairs have to match.
 - A roster scene holds four ships. Before flying, each ship's step range is listed with the
-  scene. A difference in a ship's range is that ship's; a difference that belongs to a whole run
-  (the world check, a run-level reading) counts for all four.
+  scene. A difference in a ship's range is that ship's.
 - `roster_table.py` only helps to find where to look.
 - The scene's tolerances (hull 3, shield 5) are a first guess. Before the judged flights, three
   original flights of the new scene version settle them: the largest difference among the three,
@@ -37,7 +38,7 @@ original does not show it, that part of the row stays open.
 | Join late, snapshot | roster scene: `leave Alpha`, `join Alpha` | grade at the joiner's steps |
 | Cloak | Bird of Prey, Vor'cha, Warbird, Kessok Heavy, Kessok Light: `cloak 1`, wait, `cloak 0`, wait | state, and what the other player sees |
 | Tractor | Akira, Ambassador, Galaxy, Nebula, Sovereign, Shuttle, Vor'cha, Warbird, Marauder, Keldon, Cardassian Hybrid: tractor on at a target ahead, fly, off | target held and moved alike |
-| Arcs | new scene: 26 directions around the ship (faces, edges, corners of a cube), one distance, phasers, then torpedoes, then pulse where it has it | in the shooter's own `banks` record (which bank is firing, at every tick) the same banks fire in every direction; tubes by their counts. A bank the original never fires, or never holds back, over the 26 stays unread and is named |
+| Arcs | new scene: 26 directions around the ship (faces, edges, corners of a cube), one distance, phasers, then torpedoes, then pulse where it has it | in the shooter's own `banks` record (which bank is firing, at every tick) the same banks fire in each direction as on the original; tubes by their counts. A bank the original never fires, or never holds back, over the 26 leaves the row open until it is read (directions are added before flying if a bank may be missed) |
 | Unavailable selections | none | written in the row |
 
 A difference that is found is a finding and stays on the row until it is explained or mended; it is
@@ -46,5 +47,5 @@ not widened away.
 ## A part that cannot be read in a run that did its steps
 
 Such a run is never replaced, and its other readings count. The part it cannot give is judged on
-the other runs where at least three of the original's give it, and the row names the run.
+the other runs where at least three of the original's and three of ours give it, and the row names the run.
 Otherwise one more pair is flown and every run so far stays.
