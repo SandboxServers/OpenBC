@@ -5749,6 +5749,8 @@ TEST(no_order_to_fire_from_or_at_a_warping_ship_goes_on)
 
     fires_at(1, 2);                     /* at the warper */
     fires_at(2, 3);                     /* from it */
+    warps(2);                           /* said again on the way: no second stop */
+    for (int i = 1; i <= 3; i++) ASSERT_EQ_INT(0, heard_op(i, BC_OP_STOP_FIRING));
     ASSERT_EQ_INT(0, heard_op(2, BC_OP_START_FIRING));
     ASSERT_EQ_INT(0, heard_op(3, BC_OP_START_FIRING));
     fires_at(1, 3);                     /* nobody warps here: passed on */

@@ -2865,8 +2865,9 @@ static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
     if (to < 0) return;
     f32 warp_time;
     memcpy(&warp_time, payload + len - 4, sizeof(warp_time));
+    const bool was_warping = ship_warping(slot);
     bc_ship_warp(&peer->ship, (u8)to, warp_time);
-    stop_beams_of_warp(slot);
+    if (!was_warping) stop_beams_of_warp(slot);       /* once per warp */
     /* Before the warp time, where to arrive: the exit point, three floats. */
     bc_vec3_t exit;
     memcpy(&exit.x, payload + len - 16, sizeof(exit.x));
