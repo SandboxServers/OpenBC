@@ -1543,6 +1543,10 @@ def InWarp(pShip):
 def Fly(pShip):
     global g_sFiring, g_fImpulse
     sDo = Order("do", "hold")
+    # A person's keys and mouse are off from the Warp button to the arrival.
+    bAway = InWarp(pShip) and Order("tunnelfire", "0") != "1"
+    if bAway:
+        sDo = "hold"
     pTarget = None
     if sDo != "hold":
         pTarget = PickTarget(pShip)
@@ -1557,9 +1561,8 @@ def Fly(pShip):
             sWant = sDo
             if sDo == "attack" and Distance(pShip, pTarget) > 40.0:
                 fSpeed = 0.5
-    # A person's keys and mouse are off from the Warp button to the arrival.
-    if InWarp(pShip) and Order("tunnelfire", "0") != "1":
-        sWant = ""
+    if bAway:
+        fSpeed = g_fImpulse             # neither steered nor throttled
     if fSpeed != g_fImpulse:            # once, as a player sets it
         g_fImpulse = fSpeed
         pShip.SetImpulse(fSpeed, App.TGPoint3_GetModelForward(),
@@ -2206,7 +2209,7 @@ def Act(pShip, sWhat, lArgs):
                 return "disabled"
             global g_sWarpFrom, g_iWarpUntil
             g_sWarpFrom = pShip.GetContainingSet().GetName()
-            g_iWarpUntil = g_iTicks + 300
+            g_iWarpUntil = g_iTicks + 900
             pButton.SendActivationEvent()
         Log("course", pShip.GetName(), pButton.IsEnabled(), pShip.IsDoingInSystemWarp())
     elif sWhat == "warp":               # the helm's Intercept button: NAME, or off
