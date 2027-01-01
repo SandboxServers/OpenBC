@@ -666,7 +666,11 @@ def run(a):
     system, mission, limits = setup["map"], setup["mission"], setup["limits"]
 
     def pilot(name):
-        return dict(name=name, do="hold", **setup[name])
+        orders = dict(name=name, do="hold", **setup[name])
+        if "settings" in orders:            # lines of that game's options.cfg
+            orders["settings"] = {start.encode(): value.encode()
+                                  for start, value in orders["settings"].items()}
+        return orders
 
     joins = {"Alpha": 0, "Beta": 0, "Gamma": 0}
 

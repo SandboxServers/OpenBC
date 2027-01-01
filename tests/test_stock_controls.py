@@ -1750,7 +1750,8 @@ def main():
 OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground", "breenhit",
             "breendown", "boprearmod", "krenimhit", "krenimdown", "krenimlast", "wavedefense",
             "wavebase", "captainsfight",
-            "aideathmatch", "aideathmatchfleet")
+            "aideathmatch", "aideathmatchfleet",
+            "aideathmatchscreen", "aideathmatchwindow")
 
 
 def checks(verdicts, by_scene):
