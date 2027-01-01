@@ -26,6 +26,10 @@ static char g_told[2048], g_events[256];
 /* one computer ship, in slot 20 under the id 7000 */
 bc_script_ship_t *bc_script_ship_by_id(i32 id) { return id == 7000 ? &g_script_ships[0] : NULL; }
 bc_script_ship_t *bc_script_ship_of(py_vm *vm, py_val v) { (void)vm; (void)v; return &g_script_ships[0]; }
+bc_script_ship_t *bc_script_ship_named(const char *name)
+{
+    return !strcmp(name, g_script_ships[0].name) ? &g_script_ships[0] : NULL;
+}
 static char g_warped[160];
 bool bc_server_warp_ship(int slot, const char *module, int to, bc_vec3_t at, bc_vec3_t fwd,
                          bc_vec3_t up, f32 seconds)

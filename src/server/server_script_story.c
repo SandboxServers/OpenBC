@@ -677,15 +677,40 @@ static py_val a_region(py_vm *vm, const char *name)
     }
     return !strcmp(g_regions[i], g_world.name) ? bc_script_the_set(vm) : py_host_obj(vm, &REGION, i, 0);
 }
+/* Where the players are: the lead captain's ship says, whatever the server's map calls it. */
+static int players_place(void)
+{
+    const bc_peer_t *p = &g_peers.peers[g_s.lead];
+    return g_s.lead && p->has_ship && p->ship.place < BC_MAX_PLACES ? p->ship.place : 0;
+}
+static int place_of_region(const char *region)
+{
+    if (!strcmp(region, bc_script_story_players_region())) return players_place();
+    const int place = bc_world_place(&g_world, region, (int)strlen(region));
+    return place >= 0 && place < BC_MAX_PLACES && place != players_place() ? place : -1;
+}
+bool bc_script_story_in_players(int place) { return place == players_place(); }
+py_val bc_script_story_set_of(py_vm *vm, int place)
+{
+    if (place == players_place()) return a_region(vm, bc_script_story_players_region());
+    return place < BC_MAX_PLACES ? a_region(vm, bc_world_place_name(&g_world, (u8)place)) : py_none();
+}
 FN(region_name) { IDLE; return py_str(vm, g_regions[py_host_id(self) % MANY_REGIONS]); }
-FN(nothing_there) { IDLE; return py_none(); }       /* no ship is made where the players are not */
+/* pRegion.GetObject(name), for a region the players are not in */
+FN(region_object)
+{
+    IDLE;
+    const int place = place_of_region(g_regions[py_host_id(self) % MANY_REGIONS]);
+    const bc_script_ship_t *s = n ? bc_script_ship_named(py_text(arg[0])) : NULL;
+    return place >= 0 && s && g_peers.peers[s->slot].ship.place == place ? bc_script_a_ship(vm, s) : py_none();
+}
 static py_val region_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "GetName", region_name } };
     const py_val own = FIND(LIST);
     py_val v;
     if (own.kind || strcmp(g_regions[py_host_id(self) % MANY_REGIONS], bc_script_story_players_region()))
-        return own.kind || strcmp(name, "GetObject") ? own : py_native(vm, "GetObject", nothing_there, self);
+        return own.kind || strcmp(name, "GetObject") ? own : py_native(vm, "GetObject", region_object, self);
     /* The players' own, though not named as the map is: it has all the set has. */
     return py_get(vm, bc_script_the_set(vm), name, &v) ? v : nothing();
 }
@@ -699,10 +724,9 @@ FN(setup_region)
     return a_region(vm, dot ? dot + 1 : module);
 }
 
-bool bc_script_story_elsewhere(py_val set)
+int bc_script_story_place_of(py_val set)
 {
-    return py_host_type(set) == &REGION &&
-           strcmp(g_regions[py_host_id(set) % MANY_REGIONS], bc_script_story_players_region());
+    return py_host_type(set) == &REGION ? place_of_region(g_regions[py_host_id(set) % MANY_REGIONS]) : -2;
 }
 
 const char *bc_script_story_region_of(py_val set)
