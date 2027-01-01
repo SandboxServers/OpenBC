@@ -1817,6 +1817,29 @@ def test_join_again_is_a_check():
     assert wire.check_words("join 2")[1] == ["--mission", "2", "--minimize"]
 
 
+def test_join_port_restart_and_password_are_checks():
+    """The words a join takes besides: only these forms, and only for a worker that knows
+    them."""
+    check = lambda word: wire.check_words(word)[1]
+    assert check("join 1 port 22140")[-2:] == ["--server-port", "22140"]
+    assert check("join 2 restart")[-1] == "--restart"
+    assert check("join 3 password")[-2:] == ["--password", "right"]
+    assert check("join 5 password wrong")[-2:] == ["--password", "wrong"]
+    assert check("join 1 port 22199 restart password wrong again after 60") == [
+        "--mission", "1", "--minimize", "--server-port", "22199", "--restart",
+        "--password", "wrong", "--again", "--again-wait", "60"]
+    for word in ("join 1 port 22101", "join 1 port 22121", "join 1 port 22131",
+                 "join 1 port 22139", "join 1 port 22200", "join 1 password openbc",
+                 "join 1 restart port 22140", "join 1 password right", "join 1 port"):
+        assert not wire.CHECK.fullmatch(word), word
+    old = {**JOB, "runner": "check", "mark": "join 2 again"}
+    assert wire.for_worker(old, wire.FIELDS) is not None
+    for mark in ("join 1 port 22140", "join 1 restart", "join 1 password"):
+        job = {**JOB, "runner": "check", "mark": mark}
+        assert wire.for_worker(job, wire.FIELDS) is None, mark
+        assert wire.for_worker(job, wire.FIELDS + [wire.KNOWS_JOIN_MORE]) is not None, mark
+
+
 def test_door_and_files_are_checks():
     """What the two tools are told, and that nothing else gets through to them."""
     assert wire.check_words("door") == ("stock_door.py", [])
