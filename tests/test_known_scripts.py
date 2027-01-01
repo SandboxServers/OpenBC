@@ -258,6 +258,29 @@ def test_a_mission_is_listed_without_what_the_server_gives_it():
         check(Place(folder, files))
 
 
+def test_the_head_of_a_mission_is_listed_without_what_its_functions_want():
+    """Of two missions in a folder their own files and what they import as they are loaded, and
+    the folders below one whose names a script makes up."""
+    inner = script("Deep")[8:]
+    mark = "the function goes here"
+    head = pyc([op(107, 0), op(1), op(107, 1), op(1), op(100, 0), op(83)], (None, mark), ("Ships", "MissionLib"))
+    head = head.replace(b"s" + struct.pack("<i", len(mark)) + mark.encode(), inner)
+    files = {"Weapons.pyc": script(), "Ships.pyc": script(), "Deep.pyc": script(), "MissionLib.pyc": script(),
+             "Modes/__init__.pyc": script(), "Modes/One/__init__.pyc": script(), "Modes/One/One.pyc": head,
+             "Modes/One/OneMenus.pyc": script(), "Modes/Two/__init__.pyc": script(), "Modes/Two/Two.pyc": script(),
+             "Classes/New/Large/a.pyc": script(), "Classes/Old/b.pyc": script()}
+    with tempfile.TemporaryDirectory() as folder:
+        place = Place(folder, files)
+        assert place.run("--add", "Pebbles 1.0", "--archive", place.zip, "--game", place.game, "--start", "Weapons",
+                         "--head", "Modes", "--below", "Classes")[0] == 0
+        assert sorted(place.paths()) == ["Modes/One/One.pyc", "Modes/One/__init__.pyc", "Modes/Two/Two.pyc",
+                                         "Modes/Two/__init__.pyc", "Modes/__init__.pyc", "Ships.pyc",
+                                         "Weapons.pyc"], place.paths()
+        with open(place.list, encoding="utf-8") as listed:
+            named = [line.rstrip("\n").split("\t")[2] for line in listed if line.startswith("folder\t")]
+        assert named == ["classes/new", "classes/new/large", "classes/old"], named
+
+
 def test_what_the_server_gives_a_mission_is_the_same_here_and_there():
     where = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "server",
                          "server_script_mission.c")
