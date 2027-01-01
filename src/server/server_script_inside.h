@@ -254,6 +254,9 @@ bool   bc_script_story_elsewhere(py_val set);
 /* A named place the mission has made in that region */
 bool   bc_script_story_place(const char *region, const char *name,
                              bc_vec3_t *pos, bc_vec3_t *fwd, bc_vec3_t *up);
+/* A rule of the single player's the mission goes on without, said once: the written list */
+enum { STORY_FRIENDLY_FIRE, STORY_WARP, STORY_VIEWSCREEN };
+void   bc_script_story_left_out(int what);
 void   bc_script_story_failed(const char *what);    /* it needs that: the round ends */
 py_val bc_script_story_app(py_vm *vm, const char *name);
 py_val bc_script_story_mission_lib(py_vm *vm, const char *name);

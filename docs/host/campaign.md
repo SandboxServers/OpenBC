@@ -1,0 +1,30 @@
+# Campaign missions (experimental)
+
+The server can load and run a mission that isn't a multiplayer one. **No mission of the original's campaign runs whole yet.** This page is for anyone trying one.
+
+## Switching it on
+
+- `--scripts <your game folder>`. The mission's scripts must be on the list of known scripts, as for mods.
+- A game mode file in the data folder, `gamemodes/<last part of the mission's name>.json`: `{"script": "<the mission's module>", "teams": false, "by_script": true}`.
+- Start with `-m <the mission's module>`.
+
+A game needs to understand what the server tells it (lines, goals, cutscenes). Original games don't.
+
+## How it behaves
+
+- The mission starts when the first captain has a ship. That captain is "the player"; if they leave, whoever has been there longest takes over.
+- Who joins later is told the open goals and a running cutscene.
+- When the last captain has left, it starts over for whoever comes next.
+- A mission that has ended stays ended.
+
+## What is left out
+
+A mission goes on without these. The server's log names each one when it happens.
+
+| Left out | What you miss |
+|---|---|
+| friendly fire limits | Nobody is warned for shooting friends, and it never loses the mission. |
+| warping to other regions | You stay where the map is. What the mission keeps elsewhere does not happen. |
+| the viewscreen | A caller is heard and not seen. |
+
+**Anything else the server lacks stops the mission**, and the game and the log say what it was. So a mission that keeps running lacks nothing but what is listed here.

@@ -396,6 +396,7 @@ static bool shown_not_run(const action *a)
         return false;
     bool shown = false;
     for (size_t i = 0; i < COUNT(ONLY_SHOWN); i++) shown = shown || !strcmp(function, ONLY_SHOWN[i]);
+    if (!strncmp(function, "Viewscreen", 10)) bc_script_story_left_out(STORY_VIEWSCREEN);
     if ((!strcmp(function, "DropAndWatch") || !strcmp(function, "TargetWatch") ||
          !strcmp(function, "LockedView")) && a->count > 1)
     {
@@ -675,7 +676,7 @@ py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
     static const entry LIST[] = {
         { "QueueActionToPlay", queue_action }, { "GetPlayer", get_player }, { "AddGoal", add_goal }, { "RemoveGoal", remove_goal },
         { "SetupSpaceSet", setup_region }, { "SetupBridgeSet", setup_bridge_set },
-        { "SetupCharacter", setup_character },
+        { "SetupCharacter", setup_character }, { "CreatePlayerShip", get_player },
     };
     py_val self = py_none();
     if (!g_s.on) return nothing();
@@ -724,17 +725,18 @@ FN(get_named_set)
 
 /* Rules of the single player's that the server does not have. A mission goes on without
  * them, and the log says which: it is a different mission by that much. */
-static const char *const LEFT_OUT[] = {
-    "friendly fire limits",
+static const char *const LEFT_OUT[] = {     /* in STORY_...'s order; docs/host/campaign.md */
+    "friendly fire limits (nobody is warned for shooting friends, and it never loses the mission)",
+    "warping to other regions (what the mission keeps elsewhere does not happen)",
+    "the viewscreen (a caller is heard and not seen)",
 };
-static py_val left_out(int what)
+void bc_script_story_left_out(int what)
 {
     if (!(g_s.left_out & 1u << what))
         LOG_WARN("script", "The story goes on without %s: the server does not have it", LEFT_OUT[what]);
     g_s.left_out |= 1u << what;
-    return py_none();
 }
-FN(friendly_fire) { IDLE; return left_out(0); }
+FN(friendly_fire) { IDLE; bc_script_story_left_out(STORY_FRIENDLY_FIRE); return py_none(); }
 
 py_val bc_script_story_manager(py_vm *vm, const char *name)
 {

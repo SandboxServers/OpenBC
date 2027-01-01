@@ -47,6 +47,7 @@ static const char CAMPAIGN[] =
     "\tif App.CharacterClass_GetObject(None, 'Somebody') == None: raise ValueError\n"
     "\tApp.g_kUtopiaModule.SetMaxFriendlyFire(100)\n"
     "\there = MissionLib.SetupSpaceSet('Systems.Made.Here')\n"
+    "\tif MissionLib.CreatePlayerShip('Galaxy', here, 'player', 'x') == None: raise ValueError\n"
     "\taway = MissionLib.SetupSpaceSet('Systems.Far.Away')\n"
     "\tat = App.Waypoint_Create('GuardStart', 'Here', None)\n"
     "\tat.SetTranslateXYZ(150.0, 250.0, 20.0)\n"
@@ -365,17 +366,39 @@ TEST(a_story_can_be_lost)
     forget();
 }
 
-TEST(a_campaign_mission_puts_its_ships_on_its_places)
+TEST(a_campaign_mission_begins_with_its_first_captain)
 {
     g_mission = CAMPAIGN_NAME;
     const bool began = story_begins();
     g_mission = MISSION_NAME;
     if (!began) { printf("[%s] ", g_why); ASSERT(false); }
+    time_goes(5.0f);
+    ASSERT_EQ_INT(0, slot_of("Guard"));                 /* nobody is there: nothing has happened */
+    gets_ship(1);
     const int guard = slot_of("Guard");
     ASSERT(guard);
     ASSERT(g_peers.peers[guard].ship.pos.x > 149.0f && g_peers.peers[guard].ship.pos.x < 151.0f);
     ASSERT(g_peers.peers[guard].ship.pos.y > 249.0f && g_peers.peers[guard].ship.pos.y < 251.0f);
     ASSERT_EQ_INT(0, slot_of("Elsewhere"));             /* not where the players are */
+    /* Another captain does not begin it again, and it goes on when the first has gone. */
+    gets_ship(2);
+    g_peers.peers[1].state = PEER_EMPTY;
+    g_peers.peers[1].has_ship = false;
+    time_goes(2.0f);
+    ASSERT(!bc_script_mission_deserted());
+    ASSERT(slot_of("Guard"));
+    /* When the last has gone it starts over, and waits. */
+    g_peers.peers[2].state = PEER_EMPTY;
+    g_peers.peers[2].has_ship = false;
+    ASSERT(bc_script_mission_deserted());
+    forget();
+    bc_next_round_tick(0.1f);
+    time_goes(2.0f);
+    ASSERT(!bc_script_mission_deserted());
+    ASSERT_EQ_INT(0, slot_of("Guard"));
+    g_peers.peers[1].state = PEER_IN_GAME;
+    gets_ship(1);
+    ASSERT(slot_of("Guard"));
     bc_script_mission_stop();
     forget();
 }
@@ -386,7 +409,7 @@ int main(void)
     run_test_one_who_joins_in_the_wait_gets_one_goal();
     run_test_one_who_joins_the_fight_is_told_where_it_stands();
     run_test_a_story_can_be_lost();
-    run_test_a_campaign_mission_puts_its_ships_on_its_places();
+    run_test_a_campaign_mission_begins_with_its_first_captain();
     printf("%d/%d passed\n", test_pass, test_count);
     return test_fail ? 1 : 0;
 }
