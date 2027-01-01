@@ -253,7 +253,50 @@ TEST(captains_are_looked_for_beside_the_server_and_given_up)
 #endif
 }
 
+/* [server].captain_ships is looked at before the start, and a wrong name says so. */
+TEST(the_ships_named_for_captains_must_be_theirs)
+{
+    static bc_ship_class_t ships[5];    /* too large for a stack on Windows */
+    static bc_game_registry_t reg;
+    static const char *const NAMES[5] = { "Falke", "Habicht", "Turm", "Kahn", "Geist" };
+    static const char *const FACTIONS[5] = { "Rot", "Blau", "Rot", "Blau", "Blau" };
+    static const struct { const char *names, *says; bool teams; } WRONG[] = {
+        { "Falke,Spatz", "names Spatz, and the game's data has no such ship", false },
+        { "falke", "no such ship", false },
+        { "Falk", "no such ship", false },
+        { "Falke,", NULL, false },
+        { "Turm", "names Turm, which can't both fly and shoot", false },
+        { "Falke,Kahn", "names Kahn, which can't both fly and shoot", false },
+        { "Geist", "names Geist, which players can't choose", false },
+        { "Fal\"ke", "a quote or a backslash", false },
+        { "Falke\\", "a quote or a backslash", false },
+        { "Falke", "no ship for one side", true },
+        { "Falke,Habicht", NULL, true },
+        { "Falke", NULL, false },
+        { "", NULL, true },
+    };
+    char why[300];
+    memset(ships, 0, sizeof(ships));
+    for (int i = 0; i < 5; i++) {
+        snprintf(ships[i].name, sizeof(ships[i].name), "%s", NAMES[i]);
+        snprintf(ships[i].faction, sizeof(ships[i].faction), "%s", FACTIONS[i]);
+        ships[i].max_speed = i == 2 ? 0.0f : 5.0f;
+        ships[i].phaser_banks = i == 3 ? 0 : 2;
+    }
+    ships[4].off_menu = true;
+    memset(&reg, 0, sizeof(reg));
+    reg.ships = ships;
+    reg.ship_count = 5;
+    for (size_t i = 0; i < sizeof(WRONG) / sizeof(WRONG[0]); i++) {
+        why[0] = '\0';
+        ASSERT(bc_captains_ships(&reg, WRONG[i].names, WRONG[i].teams, "Rot", why,
+                                 sizeof(why)) == !WRONG[i].says);
+        ASSERT(!WRONG[i].says || strstr(why, WRONG[i].says));
+    }
+}
+
 TEST_MAIN_BEGIN()
+    RUN(the_ships_named_for_captains_must_be_theirs);
     RUN(only_the_secret_from_this_computer_is_a_captain);
     RUN(captains_alone_end_no_round);
     RUN(a_seats_numbers_go_on);
