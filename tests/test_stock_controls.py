@@ -1746,6 +1746,22 @@ def test_watch_join():
         assert len([x for x in os.listdir(folder) if x.endswith(".png")]) == 3
 
 
+def test_silent_games():
+    """A game still running and long silent at a scene's end has hung."""
+    class Game:
+        def __init__(self, role, folder, ended=None):
+            self.role, self.folder = role, folder
+            self.process = type("P", (), {"poll": lambda s: ended})()
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "pilot.cfg")
+        open(path, "w").close()
+        said = [Game("client", folder), Game("dedi", folder), Game("client2", folder, ended=0)]
+        results.append(stock_controls.silent(said) == [])
+        os.utime(path, (time.time() - 60, time.time() - 60))
+        results.append(stock_controls.silent(said) == ["client"])
+
+
 def main():
     # A hundred scenes and the cases take minutes in a row
     with ProcessPoolExecutor(4) as together:
@@ -2158,6 +2174,7 @@ def checks(verdicts, by_scene):
     test_fine_time()
     test_names()
     test_confirm_readings()
+    test_silent_games()
     results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")
