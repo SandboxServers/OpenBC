@@ -451,6 +451,74 @@ bool obc_config_load(const char *path, obc_server_cfg_t *cfg)
     return true;
 }
 
+static bool valid_master_endpoint(const char *entry)
+{
+    const char *host_chars =
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-";
+    const char *digits = "0123456789";
+    const char *colon = entry + strspn(entry, host_chars);
+    if (colon == entry || *colon != ':') return false;
+
+    /* Check DNS labels before an invalid host can consume a master slot. */
+    bool numeric = entry + strspn(entry, "0123456789.") == colon;
+    int labels = 0;
+    for (const char *label = entry; label < colon; ) {
+        size_t len = strcspn(label, ".:");
+        if (len == 0 || len > 63 || label[0] == '-' || label[len - 1] == '-')
+            return false;
+        if (numeric && (len > 3 || (len > 1 && label[0] == '0') ||
+                        strtoul(label, NULL, 10) > 255))
+            return false;
+        labels++;
+        label += len;
+        if (label < colon) label++;
+    }
+    if (numeric && (labels != 4 || colon[-1] == '.')) return false;
+
+    const char *port = colon + 1;
+    if (*port == '\0' || port[strspn(port, digits)] != '\0') return false;
+    unsigned long number = strtoul(port, NULL, 10);
+    return number >= 1 && number <= 65535;
+}
+
+void obc_config_read_masterserver_txt(FILE *fp, obc_server_cfg_t *cfg)
+{
+    if (!fp || !cfg) return;
+
+    const char *space = " \t\r";
+    char line[sizeof(cfg->masters[0]) + 1];
+    long remaining = OBC_CFG_MAX_FILE_BYTES;
+    int ch;
+
+    cfg->master_count = 0;
+    do {
+        size_t len = 0;
+        bool invalid = false;
+        while ((ch = fgetc(fp)) != EOF) {
+            if (remaining-- == 0) return;
+            if (ch == '\n') break;
+            if (ch == '\0' || len == sizeof(line) - 1)
+                invalid = true;
+            else
+                line[len++] = (char)ch;
+        }
+        if (invalid || (ch == EOF && ferror(fp))) continue;
+
+        line[len] = '\0';
+        char *entry = line + strspn(line, space);
+        if (*entry == '\0' || *entry == '#') continue;
+        char *end = line + len;
+        while (end > entry && strchr(space, end[-1]) != NULL)
+            *--end = '\0';
+
+        if (strlen(entry) >= sizeof(cfg->masters[0]) ||
+            !valid_master_endpoint(entry))
+            continue;
+
+        str_copy(cfg->masters[cfg->master_count++], sizeof(cfg->masters[0]), entry);
+    } while (ch != EOF && cfg->master_count < OBC_CFG_MASTERS_MAX);
+}
+
 bool obc_config_load_str(const char *src, obc_server_cfg_t *cfg)
 {
     if (!src || !cfg) return false;

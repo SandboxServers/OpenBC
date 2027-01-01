@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 
 /* Maximum counts for array fields in obc_server_cfg_t. */
 #define OBC_CFG_MODULES_MAX    16
@@ -96,6 +97,10 @@ void obc_config_defaults(obc_server_cfg_t *cfg);
  * Returns false (with stderr message) if TOML parsing fails.
  */
 bool obc_config_load(const char *path, obc_server_cfg_t *cfg);
+
+/* Replace cfg's master endpoints with valid entries from an open text stream.
+ * The caller owns the stream. This function does not resolve addresses. */
+void obc_config_read_masterserver_txt(FILE *fp, obc_server_cfg_t *cfg);
 
 /*
  * Parse TOML from a NUL-terminated string into cfg.

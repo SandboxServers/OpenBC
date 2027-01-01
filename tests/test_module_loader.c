@@ -2,6 +2,8 @@
 #include "openbc/module_loader.h"
 #include "openbc/event_bus.h"
 #include "openbc/config.h"
+#include "openbc/server_send.h"
+#include "openbc/transport.h"
 
 #include <string.h>
 
@@ -38,6 +40,42 @@ void bc_relay_to_others(int sender_slot, const u8 *payload, int payload_len,
 {
     (void)sender_slot; (void)payload; (void)payload_len; (void)reliable;
 }
+
+void bc_send_unreliable_direct(const bc_addr_t *to, const u8 *payload,
+                               int payload_len)
+{
+    (void)to;
+    (void)payload;
+    (void)payload_len;
+}
+
+void bc_flush_peer(int slot)
+{
+    (void)slot;
+}
+
+static u8 s_connect_packet[BC_MAX_PACKET_SIZE];
+static int s_connect_packet_len;
+static int s_connect_sends;
+
+static int capture_connect_send(bc_socket_t *sock, const bc_addr_t *to,
+                                const u8 *data, int len)
+{
+    (void)sock;
+    (void)to;
+    s_connect_sends++;
+    if (len <= 0 || (size_t)len > sizeof(s_connect_packet))
+        return -1;
+    memcpy(s_connect_packet, data, (size_t)len);
+    s_connect_packet_len = len;
+    return len;
+}
+
+/* Exercise the production acceptance handler using this target's existing
+ * server globals and send stubs, with no UDP socket needed. */
+#define bc_socket_send capture_connect_send
+#include "../src/server/server_handshake.c"
+#undef bc_socket_send
 
 /* -------------------------------------------------------------------------
  * Section 1: Path validation tests
@@ -521,6 +559,88 @@ TEST(loader_shutdown_clears_cleanly)
     ASSERT_EQ_INT(0, s_handler_called);
 }
 
+static const bc_addr_t s_join_addr = { .ip = 1, .port = 1 };
+static obc_engine_api_t s_connect_api;
+static int s_connect_events;
+
+static void on_new_peer_connected(const obc_engine_api_t *api,
+                                  obc_event_ctx_t *ctx)
+{
+    s_connect_events++;
+    ASSERT(api == &s_connect_api);
+    ASSERT_EQ_INT(1, ctx->sender_slot);
+    ASSERT(ctx->event_data == NULL);
+    ASSERT_EQ_INT(1, bc_peers_find(&g_peers, &s_join_addr));
+    ASSERT_EQ_INT(PEER_CONNECTING, g_peers.peers[1].state);
+    ASSERT_EQ_INT(0, g_player_scores[1]);
+    ASSERT_EQ_INT(0, g_peers.peers[1].reliable_out.count);
+    ASSERT_EQ_INT(0, s_connect_sends);
+}
+
+TEST(new_peer_connected_before_checksum)
+{
+    const bc_addr_t host = {0};
+    bc_peers_init(&g_peers);
+    int host_slot = bc_peers_add(&g_peers, &host);
+    ASSERT_EQ_INT(0, host_slot);
+    g_player_scores[1] = 42;
+    g_masters.count = 0;
+
+    s_connect_events = 0;
+    s_connect_sends = 0;
+    s_connect_packet_len = 0;
+    obc_event_bus_init();
+    obc_module_api_build(&s_connect_api, &g_server_cfg);
+    int sub = obc_event_subscribe("new_peer_connected",
+                                  on_new_peer_connected, 50);
+    ASSERT_EQ_INT(0, sub);
+
+    g_accept_new_players = false;
+    bc_handle_connect(&s_join_addr, 10);
+    g_accept_new_players = true;
+    ASSERT_EQ_INT(0, s_connect_events);
+    ASSERT_EQ_INT(-1, bc_peers_find(&g_peers, &s_join_addr));
+
+    bc_handle_connect(&s_join_addr, 10);
+    ASSERT_EQ_INT(1, s_connect_events);
+    ASSERT_EQ_INT(PEER_CHECKSUMMING, g_peers.peers[1].state);
+    ASSERT_EQ_INT(1, g_peers.peers[1].reliable_out.count);
+    ASSERT_EQ_INT(1, s_connect_sends);
+    ASSERT(s_connect_packet_len > 0);
+
+    alby_cipher_decrypt(s_connect_packet, (size_t)s_connect_packet_len);
+    bc_packet_t packet;
+    ASSERT(bc_transport_parse(s_connect_packet, s_connect_packet_len, &packet));
+    ASSERT_EQ_INT(BC_DIR_SERVER, packet.direction);
+    ASSERT_EQ_INT(2, packet.msg_count);
+    ASSERT_EQ_INT(BC_TRANSPORT_CONNECT, packet.msgs[0].type);
+    ASSERT_EQ_INT(4, packet.msgs[0].payload_len);
+    ASSERT_EQ_INT(2, packet.msgs[0].payload[3]);
+    ASSERT_EQ_INT(BC_TRANSPORT_RELIABLE, packet.msgs[1].type);
+    ASSERT((packet.msgs[1].flags & 0x80) != 0);
+    ASSERT(packet.msgs[1].payload_len >= 2);
+    ASSERT_EQ_INT(BC_OP_CHECKSUM_REQ, packet.msgs[1].payload[0]);
+    ASSERT_EQ_INT(0, packet.msgs[1].payload[1]);
+
+    bc_handle_connect(&s_join_addr, 10);
+    ASSERT_EQ_INT(1, s_connect_events);
+    ASSERT_EQ_INT(1, s_connect_sends);
+
+    for (int slot = 2; slot < BC_MAX_PLAYERS; slot++) {
+        const bc_addr_t filler = { .ip = 1, .port = (u16)slot };
+        int added = bc_peers_add(&g_peers, &filler);
+        ASSERT_EQ_INT(slot, added);
+    }
+    const bc_addr_t overflow = { .ip = 2, .port = 1 };
+    bc_handle_connect(&overflow, 10);
+    ASSERT_EQ_INT(1, s_connect_events);
+    ASSERT_EQ_INT(1, s_connect_sends);
+    ASSERT_EQ_INT(-1, bc_peers_find(&g_peers, &overflow));
+
+    obc_event_bus_shutdown();
+    bc_peers_init(&g_peers);
+}
+
 /* -------------------------------------------------------------------------
  * Runner
  * ---------------------------------------------------------------------- */
@@ -566,6 +686,7 @@ int main(void)
     /* Event bus interaction */
     RUN(loader_event_bus_fires_after_init);
     RUN(loader_shutdown_clears_cleanly);
+    RUN(new_peer_connected_before_checksum);
 
     printf("%d/%d tests passed\n", test_pass, test_count);
     return test_fail > 0 ? 1 : 0;

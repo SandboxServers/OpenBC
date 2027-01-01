@@ -5,7 +5,9 @@
 #include "openbc/net.h"
 #include "openbc/transport.h"
 
-/* Handle a new connection request from a client. */
+/* Accept a new connection request from a client. On acceptance, fire the
+ * local "new_peer_connected" event before checksum exchange. The event's
+ * sender_slot is the assigned peer table index and event_data is NULL. */
 void bc_handle_connect(const bc_addr_t *from, int len);
 
 /* Handle a checksum response from a client during handshake. */

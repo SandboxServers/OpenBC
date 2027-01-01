@@ -44,6 +44,7 @@ typedef struct {
     /* Cloak */
     u8         cloak_state;
     f32        cloak_timer;
+    f32        shield_delay_timer;   /* seconds remaining until shield activity changes */
 
     /* Weapons */
     f32        phaser_charge[BC_MAX_PHASER_BANKS];

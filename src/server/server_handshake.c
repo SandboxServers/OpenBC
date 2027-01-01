@@ -12,6 +12,7 @@
 #include "openbc/player_ids.h"
 #include "openbc/ship_state.h"
 #include "openbc/log.h"
+#include "openbc/module_loader.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -505,6 +506,9 @@ void bc_handle_connect(const bc_addr_t *from, int len)
         snprintf(rec->name, sizeof(rec->name), "slot %d", slot);
         rec->connect_time = bc_ms_now();
     }
+
+    /* Notify local subscribers while the initialized peer is still connecting. */
+    obc_module_event_fire("new_peer_connected", slot, NULL);
 
     /* Send Connect response + first ChecksumReq batched in one packet.
      * Stock dedi always batches these (msgs=2).  This reduces round-trip

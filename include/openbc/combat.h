@@ -111,7 +111,8 @@ f32 bc_combat_collision_damage_path2(f32 collision_energy, f32 ship_mass,
 /* --- Shield recharge --- */
 
 /* Tick shield recharge with power budget and overflow redistribution.
- * power_level: 0.0-1.0, scales recharge rate. Only when not cloaked. */
+ * power_level: 0.0-1.0, scales recharge rate. Run before bc_cloak_tick()
+ * for the same interval so only shield-active time earns recharge. */
 void bc_combat_shield_tick(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls,
                            f32 power_level, f32 dt);
@@ -124,21 +125,25 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
  * not exposed via hardpoint script API. */
 #define BC_CLOAK_TRANSITION_TIME  5.0f
 
+/* Delay from cloak start to shield disable and from decloak completion
+ * to shield re-enable, in seconds. */
+#define BC_CLOAK_SHIELD_DELAY 1.0f
+
 /* Cloak energy threshold: if the cloaking device's power efficiency
  * drops below this, the cloak fails and decloaking begins. */
 #define BC_CLOAK_ENERGY_THRESHOLD 0.5f
 
-/* Begin cloaking. Shields functionally disabled (stop absorbing/recharging)
- * but HP preserved. Weapons disabled.
+/* Begin cloaking. Active shields absorb and recharge for one more second.
+ * Shield HP is preserved and weapons are disabled immediately.
  * Returns false if ship cannot cloak (no device, dead, already cloaking/cloaked). */
 bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
-/* Begin decloaking. Ship becomes visible but shields/weapons stay offline
- * until transition completes (vulnerability window).
+/* Begin decloaking. Weapons stay offline until the transition completes.
+ * Shield re-enable is delayed one second after completion.
  * Returns false if not cloaked/cloaking. */
 bool bc_cloak_stop(bc_ship_state_t *ship);
 
-/* Advance cloak state machine timer. Call each tick.
+/* Advance the cloak state machine and shield delay. Call each tick.
  * cloak_efficiency: 0.0-1.0 power efficiency for the cloaking device.
  *   If below BC_CLOAK_ENERGY_THRESHOLD while CLOAKED, auto-decloak begins.
  *   Pass 1.0f to disable the energy-failure check.
@@ -148,7 +153,7 @@ void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt);
 /* Check if ship can fire weapons (only when fully DECLOAKED). */
 bool bc_cloak_can_fire(const bc_ship_state_t *ship);
 
-/* Check if shields are active (only when fully DECLOAKED). */
+/* Check shield activity, including the delay at each end of the cloak cycle. */
 bool bc_cloak_shields_active(const bc_ship_state_t *ship);
 
 /* --- Tractor beams --- */
@@ -187,12 +192,18 @@ void bc_repair_remove(bc_ship_state_t *ship, u8 subsys_idx);
 
 /* Tick repair: heal up to num_repair_teams subsystems simultaneously.
  * raw_repair = max_repair_points * repair_system_health_pct * dt
- * per_sub = raw_repair / min(queue_count, num_repair_teams)
+ * per_sub = raw_repair / min(repairable_count, num_repair_teams)
  * condition_gain = per_sub / repair_complexity
- * Destroyed subsystems (0 HP) are skipped but remain in queue. */
+ * Completed and destroyed subsystems are removed from the queue. */
 void bc_repair_tick(bc_ship_state_t *ship,
                     const bc_ship_class_t *cls,
                     f32 dt);
+
+/* Host tick with an optional sender for reliable terminal PythonEvents.
+ * The sender must consume or copy the payload before returning. */
+void bc_repair_tick_with_events(bc_ship_state_t *ship,
+                               const bc_ship_class_t *cls, f32 dt,
+                               void (*send)(const u8 *, int, bool));
 
 /* Auto-queue any subsystem below its disabled threshold. */
 void bc_repair_auto_queue(bc_ship_state_t *ship,

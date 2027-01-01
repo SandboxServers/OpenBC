@@ -169,7 +169,7 @@ int bc_build_restart_game(u8 *buf, int buf_size);
 #define BC_EVENT_PLAYER_REMOVED      0x00060005  /* removes player from engine player list */
 
 /* SubsystemEvent: [0x06][factory=0x101:i32][event_type:i32][source:i32][dest:i32]
- * 17 bytes total. Used for ADD_TO_REPAIR_LIST, REPAIR_COMPLETED, etc. */
+ * 17 bytes total. Used for ADD_TO_REPAIR_LIST and other base TGEvents. */
 int bc_build_python_subsystem_event(u8 *buf, int buf_size,
                                      i32 event_type,
                                      i32 source_obj_id,

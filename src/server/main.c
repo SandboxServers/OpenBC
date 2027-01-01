@@ -315,14 +315,16 @@ int main(int argc, char **argv)
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-friendly-fire") == 0) {
             g_friendly_fire = false;
-        } else if (strcmp(argv[i], "--master") == 0 && i + 1 < argc) {
+        } else if (strcmp(argv[i], "--master") == 0 && i + 1 < argc &&
+                   argv[i + 1][0] != '-') {
             /* First CLI --master replaces any masters loaded from server.toml. */
             if (!cli_master_seen) {
                 user_master_count = 0;
                 cli_master_seen = true;
             }
+            ++i;
             if (user_master_count < BC_MAX_MASTERS)
-                user_masters[user_master_count++] = argv[++i];
+                user_masters[user_master_count++] = argv[i];
         } else if (strcmp(argv[i], "--no-master") == 0) {
             no_master = true;
         } else if (strcmp(argv[i], "--log-level") == 0 && i + 1 < argc) {
@@ -656,7 +658,15 @@ int main(int argc, char **argv)
             for (int i = 0; i < user_master_count; i++)
                 bc_master_add(&g_masters, user_masters[i], port);
         } else {
-            bc_master_init_defaults(&g_masters, port);
+            FILE *fp = fopen("masterserver.txt", "rb");
+            if (fp) {
+                obc_config_read_masterserver_txt(fp, &g_server_cfg);
+                fclose(fp);
+                for (int i = 0; i < g_server_cfg.master_count && i < BC_MAX_MASTERS; i++)
+                    bc_master_add(&g_masters, g_server_cfg.masters[i], port);
+            } else {
+                bc_master_init_defaults(&g_masters, port);
+            }
         }
         if (g_masters.count > 0)
             bc_master_probe(&g_masters, &g_socket, &g_info);
@@ -884,7 +894,8 @@ int main(int argc, char **argv)
                                  /* dt */ dt);
 
                     /* Repair */
-                    bc_repair_tick(&p->ship, cls, dt);
+                    /* The host's NoMe group consists of all connected clients. */
+                    bc_repair_tick_with_events(&p->ship, cls, dt, bc_send_to_all);
                     bc_repair_auto_queue(&p->ship, cls);
 
                     /* Tractor beam physics: drag target if engaged */

@@ -500,6 +500,73 @@ TEST(test_full_parse)
     ASSERT_EQ_INT(3, cfg.modules[1].kv_count);  /* kill_points, death_penalty, label */
 }
 
+TEST(test_read_masterserver_txt)
+{
+    static obc_server_cfg_t cfg;
+    static const char input[] =
+        " \t# ignored.example:27900\r\n"
+        "\r\n \t\r\n"
+        " \tprimary.example:27900 \t\r\n"
+        ":27900\n"
+        "missing-port.example\n"
+        "bad host.example:27900\n"
+        ".example:27900\n"
+        "bad..example:27900\n"
+        "-bad.example:27900\n"
+        "bad-.example:27900\n"
+        "256.0.0.1:27900\n"
+        "zero.example:0\n"
+        "overflow.example:65536\n"
+        "signed.example:+27900\n"
+        "junk.example:27900x\n"
+        "nul.example:27900\0suffix\n"
+        "127.0.0.1:1\n";
+    FILE *fp = tmpfile();
+    ASSERT(fp != NULL);
+    bool written = fwrite(input, 1, sizeof(input) - 1, fp) == sizeof(input) - 1;
+    for (size_t i = 0; i < sizeof(cfg.masters[0]); i++) {
+        if (fputc(' ', fp) == EOF) written = false;
+    }
+    if (fputs("oversized.example:27900\nbackup.example:65535", fp) == EOF)
+        written = false;
+    bool positioned = fseek(fp, 0, SEEK_SET) == 0;
+    if (written && positioned)
+        obc_config_read_masterserver_txt(fp, &cfg);
+    int closed = fclose(fp);
+
+    ASSERT(written && positioned && closed == 0);
+    ASSERT_EQ_INT(cfg.master_count, 3);
+    ASSERT(strcmp(cfg.masters[0], "primary.example:27900") == 0);
+    ASSERT(strcmp(cfg.masters[1], "127.0.0.1:1") == 0);
+    ASSERT(strcmp(cfg.masters[2], "backup.example:65535") == 0);
+}
+
+TEST(test_masterserver_txt_capacity)
+{
+    static obc_server_cfg_t cfg;
+    FILE *fp = tmpfile();
+    ASSERT(fp != NULL);
+    bool written = true;
+    for (int i = 0; i < OBC_CFG_MASTERS_MAX; i++) {
+        if (fputs("invalid..example:27900\n", fp) == EOF) written = false;
+    }
+    for (int i = 0; i <= OBC_CFG_MASTERS_MAX; i++) {
+        if (fprintf(fp, "master%d.example:27900\n", i) < 0) written = false;
+    }
+    bool positioned = fseek(fp, 0, SEEK_SET) == 0;
+    if (written && positioned)
+        obc_config_read_masterserver_txt(fp, &cfg);
+    int closed = fclose(fp);
+
+    ASSERT(written && positioned && closed == 0);
+    ASSERT_EQ_INT(cfg.master_count, OBC_CFG_MASTERS_MAX);
+    ASSERT(strcmp(cfg.masters[0], "master0.example:27900") == 0);
+    char expected[64];
+    snprintf(expected, sizeof(expected), "master%d.example:27900",
+             OBC_CFG_MASTERS_MAX - 1);
+    ASSERT(strcmp(cfg.masters[OBC_CFG_MASTERS_MAX - 1], expected) == 0);
+}
+
 /* -------------------------------------------------------------------------
  * Runner
  * ---------------------------------------------------------------------- */
@@ -526,6 +593,8 @@ int main(void)
     RUN(test_mod_parse_validation);
     RUN(test_config_free_noop);
     RUN(test_full_parse);
+    RUN(test_read_masterserver_txt);
+    RUN(test_masterserver_txt_capacity);
 
-    return 0;
+    return test_fail > 0 ? 1 : 0;
 }
