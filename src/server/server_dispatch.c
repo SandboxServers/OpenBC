@@ -2102,8 +2102,8 @@ void bc_ship_tells_torpedo_type(int slot, int system, u8 kind)
     if (len > 0) bc_send_to_all(msg, len, true);
 }
 
-static bool nearest_ship(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
-                         i32 *out_id, bc_vec3_t *out_point);
+static bool nearest_ship(int shooter_slot, i32 shooter_ship, u8 place, bc_vec3_t from,
+                         bc_vec3_t to, i32 *out_id, bc_vec3_t *out_point);
 
 /* A point in the ship's own frame */
 static bc_vec3_t seen_from_ship(const bc_ship_state_t *ship, bc_vec3_t point)
@@ -2135,7 +2135,7 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
         g_beam_missed = "in another place";
         return -1;
     }
-    if (nearest_ship(shooter_slot, shooter->place, from, to, &id, &point))
+    if (nearest_ship(shooter_slot, shooter->object_id, shooter->place, from, to, &id, &point))
         slot = find_shot_ship(id);
     g_beam_missed = "reached";
     if (bc_world_stops(&g_world, shooter->place, from, point, true, &rock)) {
@@ -2266,7 +2266,9 @@ static bool tractor_blocked(bc_vec3_t from, bc_vec3_t to, void *user_data)
     const tractor_line_t *line = user_data;
     i32 met = 0;
     bc_vec3_t point;
-    bool other = bc_torpedo_meet(line->holder_slot, g_peers.peers[line->holder_slot].ship.place,
+    bool other = bc_torpedo_meet(line->holder_slot,
+                                 g_peers.peers[line->holder_slot].ship.object_id,
+                                 g_peers.peers[line->holder_slot].ship.place,
                                  from, to, &met, &point, NULL) &&
                  met != line->target_id;
     if (!other) met = 0;
@@ -2527,11 +2529,11 @@ bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
 }
 
 /* A planet, a sun or a rock uses a torpedo up: it hits no ship then (id -1). */
-bool bc_torpedo_meet(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
+bool bc_torpedo_meet(int shooter_slot, i32 shooter_ship, u8 place, bc_vec3_t from, bc_vec3_t to,
                      i32 *out_id, bc_vec3_t *out_point, void *user_data)
 {
     (void)user_data;
-    bool met = nearest_ship(shooter_slot, place, from, to, out_id, out_point);
+    bool met = nearest_ship(shooter_slot, shooter_ship, place, from, to, out_id, out_point);
     if (!bc_world_stops(&g_world, place, from, met ? *out_point : to, false, out_point))
         return met;
     *out_id = -1;
@@ -2540,8 +2542,8 @@ bool bc_torpedo_meet(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
 
 /* The first ship on the way of a shot. It meets a ship at its shields, or at its hull
  * where they are down. A ship whose shape is not in the data is met as a ball. */
-static bool nearest_ship(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
-                         i32 *out_id, bc_vec3_t *out_point)
+static bool nearest_ship(int shooter_slot, i32 shooter_ship, u8 place, bc_vec3_t from,
+                         bc_vec3_t to, i32 *out_id, bc_vec3_t *out_point)
 {
     bc_vec3_t step = bc_vec3_sub(to, from);
     f32 len = bc_vec3_len(step);
@@ -2561,7 +2563,7 @@ static bool nearest_ship(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t t
             s = bc_updates_left_wreck(i - bc_ship_slots(), &class_index);
             if (!s) continue;
         }
-        if (!bc_places_meet(place, s->place)) continue;
+        if (s->object_id == shooter_ship || !bc_places_meet(place, s->place)) continue;
         const bc_ship_class_t *cls =
             bc_registry_get_ship(&g_registry, class_index);
         if (!cls) continue;

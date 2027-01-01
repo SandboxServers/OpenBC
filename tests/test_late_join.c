@@ -235,7 +235,12 @@ TEST(shots_meet_the_wreck_somebody_left)
     const bc_vec3_t from = { 0.0f, 0.0f, 0.0f }, to = { 0.0f, 100.0f, 0.0f };
     i32 met = 0;
     bc_vec3_t point;
-    ASSERT(bc_torpedo_meet(1, 0, from, to, &met, &point, NULL));
+    ASSERT(bc_torpedo_meet(1, -1, 0, from, to, &met, &point, NULL));
+    ASSERT_EQ_INT(id, met);
+    ASSERT(!bc_torpedo_meet(1, id, 0, from, to, &met, &point, NULL));  /* not its own */
+    /* Who left it, back with a new ship, shoots it like any other. */
+    ASSERT(bc_torpedo_meet(2, id + 1, 0, (bc_vec3_t){ 0.0f, 100.0f, 0.0f }, from, &met, &point,
+                           NULL));
     ASSERT_EQ_INT(id, met);
     bc_torpedo_target_t target;
     ASSERT(bc_torpedo_target(id, from, &target, NULL));
@@ -260,7 +265,7 @@ TEST(shots_meet_the_wreck_somebody_left)
     ASSERT(wreck_shields() < struck);
 
     bc_updates_drop_wreck(-1);
-    ASSERT(!bc_torpedo_meet(1, 0, from, to, &met, &point, NULL));
+    ASSERT(!bc_torpedo_meet(1, -1, 0, from, to, &met, &point, NULL));
     ASSERT(!bc_torpedo_target(id, from, &target, NULL));
 }
 
@@ -2107,11 +2112,11 @@ TEST(no_torpedo_meets_a_ship_in_another_place)
     ASSERT(two_galaxys() != NULL);
     bc_vec3_t from = { 0.0f, 0.0f, 0.0f }, to = { 0.0f, 80.0f, 0.0f }, point;
     i32 id = 0;
-    ASSERT(bc_torpedo_meet(1, 0, from, to, &id, &point, NULL));
+    ASSERT(bc_torpedo_meet(1, -1, 0, from, to, &id, &point, NULL));
     g_peers.peers[2].ship.place = 1;
-    ASSERT(!bc_torpedo_meet(1, 0, from, to, &id, &point, NULL));
-    ASSERT(bc_torpedo_meet(1, 1, from, to, &id, &point, NULL));   /* fired there */
-    ASSERT(!bc_torpedo_meet(1, BC_PLACE_WARPING, from, to, &id, &point, NULL));
+    ASSERT(!bc_torpedo_meet(1, -1, 0, from, to, &id, &point, NULL));
+    ASSERT(bc_torpedo_meet(1, -1, 1, from, to, &id, &point, NULL));   /* fired there */
+    ASSERT(!bc_torpedo_meet(1, -1, BC_PLACE_WARPING, from, to, &id, &point, NULL));
 
     /* It keeps the place when its shooter has gone on. */
     g_peers.peers[1].ship.place = 1;
