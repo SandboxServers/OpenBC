@@ -507,6 +507,14 @@ class Folders(unittest.TestCase):
         row = lambda d, new, again, reopened, net, renewed=None, grew_old=None: dict(day='2026-01-0' + d, new=new, again=again, reopened=reopened, net=net, renewed=renewed, grew_old=grew_old)
         self.assertEqual(got, [row('5', 0, 0, 0, 0), row('4', 0, 0, 1, -1, 1, 1), row('3', 2, 1, 1, 2), row('1', 2, 0, 0, 2)])
 
+    def test_another_frozen_build_is_not_told_as_checks_that_grew_old(self):
+        stood = {'2026-01-01': {'a': True, 'b': False}, '2026-01-02': {'a': False, 'b': True}, '2026-01-03': {'a': True, 'b': True}}
+        told = lambda on: [(r['renewed'], r['grew_old']) for r in standing.by_day([], stood, '2026-01-03', on=on)]
+        self.assertEqual(told({}), [(1, 0), (1, 1)])
+        self.assertEqual(told({'2026-01-02': 'f', '2026-01-03': 'f'}), [(1, 0)])              # nothing is known of the 2nd, so it has no line
+        self.assertEqual(told({'2026-01-03': 'f'}), [(None, None), (1, 1)])                   # today has one all the same
+        self.assertEqual(told({d: 'f' for d in stood}), [(1, 0), (1, 1)])
+
     def test_the_reckoning_is_kept_and_not_asked_for_twice(self):
         report = {'made': 1e9, 'targets': [{'target': 'abc', 'jobs': [], 'checks': [{'id': 'A', 'state': 'holds', 'by': 'test', 'status': 'Proven'},
                                                                                       {'id': 'D', 'state': 'old', 'by': 'pairs', 'status': 'Different'}]}]}
@@ -586,6 +594,7 @@ class Folders(unittest.TestCase):
             self.assertRaises(RuntimeError, s.evidence)
             self.assertEqual((words[words.index('--target') + 1], words[words.index('--also') + 1]), ('f' * 40, 'main=origin/main'))
             s.make()
+            self.assertEqual(list(s.kept['on'].values()), ['f' * 40])
             s.tried = time.time()
             got = s.look()
             self.assertEqual((got['frozen'], got['wrong'], got['commit'], got['on']['commit'], got['on']['backed'], got['on']['waiting'], got['newest']),
