@@ -12,6 +12,8 @@ typedef struct {
     bc_mode_t mode;
     int default_frag_limit; /* 1–254 kills or units of 10,000 points, -1 disables */
     int default_time_limit; /* 1–254 minutes, -1 disables */
+    int collision_damage, friendly_fire; /* -1 inherits server setting */
+    int respawn_time; /* Reserved, as in server.toml */
     char name[64];
     char description[256];
 } obc_mode_file_t;

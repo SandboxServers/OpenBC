@@ -41,7 +41,10 @@ def sum_is_right(archive):
 
 def only_what_belongs(tmp):
     build = os.path.join(tmp, "build")
-    os.makedirs(build)
+    os.makedirs(os.path.join(build, "modules"))
+    for name in ("protocol.so", "chat.so"):
+        with open(os.path.join(build, "modules", name), "wb") as f:
+            f.write(name.encode())
     for name in ("openbc-server", "openbc-bot", "openbc-hash", "openbc-20260101.log"):
         with open(os.path.join(build, name), "wb") as f:
             f.write(name.encode())
@@ -57,8 +60,11 @@ def only_what_belongs(tmp):
                    "LICENSE-THIRD-PARTY", "README.txt", "VERSION.txt",
                    "manifests/vanilla-1.1.json", "data/vanilla-1.1/manifest.json", "tools/rcon.py"):
         assert wanted in inside, wanted
+    assert {"modules/protocol.so", "modules/chat.so"} <= inside
+    for mode in ("deathmatch", "team-deathmatch", "faction-deathmatch"):
+        assert f"modes/{mode}.toml" in inside
     for n in inside:
-        assert n.startswith(("data/", "manifests/")) or n == "tools/rcon.py" or "/" not in n, n
+        assert n.startswith(("data/", "manifests/", "modes/", "modules/")) or n == "tools/rcon.py" or "/" not in n, n
         assert not n.endswith((".log", ".exe")) and "openbc-hash" not in n, n
     with tarfile.open(archive) as t:
         for entry in t:
@@ -99,6 +105,10 @@ def starts_where_it_is_unpacked(tmp):
     (top,) = os.listdir(empty)
     home = os.path.join(empty, top)
     ending = ".exe" if os.name == "nt" else ""
+    ext = "dll" if ending else ("dylib" if sys.platform == "darwin" else "so")
+    with open(os.path.join(home, "server.toml"), "a", encoding="utf-8") as config:
+        for module in ("protocol", "chat"):
+            config.write(f"\n[[modules]]\nname='{module}'\ndll='modules/{module}.{ext}'\n")
     log = os.path.join(home, "run.log")
     # On the loopback address only, so that no firewall asks about a program in a new place.
     command = [os.path.join(home, "openbc-server" + ending), "--no-master", "--no-lan",

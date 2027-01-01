@@ -85,6 +85,13 @@ static bool custom_mode(void)
     CHECK(result.mode.teams && result.mode.by_script && result.mode.spectators);
     CHECK(result.mode.starbase == 255);
     CHECK(result.default_frag_limit == 254 && result.default_time_limit == 1);
+    static const char documented[] =
+        "[mode]\nname='Deathmatch'\nteams=false\nteam_count=0\nrespawn_time=10\n"
+        "default_frag_limit=10\ndefault_time_limit=15\n[mode.overrides]\n"
+        "collision_damage=true\nfriendly_fire=false\n";
+    CHECK(read_fixture(documented, sizeof(documented) - 1, true, NULL, &result));
+    CHECK(!result.script[0] && result.collision_damage == 1 && result.friendly_fire == 0);
+    CHECK(result.default_time_limit == 15 && result.respawn_time == 10);
     return true;
 }
 

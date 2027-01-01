@@ -82,6 +82,27 @@ static bool originals_data(const char *data_dir)
     return its;
 }
 
+/* An explicit mod registry retains its own JSON modes. Standalone server
+ * installations without the mode files retain the old built-in defaults. */
+const char *bc_stock_mode_file(const char *data_dir)
+{
+    static const char *const scripts[] = {
+        "Multiplayer.Episode.Mission1.Mission1", "Multiplayer.Episode.Mission2.Mission2",
+        "Multiplayer.Episode.Mission3.Mission3"
+    };
+    static const char *const files[] = {
+        "modes/deathmatch.toml", "modes/team-deathmatch.toml", "modes/faction-deathmatch.toml"
+    };
+    for (int i = 0; i < 3; ++i) {
+        if (strcmp(g_map_name, scripts[i]) || !originals_data(data_dir)) continue;
+        FILE *file = fopen(files[i], "rb");
+        if (!file) return NULL;
+        fclose(file);
+        return files[i];
+    }
+    return NULL;
+}
+
 /* A ship's number, or 0 for none. "7.9" is no ship and not the seventh either. */
 static bool is_number_of_ship(const json_value_t *v)
 {

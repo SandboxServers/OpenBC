@@ -1,5 +1,6 @@
 #include "openbc/lua_module.h"
 #include "test_util.h"
+#include <string.h>
 
 #define FIXTURES "tests/fixtures/lua_module/"
 
@@ -25,6 +26,9 @@ TEST(sandbox_and_isolation)
     ASSERT(obc_lua_call(second, "clear", &ctx));
     ASSERT(ctx.cancelled && ctx.suppress_relay);
 
+    ASSERT(obc_lua_call(first, "below_budget", &ctx));
+    ASSERT(obc_lua_call(first, "below_budget", &ctx));
+    ASSERT(obc_lua_call(second, "below_budget", &ctx));
     obc_lua_close(second);
     obc_lua_close(first);
 }
@@ -35,11 +39,15 @@ TEST(quota_and_error_recovery)
     obc_event_ctx_t ctx = { .event_name = "demo", .sender_slot = -1 };
 
     ASSERT(module);
+    ASSERT(!obc_lua_call(module, "too_many", &ctx));
+    ASSERT(strstr(obc_lua_error(module), "instruction limit"));
     ASSERT(!obc_lua_call(module, "spin", &ctx));
     ASSERT(!ctx.cancelled && !ctx.suppress_relay);
     ASSERT(!obc_lua_call(module, "memory", &ctx));
+    ASSERT(strstr(obc_lua_error(module), "memory limit"));
     ASSERT(!ctx.cancelled && !ctx.suppress_relay);
     ASSERT(!obc_lua_call(module, "fail", &ctx));
+    ASSERT(strstr(obc_lua_error(module), "handler failed"));
     ASSERT(!ctx.cancelled && !ctx.suppress_relay);
     ASSERT(obc_lua_call(module, "handle", &ctx));
     ASSERT(ctx.cancelled && ctx.suppress_relay);

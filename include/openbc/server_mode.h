@@ -23,6 +23,7 @@ const bc_mode_t *bc_mode(void);
 
 /* Install an explicit [mode] for the current mission. */
 void bc_mode_set(const bc_mode_t *mode);
+const char *bc_stock_mode_file(const char *data_dir);
 
 /* Read what the data in that folder says of g_map_name; NULL: there is no folder. The
  * original's missions are known without it, unless the data is a mod's. False: nobody can

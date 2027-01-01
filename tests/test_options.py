@@ -86,7 +86,7 @@ class ServerToml(unittest.TestCase):
         for section in ("server", "game", "data", "gamespy", "master", "rcon", "telemetry"):
             body = between(config, f"static void process_{section}_section(", "\n}")
             reads |= {(section, k) for k in re.findall(
-                r'(?:toml_table_\w+\(\w+, |TEXT\(|"%s", )"(\w+)"' % section, body)}
+                r'(?:module_text\(cfg, \w+, |toml_table_\w+\(\w+, |TEXT\(|"%s", )"(\w+)"' % section, body)}
             reads.discard((section, section))
         maps = between(config, "static void take_maps(", "\n}")          # a list of its own
         reads |= {("game", k) for k in re.findall(r'toml_table_\w+\(game, "(\w+)"', maps)}
@@ -96,7 +96,7 @@ class ServerToml(unittest.TestCase):
         reads |= {("game", k) for k in re.findall(r'toml_table_array\(game, "(\w+)"', ships)}
         module = between(config, "static void process_module_table(", "\n}")
         reads |= {("modules", k)
-                  for k in re.findall(r'toml_table_\w+\(module, "(\w+)"', module)}
+                  for k in re.findall(r'(?:module_text\(cfg, |toml_table_\w+\()module, "(\w+)"', module)}
         self.assertEqual(keys(), reads)
 
     def test_every_section_of_a_key_is_a_known_section(self):

@@ -22,7 +22,9 @@ static int has_ship(int slot)
 
 static int same_team(int a, int b)
 {
-    return a != b && a <= 2 && b <= 2;
+    /* Slot 4 has a team but no ship. The lobby sender has neither. */
+    if (a == 5 || b == 5) return 0;
+    return (a == 3) == (b == 3);
 }
 
 static int team_mode(void)
@@ -115,9 +117,9 @@ TEST(routing_and_default_limit)
     ASSERT(fire(BC_MSG_TEAM_CHAT, 2, 1, 1).suppress_relay);
     ASSERT(recipients == 0x06u && sends == 2 && !bad_send);
     ASSERT(fire(BC_MSG_TEAM_CHAT, 4, 1, 1).suppress_relay);
-    ASSERT(recipients == 0x0Eu && sends == 3 && !bad_send);
+    ASSERT(recipients == 0x06u && sends == 2 && !bad_send);
     ASSERT(fire(BC_MSG_TEAM_CHAT, 5, 1, 1).suppress_relay);
-    ASSERT(recipients == 0x0Eu && sends == 3 && !bad_send);
+    ASSERT(recipients == 0 && sends == 0 && !bad_send);
     teams = 0;
     ASSERT(fire(BC_MSG_TEAM_CHAT, 1, 1, 1).suppress_relay);
     ASSERT(recipients == 0x0Eu && sends == 3 && !bad_send);
@@ -141,8 +143,8 @@ TEST(config_and_malformed_lengths)
 TEST(event_control_and_shutdown)
 {
     ASSERT_EQ_INT(obc_module_load(&api, &module), 0);
-    ASSERT_EQ_INT(obc_event_subscribe("chat", suppress, 254), 0);
-    ASSERT_EQ_INT(obc_event_subscribe("team_chat", cancel, 254), 0);
+    ASSERT_EQ_INT(obc_event_subscribe("chat", suppress, 255), 0);
+    ASSERT_EQ_INT(obc_event_subscribe("team_chat", cancel, 255), 0);
     ASSERT(fire(BC_MSG_CHAT, 1, 1, 1).suppress_relay && sends == 0);
     ASSERT(fire(BC_MSG_TEAM_CHAT, 1, 1, 1).cancelled && sends == 0);
     obc_event_unsubscribe("chat", suppress);

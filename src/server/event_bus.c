@@ -79,9 +79,19 @@ static obc_event_entry_t *find_or_create_entry(const char *name)
 
     obc_event_entry_t *e = find_entry(name);
     if (e) return e;
-    if (g_event_count >= OBC_EVENT_MAX_EVENTS) return NULL;
-
-    e = &g_events[g_event_count++];
+    if (g_event_count < OBC_EVENT_MAX_EVENTS) {
+        e = &g_events[g_event_count++];
+    } else {
+        /* Reuse an empty entry in place so recursive fires never invalidate
+         * pointers to other entries. Rollbacks must release name capacity. */
+        for (int i = 0; i < g_event_count; ++i) {
+            if (!g_events[i].fire_depth && !g_events[i].sub_count) {
+                e = &g_events[i];
+                break;
+            }
+        }
+        if (!e) return NULL;
+    }
     memset(e, 0, sizeof(*e));
     memcpy(e->name, name, name_len + 1);
     return e;
@@ -253,6 +263,7 @@ obc_event_result_t obc_event_fire(const obc_engine_api_t *api,
     }
 
     obc_event_ctx_t ctx;
+    ctx.deliver        = NULL;
     ctx.event_name     = event_name;
     ctx.sender_slot    = sender_slot;
     ctx.event_data     = data;
@@ -276,6 +287,11 @@ obc_event_result_t obc_event_fire(const obc_engine_api_t *api,
             cancelled_latched = true;
         if (ctx.suppress_relay)
             suppress_latched = true;
+    }
+    if (ctx.deliver && !cancelled_latched && !suppress_latched) {
+        ctx.binding = NULL;
+        ctx.deliver(api, &ctx);
+        suppress_latched = true;
     }
     e->fire_depth--;
 

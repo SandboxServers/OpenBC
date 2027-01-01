@@ -571,15 +571,7 @@ int main(int argc, char **argv)
     g_password  = g_server_cfg.password;
     map         = g_server_cfg.map;
     bool cli_time_limit = false, cli_frag_limit = false;
-    obc_mode_file_t requested_mode;
-    if (g_server_cfg.mode_file[0]) {
-        char problem[512];
-        if (!obc_mode_read(g_server_cfg.mode_file, &requested_mode, problem, sizeof(problem))) {
-            fprintf(stderr, "Cannot read mode %s: %s\n", g_server_cfg.mode_file, problem);
-            return 1;
-        }
-        map = requested_mode.script;
-    }
+    bool cli_collision = false, cli_friendly = false;
 
     g_system_index = g_server_cfg.system;
     system_given = g_server_cfg.system_set;
@@ -644,6 +636,7 @@ int main(int argc, char **argv)
             name = argv[++i];
         } else if (strcmp(argv[i], "-m") == 0 && i + 1 < argc) {
             map = argv[++i];
+            g_server_cfg.mode_file[0] = '\0';
         } else if (strcmp(argv[i], "--password") == 0 && i + 1 < argc) {
             g_password = argv[++i];
         } else if (strncmp(argv[i], "--password=", 11) == 0) {
@@ -734,8 +727,10 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--allow-unknown-scripts") == 0) {
             unknown_scripts = true;
         } else if (strcmp(argv[i], "--collision") == 0) {
+            cli_collision = true;
             g_collision_dmg = true;
         } else if (strcmp(argv[i], "--no-collision") == 0) {
+            cli_collision = true;
             g_collision_dmg = false;
         } else if (strcmp(argv[i], "--keep-wrecks") == 0) {
             g_clear_wrecks = false;
@@ -767,12 +762,14 @@ int main(int argc, char **argv)
                 g_named_shots_after = (int)n;
             }
         } else if (strcmp(argv[i], "--friendly-fire") == 0) {
+            cli_friendly = true;
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-checksum") == 0) {
             g_no_checksum = true;
         } else if (strcmp(argv[i], "--log-flood-cap") == 0) {
             bc_log_flood_cap(true);
         } else if (strcmp(argv[i], "--no-friendly-fire") == 0) {
+            cli_friendly = true;
             g_friendly_fire = false;
         } else if (strcmp(argv[i], "--master") == 0 && i + 1 < argc) {
             /* First CLI --master replaces any masters loaded from server.toml. */
@@ -838,17 +835,6 @@ int main(int argc, char **argv)
     }
 
     /* Apply parsed settings to globals */
-    if (g_server_cfg.mode_file[0]) {
-        if (strcmp(map, requested_mode.script)) {
-            /* A different -m selects the usual registry and its own handlers. */
-            g_server_cfg.mode_file[0] = '\0';
-        } else {
-            if (!g_server_cfg.time_limit_set && !cli_time_limit)
-                g_time_limit = requested_mode.default_time_limit;
-            if (!g_server_cfg.frag_limit_set && !cli_frag_limit)
-                g_frag_limit = requested_mode.default_frag_limit;
-        }
-    }
     g_map_name = map;
     g_max_players = max_players;
     g_bound_ip = bind_ip;
@@ -868,10 +854,6 @@ int main(int argc, char **argv)
     g_accept_new_players = true;
     g_game_ended = false;
     g_game_time = 0.0f;
-    g_round_end_time = (g_time_limit > 0)
-                     ? ((f32)g_time_limit * 60.0f)
-                     : -1.0f;
-
     memset(g_player_scores, 0, sizeof(g_player_scores));
     memset(g_player_kills, 0, sizeof(g_player_kills));
     memset(g_player_deaths, 0, sizeof(g_player_deaths));
@@ -1250,7 +1232,27 @@ int main(int argc, char **argv)
 
     /* What the mission is, by the data if that says so */
     char why[700];
+    obc_mode_file_t requested_mode;
+    const char *stock = g_server_cfg.mode_file[0] ? NULL :
+        bc_stock_mode_file(data_is_dir ? data_path : NULL);
+    if (stock) snprintf(g_server_cfg.mode_file, sizeof(g_server_cfg.mode_file), "%s", stock);
     if (g_server_cfg.mode_file[0]) {
+        if (!obc_mode_read(g_server_cfg.mode_file, &requested_mode, why, sizeof(why)) ||
+            (stock && strcmp(map, requested_mode.script))) {
+            LOG_ERROR("init", "Cannot load %s: %s", g_server_cfg.mode_file,
+                      why[0] ? why : "wrong mission script");
+            bc_log_shutdown();
+            return 1;
+        }
+        if (requested_mode.script[0]) g_map_name = map = requested_mode.script;
+        if (!g_server_cfg.time_limit_set && !cli_time_limit)
+            g_time_limit = requested_mode.default_time_limit;
+        if (!g_server_cfg.frag_limit_set && !cli_frag_limit)
+            g_frag_limit = requested_mode.default_frag_limit;
+        if (!cli_collision && requested_mode.collision_damage >= 0)
+            g_collision_dmg = requested_mode.collision_damage != 0;
+        if (!cli_friendly && requested_mode.friendly_fire >= 0)
+            g_friendly_fire = requested_mode.friendly_fire != 0;
         int base = requested_mode.mode.starbase;
         if (base && g_registry_loaded && !bc_registry_find_ship(&g_registry, (u16)base)) {
             LOG_ERROR("init", "Mode starbase %d is missing from the ship registry", base);
@@ -1271,6 +1273,10 @@ int main(int argc, char **argv)
         bc_log_shutdown();
         return 1;
     }
+    g_round_end_time = (g_time_limit > 0)
+                     ? ((f32)g_time_limit * 60.0f)
+                     : -1.0f;
+
     if (bc_mode()->by_script && !scripts_path) {
         LOG_ERROR("init", "Cannot play %s: its rules are run from the mod's own script. Start "
                   "with --scripts and the folder of the modded game", g_map_name);

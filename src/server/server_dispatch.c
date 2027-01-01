@@ -3177,19 +3177,6 @@ static bool first_drop(int peer_slot, u8 opcode)
 /* A client announces its ship, with a header that can be read, and creates nothing else:
  * no stock client sent 0x02 in 129 recorded games. Anything else would be kept as its
  * ship and passed on with none of the checks a ship gets. */
-static bool creates_unreadably(int peer_slot, const u8 *payload, int len)
-{
-    bc_ship_blob_header_t ship;
-    if (payload[0] != BC_OP_OBJ_CREATE && payload[0] != BC_OP_OBJ_CREATE_TEAM) return false;
-    if (payload[0] == BC_OP_OBJ_CREATE_TEAM && len >= 3 &&
-        bc_parse_ship_blob_header(payload + 3, len - 3, &ship))
-        return false;
-    if (first_drop(peer_slot, payload[0]))
-        LOG_WARN("cheat", "slot=%d sent 0x%02X that announces no ship, dropped (said once)",
-                 peer_slot, payload[0]);
-    return true;
-}
-
 /* A player's ships, torpedoes and systems have numbers from the player's own range, the
  * seat's. Over 129 recorded games no stock client went outside it to create a ship or to
  * fire. It does to switch another ship's system (0x0A) or stop its beams (0x08), so those
@@ -3442,7 +3429,6 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         return;
     }
     if (bc_server_ships_built_twice(peer_slot, payload, payload_len)) return;
-    if (creates_unreadably(peer_slot, payload, payload_len)) return;
     if (!bc_event_message_is_stock(payload, payload_len) ||
         !bc_message_is_whole(payload, payload_len)) {
         if (first_drop(peer_slot, opcode))
@@ -3480,10 +3466,20 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     /* A configured DLL replaces the built-in copy of the same parser. Keep
      * admission checks above the bus, including correction of chat identity.
      * Custom mission messages may have no stock decoder. */
+    if ((opcode == BC_OP_TORPEDO_FIRE || opcode == BC_OP_PULSE_FIRE) &&
+        fire_flood_drops(peer_slot)) return;
     obc_packet_t packet = {0};
     obc_decoder_fn decode = obc_module_decoder();
     if (!decode) decode = obc_protocol_decode;
     bool decoded = decode(payload, payload_len, &packet);
+    if (opcode == BC_OP_OBJ_CREATE || (opcode == BC_OP_OBJ_CREATE_TEAM &&
+        (!decoded || !packet.data.obj_create.has_ship))) {
+        if (first_drop(peer_slot, opcode))
+            LOG_WARN("cheat", "slot=%d sent 0x%02X that announces no ship, dropped (said once)",
+                     peer_slot, opcode);
+        return;
+    }
+    if (!decoded && opcode == BC_MSG_RESTART) return;
     bool chat = opcode == BC_MSG_CHAT || opcode == BC_MSG_TEAM_CHAT;
     if (chat) {
         if (!decoded) return;
@@ -3714,7 +3710,6 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     }
 
     case BC_OP_TORPEDO_FIRE: {
-        if (fire_flood_drops(peer_slot)) break;
         bc_dock_shot(peer_slot);
         bc_torpedo_event_t ev = packet.data.torpedo_fire;
         if (!decoded) {
@@ -3780,7 +3775,6 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     }
 
     case BC_OP_PULSE_FIRE: {
-        if (fire_flood_drops(peer_slot)) break;
         bc_dock_shot(peer_slot);
         bc_pulse_event_t ev = packet.data.pulse_fire;
         if (!decoded) {
@@ -3884,11 +3878,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 break;
             }
             if (asked) {
-                /* The two names, found whole above, and then the systems */
-                int at = 3 + 44;
-                at += 1 + payload[at];
-                at += 1 + payload[at];
-                if (!bc_ship_spawn_state_is_sound(asked, payload + at, payload_len - at)) {
+                obc_wire_slice_t systems = packet.data.obj_create.systems;
+                if (!bc_ship_spawn_state_is_sound(asked, systems.bytes, systems.len)) {
                     LOG_WARN("cheat", "slot=%d ship created with systems a %s has not, "
                              "rejecting", peer_slot, asked->name);
                     break;
@@ -4006,10 +3997,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         }
         if (opcode == BC_OP_OBJ_CREATE_TEAM && have_ship_blob && appearing &&
             payload_len >= 3 + 44 + 2) {
-            /* The two names, and then the systems, as above */
-            int at = 3 + 44;
-            at += 1 + payload[at];
-            at += 1 + payload[at];
+            int at = payload_len - packet.data.obj_create.systems.len;
             mend_first_switch(peer_slot, payload + at, payload_len - at);
         }
         break;
@@ -4035,20 +4023,21 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         /* NewPlayerInGame (0x2A): client signals it is ready for gameplay.
          * Wire format: [0x2A][bitpacked bool: 0x20].
          * Not relayed: stock never sends a 0x2A to a client. */
-        if (payload_len < 2) {
+        if (!decoded) {
             LOG_WARN("handshake", "slot=%d NewPlayerInGame too short (%d bytes)",
                      peer_slot, payload_len);
             break;
         }
         LOG_INFO("handshake", "slot=%d sent NewPlayerInGame", peer_slot);
         bool first_join = peer->state < PEER_IN_GAME;
-        peer->not_the_game = payload_len > 2 && payload[2] == 'B';
+        obc_wire_slice_t extra = packet.data.new_player_in_game.extension;
+        peer->not_the_game = extra.len && extra.bytes[0] == 'B';
         /* The original sends two bytes. A third other than a bot's is somebody
          * playing with another program, which says so. */
-        const bool other = payload_len > 2 && payload[2] != 'B';
+        const bool other = extra.len && !peer->not_the_game;
         if (other && !peer->other_game) {
             LOG_INFO("handshake", "slot=%d plays with another program than the original "
-                     "game (mark 0x%02X)", peer_slot, payload[2]);
+                     "game (mark 0x%02X)", peer_slot, extra.bytes[0]);
         }
         peer->other_game = other;
         if (peer->state < PEER_IN_GAME) bc_shots_join(peer_slot);
@@ -4056,7 +4045,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (!peer->captain) g_dedi_listed = false;
         if (first_join) bc_updates_player_ready(peer_slot);
         /* As the original: every "ready" says again whether the game is on a modem */
-        bc_updates_player_modem(peer_slot, (payload[1] & 1) != 0);
+        bc_updates_player_modem(peer_slot, packet.data.new_player_in_game.on_modem);
         /* The others must know this player before the 0x17 below names them */
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);
         /* Respond with MissionInit (0x35) -- tells client which star system
@@ -4252,7 +4241,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                  peer_slot, opcode, name ? name : "?", payload_len);
         break;
     }
-    if (opcode == BC_OP_TORPEDO_FIRE || opcode == BC_OP_PULSE_FIRE)
+    if (relay && (opcode == BC_OP_TORPEDO_FIRE || opcode == BC_OP_PULSE_FIRE))
         bc_shot_over(payload, payload_len);
 }
 

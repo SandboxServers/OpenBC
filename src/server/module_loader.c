@@ -706,7 +706,8 @@ static void invoke_lua(const obc_engine_api_t *api, obc_event_ctx_t *ctx)
     (void)api;
     const obc_bound_handler_t *b = ctx->binding;
     if (!obc_lua_call(b->lua, b->spec.handler, ctx))
-        LOG_ERROR("module", "Lua handler %s.%s failed", b->spec.module, b->spec.handler);
+        LOG_ERROR("module", "Lua handler %s.%s failed: %s", b->spec.module, b->spec.handler,
+                  obc_lua_error(b->lua));
 }
 
 static bool bind_file(obc_module_loader_t *loader, const char *path)

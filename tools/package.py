@@ -87,6 +87,14 @@ def contents(build):
         if not os.path.isfile(path):
             raise SystemExit(f"{path} is not built: make server bot")
     found += [(name, os.path.join(ROOT, name), False) for name in FILES]
+    system, _ = system_of(found[0][0])
+    ext = {"windows": "dll", "macos": "dylib"}.get(system, "so")
+    for module in ("protocol", "chat"):
+        path = f"modules/{module}.{ext}"
+        found.append((path, os.path.join(build, path), False))
+    for mode in ("deathmatch", "team-deathmatch", "faction-deathmatch"):
+        path = f"modes/{mode}.toml"
+        found.append((path, os.path.join(ROOT, path), False))
     for folder in FOLDERS:
         for here, folders, names in os.walk(os.path.join(ROOT, folder)):
             folders.sort()

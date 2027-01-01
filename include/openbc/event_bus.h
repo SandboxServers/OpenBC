@@ -42,6 +42,9 @@ typedef struct obc_event_ctx {
     const void *event_data;     /* Read-only typed payload; cast by event_name     */
     bool        cancelled;      /* One-way latch: once true, further dispatch stops. */
     bool        suppress_relay; /* One-way latch: once true, later handlers cannot clear. */
+    /* Set by the relay module. Delivery runs once after every filter,
+     * including a later subscription at priority 255. */
+    void (*deliver)(const obc_engine_api_t *, const struct obc_event_ctx *);
     const void *binding;       /* Per-subscription data, NULL for direct handlers. */
 } obc_event_ctx_t;
 

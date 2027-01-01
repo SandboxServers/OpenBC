@@ -1,6 +1,7 @@
 #include "openbc/lua_module.h"
 
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "lua/lua.h"
@@ -13,6 +14,7 @@
 struct obc_lua {
     lua_State *state;
     size_t allocated;
+    char error[192];
 };
 
 typedef union {
@@ -84,6 +86,11 @@ static int load_module(lua_State *state)
         "getmetatable", "setmetatable", "collectgarbage", "print", "warn",
         NULL
     };
+    /* Pattern searches can do unbounded native work without executing
+     * Lua instructions. Keep the non-pattern string operations. */
+    static const char *const removed_string[] = {
+        "find", "match", "gmatch", "gsub", "dump", NULL
+    };
     static const char *const removed_coroutine[] = {
         "create", "resume", "wrap", "yield", "close", NULL
     };
@@ -102,15 +109,16 @@ static int load_module(lua_State *state)
         luaL_requiref(state, lib->name, lib->func, 1);
         if (lib->func == luaopen_base)
             remove_fields(state, removed_globals);
+        if (lib->func == luaopen_string)
+            remove_fields(state, removed_string);
         if (lib->func == luaopen_coroutine)
             remove_fields(state, removed_coroutine);
         lua_pop(state, 1);
     }
 
     if (luaL_loadfilex(state, path, "t") != LUA_OK)
-        return 0;
-    if (lua_pcall(state, 0, 0, 0) != LUA_OK)
-        return 0;
+        return lua_error(state);
+    lua_call(state, 0, 0); /* inside run_protected */
 
     lua_pushboolean(state, 1);
     return 1;
@@ -165,8 +173,7 @@ static int call_handler(lua_State *state)
 
     lua_pushvalue(state, handler);
     lua_pushvalue(state, table);
-    if (lua_pcall(state, 1, 0, 0) != LUA_OK)
-        return 0;
+    lua_call(state, 1, 0); /* inside run_protected */
 
     request->cancelled = read_flag(state, table, "cancelled");
     request->suppress_relay = read_flag(state, table, "suppress_relay");
@@ -174,8 +181,10 @@ static int call_handler(lua_State *state)
     return 1;
 }
 
-static bool run_protected(lua_State *state, lua_CFunction fn, void *arg)
+static bool run_protected(obc_lua_t *module, lua_CFunction fn, void *arg)
 {
+    lua_State *state = module->state;
+    module->error[0] = '\0';
     /* Zero-upvalue C functions and light userdata require no allocation. */
     lua_pushcfunction(state, fn);
     lua_pushlightuserdata(state, arg);
@@ -184,6 +193,13 @@ static bool run_protected(lua_State *state, lua_CFunction fn, void *arg)
     lua_sethook(state, NULL, 0, 0);
 
     bool ok = status == LUA_OK && lua_toboolean(state, -1);
+    if (!ok) {
+        const char *why = status == LUA_ERRMEM ? "Lua memory limit exceeded" :
+            lua_type(state, -1) == LUA_TSTRING ? lua_tostring(state, -1) : "Lua call failed";
+        snprintf(module->error, sizeof(module->error), "%s", why);
+        for (char *p = module->error; *p; ++p)
+            if ((unsigned char)*p < 32) *p = ' ';
+    }
     lua_pop(state, 1);
     return ok;
 }
@@ -198,12 +214,18 @@ obc_lua_t *obc_lua_open(const char *path)
         return NULL;
 
     module->state = lua_newstate(module_alloc, module);
-    if (!module->state || !run_protected(module->state, load_module, (void *)path)) {
+    if (!module->state || !run_protected(module, load_module, (void *)path)) {
+        fprintf(stderr, "Lua module %s: %s\n", path, module->state ? module->error : "no memory");
         obc_lua_close(module);
         return NULL;
     }
 
     return module;
+}
+
+const char *obc_lua_error(const obc_lua_t *module)
+{
+    return module ? module->error : "no Lua state";
 }
 
 void obc_lua_close(obc_lua_t *module)
@@ -218,7 +240,7 @@ void obc_lua_close(obc_lua_t *module)
 bool obc_lua_has(obc_lua_t *module, const char *name)
 {
     lua_request_t request = { .name = name };
-    return module && name && run_protected(module->state, has_handler, &request);
+    return module && name && run_protected(module, has_handler, &request);
 }
 
 bool obc_lua_call(obc_lua_t *module, const char *name, obc_event_ctx_t *ctx)
@@ -227,7 +249,7 @@ bool obc_lua_call(obc_lua_t *module, const char *name, obc_event_ctx_t *ctx)
         return false;
 
     lua_request_t request = { .name = name, .ctx = ctx };
-    if (!run_protected(module->state, call_handler, &request))
+    if (!run_protected(module, call_handler, &request))
         return false;
 
     ctx->cancelled = ctx->cancelled || request.cancelled;

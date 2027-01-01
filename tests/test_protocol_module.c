@@ -40,6 +40,19 @@ TEST(chat_metadata_and_bounds)
     }
 }
 
+TEST(new_player_modem_flag)
+{
+    u8 wire[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20, 'B' };
+    obc_packet_t packet;
+    ASSERT(obc_protocol_decode(wire, 2, &packet));
+    ASSERT(!packet.data.new_player_in_game.on_modem);
+    ASSERT_EQ_INT(0, packet.data.new_player_in_game.extension.len);
+    wire[1] = 0x21;
+    ASSERT(obc_protocol_decode(wire, 3, &packet));
+    ASSERT(packet.data.new_player_in_game.on_modem);
+    ASSERT_EQ_INT('B', packet.data.new_player_in_game.extension.bytes[0]);
+}
+
 TEST(pulse_and_state)
 {
     const u8 pulse[] = { BC_OP_PULSE_FIRE, 43, 0, 0, 0, 2, 0, 127, 0, 2, 71, 0, 0, 0 };
@@ -162,6 +175,7 @@ TEST(unsupported_and_invalid_input)
 TEST_MAIN_BEGIN()
     RUN(module_abi);
     RUN(chat_metadata_and_bounds);
+    RUN(new_player_modem_flag);
     RUN(pulse_and_state);
     RUN(object_and_python);
     RUN(score_and_round);

@@ -309,6 +309,21 @@ TEST(smoke_lua_only_starts)
     smoke_cleanup(log);
 }
 
+TEST(smoke_missing_lua_aborts)
+{
+    const char *toml = "build/tests/smoke_missing_script.toml";
+    const char *log = "build/tests/smoke_missing_script.log";
+    smoke_cleanup(log);
+    ASSERT_EQ_INT(0, smoke_write_file(toml,
+        "[[modules]]\nname='missing'\nlua='tests/fixtures/no-such-script.lua'\n"));
+    smoke_proc_t proc;
+    ASSERT_EQ_INT(0, smoke_spawn(&proc, toml, log, SMOKE_PORT_BASE + 7));
+    ASSERT_EQ_INT(1, smoke_wait(&proc, 5000));
+    ASSERT(smoke_log_contains(log, "Cannot load Lua module"));
+    smoke_cleanup(toml);
+    smoke_cleanup(log);
+}
+
 TEST(smoke_no_start_without_the_ban_list_asked_for)
 {
     const char *toml = "build/tests/smoke_ban_list.toml";
@@ -458,6 +473,7 @@ int main(void)
     RUN(smoke_nonexistent_dll);
     RUN(smoke_path_traversal);
     RUN(smoke_lua_only_starts);
+    RUN(smoke_missing_lua_aborts);
     RUN(smoke_no_start_without_the_ban_list_asked_for);
     RUN(smoke_empty_module_aborts);
     RUN(smoke_wrong_extension);

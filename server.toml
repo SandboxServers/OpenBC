@@ -31,9 +31,9 @@ map               = "Multiplayer.Episode.Mission1.Mission1"  # Mission script st
 # all_systems    = false          # all_maps and the single-player systems, for players with our file (needs torpedo_fix)
 # stations       = false          # Starbase 12 and Vesuvi with server-owned stations (needs all_systems)
 # all_maps       = false          # All nine maps at once, to warp between; not together with maps (not in the original)
-time_limit        = -1             # Time limit in minutes (-1 = no limit)
+# time_limit        = -1             # Time limit in minutes (-1 = no limit)
 restart_after     = 30             # Seconds from a round to the next (0 = never)
-frag_limit        = -1             # Points that end the round, in ten thousands (-1 = no limit)
+# frag_limit        = -1             # Points that end the round, in ten thousands (-1 = no limit)
 collision_damage  = true           # Enable collision damage
 clear_wrecks      = true           # Take a destroyed ship off the map
 mend_first_switch = false          # See --mend-first-switch
@@ -47,10 +47,11 @@ clock_fix         = false          # ... and one for the round clock running eve
 # friendly_fire_mode = "permissive"  # permissive|warning|strict: what hurting them costs
 # friendly_fire_tolerance      = 1000.0
 # friendly_fire_warning_points = 100.0
-# Not used yet: difficulty (0-2), respawn_time (seconds), mode_file
+# Not used yet: difficulty (0-2), respawn_time (seconds)
 # difficulty   = 1
 # respawn_time = 10
-# mode_file    = ""
+# mode_file    = ""               # e.g. modes/team-deathmatch.toml
+# mission_file = ""               # Additional [[handlers]] declarations
 # team1_ships  = ["Galaxy", "Sovereign"]     # Ships nobody flies on each side, for a mod's mission
 # team2_ships  = ["Warbird", "BirdOfPrey"]   # that has them (BC Remastered's AI Deathmatch)
 

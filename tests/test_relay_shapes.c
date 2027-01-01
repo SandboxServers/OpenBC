@@ -1,6 +1,7 @@
 #include "test_util.h"
 #include "fixtures/module_path.h"
 #include "openbc/module_loader.h"
+#include "openbc/log.h"
 #include "openbc/game_events.h"
 #include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
@@ -700,7 +701,66 @@ TEST(protocol_dll_sees_only_complete_chat_with_corrected_sender)
     obc_event_bus_shutdown();
 }
 
+static int pulse_count;
+static void cancel_pulse(const obc_engine_api_t *api, obc_event_ctx_t *ctx)
+{
+    (void)api;
+    pulse_count++;
+    ctx->cancelled = true;
+}
+
+TEST(cancelled_shots_still_spend_the_fire_budget)
+{
+    three_players();
+    obc_event_bus_init();
+    pulse_count = 0;
+    ASSERT_EQ_INT(0, obc_event_subscribe("pulse_fire", cancel_pulse, 10));
+    u8 pulse[] = { 0x1A, 0x06,0,0,0x40, 2, 0,0,0x7F, 0x00 };
+    g_peers.peers[1].fire_bucket = (bc_token_t){ .tokens = 1, .last = bc_ms_now() + 1000, .init = true };
+    bc_handle_payload(1, pulse, sizeof(pulse));
+    bc_handle_payload(1, pulse, sizeof(pulse));
+    ASSERT_EQ_INT(1, pulse_count);
+    ASSERT_EQ_INT(1, g_peers.peers[1].fire_bucket.held);
+    ASSERT(holds(2, NULL, 0));
+    obc_event_bus_shutdown();
+}
+
+TEST(loaded_chat_filters_by_team_and_configuration)
+{
+    static obc_module_loader_t loader;
+    static obc_server_cfg_t cfg;
+    obc_event_bus_init();
+    obc_config_defaults(&cfg);
+    const char *base = "[[modules]]\nname='chat'\ndll='build/modules/chat" MODULE_EXT "'\n";
+    ASSERT(obc_config_load_str(base, &cfg));
+    ASSERT_EQ_INT(0, obc_module_loader_init(&loader, &cfg));
+    three_players();
+    bool old = g_team_mode;
+    g_team_mode = true;
+    for (int i = 1; i <= 3; ++i) {
+        g_peers.peers[i].has_ship = i != 1;
+        g_player_teams[i] = i == 3;
+    }
+    u8 chat[] = { BC_MSG_TEAM_CHAT, 2,0,0,0, 3,0, 'h','i','!' };
+    const sample_t sent[] = { SAMPLE(chat) };
+    bc_handle_payload(1, chat, sizeof(chat));
+    ASSERT(holds(2, sent, 1) && holds(3, NULL, 0));
+    obc_module_loader_shutdown(&loader);
+    char config[256];
+    snprintf(config, sizeof(config), "%s[modules.config]\nteam_chat_enabled=false\n", base);
+    ASSERT(obc_config_load_str(config, &cfg));
+    ASSERT_EQ_INT(0, obc_module_loader_init(&loader, &cfg));
+    g_peers.peers[1].has_ship = true;
+    bc_handle_payload(1, chat, sizeof(chat));
+    ASSERT(holds(1, NULL, 0) && holds(2, sent, 1) && holds(3, NULL, 0));
+    g_team_mode = old;
+    obc_module_loader_shutdown(&loader);
+    obc_event_bus_shutdown();
+}
+
 TEST_MAIN_BEGIN()
+    RUN(cancelled_shots_still_spend_the_fire_budget);
+    RUN(loaded_chat_filters_by_team_and_configuration);
     RUN(protocol_dll_sees_only_complete_chat_with_corrected_sender);
     RUN(a_shot_or_an_order_reaches_every_other_player_in_order_and_not_its_sender);
     RUN(chat_and_a_team_choice_reach_everybody_the_sender_too);

@@ -140,6 +140,18 @@ static void handler_recursive_fire(const obc_engine_api_t *api, obc_event_ctx_t 
 
 /* --- Tests ---------------------------------------------------------------- */
 
+TEST(binding_rollback_releases_names)
+{
+    reset_state();
+    char name[32];
+    for (int i = 0; i <= OBC_EVENT_MAX_EVENTS; ++i) {
+        snprintf(name, sizeof(name), "binding%d", i);
+        ASSERT_EQ_INT(0, obc_event_bind(name, handler_a, 50, &g_call_count));
+        obc_event_unbind(name, &g_call_count);
+    }
+    ASSERT_EQ_INT(0, obc_event_subscribe("fresh", handler_a, 50));
+}
+
 TEST(single_handler_fires)
 {
     reset_state();
@@ -464,6 +476,7 @@ TEST(shutdown_during_fire_is_ignored)
 }
 
 TEST_MAIN_BEGIN()
+    RUN(binding_rollback_releases_names);
     RUN(single_handler_fires);
     RUN(no_subscribers_no_crash);
     RUN(null_event_name_no_crash);

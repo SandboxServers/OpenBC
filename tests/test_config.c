@@ -60,6 +60,23 @@ static const char *FULL_TOML =
  * Tests
  * ---------------------------------------------------------------------- */
 
+TEST(module_paths_are_never_shortened)
+{
+    static obc_server_cfg_t cfg;
+    const char *bad[] = {
+        "[game]\nmode_file=\"ok.toml\\u0000other\"",
+        "[game]\nmission_file=7",
+        "[[modules]]\nname=\"x\\u0000y\"",
+        "[[modules]]\nlua=\"ok.lua\\u0000other\"",
+        "[[modules]]\nname='1234567890123456789012345678901234567890123456789012345678901234'"
+    };
+    for (size_t i = 0; i < sizeof(bad)/sizeof(bad[0]); ++i) {
+        obc_config_defaults(&cfg);
+        ASSERT(!obc_config_load_str(bad[i], &cfg));
+        ASSERT(cfg.refused);
+    }
+}
+
 TEST(test_defaults)
 {
     obc_server_cfg_t cfg;
@@ -617,6 +634,7 @@ TEST(test_ships_nobody_flies)
 
 int main(void)
 {
+    RUN(module_paths_are_never_shortened);
     RUN(test_defaults);
     RUN(test_ships_nobody_flies);
     RUN(test_load_str_server_section);

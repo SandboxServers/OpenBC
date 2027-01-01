@@ -82,8 +82,23 @@ static const char *read_mode(const toml_table_t *table, obc_mode_file_t *result)
             if (!read_string(table, key, result->description, sizeof(result->description)))
                 return "description must be a string of at most 255 bytes";
         } else if (key_is(key, len, "script")) {
-            if (!read_string(table, key, result->script, sizeof(result->script)))
-                return "script must be a string of at most 127 bytes";
+            if (!read_string(table, key, result->script, sizeof(result->script)) || !result->script[0])
+                return "script must be a string of at most 63 bytes";
+        } else if (key_is(key, len, "respawn_time")) {
+            if (!read_int(table, key, 0, 3600, false, &result->respawn_time))
+                return "invalid respawn_time";
+        } else if (key_is(key, len, "overrides")) {
+            const toml_table_t *t = toml_table_table(table, key);
+            if (!t) return "expected [mode.overrides]";
+            for (int j = 0; j < toml_table_len(t); ++j) {
+                int n;
+                const char *k = toml_table_key(t, j, &n);
+                bool b;
+                if (!read_bool(t, k, &b)) return "override must be boolean";
+                if (key_is(k, n, "collision_damage")) result->collision_damage = b;
+                else if (key_is(k, n, "friendly_fire")) result->friendly_fire = b;
+                else return "unknown mode override";
+            }
         } else if (key_is(key, len, "teams")) {
             if (!read_bool(table, key, &result->mode.teams)) return "teams must be a boolean";
         } else if (key_is(key, len, "team_count")) {
@@ -117,7 +132,7 @@ static const char *read_mode(const toml_table_t *table, obc_mode_file_t *result)
     }
 
     if (!result->name[0]) return "name is required and must be nonempty";
-    if (!mission_path(result->script)) return "script must be a mission module name";
+    if (result->script[0] && !mission_path(result->script)) return "script must be a mission module name";
     if (team_count >= 0 && team_count != (result->mode.teams ? 2 : 0))
         return "team_count must agree with teams";
     if (!result->mode.teams && (result->mode.starbase || result->mode.side0_faction[0]))
@@ -177,7 +192,8 @@ bool obc_mode_read(const char *path, obc_mode_file_t *out, char *why, size_t roo
     free(text);
     if (!root) return fail(path, "", error, why, room);
 
-    obc_mode_file_t result = { .default_frag_limit = -1, .default_time_limit = -1 };
+    obc_mode_file_t result = { .default_frag_limit = -1, .default_time_limit = -1,
+                               .collision_damage = -1, .friendly_fire = -1, .respawn_time = -1 };
     bool ok = read_document(root, &result, path, why, room);
     toml_free(root);
     if (ok) *out = result;

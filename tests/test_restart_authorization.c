@@ -74,6 +74,8 @@ TEST(restart_requires_host_slot)
     {
         const u8 restart[1] = { BC_MSG_RESTART };
         CHECK(test_client_send_reliable(&guest, restart, (int)sizeof(restart)));
+        const u8 malformed[] = { BC_MSG_RESTART, 0 };
+        CHECK(test_client_send_reliable(&host, malformed, (int)sizeof(malformed)));
     }
 
     CHECK(!saw_opcode_within(&host, BC_MSG_RESTART, 1200));

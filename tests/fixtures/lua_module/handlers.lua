@@ -10,6 +10,7 @@ for _, name in ipairs({ "create", "resume", "wrap", "yield", "close" }) do
     assert(rawget(coroutine, name) == nil, name)
 end
 
+assert(not string.find and not string.match and not string.gmatch and not string.gsub)
 assert(string.upper("lua") == "LUA")
 assert(table.concat({ "L", "ua" }) == "Lua")
 assert(math.abs(-1) == 1)
@@ -38,6 +39,21 @@ function clear(ctx)
     assert(ctx.cancelled == true and ctx.suppress_relay == true)
     ctx.cancelled = false
     ctx.suppress_relay = false
+end
+
+function below_budget(ctx)
+    local sum = 0
+    for i = 1, 350000 do sum = sum + i end
+    assert(sum > 0)
+    if not held then
+        held = {}
+        for i = 1, 12 do held[i] = string.rep("a", 1024 * 1024) end
+    end
+end
+
+function too_many(ctx)
+    local sum = 0
+    for i = 1, 550000 do sum = sum + i end
 end
 
 function spin(ctx)

@@ -31,6 +31,7 @@ typedef struct {
             i32 object_id;
             bool has_ship;
             bc_ship_blob_header_t ship;
+            obc_wire_slice_t systems;
         } obj_create;
         struct {
             obc_wire_event_t event;
@@ -65,7 +66,7 @@ typedef struct {
         i32 request_obj;
         struct { i32 object_id; obc_wire_slice_t set_name; } enter_set;
         bc_explosion_event_t explosion;
-        struct { bool ready; obc_wire_slice_t extension; } new_player_in_game;
+        struct { bool on_modem; obc_wire_slice_t extension; } new_player_in_game;
         bc_chat_event_t chat;
         obc_wire_slice_t mission_init;
         struct {

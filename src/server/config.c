@@ -207,6 +207,28 @@ static void process_rcon_section(toml_table_t *root, obc_server_cfg_t *cfg)
     if (value.ok) cfg->rcon_allow_public = value.u.b != 0;
 }
 
+/* Paths and module identifiers must refer to exactly the value in TOML.
+ * A truncated string could select a different module. */
+static void module_text(obc_server_cfg_t *cfg, toml_table_t *table,
+                        const char *key, char *out, size_t room)
+{
+    toml_value_t value = toml_table_string(table, key);
+    if (!value.ok) {
+        for (int i = 0; i < toml_table_len(table); ++i) {
+            int len;
+            if (!strcmp(toml_table_key(table, i, &len), key)) cfg->refused = true;
+        }
+        return;
+    }
+    if ((size_t)value.u.sl >= room || strlen(value.u.s) != (size_t)value.u.sl) {
+        fprintf(stderr, "config: invalid module or mode field %s\n", key);
+        cfg->refused = true;
+    } else {
+        str_copy(out, room, value.u.s);
+    }
+    free(value.u.s);
+}
+
 static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
 {
     toml_table_t *game = toml_table_table(root, "game");
@@ -282,17 +304,8 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
     take_int(cfg, game, "game", "difficulty", 0, 2, false, &cfg->difficulty);
     take_int(cfg, game, "game", "respawn_time", 0, 3600, false, &cfg->respawn_time);
 
-    const char *keys[] = { "mode_file", "mission_file" };
-    char *paths[] = { cfg->mode_file, cfg->mission_file };
-    for (int i = 0; i < 2; ++i) {
-        value = toml_table_string(game, keys[i]);
-        if (!value.ok) continue;
-        if (strlen(value.u.s) >= sizeof(cfg->mode_file))
-            cfg->refused = true;
-        else
-            str_copy(paths[i], sizeof(cfg->mode_file), value.u.s);
-        free(value.u.s);
-    }
+    module_text(cfg, game, "mode_file", cfg->mode_file, sizeof(cfg->mode_file));
+    module_text(cfg, game, "mission_file", cfg->mission_file, sizeof(cfg->mission_file));
 }
 
 static void process_data_section(toml_table_t *root, obc_server_cfg_t *cfg)
@@ -380,25 +393,12 @@ static void process_master_section(toml_table_t *root, obc_server_cfg_t *cfg)
              &cfg->heartbeat_interval);
 }
 
-static void process_module_table(toml_table_t *module, obc_module_cfg_t *out_module)
+static void process_module_table(obc_server_cfg_t *cfg, toml_table_t *module,
+                                 obc_module_cfg_t *out_module)
 {
-    toml_value_t value = toml_table_string(module, "name");
-    if (value.ok) {
-        str_copy(out_module->name, sizeof(out_module->name), value.u.s);
-        free(value.u.s);
-    }
-
-    value = toml_table_string(module, "dll");
-    if (value.ok) {
-        str_copy(out_module->dll, sizeof(out_module->dll), value.u.s);
-        free(value.u.s);
-    }
-
-    value = toml_table_string(module, "lua");
-    if (value.ok) {
-        str_copy(out_module->lua, sizeof(out_module->lua), value.u.s);
-        free(value.u.s);
-    }
+    module_text(cfg, module, "name", out_module->name, sizeof(out_module->name));
+    module_text(cfg, module, "dll", out_module->dll, sizeof(out_module->dll));
+    module_text(cfg, module, "lua", out_module->lua, sizeof(out_module->lua));
 
     toml_table_t *module_config = toml_table_table(module, "config");
     if (!module_config) return;
@@ -467,7 +467,7 @@ static void process_modules_section(toml_table_t *root, obc_server_cfg_t *cfg)
 
         obc_module_cfg_t *out_module = &cfg->modules[cfg->module_count];
         memset(out_module, 0, sizeof(*out_module));
-        process_module_table(module, out_module);
+        process_module_table(cfg, module, out_module);
         cfg->module_count++;
     }
 }

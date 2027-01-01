@@ -57,8 +57,14 @@ static bool read_object(const u8 *p, int len, obc_packet_t *pkt)
     if (pkt->data.obj_create.class_id == 0x8008) {
         if (!bc_parse_ship_blob_header(body, body_len, &pkt->data.obj_create.ship))
             return false;
-        if (pkt->data.obj_create.header.has_team && !bc_message_is_whole(p, len))
-            return false;
+        if (pkt->data.obj_create.header.has_team) {
+            if (!bc_message_is_whole(p, len)) return false;
+            /* Both counted names were checked by bc_message_is_whole. */
+            int at = offset + 44;
+            at += 1 + p[at];
+            at += 1 + p[at];
+            pkt->data.obj_create.systems = (obc_wire_slice_t){p + at, len - at};
+        }
         pkt->data.obj_create.has_ship = true;
     }
     return true;
@@ -223,7 +229,7 @@ static const char *decode(const u8 *p, int len, obc_packet_t *pkt)
         return bc_parse_explosion(p, len, &pkt->data.explosion) ? "explosion" : NULL;
     case BC_OP_NEW_PLAYER_IN_GAME:
         if (len < 2) return NULL;
-        pkt->data.new_player_in_game.ready = (p[1] & 1) != 0;
+        pkt->data.new_player_in_game.on_modem = (p[1] & 1) != 0;
         pkt->data.new_player_in_game.extension = (obc_wire_slice_t){ p + 2, len - 2 };
         return "new_player_in_game";
     case BC_MSG_CHAT:
