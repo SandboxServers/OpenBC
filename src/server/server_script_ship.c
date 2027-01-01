@@ -144,6 +144,7 @@ static py_val ship_attr(py_vm *vm, py_val self, const char *name)
         { "CallNextHandler", no_answer },
     };
     py_val v = FIND(LIST);
+    if (!v.kind) v = bc_script_story_ship(vm, name);
     if (!v.kind) v = bc_script_helm_attr(vm, self, name);
     return v.kind ? v : bc_script_parts_attr(vm, self, name);
 }
@@ -262,6 +263,14 @@ FN(group_ships_in)
 }
 FN(group_tell) { IDLE; bc_script_group_of(self)->told |= (u8)whole(arg, n, 0); return py_none(); }
 FN(group_tell_not) { IDLE; bc_script_group_of(self)->told &= (u8)~whole(arg, n, 0); return py_none(); }
+/* group["name"] = {"Priority": 1.0}, of a campaign's ObjectGroupWithInfo: the name is taken */
+FN(group_put)
+{
+    IDLE;
+    if (n < 1 || arg[0].kind != PY_STR) return py_raise(vm, "TypeError", "a name");
+    bc_script_story_left_out(STORY_PRIORITY);
+    return add_name(vm, self, arg[0]);
+}
 static py_val group_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -270,6 +279,8 @@ static py_val group_attr(py_vm *vm, py_val self, const char *name)
         { "GetActiveObjectTuple", group_ships }, { "GetActiveObjectTupleInSet", group_ships_in },
         { "SetEventFlag", group_tell }, { "ClearEventFlag", group_tell_not },
     };
+    if (bc_script_story_on() && !strcmp(name, "__setitem__"))
+        return py_native(vm, "__setitem__", group_put, self);
     return FIND(LIST);
 }
 static const py_type GROUP = { "ObjectGroup", group_attr };
