@@ -830,6 +830,112 @@ done:
     close_server();
 }
 
+/* Beta in a seat with 700 points and 2 kills, gone silent 5 s ago; Beta again, from the
+ * same computer, who is "Beta1" while the first seat stands. */
+static bool back_too_soon(guest_t *a, guest_t *b, int *old, int *now)
+{
+    ask_in(a, 1);
+    name_in(a, "Beta");
+    *old = seat_of_key(1);
+    if (*old < 0) return false;
+    g_peers.peers[*old].score = 700;
+    g_peers.peers[*old].kills = 2;
+    silent_for(*old, 5000);
+    ask_in(b, 2);
+    name_in(b, "Beta");
+    *now = seat_of_key(2);
+    return *now >= 0 && strcmp(g_peers.peers[*now].name, "Beta1") == 0;
+}
+
+static void score_of(int seat, i32 score, i32 kills)
+{
+    g_peers.peers[seat].score = g_player_scores[seat] = score;
+    g_peers.peers[seat].kills = g_player_kills[seat] = kills;
+}
+
+TEST(a_silent_seats_score_goes_to_who_came_back_too_soon)
+{
+    guest_t a, b, c;
+    int old, now;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b) && open_guest(&c));
+    g_frag_limit = -1;
+    CHECK(back_too_soon(&a, &b, &old, &now));
+    CHECK(g_player_scores[now] == 0);           /* not while both stand */
+    score_of(now, 30, 1);                       /* made under the numbered name */
+    bc_handle_peer_disconnect(old, true);
+    CHECK(g_player_scores[now] == 730 && g_player_kills[now] == 3);
+    CHECK(g_peers.peers[now].score == 730);
+    CHECK(strcmp(g_peers.peers[now].name, "Beta1") == 0);
+    Sleep(2100);                                /* somebody has just left that address */
+    ask_in(&c, 3);                              /* and it is given once only */
+    name_in(&c, "Beta");
+    CHECK(seat_of_key(3) >= 0 && g_player_scores[seat_of_key(3)] == 0);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    bc_socket_close(&c.sock);
+    close_server();
+}
+
+/* Two of one name behind one router: the second was there before the first fell silent,
+ * or the first only left; neither gets the other's score. */
+TEST(another_of_that_name_gets_no_score_that_is_not_theirs)
+{
+    guest_t a, b;
+    int old, now;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b));
+    CHECK(back_too_soon(&a, &b, &old, &now));
+    g_peers.peers[now].connect_time -= 60000;   /* there long before the silence */
+    bc_handle_peer_disconnect(old, true);
+    CHECK(g_player_scores[now] == 0);
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    close_server();     /* on Windows the last one takes every socket with it */
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b));
+    CHECK(back_too_soon(&a, &b, &old, &now));
+    bc_handle_peer_disconnect(old, false);      /* a goodbye, not a silence */
+    CHECK(g_player_scores[now] == 0);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    close_server();
+}
+
+TEST(a_new_round_in_between_hands_nothing_on_and_a_limit_reached_ends_it)
+{
+    guest_t a, b;
+    int old, now;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b));
+    g_frag_limit = -1;
+    CHECK(back_too_soon(&a, &b, &old, &now));
+    score_of(old, 0, 0);                        /* as a restart leaves every seat */
+    bc_handle_peer_disconnect(old, true);
+    CHECK(g_player_scores[now] == 0 && g_player_kills[now] == 0);
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    close_server();     /* on Windows the last one takes every socket with it */
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b));
+    CHECK(back_too_soon(&a, &b, &old, &now));
+    score_of(now, 0, 1);
+    g_frag_limit = 3;
+    g_use_score_limit = false;
+    g_game_ended = false;
+    CHECK(!g_game_ended);
+    bc_handle_peer_disconnect(old, true);
+    CHECK(g_player_kills[now] == 3 && g_game_ended);
+done:
+    g_frag_limit = -1;
+    g_game_ended = false;
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    close_server();
+}
+
 /* The score goes with the name to who comes back; nobody else's is touched. */
 TEST(the_returner_keeps_the_score_and_others_keep_theirs)
 {
@@ -1747,6 +1853,9 @@ TEST_MAIN_BEGIN()
     RUN(a_late_player_stays_until_15_seconds_and_harms_nobody_after);
     RUN(another_sender_address_or_the_same_key_puts_nobody_out);
     RUN(the_returner_keeps_the_score_and_others_keep_theirs);
+    RUN(a_silent_seats_score_goes_to_who_came_back_too_soon);
+    RUN(another_of_that_name_gets_no_score_that_is_not_theirs);
+    RUN(a_new_round_in_between_hands_nothing_on_and_a_limit_reached_ends_it);
     RUN(player_who_comes_straight_back_ten_times_leaves_one_entry);
     RUN(long_message_reaches_a_player);
     RUN(silent_player_costs_the_others_nothing);
