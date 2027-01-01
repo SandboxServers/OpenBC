@@ -3316,6 +3316,17 @@ TEST(a_captains_warp_reads_as_a_players)
         ASSERT(strcmp(w.ships[0].region, "warp") == 0);
         ASSERT(strcmp(w.ships[0].bound, SAME[i].region) == 0);
         ASSERT(w.ships[0].arrives[2] == 3.0f);
+
+        /* Out of warp, it is where the warp said: 0x1F tells no position, and a viewer
+         * in another place hears no updates of it. */
+        u8 out[9 + BC_MAP_NAME] = { 0x1F };
+        const u32 id = 0x4003FFFF, len = (u32)strlen(SAME[i].region) + 1u;
+        memcpy(out + 1, &id, 4);
+        memcpy(out + 5, &len, 4);
+        memcpy(out + 9, SAME[i].region, len);
+        w.ships[0].pos[0] = w.ships[0].pos[1] = w.ships[0].pos[2] = 500.0f;
+        rc_on_message(&w, out, 9 + (int)len);
+        ASSERT(w.ships[0].pos[0] == 1.0f && w.ships[0].pos[2] == 3.0f);
         rc_on_message(&w, msg, n - 8);              /* cut short: bound for nowhere */
         ASSERT(w.ships[0].bound[0] == '\0' && !w.malformed);
     }
