@@ -389,6 +389,12 @@ static const char FLY[] =
     "\thunts.append(AI.Preprocessors.FireScript(s, 'Pilot 1'))\n"
     "\ts.SetAI(before(s, hunts[0], stands))\n"
     "def Spares(): hunts[0].SetTarget('Nobody')\n"
+    "def Crowd():\n"                 /* as the orders of two dozen ships have */
+    "\tkept = []\n"
+    "\tfor i in range(2000): kept.append(App.ConditionScript_Create('Conditions.ConditionTimer', 'Never'))\n"
+    "\tcreator = App.ConditionEventCreator()\n"
+    "\tfor i in range(300): creator.AddCondition(kept[i])\n"
+    "\tlog.append('%d at once' % len(kept))\n"
     "def Stock():\n"
     "\ttubes = hunts[0].ship.GetTorpedoSystem()\n"
     "\tlog.append('%d of %d kinds' % (tubes.GetNumAvailableTorpsToType(0), tubes.GetNumAmmoTypes()))\n"
@@ -2287,6 +2293,15 @@ TEST(a_ship_is_given_all_its_torpedoes_again)
     ASSERT_EQ_INT(store, bc_script_guns_left(s, 0));
 }
 
+TEST(the_orders_of_many_ships_have_room)
+{
+    ASSERT(hunter());
+    py_budget(g_m.vm, CLOCK_STEPS);
+    const bool good = runs("Fly", "Crowd");
+    py_budget(g_m.vm, CALL_STEPS);
+    ASSERT(good && strstr(heard("Fly", "log"), "2000 at once"));
+}
+
 TEST(what_a_ship_cannot_hit_it_does_not_fire_at)
 {
     bc_ship_state_t *ship = hunter();
@@ -2762,6 +2777,7 @@ TEST_MAIN_BEGIN()
     RUN(it_ceases_at_a_target_a_script_replaces_and_when_it_is_off);
     RUN(each_torpedo_loaded_and_fired_is_told_of);
     RUN(a_ship_is_given_all_its_torpedoes_again);
+    RUN(the_orders_of_many_ships_have_room);
     RUN(what_a_ship_cannot_hit_it_does_not_fire_at);
     RUN(a_ship_aims_at_a_system);
     RUN(nothing_a_script_asks_of_weapons_does_harm);
