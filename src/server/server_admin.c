@@ -8,6 +8,7 @@
 #include "openbc/server_handshake.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
+#include "openbc/telemetry.h"
 #include "server_captains.h"
 
 #include <stdarg.h>
@@ -530,11 +531,24 @@ bool bc_admin_do(const char *line, bc_admin_out_fn out, void *ctx)
     for (size_t i = 0; i < COMMAND_COUNT; i++) {
         if (verb != strlen(COMMANDS[i].name) || memcmp(words, COMMANDS[i].name, verb) != 0)
             continue;
+        bool done = false;
         if ((COMMANDS[i].args[0] && COMMANDS[i].args[1] == '[') ||
-            !COMMANDS[i].args[0] == !*args) return COMMANDS[i].run(&to, args);
-        say(&to, "usage: %s%s", COMMANDS[i].name, COMMANDS[i].args);
-        return false;
+            !COMMANDS[i].args[0] == !*args) {
+            /* Before it runs, which may take the words apart. A password is never told;
+             * the rest may name players, so it is hashed unless personal. */
+            const bool secret = COMMANDS[i].run == cmd_password;
+            char said[WIDTH];
+            snprintf(said, sizeof(said), "%s", secret ? "" : args);
+            done = COMMANDS[i].run(&to, args);
+            TEL("admin.command", -1, TEL_S("verb", COMMANDS[i].name), TEL_N("done", done),
+                TEL_WHO("args", said));
+        } else {
+            say(&to, "usage: %s%s", COMMANDS[i].name, COMMANDS[i].args);
+            TEL("admin.command", -1, TEL_S("verb", COMMANDS[i].name), TEL_N("done", 0));
+        }
+        return done;
     }
+    TEL("admin.command", -1, TEL_S("verb", "?"), TEL_N("done", 0));
     say(&to, "commands: status players say tell kick ban unban end restart shutdown password captains");
     return verb == 4 && memcmp(words, "help", 4) == 0;
 }
