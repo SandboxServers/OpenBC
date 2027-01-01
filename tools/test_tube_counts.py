@@ -30,6 +30,11 @@ class Counts(unittest.TestCase):
         self.assertEqual(tube_counts.compare(theirs, [run(row(1, "198"))]), [])
         self.assertTrue(tube_counts.compare(theirs, [run(row(1, "197"))]))
 
+    def test_the_range_of_all_original_runs_counts(self):
+        theirs = [run(row(1, n)) for n in ("198", "199", "200")]
+        for ours, differs in (("197", False), ("201", False), ("196", True), ("202", True)):
+            self.assertEqual(bool(tube_counts.compare(theirs, [run(row(1, ours))])), differs, ours)
+
     def test_one_run_of_ours_is_enough_to_differ(self):
         same = run(row(1, "200"))
         self.assertTrue(tube_counts.compare([same] * 3, [same, same, run(row(1, "199"))]))
