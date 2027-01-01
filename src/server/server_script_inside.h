@@ -258,6 +258,7 @@ bool   bc_script_story_place(const char *region, const char *name,
 /* A rule of the single player's the mission goes on without, said once: the written list */
 enum { STORY_FRIENDLY_FIRE, STORY_WARP, STORY_VIEWSCREEN, STORY_INVINCIBLE, STORY_SPLASH, STORY_PRIORITY };
 void   bc_script_story_left_out(int what);
+extern bool bc_story_try;                           /* --story-try */
 void   bc_script_story_failed(const char *what);    /* it needs that: the round ends */
 py_val bc_script_story_app(py_vm *vm, const char *name);
 py_val bc_script_story_ship(py_vm *vm, const char *name);     /* a ship's */

@@ -42,6 +42,8 @@ bool bc_script_mission_rests(void);
 bool bc_script_mission_is_story(void);
 /* A story that began and has no captain left: it is to start over for the next. */
 bool bc_script_mission_deserted(void);
+/* --story-try: a campaign mission goes on without what its plot needs, for testing it */
+void bc_script_mission_try(void);
 
 /* What has happened. A player's number is 0 for nobody, a ship is named by its slot. A
  * player who causes this more often than anybody can mean it is not heard each time; of

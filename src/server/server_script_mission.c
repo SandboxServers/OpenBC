@@ -1228,6 +1228,8 @@ void bc_script_mission_renew(void)
 
 bool bc_script_mission_is_story(void) { return bc_script_mission_on() && bc_script_story_on(); }
 
+void bc_script_mission_try(void) { bc_story_try = true; }
+
 /* A story that began, and nobody is left to play it. */
 bool bc_script_mission_deserted(void)
 {

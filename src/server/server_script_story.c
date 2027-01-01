@@ -711,7 +711,15 @@ py_val bc_script_story_app(py_vm *vm, const char *name)
 }
 
 FN(friendly_fire) { IDLE; bc_script_story_left_out(STORY_FRIENDLY_FIRE); return py_none(); }
-FN(protect) { IDLE; if (!n || whole(arg, n, n - 1)) bc_script_story_left_out(STORY_INVINCIBLE); return py_none(); }
+/* What a plot needs is no rule to go on without: the mission stops, but under --story-try */
+FN(protect)
+{
+    IDLE;
+    if (n && !whole(arg, n, n - 1)) return py_none();       /* it may be hurt again */
+    if (!bc_story_try) return py_raise(vm, "NotImplementedError", "no ship here is safe from harm");
+    bc_script_story_left_out(STORY_INVINCIBLE);
+    return py_none();
+}
 FN(splash) { IDLE; bc_script_story_left_out(STORY_SPLASH); return py_none(); }
 
 py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
@@ -768,6 +776,8 @@ FN(get_named_set)
 
 /* Rules of the single player's that the server does not have. A mission goes on without
  * them, and the log says which: it is a different mission by that much. */
+bool bc_story_try;
+
 static const char *const LEFT_OUT[] = {     /* in STORY_...'s order; docs/host/campaign.md */
     "friendly fire limits (nobody is warned for shooting friends, and it never loses the mission)",
     "warping to other regions (what the mission keeps elsewhere does not happen)",

@@ -62,9 +62,10 @@ static const char CAMPAIGN[] =
     "\ttargets['Guard'] = {'Priority': 1.0}\n"
     "\tif not targets.IsNameInGroup('Guard'): raise ValueError\n"
     "\tguard = loadspacehelper.CreateShip('Galor', here, 'Guard', 'GuardStart')\n"
+    "\tguard.SetInvincible(0)\n"
     "\tguard.SetInvincible(1)\n"
-    "\tguard.SetSplashDamage(0.0, 1.0)\n"
     "\tMissionLib.MakeSubsystemsInvincible(None)\n"
+    "\tguard.SetSplashDamage(0.0, 1.0)\n"
     "\tloadspacehelper.CreateShip('Galor', away, 'Elsewhere', 'GuardStart')\n";
 static const char *g_mission = MISSION_NAME;
 enum { STORY = 0x60, LINE = 1, GOAL_ADD, GOAL_DONE, CUTSCENE, CUTSCENE_END, WORDS };
@@ -378,8 +379,22 @@ TEST(a_story_can_be_lost)
     forget();
 }
 
+TEST(a_plot_that_needs_a_ship_safe_from_harm_stops_the_mission)
+{
+    g_mission = CAMPAIGN_NAME;
+    const bool began = story_begins();
+    g_mission = MISSION_NAME;
+    ASSERT(began);
+    gets_ship(1);
+    time_goes(1.0f);
+    ASSERT(g_game_ended);
+    bc_script_mission_stop();
+    forget();
+}
+
 TEST(a_campaign_mission_begins_with_its_first_captain)
 {
+    bc_script_mission_try();                            /* --story-try: past that */
     g_mission = CAMPAIGN_NAME;
     const bool began = story_begins();
     g_mission = MISSION_NAME;
@@ -431,6 +446,7 @@ int main(void)
     run_test_one_who_joins_in_the_wait_gets_one_goal();
     run_test_one_who_joins_the_fight_is_told_where_it_stands();
     run_test_a_story_can_be_lost();
+    run_test_a_plot_that_needs_a_ship_safe_from_harm_stops_the_mission();
     run_test_a_campaign_mission_begins_with_its_first_captain();
     printf("%d/%d passed\n", test_pass, test_count);
     return test_fail ? 1 : 0;
