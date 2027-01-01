@@ -15,7 +15,7 @@
 
 ## Proof
 
-Ammunition switched before firing: the ammunition chosen is reported the same (Vor'cha), in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: during and after a reload, every type, other ships
+Ammunition switched before firing: the ammunition chosen is reported the same (Vor'cha), in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: during and after a reload, every type, other ships 31 December, combat damage, scene tracks 1, three flights a server (farm combat-tracks/trkc*), with a pilot newer than the references', so not table evidence. A torpedo type changed in a reload: the same, 3 of 3.
 
 **Test or tool:** tests/test_held_weapons.c
 
