@@ -74,14 +74,15 @@ def side_by_side(jobs):
     return reasons
 
 
-def main(folder=os.path.join(ROOT, "tests"), records=True):
+def main(folder=os.path.join(ROOT, "tests"), records=True, pages_may_lag=False):
     jobs = [(os.path.relpath(path, folder), [path], True) for path in tests(folder)]
     if not jobs:
         print("no Python tests found")
         return 1
     if records:
         jobs.append(("the records in docs/validation",
-                     [os.path.join(ROOT, "tools", "validation.py"), "check"], False))
+                     [os.path.join(ROOT, "tools", "validation.py"), "check",
+                      *(["--pages-may-lag"] if pages_may_lag else [])], False))
     wrong = 0
     reasons = side_by_side(jobs)
     for (name, _, _), why in zip(jobs, reasons):
@@ -94,4 +95,4 @@ def main(folder=os.path.join(ROOT, "tests"), records=True):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(pages_may_lag="--pages-may-lag" in sys.argv[1:]))

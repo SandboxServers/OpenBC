@@ -11,6 +11,31 @@ pr:
       - main
 
 jobs:
+# The lab's own Python tests and the records of docs/validation (tools/test_lab.py), beside
+# the builds so that they cost no time there. Nothing here is built first.
+- job: Lab
+  timeoutInMinutes: 20
+  strategy:
+    matrix:
+      Linux:
+        vmImage: 'ubuntu-latest'
+      Windows:
+        vmImage: 'windows-latest'
+  pool:
+    vmImage: $(vmImage)
+
+  steps:
+  - checkout: self
+    fetchDepth: 0     # the evidence tools read the history
+
+  - script: python3 -B tools/test_lab.py --pages-may-lag
+    condition: ne(variables['Agent.OS'], 'Windows_NT')
+    displayName: 'Lab tests'
+
+  - script: python -B tools/test_lab.py --pages-may-lag
+    condition: eq(variables['Agent.OS'], 'Windows_NT')
+    displayName: 'Lab tests (Windows)'
+
 - job: Build
   timeoutInMinutes: 25
   strategy:

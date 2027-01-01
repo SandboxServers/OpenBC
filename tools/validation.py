@@ -614,7 +614,9 @@ def main():
     if command == "digest" and len(rest) == 2:
         print(source_digest(rest[0], rest[1]) or "not found")
         return 0
-    if command not in ("report", "check", "standing") or rest:
+    # Code pull requests leave the generated pages out, so a build lets them lag.
+    lag = command == "check" and rest == ["--pages-may-lag"]
+    if command not in ("report", "check", "standing") or rest and not lag:
         sys.exit(__doc__)
     checks, runs = load("checks.csv"), load("runs.csv")
     closures = load("closures.csv")
@@ -643,7 +645,10 @@ def main():
         except OSError:
             current = False
         if not current:
-            wrong.append(f"{name} is out of date: run tools/validation.py report")
+            if lag:
+                print(f"note: {name} is behind the records")
+            else:
+                wrong.append(f"{name} is out of date: run tools/validation.py report")
     # the pages of the checks: written after STATUS.md, held against the records
     if command == "standing":
         validation_pages.refresh()
@@ -651,7 +656,9 @@ def main():
         validation_pages.write_pages()
     else:
         old = validation_pages.out_of_date()
-        if old:
+        if old and lag:
+            print(f"note: {len(old)} pages of the checks are behind the records")
+        elif old:
             wrong.append(f"{len(old)} pages of the checks are out of date ({old[0]} ...): "
                          "run tools/validation.py report")
     lab = validation_screen.names(os.path.join(validation_screen.shared_folder(), "proven-scenes"))
