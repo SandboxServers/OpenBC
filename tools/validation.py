@@ -653,7 +653,6 @@ def main():
         return 1
     wrong = problems(checks, runs, closures=closures)
     wrong += rule_problems(rules, checks, runs, closures)
-    wrong += name_problems(HOME)
     wrong += release_problems(validation_pages.table("releases.csv"), checks)
     wrong += [f"scene {name}: in scenes.json and in scenes/{name}.json" for name in scenes.TWICE]
     pages = {"STATUS.md": status_page(checks, runs, closures, rules),
@@ -686,6 +685,8 @@ def main():
         elif old:
             wrong.append(f"{len(old)} pages of the checks are out of date ({old[0]} ...): "
                          "run tools/validation.py report")
+    # after the pages are written: old ones are not held against new records
+    wrong += name_problems(HOME)
     lab = validation_screen.names(os.path.join(validation_screen.shared_folder(), "proven-scenes"))
     if lab is not None:
         ours = proven_undrawn()
