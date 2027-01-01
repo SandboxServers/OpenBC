@@ -4,8 +4,10 @@ when and what can be done. Three kinds, loudest first:
   broken  something is not doing what it should
   watch   not wrong yet, worth a look
 Pure functions of the snapshot, so that each has a test with the thing taken away."""
+import datetime
 import time
 
+STUCK = 6 * 3600         # seconds without a change after which an open pull request is told
 ORDER = {'you': 0, 'broken': 1, 'watch': 2}
 
 
@@ -216,7 +218,22 @@ def of_sending(snap, now):
                     'their buffers are over 80 % full', 0, 'telemetry')
 
 
+def moved(p):
+    """When a pull request last changed; 0 where that is not known."""
+    try:
+        return datetime.datetime.fromisoformat(p['updated'].replace('Z', '+00:00')).timestamp()
+    except (KeyError, AttributeError, ValueError):
+        return 0
+
+
 def of_code(snap, now):
+    for p in (snap.get('pulls') or {}).get('pulls', []):
+        at = moved(p)
+        # One that lies for weeks is put aside, not stuck.
+        if p['state'] == 'open' and at and STUCK < now - at < 14 * 86400:
+            held = p.get('holds_up') or []
+            yield alarm('watch', f'stuck-pr:{p["number"]}', f'PR #{p["number"]} has not moved for {ago(now - at)}',
+                        '; '.join([*p.get('waits', []), *([f'holds up {", ".join(f"#{n}" for n in held)}'] if held else [])]), at, 'code')
     for p in (snap.get('pulls') or {}).get('pulls', []):
         if p['state'] == 'open' and p['failed'] and not p['draft']:
             yield alarm('broken', f'pr:{p["number"]}', f'PR #{p["number"]} has a failed build',

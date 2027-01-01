@@ -378,8 +378,14 @@ function standingPanel() {
 }
 function prRow(p) {
   const state = p.state !== 'open' ? `<span class="tag">${esc(p.state)}</span>` : p.failed.length ? '<span class="tag bad">▲ failing</span>'
-    : p.waits.length ? '<span class="tag">waits</span>' : '<span class="tag warn">ready to merge</span>';
-  return `<div class="row"><span class="num">#${p.number}</span><span class="grow"><div class="two">${esc(p.title)}</div>${p.waits.length ? `<div class="dim two">${esc(p.waits.join(' · '))}</div>` : ''}</span>${state}</div>`;
+    : p.waits.length || p.says ? '<span class="tag">waits</span>' : '<span class="tag warn">ready to merge</span>';
+  const open = p.state === 'open', nums = l => l.map(n => '#' + n).join(', '), at = Date.parse(p.updated) / 1000, quiet = open && at ? now() - at : 0;
+  // Its own word first; then what GitHub knows. At home the word itself, on the public page only which others it names.
+  const word = !open ? '' : typeof p.says === 'string' && p.says ? `waits for ${esc(p.says)}` : p.on?.length ? `waits for ${nums(p.on)}` : p.says ? 'waits for something it names' : '';
+  const lines = [word && `<b>${word}</b>${p.past?.length ? ` <span class="warn">(${nums(p.past)} ${p.past.length === 1 ? 'is' : 'are'} no longer open)</span>` : ''}`,
+    p.waits.length && esc(p.waits.join(' · ')) + (open && !word ? ' <span class="faint">· doesn’t say for whom</span>' : ''),
+    p.holds_up?.length && `<b class="warn">holds up ${nums(p.holds_up)}</b>`].filter(Boolean);
+  return `<div class="row"><span class="num">#${p.number}</span><span class="grow"><div class="two">${esc(p.title)}</div>${lines.map(l => `<div class="dim two">${l}</div>`).join('')}</span>${state}${quiet ? `<span class="num ${quiet > 6 * 3600 ? 'warn' : 'faint'}" title="since it last changed">${age(at)}</span>` : ''}</div>`;
 }
 function codePanel() {
   const open = (S.pulls?.pulls || []).filter(p => p.state === 'open'), un = S.unshipped || [];
@@ -572,13 +578,14 @@ const VIEW = {
     const un = [...only, ...(S.unshipped || []).filter(b => !b.unpushed)].map(b => `<tr><td class="full"><b>${esc(b.name)}</b><div class="faint">${esc(b.tree)}${b.holds.length ? ` · holds also ${esc(b.holds.join(', '))}` : ''}</div></td><td class="num">${b.commits}</td><td class="num">${b.unpushed ? `<span class="warn">${b.unpushed} not pushed</span>` : 'pushed'}</td><td class="num">${age(b.at)}</td></tr>`).join('');
     const all = S.pulls?.pulls || [], done = all.filter(p => p.state !== 'open');
     const pulls = all.filter(p => p.state === 'open').map(p => prRow(p) + (p.holds.length ? det('holds:' + p.number, 'faint', `holds ${p.holds.length} branch${p.holds.length === 1 ? '' : 'es'} ▸`, esc(p.holds.join(', '))) : '')).join('')
-      + det('donepulls', '', `<div class="row dim">${done.length} merged or closed lately ▸</div>`, done.map(prRow).join(''));
+      + det('donepulls', '', `<div class="row dim">${done.length} merged or closed lately ▸</div>`, done.map(prRow).join(''))
+      + '<p class="dim">Those that hold up others come first. What one waits for is its own word, the line “Waits for:” in its text; below it stands what GitHub knows. The time is since it last changed.</p>';
     const l = S.lanes || {held: [], waiting: [], builds: []};
     const lanes = l.held.map((h, i) => `<div class="row"><span class="grow">lane ${i + 1}: ${h.who ? `<b>${esc(h.who)}</b>` : '<span class="dim">free</span>'}</span>${h.who ? age(h.since) : ''}</div>`).join('')
       + l.waiting.map(w => `<div class="row dim"><span class="grow">waits: ${esc(w.who)}</span>${age(w.since)}</div>`).join('')
       + `<div class="row dim"><span class="grow">${l.builds.length} turns in the last day, typically ${dur([...l.builds].map(b => b.end - b.start).sort((a, b) => a - b)[l.builds.length >> 1] || 0)}</span></div>`;
-    if (!me.signed_in) return `<div class="grid2">${panel('', 'Pull requests', 'pulls', pulls)}${panel('', `Build lanes of ${HERE()}`, 'lanes', lanes)}</div>${me.public ? '' : signText('the branches')}`;
-    return `<div class="grid2"><div class="stack">${clashPanel()}${panel('', 'Pull requests', 'pulls', pulls)}${panel('', `Build lanes of ${HERE()}`, 'lanes', lanes)}</div>
+    if (!me.signed_in) return `<div class="grid2">${panel('', 'Pull requests: who waits for whom', 'pulls', pulls)}${panel('', `Build lanes of ${HERE()}`, 'lanes', lanes)}</div>${me.public ? '' : signText('the branches')}`;
+    return `<div class="grid2"><div class="stack">${clashPanel()}${panel('', 'Pull requests: who waits for whom', 'pulls', pulls)}${panel('', `Build lanes of ${HERE()}`, 'lanes', lanes)}</div>
       ${panel('', 'In no pull request and not in main (last 4 days)', 'unshipped', `<p class="note ${only.length ? 'warn' : 'dim'}">${only.length ? `${only.length} branches have commits that only ${HERE()} has` : 'Everything here is pushed'}</p><div class="scroll"><table><thead><tr><th>branch</th><th>commits</th><th></th><th>last</th></tr></thead><tbody>${un}</tbody></table></div>`)}</div>`;
   },
   progress: () => {
