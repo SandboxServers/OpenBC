@@ -14,6 +14,22 @@ WORKER = re.compile(r'\bfarm\.py"?\s+(?:work|local)\b')
 JOB = re.compile(r'^(\w+):(\w+):(stock|ours)(?::(\w+))?$')
 GAMES = ('stbc.exe', 'openbc-server.exe', 'openbc-bot.exe', 'openbc-client.exe')
 STATES = {'queued': 'wait', 'leased': 'run', 'done': 'done', 'failed': 'bad'}
+# The scheduler calls everything "failed" that did not end well. Its note says which of these it was, and why, in
+# words of our own: the note itself may name places on a computer. The first that fits counts.
+ENDINGS = [(re.compile(pattern, re.I), how, why) for pattern, how, why in (
+    (r'cancelled$', 'off', 'called off'),
+    (r'refused: its pilot', 'refused', 'its pilot isn’t the one the comparisons use'),
+    (r'refused: the tools have', 'refused', 'the machine’s tools don’t have that scene, or another version of it'),
+    (r'refused:', 'refused', 'as it was handed in'),
+    (r'broken off: it was told to end', 'cut', 'told to end'),
+    (r'broken off: the worker was (?:restarted|stopped)', 'cut', 'the program that flies them was restarted or stopped'),
+    (r'broken off: less than .* free', 'cut', 'the drive was nearly full'),
+    (r'.* was not heard from$', 'cut', 'its machine was not heard from'),
+    (r'broken off: the server ended', 'bad', 'the server ended by itself'),
+    (r'broken off: \d+ joins failed', 'bad', 'many joins failed one after another'),
+    (r'machine too slow', 'bad', 'the machine was too slow for it'),
+    (r'ended after too long', 'bad', 'it took too long'),
+    (r'broken off:|\w*Error:', 'bad', 'a fault of the lab’s own'))]
 
 
 # What a machine may say of a job it has. Only "flying" means that its game runs; the seconds after which one is stuck there.
@@ -168,9 +184,37 @@ def server_of(job):
     return said if said in ('ours', 'original') else job.get('server')
 
 
+def ending(job):
+    """-> (how, why) of a job that is over: done; bad: it flew and failed; cut: interrupted from outside; refused:
+    never flown, for how it was handed in; off: called off. None for one that is not over."""
+    if job.get('state') != 'failed':
+        return ('done', '') if job.get('state') == 'done' else None
+    note = str(job.get('note') or '')
+    for pattern, how, why in ENDINGS:
+        if pattern.match(note):
+            return how, why
+    if job.get('rc') == 4:
+        return 'bad', 'a game hung'
+    return 'bad', f'the lab’s program ended with code {job["rc"]}' if isinstance(job.get('rc'), int) else 'no reason on record'
+
+
+def endings(jobs, now):
+    """Of the last 24 hours, campaign sessions too: {how: number} and [how, why, number], most first. One refused when
+    it was handed in has no end, and counts from then."""
+    count, why = dict.fromkeys(('done', 'bad', 'cut', 'refused', 'off'), 0), {}
+    for j in jobs:
+        end = ending(j)
+        if end and now - (j.get('ended') or j.get('submitted') or 0) < 86400:
+            count[end[0]] += 1
+            if end[1]:
+                why[end] = why.get(end, 0) + 1
+    return {'count': count, 'why': [[*k, n] for k, n in sorted(why.items(), key=lambda x: (list(count).index(x[0][0]), -x[1]))]}
+
+
 def ended_jobs(jobs):
-    """The scheduler's fights that have ended. One called off was not flown, and a campaign session is no fight."""
-    return [j for j in jobs if j.get('ended') and j.get('runner') != 'campaign' and j.get('note') != 'cancelled']
+    """The scheduler's fights that were flown to their end, good or bad. One called off, refused or interrupted says
+    nothing about the game, and a campaign session is no fight."""
+    return [j for j in jobs if j.get('ended') and j.get('runner') != 'campaign' and (ending(j) or ('bad',))[0] in ('done', 'bad')]
 
 
 KNOWN, KNOWN_LOCK = {}, threading.Lock()
@@ -399,12 +443,12 @@ class Flights:
         # The scheduler keeps its recordings where its jobs say, often outside the trees: those
         # fights are counted from its own list, and one that is in both only once.
         over = ended_jobs(status.get('jobs', []))
-        theirs = folders_of(self.config.farm, over)
         marked = {place(d) for d, e in ends.items() if e[3]}
 
         def with_mod(j):
             return modded(job=j) or bool(marked & folders_of(self.config.farm, [j]) if marked else ())
-        direct = {d: e for d, e in ends.items() if place(d) not in theirs}
+        every = folders_of(self.config.farm, [j for j in status.get('jobs', []) if j.get('ended')])     # an interrupted one's recording is no fight either
+        direct = {d: e for d, e in ends.items() if place(d) not in every}
         recent = [{'name': os.path.basename(d), 'folder': os.path.basename(os.path.dirname(d)), 'path': d, 'end': e[0], 'seconds': e[1], 'bad': e[2],
                    'kind': self.kind_of_recording(d) if now - e[0] < 3600 else '', 'modded': e[3], 'of': [d]} for d, e in direct.items()]
         recent += [{'name': j['name'], 'folder': f'on {j.get("machine") or "no machine"}', 'path': '', 'end': j['ended'],
@@ -422,7 +466,7 @@ class Flights:
         recent.sort(key=lambda r: -r['end'])
         newest = recent[:60]        # and of the rest of the day what did not end well
         newest += [r for r in recent[60:] if r['outcome'] and r['outcome']['kind'] != 'clean' and not r['bad']][:60]
-        return {'slots': slots, 'queues': queues, 'loose': loose, 'recent': newest, 'day_outcomes': day, 'asked': asked.table(said)[:40],
+        return {'slots': slots, 'queues': queues, 'loose': loose, 'recent': newest, 'day_outcomes': day, 'asked': asked.table(said)[:40], 'day_jobs': endings(status.get('jobs', []), now),
                 'per_hour': rates([(r['end'], r['bad']) for r in recent], now), 'hour_kinds': hour,
                 'hour_modded': sum(r['modded'] and not r['bad'] and 0 <= now - r['end'] < 3600 for r in recent), 'on_record': len(recent)}
 
@@ -443,7 +487,7 @@ class Flights:
                             (owner.lower() == s['stream'].lower() or owner.lower() in s['name'].lower())), None)
             shown = []
             for j in jobs:
-                state = 'home' if landed(j) else 'wait' if j['id'] in waits else STATES.get(j['state'], 'wait')
+                state = 'home' if landed(j) else 'wait' if j['id'] in waits else (ending(j) or (STATES.get(j['state'], 'wait'),))[0]
                 home = way_home(j, now) if state == 'home' else {}
                 a, b = j.get('started') or 0, j.get('ended') or 0
                 if state == 'home':
@@ -452,7 +496,7 @@ class Flights:
                                  0 if state == 'wait' or not a else (now if state == 'run' else b) - a,
                                  minutes=minutes.get(j['id']), machine=j.get('machine') or '', speed=j.get('speed') or 1,
                                  kind=kind_of(draws.get(j['id']), j.get('speed')), modded=modded(job=j),
-                                 note='next there' if j['id'] in waits else (state == 'home' and str(stage_of(j).get('why') or '')) or j.get('note') or '', id=j['id'], build=j.get('build') or '', **home))
+                                 note='next there' if j['id'] in waits else (state == 'home' and str(stage_of(j).get('why') or '')) or j.get('note') or '', why=(ending(j) or ('', ''))[1], id=j['id'], build=j.get('build') or '', **home))
                 if state == 'run' and shown[-1]['elapsed'] > shown[-1]['limit'] and not stage_of(j):
                     shown[-1]['state'] = 'late'                 # its game may hang, or have ended long ago: nobody says which
             out.append({'id': 'farm-' + mark, 'where': 'farm', 'mark': mark, 'owner': owner, 'session': session,
