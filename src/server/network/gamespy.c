@@ -1,4 +1,5 @@
 #include "openbc/gamespy.h"
+#include "openbc/telemetry.h"
 #include <stdio.h>
 #include <string.h>
 #include <stddef.h>
@@ -165,6 +166,8 @@ static void gs_flush(gs_answer_t *a)
     a->len += snprintf(a->data + a->len, sizeof(a->data) - (size_t)a->len,
                        "\\queryid\\%u.%d", (unsigned)a->query, a->packet);
     a->send(a->ctx, (const u8 *)a->data, a->len);
+    TEL("net.query.out", -1, TEL_N("len", a->len), TEL_N("query", a->query),
+        TEL_N("packet", a->packet));
     a->len = 0;
 }
 

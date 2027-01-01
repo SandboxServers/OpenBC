@@ -625,6 +625,15 @@ static void load_subsystems(bc_ship_class_t *ship, const json_value_t *arr)
         over("torpedo tubes", ship->name, tubes, BC_MAX_TORPEDO_TUBES);
 }
 
+static void load_aiming(bc_ship_class_t *ship, const json_value_t *obj)
+{
+    const json_value_t *pulses = json_get(obj, "pulses_aimed"), *torpedoes = json_get(obj, "torpedoes_aimed");
+    const bool said[2] = { pulses && pulses->type == JSON_BOOL, torpedoes && torpedoes->type == JSON_BOOL };
+    ship->aiming_not_said = !said[0] || !said[1];
+    ship->pulses_unaimed = said[0] && !json_bool(pulses);
+    ship->torpedoes_unaimed = said[1] && !json_bool(torpedoes);
+}
+
 /* Without it, or where it is no blast a ship could have, the server reckons as the unmodded
  * game's scripts do. An endless one would hurt whoever is there without end. */
 static void load_blast(bc_ship_class_t *ship, const json_value_t *obj)
@@ -658,6 +667,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     ship->species_known = json_get(obj, "species") != NULL;
     ship->species = json_int(json_get(obj, "species"));
     ship->stationary = json_bool(json_get(obj, "stationary"));
+    copy_str(ship->attack_script, sizeof(ship->attack_script), json_get(obj, "attack_script"));
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
@@ -672,6 +682,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     read_float_array(json_get(obj, "shield_recharge"), ship->shield_recharge, BC_MAX_SHIELD_FACINGS);
     ship->phasers_single = json_bool(json_get(obj, "phasers_single"));
     ship->pulses_single = json_bool(json_get(obj, "pulses_single"));
+    load_aiming(ship, obj);
     ship->can_cloak = json_bool(json_get(obj, "can_cloak"));
     ship->has_tractor = json_bool(json_get(obj, "has_tractor"));
     ship->torpedo_tubes = (u8)read_count(obj, "torpedo_tubes", BC_MAX_TORPEDO_TUBES, ship->name);
@@ -916,6 +927,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     ship->species_known = json_get(obj, "species") != NULL;
     ship->species = json_int(json_get(obj, "species"));
     ship->stationary = json_bool(json_get(obj, "stationary"));
+    copy_str(ship->attack_script, sizeof(ship->attack_script), json_get(obj, "attack_script"));
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
@@ -930,6 +942,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     read_float_array(json_get(obj, "shield_recharge"), ship->shield_recharge, BC_MAX_SHIELD_FACINGS);
     ship->phasers_single = json_bool(json_get(obj, "phasers_single"));
     ship->pulses_single = json_bool(json_get(obj, "pulses_single"));
+    load_aiming(ship, obj);
     ship->can_cloak = json_bool(json_get(obj, "can_cloak"));
     ship->has_tractor = json_bool(json_get(obj, "has_tractor"));
     ship->torpedo_tubes = (u8)read_count(obj, "torpedo_tubes", BC_MAX_TORPEDO_TUBES, ship->name);

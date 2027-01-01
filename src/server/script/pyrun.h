@@ -44,6 +44,9 @@ typedef struct {
     char *(*list)(void *ctx, const char *path);
     /* Whether "AI/PlainAI/Stay" is a script there; the host's own question, no script's. NULL: maybe */
     bool  (*there)(void *ctx, const char *path);
+    /* While it is on, a file that is not known is not there either, and nothing is made of it.
+     * Gives the first one passed over since it was last switched on, or NULL. May be NULL */
+    const char *(*pass_over)(void *ctx, bool on);
     void  (*say)(void *ctx, const char *line);  /* what a script prints */
     void  *ctx;
     u32    steps;                               /* a call may take, 0: 10 million */
@@ -81,7 +84,8 @@ void py_watch(py_vm *vm, void (*holds)(py_vm *vm), void (*gone)(py_val v));
 void py_hold(py_vm *vm, py_val value);
 void py_budget(py_vm *vm, u32 steps);           /* of each call from now on */
 /* While it is on nothing is tidied up, unless half the memory is taken: for who has done much
- * already and wants the rest done another time. */
+ * already and wants the rest done another time. Turned off, it tidies up if it is time to: the
+ * host must then hold nothing that it has not kept. */
 void py_tidy_later(py_vm *vm, bool on);
 void py_settle(py_vm *vm);                      /* all is loaded: tidying up is shorter from now on */
 const char *py_error(const py_vm *vm);

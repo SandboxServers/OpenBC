@@ -147,7 +147,10 @@ class Changes:
     def __init__(self, git, state=None):
         self.git, self._done, self._users = git, {}, {}
         self.subjects = {}
-        self.cache = os.path.join(state, 'changes.pickle') if state else None
+        # a part that changed alike between many pairs of builds is held once: a copy for
+        # each pair took gigabytes
+        self._rows, self._used = {}, set()
+        self.cache = os.path.join(state, 'changes-2.pickle') if state else None
         self.mark = _own_code()
         if self.cache:          # our own file, in our own folder
             try:
@@ -155,6 +158,10 @@ class Changes:
                     mark, done, subjects, touched = pickle.load(f)
                 if mark == self.mark:
                     self._done, self.subjects, git._commits = done, subjects, touched
+                    for found in done.values():
+                        for r in found:
+                            self._rows.setdefault((r['kind'], r['name'], r['path'], tuple(r['areas']),
+                                                   r['direction'], tuple(r['commits'])), r)
             except (OSError, ValueError, EOFError, pickle.UnpicklingError):
                 pass
 
@@ -162,9 +169,22 @@ class Changes:
         """Writes what was worked out; commits do not change."""
         if self.cache:
             os.makedirs(os.path.dirname(self.cache), exist_ok=True)
+            # only the pairs this run asked for: main moves on, and the old pairs are not
+            # asked again
+            done = {pair: self._done[pair] for pair in self._used}
             with open(self.cache + '.new', 'wb') as f:
-                pickle.dump((self.mark, self._done, self.subjects, self.git._commits), f)
+                pickle.dump((self.mark, done, self.subjects, self.git._commits), f)
             os.replace(self.cache + '.new', self.cache)
+            old = os.path.join(os.path.dirname(self.cache), 'changes.pickle')
+            if os.path.exists(old):     # the former cache, which kept every pair
+                os.remove(old)
+
+    def _row(self, kind, name, path, areas_hit, direction, commits):
+        key = (kind, name, path, areas_hit, direction, commits)
+        if key not in self._rows:
+            self._rows[key] = {'kind': kind, 'name': name, 'path': path, 'areas': list(areas_hit),
+                               'direction': direction, 'commits': list(commits)}
+        return self._rows[key]
 
     def areas_of(self, key, path, target):
         kind, name = key
@@ -184,6 +204,7 @@ class Changes:
         """[{kind, name, path, areas, direction, commits}]: every part that differs.
         direction 'new' is a change the target has and the build had not, 'missing' one the
         build had and the target has not."""
+        self._used.add((build, target))
         if (build, target) not in self._done:
             changed = self.git.changed(build, target)
             ahead = self.git.commits(build, target)
@@ -195,10 +216,9 @@ class Changes:
                 areas_hit = {a for p in paths for a in self.areas_of(key, p, target)}
                 if len(areas_hit) > 1:
                     areas_hit.discard(areas.NOTHING)
-                found.append({'kind': key[0], 'name': key[1], 'path': paths[-1],
-                              'areas': sorted(areas_hit),
-                              'direction': 'missing' if gone else 'new',
-                              'commits': [c['commit'][:7] for c in new or gone]})
+                found.append(self._row(key[0], key[1], paths[-1], tuple(sorted(areas_hit)),
+                                       'missing' if gone else 'new',
+                                       tuple(c['commit'][:7] for c in new or gone)))
             self.subjects.update({c['commit'][:7]: c['subject'] for c in ahead + behind})
             self._done[build, target] = found
         return self._done[build, target]

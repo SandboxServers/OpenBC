@@ -13,11 +13,17 @@
 #include <time.h>
 #ifdef _WIN32
 #  include <direct.h>
+#  include <malloc.h>
 #  define MAKE_DIR(p) _mkdir(p)
 #  define DROP_DIR(p) _rmdir(p)
 #  include <sys/utime.h>
 #  define SET_TIME(p) _utime(p, &(struct _utimbuf){ WHEN, WHEN })
 #else
+#  ifdef __APPLE__
+#    include <malloc/malloc.h>
+#  elif defined(__GLIBC__)
+#    include <malloc.h>
+#  endif
 #  include <utime.h>
 #  define SET_TIME(p) utime(p, &(struct utimbuf){ WHEN, WHEN })
 #  include <sys/stat.h>
@@ -163,6 +169,7 @@ TEST(text_and_lists)
                 "'3 x  2.50|ab  |0007|ff|z|%'"));
     ASSERT(same("r = '%(a)s-%(b)d' % {'a': 1, 'b': 2}\n", "'1-2'"));
     ASSERT(same("r = 'it\\'s\\n\\x41\\101', r'\\n', \"\"\"a\nb\"\"\"\n", "(\"it's\\nAA\", '\\\\n', 'a\\nb')"));
+    ASSERT(same("r = []\nr.append(5, None)\nr.append(6)\nr = r, r.index(5, None)\n", "([(5, None), 6], 0)"));
     ASSERT(same("r = [3, 1, 2]\nr.sort()\nr.append(9)\nr.insert(0, 5)\nr.remove(2)\nr[1:2] = [7, 8]\ndel r[0]\nr.reverse()\n",
                 "[9, 3, 8, 7]"));
     ASSERT(same("def down(a, b):\n\treturn cmp(b, a)\nr = [3, 1, 2, 5, 4]\nr.sort(down)\n", "[5, 4, 3, 2, 1]"));
@@ -626,6 +633,30 @@ TEST(the_server_takes_no_source)
 typedef struct { const char *path; char text[2048]; size_t len; bool there, listed; } on_disk;
 static on_disk g_disk[8];
 static char g_why[600];
+static char g_passed[200];      /* the first of them */
+static int g_passing;            /* unknown files passed over: in the first call, 2: and a call after it */
+
+static size_t g_takes;           /* what the files and the runner together ask for, 0: not known here */
+
+/* What the program has asked for and not given back. */
+static size_t asked_for(void)
+{
+#ifdef _WIN32
+    size_t all = 0;
+    _HEAPINFO at = { 0 };
+    while (_heapwalk(&at) == _HEAPOK) if (at._useflag == _USEDENTRY) all += at._size;
+    return all;
+#elif defined(__APPLE__)
+    malloc_statistics_t now;
+    malloc_zone_statistics(NULL, &now);
+    return now.size_in_use;
+#elif defined(__GLIBC__) && (__GLIBC__ > 2 || __GLIBC_MINOR__ >= 33)
+    const struct mallinfo2 now = mallinfo2();
+    return now.uordblks + now.hblkhd;
+#else
+    return 0;
+#endif
+}
 
 static on_disk *disk(const char *path)
 {
@@ -690,6 +721,7 @@ static int go(bool any, int *unknown)
     MAKE_DIR(GAME "/PACK");                     /* the same one on some systems */
     for (int i = 0; i < 8; i++)
         if (g_disk[i].path && g_disk[i].there) write_out(g_disk[i].path, g_disk[i].text, g_disk[i].len);
+    const size_t before = asked_for();
     script_files *f = script_files_open(GAME, LIST, START, starts, any, g_why, sizeof(g_why));
     const char *wrong = NULL;
     py_host h = { 0 };
@@ -700,13 +732,21 @@ static int go(bool any, int *unknown)
         script_files_host(f, &h);
         vm = py_new(&h);
         py_module(vm, "App", NULL);
+        if (g_passing) h.pass_over(h.ctx, true);
         if (py_import(vm, "main", &m) && py_get(vm, m, "go", &g)) {
             py_keep(vm, "go", g);
             py_call(vm, g, NULL, 0, &r);
         }
+        if (g_passing) {
+            const char *passed = h.pass_over(h.ctx, false);
+            snprintf(g_passed, sizeof(g_passed), "%s", passed ? passed : "");
+        }
+        if (g_passing == 2 && g.kind) py_call(vm, g, NULL, 0, &r);
         wrong = script_files_fix(f);
         if (wrong) snprintf(g_why, sizeof(g_why), "%s", wrong);
         if (unknown) *unknown = script_files_unknown(f);
+        const size_t now = asked_for();
+        g_takes = now > before ? now - before : 0;
     }
     for (int i = 0; i < 8; i++) {               /* gone, or changed, once the server runs */
         char full[200];
@@ -776,6 +816,20 @@ TEST(known_files_are_run_and_no_others)
     ASSERT_EQ_INT(go(false, NULL), 0);
 }
 
+/* Each is read into room for the largest there may be, and kept: 512 KB, and 4 MB for the
+ * list. A mod has hundreds. */
+TEST(a_small_file_keeps_no_more_room_than_it_needs)
+{
+    start_over();
+    ASSERT_EQ_INT(go(false, NULL), 42);
+    if (!g_takes) {
+        printf("SKIPPED, this system does not say what was asked for: ");
+        return;
+    }
+    printf("(%u KB) ", (unsigned)(g_takes / 1024));
+    ASSERT(g_takes < 2u * 1024 * 1024);
+}
+
 TEST(a_file_put_beside_the_known_ones_is_not_run)
 {
     start_over();                               /* found before late.pyc, by who is in pack */
@@ -836,6 +890,36 @@ TEST(unknown_files_are_run_only_when_asked_for)
     ASSERT_EQ_INT(go(false, NULL), 0);
     ASSERT_EQ_INT(go(true, &unknown), 43);
     ASSERT_EQ_INT(unknown, 1);
+}
+
+/* For what the server can do without: it is not run, and the server starts all the same. */
+TEST(unknown_files_can_be_passed_over)
+{
+    int unknown = -1;
+    start_over();
+    on_disk *d = disk("late.pyc");
+    d->len = compiled("v = 3\n", WHEN, d->text, sizeof(d->text));
+    g_passing = 1;
+    const int passed = go(false, &unknown);
+    const bool not_there = strstr(g_why, "No module named late") != NULL && !strcmp(g_passed, "late.pyc");
+    const int asked = go(true, NULL);
+    const bool none = !g_passed[0];
+    g_passing = 2;                              /* and whoever asks for it later hears of it */
+    const int later = go(false, NULL);
+    const bool named = strstr(g_why, "late.pyc is changed") != NULL;
+    d->there = false;                           /* a source alone, and one nobody knows */
+    d = disk("late.py");
+    d->len = (size_t)snprintf(d->text, sizeof(d->text), "v = 4\n");
+    g_passing = 1;
+    const int source = go(false, NULL);
+    g_passing = 0;
+    ASSERT_EQ_INT(passed, -1);
+    ASSERT(not_there && unknown == 0);
+    ASSERT_EQ_INT(asked, 43);
+    ASSERT(none);
+    ASSERT_EQ_INT(later, 0);
+    ASSERT(named);
+    ASSERT_EQ_INT(source, -1);
 }
 
 TEST(a_source_without_its_compiled_file_is_not_run)
@@ -1598,10 +1682,12 @@ TEST_MAIN_BEGIN()
     RUN(the_server_takes_no_source);
     RUN(hashes);
     RUN(known_files_are_run_and_no_others);
+    RUN(a_small_file_keeps_no_more_room_than_it_needs);
     RUN(a_file_put_beside_the_known_ones_is_not_run);
     RUN(the_case_of_a_files_name_is_nothing);
     RUN(a_script_can_have_a_space_in_its_name);
     RUN(unknown_files_are_run_only_when_asked_for);
+    RUN(unknown_files_can_be_passed_over);
     RUN(a_source_without_its_compiled_file_is_not_run);
     RUN(a_damaged_list_is_not_used);
     RUN(a_script_ends_at_its_limits);

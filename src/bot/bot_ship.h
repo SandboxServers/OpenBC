@@ -61,6 +61,9 @@ typedef struct {
     bc_vec3_t home;               /* centre of the circle */
     bool dodging, dodge_ahead;    /* too near a ship; it is in front */
     bc_vec3_t dodge;              /* the way clear of it */
+    bool held, held_turn;         /* a station's hull lies ahead: no faster than it can */
+    f32 held_speed;               /* stop short of it, */
+    bc_vec3_t held_way;           /* and past it this way */
     const bc_world_t *world;      /* whose planets and suns the helm flies round; or NULL */
     bool near_known;              /* the place on a station's hull last found, */
     bc_vec3_t near_point, near_from, near_station;     /* from where, and of which */
@@ -120,6 +123,9 @@ void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt);
 /* What bot_ship_fly does once it knows where to: turn to `aim`, take up `wanted`
  * speed and move, clear of ships if it is dodging one. */
 void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt);
+/* A dead ship's way while it burns: no engines and no helm, on as it went, but for
+ * what bot_ship_bump gives it. */
+void bot_ship_drift(bot_ship_t *s, f32 dt);
 
 /* Before that: is a ship too near for one that attacks, and where to turn. */
 void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count);

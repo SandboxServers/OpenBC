@@ -68,6 +68,9 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt);
 void bc_cloak_switches_shields(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                                bool on);
 
+/* One tick of a ship's cloaking device. Called from the main loop's simulation tick. */
+void bc_cloak_run(int slot, const bc_ship_class_t *cls, f32 dt);
+
 /* Turn a ship's held phasers on another target, -1 for none; the damage still due on the
  * old one is done. For the ships the server flies. */
 void bc_phaser_aim_at(int slot, i32 target_id);

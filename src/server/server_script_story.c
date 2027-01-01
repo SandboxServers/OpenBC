@@ -227,11 +227,19 @@ FN(play)
     if (a && a->state == BUILT && !a->parent) a->state = PENDING;
     return py_none();
 }
+static void said_done(const action *a);
+/* A step of the script's own is over, told from outside the tick: whoever waits hears of it now,
+ * as the tick finds it over already. */
+static void finish_step(action *a)
+{
+    if (!a || a->state != RUNNING || a->kind != A_SCRIPT) return;
+    a->state = DONE;
+    if (!g_s.broken) said_done(a);
+}
 FN(completed)
 {
     IDLE;
-    action *a = self_of(self);
-    if (a && a->state == RUNNING && a->kind == A_SCRIPT) a->state = DONE;
+    finish_step(self_of(self));
     return py_none();
 }
 FN(add_completed_event)
@@ -517,6 +525,8 @@ static void away(u32 number)
     for (int i = 0; i < MANY_ACTIONS; i++)
         if (g_s.actions[i].state != FREE_SLOT && g_s.actions[i].parent == (i32)number)
             away(g_s.actions[i].number);
+    for (int i = 0; i < MANY_EVENTS; i++)           /* nobody is told of one that never was over */
+        if (g_s.events[i].action == number) g_s.events[i].action = 0;
     g_s.actions[number % MANY_ACTIONS].state = FREE_SLOT;
 }
 
@@ -756,14 +766,15 @@ FN(register_action)
 {
     IDLE;
     action *a = arg_action(arg, n, 0);
+    if (n > 1 && strlen(py_text(arg[1])) >= sizeof(a->group))       /* cut, two could be one */
+        return py_raise(vm, "ValueError", "too long a name for a group of actions");
     if (a && n > 1) snprintf(a->group, sizeof(a->group), "%s", py_text(arg[1]));
     return py_none();
 }
 FN(kill_actions)
 {
     IDLE;
-    char name[24];
-    snprintf(name, sizeof(name), "%s", n ? py_text(arg[0]) : "");
+    const char *name = n ? py_text(arg[0]) : "";
     for (int i = 0; name[0] && i < MANY_ACTIONS; i++)
         if (g_s.actions[i].state != FREE_SLOT && !strcmp(g_s.actions[i].group, name))
             away(g_s.actions[i].number);
@@ -780,8 +791,7 @@ static const py_type ACTION_MANAGER = { "TGActionManager", manager_attr };
 bool bc_script_story_takes(py_val to, py_val about)
 {
     if (py_host_type(to) != &ACTION_MANAGER) return false;
-    action *a = py_host_type(about) == &ACTION ? self_of(about) : NULL;
-    if (a && a->state == RUNNING && a->kind == A_SCRIPT) a->state = DONE;
+    finish_step(py_host_type(about) == &ACTION ? self_of(about) : NULL);
     return true;
 }
 

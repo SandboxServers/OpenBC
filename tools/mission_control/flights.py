@@ -8,7 +8,7 @@ import statistics
 import threading
 import time
 
-from . import procs
+from . import outcomes, procs
 
 WORKER = re.compile(r'\bfarm\.py"?\s+(?:work|local)\b')
 JOB = re.compile(r'^(\w+):(\w+):(stock|ours)(?::(\w+))?$')
@@ -187,6 +187,12 @@ def folders_of(farm, jobs):
         return {place(f) for j in jobs for f in folders.get(j['id'], ())}
 
 
+def folders_as_told(farm, job):
+    """The same of one job, in the order of its tries."""
+    with KNOWN_LOCK:
+        return list(KNOWN.get(farm, {}).get('folders', {}).get(job['id'], ()))
+
+
 def minutes_of(farm):
     """id -> how many minutes its job may take, as drawn() last read it."""
     with KNOWN_LOCK:
@@ -261,6 +267,7 @@ class Flights:
     def __init__(self, config):
         self.config = config
         self.recordings = Recordings(config)
+        self.outcomes = outcomes.Outcomes()
         self.ends = {}
         self.about = {}
         self.kinds = {}
@@ -399,15 +406,21 @@ class Flights:
             return modded(job=j) or bool(marked & folders_of(self.config.farm, [j]) if marked else ())
         direct = {d: e for d, e in ends.items() if place(d) not in theirs}
         recent = [{'name': os.path.basename(d), 'folder': os.path.basename(os.path.dirname(d)), 'path': d, 'end': e[0], 'seconds': e[1], 'bad': e[2],
-                   'kind': self.kind_of_recording(d) if now - e[0] < 3600 else '', 'modded': e[3]} for d, e in direct.items()]
+                   'kind': self.kind_of_recording(d) if now - e[0] < 3600 else '', 'modded': e[3], 'of': [d]} for d, e in direct.items()]
         recent += [{'name': j['name'], 'folder': f'on {j.get("machine") or "no machine"}', 'path': '', 'end': j['ended'],
                     'seconds': j['ended'] - j['started'] if j.get('started') else None, 'bad': j['state'] == 'failed',
-                    'kind': kind_of(draws.get(j['id']), j.get('speed')), 'modded': with_mod(j)} for j in over]
+                    'kind': kind_of(draws.get(j['id']), j.get('speed')), 'modded': with_mod(j), 'of': folders_as_told(self.config.farm, j)} for j in over]
         hour = {}
         for r in recent:
             if not r['bad'] and 0 <= now - r['end'] < 3600:          # those the last number of per_hour counts
                 hour[r['kind']] = hour.get(r['kind'], 0) + 1
-        return {'slots': slots, 'queues': queues, 'loose': loose, 'recent': sorted(recent, key=lambda r: -r['end'])[:60],
+        how, day = self.outcomes.look([(r['end'], r['of'], r['bad']) for r in recent], now)
+        for r in recent:
+            r['outcome'] = next((how[d] for d in reversed(r.pop('of')) if how.get(d)), None)
+        recent.sort(key=lambda r: -r['end'])
+        newest = recent[:60]        # and of the rest of the day what did not end well
+        newest += [r for r in recent[60:] if r['outcome'] and r['outcome']['kind'] != 'clean' and not r['bad']][:60]
+        return {'slots': slots, 'queues': queues, 'loose': loose, 'recent': newest, 'day_outcomes': day,
                 'per_hour': rates([(r['end'], r['bad']) for r in recent], now), 'hour_kinds': hour,
                 'hour_modded': sum(r['modded'] and not r['bad'] and 0 <= now - r['end'] < 3600 for r in recent), 'on_record': len(recent)}
 

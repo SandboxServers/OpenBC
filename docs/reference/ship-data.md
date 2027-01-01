@@ -82,7 +82,7 @@ The ones players may not fly are Mission5's starbase and the stations and outpos
 | Keys | What they describe |
 |---|---|
 | `name`, `species_id`, `faction`, `data_checksum` | Which ship it is. |
-| `species`, `stationary` | What a modded game's own scripts ask a ship for: its species number (another one than `species_id`) and whether it stands still, as a station does. Only [`--scripts`](../modding/toml-reference.md) needs them. |
+| `species`, `stationary`, `attack_script` | What a modded game's own scripts ask a ship for: its species number (another one than `species_id`), whether it stands still, as a station does, and the script it attacks with when the computer flies it. Only [`--scripts`](../modding/toml-reference.md) needs them. |
 | `flyable` | `false` means only the server flies it. Without the key, players may. |
 | `in_menu` | `false` means the game's or the mod's ship menu doesn't list it: computer captains never take it. Nor do they take a ship without weapons or one that can't move. |
 | `hull_hp`, `radius`, `mass`, `rotational_inertia` | Hull strength and body. |
@@ -92,6 +92,7 @@ The ones players may not fly are Mission5's starbase and the stations and outpos
 | `sensor_range` | How far the sensors reach. |
 | `phaser_banks`, `torpedo_tubes`, `pulse_weapons`, `tractor_beams` | How many of each. |
 | `phasers_single`, `pulses_single`, `can_cloak`, `has_tractor` | What the ship can do. |
+| `pulses_aimed`, `torpedoes_aimed` | Whether a ship flown by a script fires them only with the target ahead of one of them. Older data has neither: both are aimed then. |
 | `torpedo_types`, `torpedo_store` | Torpedo types carried, and how many of each. |
 | `max_repair_points`, `num_repair_teams` | Repair crews. |
 

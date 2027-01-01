@@ -32,6 +32,12 @@
 
 #define BC_PLACE_WARPING 0xFF
 
+/* A warp on the original's host, in seconds from its game's order: the ship is invincible
+ * from the warp effect's start and until the arrival is over, and is in the warp set from
+ * the effect's flash. */
+#define BC_WARP_INVINCIBLE_AFTER 1.0f
+#define BC_WARP_SET_AFTER        3.5f
+
 typedef struct {
     int        class_index;      /* index into registry->ships[] */
     i32        object_id;
@@ -44,6 +50,7 @@ typedef struct {
     u8         place;
     u8         warp_to;          /* where it will be, while place is BC_PLACE_WARPING */
     f32        warp_left;        /* seconds */
+    f32        warp_for;         /* seconds the way has taken so far */
     /* Out of warp, and the arrival not over: as long as this, nothing destroys the ship.
      * The original's warp engines keep it invincible until then. */
     f32        arriving;         /* seconds */

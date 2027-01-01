@@ -157,6 +157,7 @@ typedef struct {
     bool    species_known;     /* the data says what the next two are; only scripts ask */
     bool    stationary;        /* a station, as the ship's own hardpoint file has it */
     i32     species;           /* the hardpoint file's number, another than species_id */
+    char    attack_script[32]; /* what it attacks with when the computer flies it, as that file names it */
     f32     hull_hp;
     f32     mass;
     bool    blast_known;       /* the data says what it ends in: a mod with a rule of its own */
@@ -172,6 +173,9 @@ typedef struct {
     f32     shield_recharge[BC_MAX_SHIELD_FACINGS];
     bool    phasers_single;         /* one bank fires at a time */
     bool    pulses_single;          /* one cannon a weapon update */
+    bool    pulses_unaimed;         /* a script's ship fires them wherever they point */
+    bool    torpedoes_unaimed;
+    bool    aiming_not_said;        /* older data: both are taken for aimed */
     bool    can_cloak;
     bool    has_tractor;
     u8      torpedo_tubes;

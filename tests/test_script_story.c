@@ -77,6 +77,21 @@ static const char *const SOURCE =
     "\tMissionLib.QueueActionToPlay(script('kept'))\n"
     "\tApp.CharacterClass_GetObject(None, 'Tactical').SayLine(db, 'Said1', 'Set', 1)\n"
     "\tMissionLib.DeleteAllGoals()\n"
+    "def dropped_often():\n"
+    "\tfor i in range(100):\n"
+    "\t\ts = script('never')\n"
+    "\t\ts.AddCompletedEvent('never done')\n"
+    "\t\tApp.TGActionManager_RegisterAction(s, 'Gone')\n"
+    "\t\ts.Play()\n"
+    "\t\tApp.TGActionManager_KillActions('Gone')\n"
+    "def long_name():\n"
+    "\tApp.TGActionManager_RegisterAction(script('x'), 'a name far longer than is kept')\n"
+    "def asks():\n"
+    "\ts = App.TGScriptAction_Create(__name__, 'later')\n"
+    "\ts.AddCompletedEvent('answered')\n"
+    "\ts.Play()\n"
+    "def manager():\n"
+    "\treturn App.g_kTGActionManager\n"
     "def over():\n"
     "\ts = App.TGSequence_Create()\n"
     "\ts.AppendAction(App.TGScriptAction_Create('MissionLib', 'GameOver'))\n"
@@ -255,11 +270,36 @@ TEST(goals_lines_and_actions_are_kept_and_ended_and_a_mission_can_be_lost)
     ASSERT(strstr(g_told, "1:data/TGL/Made/Up.tgl:Said1:Tactical;"));
     ASSERT(strstr(g_told, "3:Goal;"));
     ASSERT(strstr(g_told, "1:data/TGL/Made/Up.tgl:Sub1:Science;"));
+    /* What is ended makes room again, and nobody hears that it was over. */
+    g_events[0] = 0;
+    ASSERT(run("dropped_often"));
+    pass_seconds(1.0f);
+    ASSERT_EQ_INT(0, g_ended);
+    ASSERT(!g_events[0]);
+    ASSERT(!run("long_name"));
+    /* A step told to be over between two ticks is said to be over too. */
+    ASSERT(run("asks"));
+    pass_seconds(1.0f);
+    ASSERT(!g_events[0]);
+    ASSERT(run("done"));
+    pass_seconds(0.3f);
+    ASSERT(!strcmp(g_events, "answered;"));
+    /* So it is where the event for the action manager says so. */
+    g_events[0] = 0;
+    ASSERT(run("asks"));
+    pass_seconds(1.0f);
+    py_val fn, manager, held;
+    ASSERT(py_get(g_vm, g_module, "manager", &fn) && py_call(g_vm, fn, NULL, 0, &manager));
+    ASSERT(py_get(g_vm, g_module, "held", &held));
+    ASSERT(!bc_script_story_takes(held, held));      /* not for the manager */
+    ASSERT(!g_events[0]);
+    ASSERT(bc_script_story_takes(manager, held));
+    ASSERT(!strcmp(g_events, "answered;"));
     const int ended = g_ended;
     ASSERT(run("over"));
     pass_seconds(2.0f);
     ASSERT_EQ_INT(ended + 1, g_ended);
-    ASSERT(seen_is("kept;"));
+    ASSERT(seen_is("kept;asked;asked;"));            /* nothing after the end */
     stop();
 }
 

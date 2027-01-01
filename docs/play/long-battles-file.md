@@ -11,8 +11,9 @@ except on a server with the single-player systems, which [can't be played withou
 | Single-player systems | Not a mend: it puts the single-player game's star systems into your Set Course menu. | `--all-systems`, with `--torpedo-fix` |
 | Stations | Not a mend: it adds the Starbase 12 and Vesuvi systems with their stations, and [docking at Starbase 12](#docking-at-starbase-12). | `--stations`, with `--all-systems` |
 
-They come in the same file and the same box, so you're asked once. With BC Remastered and Orion Delta, the torpedo part has been tried once each
-and helped; the round clock part hasn't been tried with a mod.
+They come in the same file and the same box, so you're asked once. The torpedo part has helped with BC Remastered
+([long battles](../modding/remastered.md#long-battles)) and, tried once, with Orion Delta; the round clock part hasn't
+been tried with a mod.
 
 ## The box you see when you join
 
@@ -107,6 +108,8 @@ with stock games and a test server flying 64 computer captains, the games' windo
 - Later, in three-hour Deathmatch games with one stock game among seven computer captains: without the file, a game
   stopped after 69 to 85 minutes of constant fighting, all seven times. With the file, all four games were still
   running after three hours.
+- New rounds and changes of map don't start the count anew. With 20-minute rounds and changing maps, and without the
+  file, a game stopped after 72, 83 and 86 minutes. A quieter game takes longer.
 - The game closes when an internal count, about 10,000 in these tests, runs out. With the file, each new ship of yours
   still took about 50 to 150 of it.
 

@@ -164,12 +164,12 @@ f32 bc_script_figure_now(const bc_script_ship_t *s, bc_script_figure_t f)
     case BC_FIGURE_CONDITION:
         return bc_ship_part(cls, f.part, &most) ? share(state->subsystem_hp[f.part], most) : 0.0f;
     case BC_FIGURE_SHIELD:
-        for (int i = 0; i < FACES; i++) {
-            if (f.part < FACES && f.part != i) continue;
-            now += state->shield_hp[i];
-            most += cls->shield_hp[i];
-        }
-        return share(now, most);
+        /* All of them are as good as the weakest. Switched off they count for nothing. */
+        if (!bc_shields_switched_on(state, cls)) return 0.0f;
+        if (f.part < FACES) return share(state->shield_hp[f.part], cls->shield_hp[f.part]);
+        now = 1.0f;
+        for (int i = 0; i < FACES; i++) now = fminf(now, share(state->shield_hp[i], cls->shield_hp[i]));
+        return now;
     case BC_FIGURE_BATTERY: return share(state->main_battery, cls->main_battery_limit);
     case BC_FIGURE_RESERVE: return share(state->backup_battery, cls->backup_battery_limit);
     case BC_FIGURE_CHARGE: {
@@ -349,8 +349,24 @@ FN(cloak_is) { WITH_PART; return py_int(p.state->cloak_state == BC_CLOAK_CLOAKED
 FN(cloak_starts) { WITH_PART; return py_int(p.state->cloak_state == BC_CLOAK_CLOAKING); }
 FN(cloak_ends) { WITH_PART; return py_int(p.state->cloak_state == BC_CLOAK_DECLOAKING); }
 FN(cloak_wanted) { WITH_PART; return py_int(p.state->cloak_requested || p.state->cloak_pending); }
-FN(cloak_start) { WITH_PART; if (p.ship->slot >= BC_BASE_SLOT) bc_cloak_ask(p.state, p.cls); return py_none(); }
-FN(cloak_stop) { WITH_PART; if (p.ship->slot >= BC_BASE_SLOT) bc_cloak_stop(p.state); return py_none(); }
+/* The device goes on, which the ship's state tells everybody, and cloaks as soon as it can:
+ * a disabled one once it is repaired. */
+FN(cloak_start)
+{
+    WITH_PART;
+    if (p.ship->slot < BC_BASE_SLOT) return py_none();
+    p.state->cloak_requested = true;
+    if (!bc_cloak_ask(p.state, p.cls) && bc_cloak_disabled(p.state, p.cls)) p.state->cloak_waiting = true;
+    return py_none();
+}
+FN(cloak_stop)
+{
+    WITH_PART;
+    if (p.ship->slot < BC_BASE_SLOT) return py_none();
+    bc_cloak_cancel(p.state);
+    p.state->cloak_requested = false;
+    return py_none();
+}
 
 /* Nothing warps in a game of ours: the engines stand. */
 FN(warp_state) { IDLE; return py_int(0); }
@@ -438,6 +454,15 @@ FN(system_ammo_of) { WITH_PART; return py_host_obj(vm, &AMMO, p.ship->id, whole(
 FN(system_ammo_number) { WITH_PART; return py_int(p.state->torpedo_type); }
 FN(system_load) { WITH_PART; bc_script_guns_load(p.ship, whole(arg, n, 0), n > 1 && !whole(arg, n, 1)); return py_none(); }
 FN(system_left) { WITH_PART; return py_int(bc_script_guns_left(p.ship, whole(arg, n, 0))); }
+FN(system_kinds)
+{
+    WITH_PART;
+    const bc_ship_class_t *cls;
+    int count = 0;
+    for (int i = 0; bc_script_ship_state(p.ship, &cls) && i < BC_MAX_AMMO_TYPES; i++) if (cls->torpedo_types[i]) count = i + 1;
+    return py_int(count);
+}
+FN(system_refill) { WITH_PART; bc_script_guns_refill(p.ship, whole(arg, n, -1)); return py_none(); }
 FN(system_ready)
 {
     WITH_PART;
@@ -602,6 +627,7 @@ static py_val part_attr(py_vm *vm, py_val self, const char *name)
         { "GetPowerLevel", system_level }, { "SetPowerLevel", system_set_level }, { "GetNumReady", system_ready },
         { "SetAmmoType", system_load }, { "GetAmmoTypeNumber", system_ammo_number }, { "GetAmmoType", system_ammo_of },
         { "GetNumAvailableTorpsToType", system_left },
+        { "GetNumAmmoTypes", system_kinds }, { "FillAmmoType", system_refill },
     };
     py_val v = FIND(LIST);
     part_t p;
@@ -631,10 +657,18 @@ FN(property_stationary)
     const bc_script_ship_t *s = bc_script_ship_by_id(py_host_id(self));
     return py_int(s && bc_script_ship_state(s, &cls) && cls->stationary);
 }
+FN(property_attack)
+{
+    IDLE;
+    const bc_ship_class_t *cls;
+    const bc_script_ship_t *s = bc_script_ship_by_id(py_host_id(self));
+    return py_str(vm, s && bc_script_ship_state(s, &cls) ? cls->attack_script : "");
+}
 static py_val property_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry OF_PART[] = { { "GetOrientationForward", property_forward }, { "GetOrientationUp", property_up } },
-                       OF_SHIP[] = { { "GetSpecies", property_species }, { "IsStationary", property_stationary } };
+                       OF_SHIP[] = { { "GetSpecies", property_species }, { "IsStationary", property_stationary },
+                                     { "GetAIString", property_attack } };
     return py_host_more(self) < 0 ? FIND(OF_SHIP) : FIND(OF_PART);
 }
 static const py_type PROPERTY = { "Property", property_attr };

@@ -1,0 +1,124 @@
+[
+ {
+  "version": 1,
+  "about": "POWER-06: a Vor'cha with every demand at 125 percent loses most of its warp core and has both batteries emptied: which systems go short, and whether they come back with the core whole again. The repair system is off, so the damage stays as set.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 7,
+    "at": "0 0 0",
+    "team": 0,
+    "draws": 1
+   },
+   "limits": {
+    "survey": 5
+   }
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded here: the figures are held against each other by tools/power_rates.py.",
+  "steps": [
+   {
+    "do": "power Impulse_Engines 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "power Sensor_Array 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "power Shield_Generator 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "power Torpedoes 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "power Disruptor_Cannons 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "power Disruptor_Beams 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "alert 2",
+    "watch": 4,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "switch Repair_System 0",
+    "watch": 2,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 3000 Warp_Core",
+    "watch": 5,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "charge Alpha 0 0",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "host charge Alpha 0 0",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "do hold 60",
+    "watch": 60,
+    "answer": "ordered",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 7000 Warp_Core",
+    "watch": 2,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "do hold 60",
+    "watch": 60,
+    "answer": "ordered",
+    "look": "gear",
+    "events": []
+   }
+  ]
+ }
+]

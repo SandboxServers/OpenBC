@@ -300,7 +300,14 @@ void bc_announce_damage(int slot, int hp_index)
 
 /* Announce every system that lost health since hp_before, the hull too. The hull comes last.
  * Of a ship that was lost only the destroyed ones are: the original announced none of the
- * systems that were merely damaged. */
+ * systems that were merely damaged.
+ *
+ * The case that rule was made on is not written down (commit c483f140, from recordings).
+ * It is not the whole truth: after a torpedo volley kills a ship the original also
+ * announces systems the same hit only damaged (warp core, sensors, warp engines), as
+ * its damage reaches them before the hull. Seen only in the repair queue of the ship
+ * while it explodes, and left so (1 January 2027). Before touching this, compare both
+ * kinds of death: by a volley, and by a collision with a ship it appears on. */
 static void generate_damage_events(int target_slot, const f32 *hp_before,
                                    const bc_ship_class_t *cls)
 {
@@ -1641,6 +1648,25 @@ bool bc_restart_round(const char *why)
     return g_round_waits;
 }
 
+/* Nobody is on the server, and the ships its host picked have had a battle of their own. They
+ * don't wait for anybody, as the clock does, and what is lost of them comes again with a new
+ * round only. Whoever was here before has nobody to go on against either. Who is still
+ * showing their files does not count: they may be turned away. */
+static bool ships_fought_alone(void)
+{
+    if (!bc_script_mission_has_picked() || bc_script_mission_rests() || bc_captains_seats() > 0) return false;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_LOBBY) return false;
+    return true;
+}
+
+void bc_round_for_accepted_person(void)
+{
+    if (!ships_fought_alone()) return;
+    LOG_INFO("game", "Somebody comes to an empty server: a new round, with all its ships");
+    start_new_round(false);
+}
+
 /* Where the round waited for people, the first one finds a whole round, not what the
  * captains have used up of one; one who was in this round finds it as it is. Where
  * rounds run on by themselves, everybody finds them as they are. Called before that
@@ -2823,6 +2849,43 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
 /* A warp to another place of the map. The message names the region's script, as
  * "Systems.Albirea.Albirea1", and after it come the place to arrive and the warp time.
  * The event filter has seen that the length fits the name. */
+/* A phaser beam on a ship in the warp set ends a stock game: that set has no proximity
+ * manager, and the beam asks it what it hits without looking (PhaserBank::RetargetBeam).
+ * The original passes fire orders on all through a warp; while the guard is on we don't,
+ * and what is firing from or at a ship that warps is told to stop. DIFF-47. */
+static struct { i32 system, at; } g_fired[BC_SHIP_SLOTS];
+
+static bool ship_warping(int slot)
+{
+    const bc_peer_t *p = &g_peers.peers[slot];
+    return p->has_ship && p->ship.alive && p->ship.place == BC_PLACE_WARPING;
+}
+
+/* Keeps what was ordered to fire; false where the order is not to be passed on. */
+static bool beam_may_go_on(int shooter, const u8 *payload, int len)
+{
+    bc_firing_event_t ev;
+    if (!g_warp_beam_guard || !bc_parse_start_firing(payload, len, &ev)) return true;
+    g_fired[shooter].system = ev.weapon_id;
+    g_fired[shooter].at = ev.target_id;
+    const int target = find_hit_ship(ev.target_id);
+    return !ship_warping(shooter) && !(target >= 0 && ship_warping(target));
+}
+
+static void stop_beams_of_warp(int warper)
+{
+    if (!g_warp_beam_guard) return;
+    const i32 ship = g_peers.peers[warper].ship.object_id;
+    for (int i = 0; i < BC_SHIP_SLOTS; i++) {
+        if (!g_fired[i].system || (i != warper && g_fired[i].at != ship)) continue;
+        u8 msg[32];
+        const int n = bc_build_stop_firing(msg, sizeof(msg), g_fired[i].system);
+        /* to its owner as well: their game draws the beam too */
+        if (n > 0) bc_send_to_all(msg, n, true);
+        g_fired[i].system = 0;
+    }
+}
+
 static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
 {
     if (len < 34 || !peer->has_ship || len != 34 + payload[17]) return;
@@ -2833,7 +2896,9 @@ static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
     if (to < 0) return;
     f32 warp_time;
     memcpy(&warp_time, payload + len - 4, sizeof(warp_time));
+    const bool was_warping = ship_warping(slot);
     bc_ship_warp(&peer->ship, (u8)to, warp_time);
+    if (!was_warping) stop_beams_of_warp(slot);       /* once per warp */
     /* Before the warp time, where to arrive: the exit point, three floats. */
     bc_vec3_t exit;
     memcpy(&exit.x, payload + len - 16, sizeof(exit.x));
@@ -2938,6 +3003,17 @@ void bc_cloak_switches_shields(bc_ship_state_t *ship, const bc_ship_class_t *cls
     if (bc_shields_switched_on(ship, cls) == on) return;
     i32 id = system_of_type(ship, cls, "shield");
     if (bc_ship_switch_system(ship, cls, id, on) >= 0) announce_switch(id, on);
+}
+
+/* Cloaks and decloaks, one tick of it. A ship of the server's has no owner to say that it
+ * came out of its cloak for want of power. */
+void bc_cloak_run(int slot, const bc_ship_class_t *cls, f32 dt)
+{
+    bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    int shields = bc_cloak_step(ship, cls, bc_powered_efficiency(ship, cls, "cloak"), dt);
+    if (shields) bc_cloak_switches_shields(ship, cls, shields > 0);
+    if (slot >= BC_BASE_SLOT && ship->cloak_state == BC_CLOAK_DECLOAKING && !ship->cloak_waiting)
+        ship->cloak_requested = false;
 }
 
 /* Follow the owner's cloak bit. Stock clients report cloaking only this way. */
@@ -3623,7 +3699,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     /* --- Weapon/combat events: relay to all others (reliable) --- */
     case BC_OP_START_FIRING:
         bc_dock_shot(peer_slot);
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (beam_may_go_on(peer_slot, payload, payload_len))
+            bc_relay_to_others(peer_slot, payload, payload_len, true);
         note_start_firing(peer_slot, payload, payload_len);
         break;
 
@@ -4215,6 +4292,28 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
         if (!g_registry_loaded || !peer->has_ship || !peer->ship.alive) {
             LOG_DEBUG("game", "slot=%d self-destruct ignored (no ship)", peer_slot);
+            break;
+        }
+
+        /* While the original's ship is invincible for a warp this does not kill: before
+         * the ship is in the warp set and on arrival it is left at a hundredth, and in
+         * the set nothing happens. */
+        const bool on_the_way = peer->ship.place == BC_PLACE_WARPING;
+        if (peer->ship.arriving > 0.0f ||
+            (on_the_way && peer->ship.warp_for >= BC_WARP_INVINCIBLE_AFTER)) {
+            const bc_ship_class_t *cls =
+                bc_registry_get_ship(&g_registry, peer->class_index);
+            if (!cls || (on_the_way && peer->ship.warp_for >= BC_WARP_SET_AFTER)) {
+                LOG_INFO("combat", "%s self-destructs in warp: nothing", peer_name(peer_slot));
+                break;
+            }
+            f32 hp_snap[BC_MAX_SUBSYSTEMS];
+            memcpy(hp_snap, peer->ship.subsystem_hp, sizeof(hp_snap));
+            bc_ship_set_hull_hp(&peer->ship, cls, 0.0f);
+            bc_combat_check_lost(&peer->ship, cls);
+            generate_damage_events(peer_slot, hp_snap, cls);
+            LOG_INFO("combat", "%s self-destructs in warp: hull a hundredth",
+                     peer_name(peer_slot));
             break;
         }
 

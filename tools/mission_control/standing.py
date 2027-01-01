@@ -61,7 +61,8 @@ def reckon(report):
     """What tools/evidence says, one short entry for each check; main: whether each stands on main's newest; builds: the tool's own word for each, on every build asked for."""
     t = report['targets'][0]
     m = next((x for x in report['targets'][1:] if x.get('name') != 'before'), t)
-    return {'commit': t['target'], 'made': report['made'], 'main': {'commit': m['target'], 'checks': {c['id']: c['state'] in STANDS for c in m['checks']}},
+    return {'commit': t['target'], 'frozen': m is not t, 'made': report['made'],       # main is asked about beside it only when a build is frozen
+            'main': {'commit': m['target'], 'checks': {c['id']: c['state'] in STANDS for c in m['checks']}},
             'checks': {c['id']: {'stands': c['state'] in STANDS, 'closed': c.get('status') in records.CLOSED, 'by': c.get('by'),
                                  'way': 'itself' if c['state'] in STANDS and c.get('by') in ITSELF else None if c['state'] in STANDS else way(c, t['jobs'])}
                        for c in t['checks']},
@@ -82,10 +83,12 @@ def builds(got, closed, frozen, main, merges):
     return list(out.values())
 
 
-def by_day(tables, stood, today, days=10):
+def by_day(tables, stood, today, days=10, on=None):
     """tables: [(day, ids closed)] of every change of the records, oldest first; stood: {day: {closed check: stands}},
     as last reckoned that day. Every change counts, also one taken back the same day. -> newest first;
-    renewed and grew_old are None where the reckoning before it is not known."""
+    renewed and grew_old are None where the reckoning before it is not known, and where it was for another frozen build
+    (on: {day: that build}): then the question changed, not the checks."""
+    on = on or {}
     empty, told, ever, was = {'new': 0, 'again': 0, 'reopened': 0, 'net': 0, 'renewed': None, 'grew_old': None}, {}, set(), set()
     for d, closed in tables:
         r = told.setdefault(d, {'day': d, **empty})
@@ -96,8 +99,10 @@ def by_day(tables, stood, today, days=10):
         ever, was = ever | closed, closed
     marks = sorted(stood)
     for before, d in zip(marks, marks[1:]):
-        a, b = stood[before], stood[d]
         r = told.setdefault(d, {'day': d, **empty})
+        if on.get(before) != on.get(d):
+            continue
+        a, b = stood[before], stood[d]
         r['renewed'] = sum(k in a and not a[k] and v for k, v in b.items())
         r['grew_old'] = sum(k in a and a[k] and not v for k, v in b.items())
     told.setdefault(today, {'day': today, **empty})
@@ -106,7 +111,7 @@ def by_day(tables, stood, today, days=10):
 
 class Standing:
     def __init__(self, config, ask=None):
-        self.config, self.ask = config, ask or self.evidence
+        self.config, self.ask, self.paused = config, ask or self.evidence, getattr(config, 'evidence_paused', False)
         self.path = os.path.join(config.state, 'standing.json')
         self.tables, self.lock, self.busy, self.error, self.tried = {}, threading.Lock(), False, None, 0
         try:
@@ -179,7 +184,8 @@ class Standing:
             inputs = self.inputs()                              # before it is asked: what comes meanwhile is asked for again
             got = dict(reckon(self.ask()), inputs=inputs)
             days = dict(self.kept['days'], **{day(got['made']): {k: c['stands'] for k, c in got['checks'].items() if c['closed']}})
-            kept = {'now': got, 'days': {d: days[d] for d in sorted(days)[-30:]}}
+            on = dict(self.kept.get('on', {}), **{day(got['made']): got['commit'] if got['frozen'] else ''})
+            kept = {'now': got, 'days': {d: days[d] for d in sorted(days)[-30:]}, 'on': {d: on[d] for d in sorted(on)[-30:]}}
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             with open(self.path + '.new', 'w', encoding='utf-8') as f:
                 json.dump(kept, f)
@@ -192,6 +198,8 @@ class Standing:
 
     def fresh(self, commit, now, main=None):
         """commit: the build in question, main: main's newest."""
+        if self.paused:
+            return
         with self.lock:
             had = self.kept['now'] or {}
             if self.busy or now - self.tried < AGAIN or (
@@ -220,11 +228,12 @@ class Standing:
         rows = records.parse(run(['git', 'show', f'{MAIN}:{records.PATH}'], self.config.repo))
         frozen, wrong = self.frozen()
         self.fresh(frozen or commit, now, commit)
-        at, s, stood = self.kept['now'], split(rows), self.kept['days']
+        at, s, stood, on = self.kept['now'], split(rows), self.kept['days'], self.kept.get('on', {})
         if at and at['commit'] == (frozen or commit) and stood: # the build is the same one still: so it stands today too
+            on = {**on, day(now): on.get(max(stood))}
             stood = {**stood, day(now): stood[max(stood)]}
-        out = {'checks': len(rows), 'commit': commit[:8], 'frozen': frozen and frozen[:8], 'wrong': wrong, 'making': self.busy, 'failed': self.error,
-               **{k: len(v) for k, v in s.items()}, 'days': by_day(self.changes(), stood, day(now)), 'on': None}
+        out = {'checks': len(rows), 'commit': commit[:8], 'frozen': frozen and frozen[:8], 'wrong': wrong, 'making': self.busy, 'paused': self.paused, 'failed': self.error,
+               **{k: len(v) for k, v in s.items()}, 'days': by_day(self.changes(), stood, day(now), on=on), 'on': None}
         if at:
             got = at['checks']
             old = [k for k in s['closed'] if k in got and not got[k]['stands']]

@@ -206,13 +206,14 @@ def mode_data(files, mission, teams, ships, tell):
     layout = mission_script.start_message(files, tree)
     makes_ships = bool(mission_script.makers_of_ships(tree))
     if layout not in (mission_script.ORIGINAL, mission_script.SPECTATORS) and not (
-            layout == mission_script.SYSTEMS and makes_ships):    # its own script writes it
+            makes_ships and layout in (mission_script.SYSTEMS, mission_script.DEFENDERS)):
+        # with ships the computer flies, its own script writes the message
         return left_out("it starts with a message the server does not know yet")
     mode["teams"] = teams
     if layout == mission_script.SPECTATORS:
         mode["spectators"] = True
     try:
-        base = mission_script.starbase(files, tree)
+        base = mission_script.starbase(files, tree, ("Multiplayer", "Episode", mission))
         if base:
             number = next((n for n, row in ships.items() if row[0].lower() == base.lower()), None)
             if number is None:
@@ -427,6 +428,13 @@ class ShipFile:
         return any(thing["set"].get("SetStationary", (0, [0]))[1] == [1] for thing in self.made
                    if thing["kind"] == "ShipProperty" and thing["name"] in self.loads)
 
+    def attack(self):
+        """The script it attacks with when the computer flies it, by its name there."""
+        named = [thing["set"]["SetAIString"][1][0] for thing in self.made
+                 if thing["kind"] == "ShipProperty" and thing["name"] in self.loads
+                 and thing["set"].get("SetAIString", (0, []))[1]]
+        return named[-1].strip("\"'") if named and isinstance(named[-1], str) else ""
+
     def station(self):
         """Whether it is of the genus of stations, which changes where its systems are
         hurt."""
@@ -490,7 +498,7 @@ def ship_figures(files, script):
     with contextlib.redirect_stderr(warned):
         data = scrape_bc.read_hardpoint(ship.text())
     data["species"], data["stationary"] = ship.species, ship.stationary()
-    data["station"] = ship.station()
+    data["station"], data["attack"] = ship.station(), ship.attack()
     parts = ship.parts()
     scrape_bc.number_parts(data["subsystems"], parts)
     scrape_bc.number_parts(data["serialization_list"], parts)
@@ -935,6 +943,8 @@ def read_ships(folder, counted, projectiles, jobs, tell, stations):
                        "script asks for it do plain damage only")
         if data["stationary"]:
             ship["stationary"] = True
+        if data["attack"]:
+            ship["attack_script"] = data["attack"]
         if data["station"]:
             stations.add(number)
         slots = [numbers.get(ammunition.get(slot, "").lower())
@@ -973,6 +983,11 @@ def projectile_figures(files, script, kinds):
                 value = plain_number(body[0].value) if body[0].value else None
                 if value is not None:
                     given[node.name] = value
+    # A stated lifetime counts only where the script gives it to the torpedo: the game never asks.
+    if not any(isinstance(n, ast.Call) and dotted(n.func)[-1:] == ["SetLifetime"]
+               for n in ast.walk(tree)):
+        there.discard("GetLifetime")
+        given.pop("GetLifetime", None)
     missing = [name for name in GETTERS if name in there and name not in given]
     if missing:
         raise Unreadable(f"{', '.join(missing)} gives no plain number")
@@ -990,8 +1005,24 @@ def projectile_figures(files, script, kinds):
     return scrape_bc.read_projectile("".join(lines), script, kinds)
 
 
+def under_another_name(files, number, kinds):
+    """The one script of the projectiles' folder that says itself it has this number, or None.
+    A mod's list may name a script that is not there: a ship that loads the real one by its own
+    name fires it all the same."""
+    folder = files.path("Tactical", "Projectiles")
+    names = {name.rsplit(".", 1)[0] for name in files.entries(folder).values()
+             if name.lower().endswith((".py", ".pyc"))} if folder else set()
+    found = []
+    for name in sorted(names):
+        with contextlib.suppress(Unreadable):
+            if projectile_figures(files, name, kinds)["wire_kind"] == number:
+                found.append(name)
+    return found[0] if len(found) == 1 else None
+
+
 def read_projectiles(files, counted, tell):
     found, seen = [], {}
+    listed = {row[1].lower() for row in counted.projectiles.values()}
     for number, row in counted.projectiles.items():
         script = row[1]
         title = f"{number} {script}"
@@ -1000,6 +1031,12 @@ def read_projectiles(files, counted, tell):
                           MOST_NUMBER else f"the same script as {seen[script.lower()]}")
             continue
         seen[script.lower()] = number
+        if not files.script("Tactical", "Projectiles", script):
+            other = under_another_name(files, number, counted.kinds)
+            if other and other.lower() not in listed:
+                tell.odd(title, f"there is no such script; {other} says it has this number and was "
+                         "taken. Another player's game may not find it, and show nothing")
+                script = other
         try:
             data = projectile_figures(files, script, counted.kinds)
         except Unreadable as e:

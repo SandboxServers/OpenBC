@@ -12,6 +12,7 @@
 #include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_mode.h"
+#include "openbc/server_scripts.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
 #include "openbc/ship_power.h"
@@ -40,6 +41,9 @@ static int g_made;
 static bc_gunnery_t g_guns;
 static f32 g_wait;          /* until it looks again */
 static bool g_end_said;     /* of the starbase's loss */
+static bool g_base_dead_told;       /* this starbase's death, to the telemetry */
+/* Copies of map ships that games built themselves, not yet told, by seat. */
+static struct { u32 count; int ship; } g_twice[BC_MAX_PLAYERS];
 
 /* The map's ships, each in the slot after the one before, from the starbase's on. */
 static struct {
@@ -95,12 +99,28 @@ bc_vec3_t bc_server_starbase_place(void)
 }
 
 /* Its create message, as it is now */
+/* The starbase, or a ship of the map's or of a script's, comes into the game. */
+static void tell_made(int slot, const bc_ship_state_t *s, const char *name, int species,
+                      int team)
+{
+    TEL("mapship.made", slot, TEL_SHIP(s->instance), TEL_DATA("name", name),
+        TEL_N("species", species), TEL_N("team", team), TEL_N("object", s->object_id),
+        TEL_N("x", s->pos.x), TEL_N("y", s->pos.y), TEL_N("z", s->pos.z),
+        TEL_N("hull", s->hull_hp));
+}
+
+/* The side a script gave it, or 0: the original then sends it as it sends a player's ship, with
+ * that in the place of the player's number. A mod's menus go by it. */
+static i8 g_side[BC_SHIP_SLOTS];
+
 static void write_create(bc_peer_t *p, const char *region)
 {
+    const i8 side = g_side[p - g_peers.peers];
     const int len = bc_ship_build_create(&p->ship, bc_registry_get_ship(&g_registry, p->class_index),
-                                         &p->ship, false, p->name, region, p->spawn_payload,
+                                         &p->ship, side != 0, p->name, region, p->spawn_payload,
                                          (int)sizeof(p->spawn_payload));
     p->spawn_len = len > 0 ? len : 0;
+    if (side && p->spawn_len) p->spawn_payload[2] = (u8)side;
 }
 
 /* Anywhere, and any way up; or, for a script that has its own idea of that, in the middle. */
@@ -144,7 +164,10 @@ static void start_starbase(bool drawn_place)
     memset(&g_guns, 0, sizeof(g_guns));
     g_wait = STARBASE_WAITS_SEC;
     g_base_untold = true;
+    g_side[BC_BASE_SLOT] = 0;
     write_create(p, g_system_table[g_system_index].key);
+    g_base_dead_told = false;
+    tell_made(BC_BASE_SLOT, &p->ship, p->name, species, STARBASE_TEAM);
     if (drawn_place) LOG_INFO("game", "Starbase at %.0f %.0f %.0f", (double)p->ship.pos.x,
              (double)p->ship.pos.y, (double)p->ship.pos.z);
 }
@@ -192,8 +215,10 @@ static void make_map_ship(int slot)
     memset(&g_map_ship[slot - BC_BASE_SLOT - 1], 0, sizeof(g_map_ship[0]));
     g_map_ship[slot - BC_BASE_SLOT - 1].wait = def->fires_after;
     g_map_ship[slot - BC_BASE_SLOT - 1].untold = true;
+    g_side[slot] = 0;
     /* Named after the place the players start in: bc_send_ship_as_it_is() puts its own. */
     write_create(p, g_world.name);
+    tell_made(slot, &p->ship, p->name, def->species, def->team);
     if (slot - BC_BASE_SLOT - 1 >= g_world.ship_count) return;     /* a script's: put somewhere yet */
     LOG_INFO("game", "%s in %s at %.0f %.0f %.0f", p->name, g_world.places[def->place],
              (double)def->pos.x, (double)def->pos.y, (double)def->pos.z);
@@ -246,12 +271,40 @@ int bc_server_ships_call(u16 species, const char *name)
     return g_peers.peers[first + k].has_ship ? first + k : -1;
 }
 
+static void write_again(int slot)
+{
+    write_create(&g_peers.peers[slot], slot == BC_BASE_SLOT ? g_system_table[g_system_index].key : g_world.name);
+}
+
+void bc_server_ships_side(int slot, int side)
+{
+    if (slot < BC_BASE_SLOT || slot >= bc_ship_slots() || !g_peers.peers[slot].has_ship) return;
+    g_side[slot] = (i8)side;
+    write_again(slot);
+}
+
 void bc_server_ships_put(int slot, bc_vec3_t at)
 {
     bc_peer_t *p = &g_peers.peers[slot];
     if (slot < BC_BASE_SLOT || slot >= bc_ship_slots() || !p->has_ship) return;
+    /* A place must be a real number inside the world's bounds. The rest of the engine
+     * counts on a ship's stored position being finite (the movement tick only recovers
+     * from a bad step by holding the last place); a place that is not a number or lies
+     * beyond the limit is refused, and the ship stays where it was. */
+    if (!isfinite(at.x) || !isfinite(at.y) || !isfinite(at.z) ||
+        fabsf(at.x) >= BC_POS_LIMIT || fabsf(at.y) >= BC_POS_LIMIT || fabsf(at.z) >= BC_POS_LIMIT) {
+        /* Said once, so a broken script that repeats it does not fill the log: the author
+         * of the mission gets a hint that a place was turned away. */
+        static bool warned;
+        if (!warned) {
+            warned = true;
+            LOG_WARN("game", "a script gave %s a place that is not a real number or is beyond the "
+                             "limit; it was refused and the ship kept its place (said once)", p->name);
+        }
+        return;
+    }
     bc_ship_place(&p->ship, at.x, at.y, at.z);
-    write_create(p, slot == BC_BASE_SLOT ? g_system_table[g_system_index].key : g_world.name);
+    write_again(slot);
     LOG_INFO("game", "%s at %.0f %.0f %.0f", p->name, (double)at.x, (double)at.y, (double)at.z);
 }
 
@@ -269,6 +322,8 @@ void bc_server_ships_drop(int slot)
     if (slot < BC_BASE_SLOT || slot >= bc_ship_slots()) return;
     bc_peer_t *p = &g_peers.peers[slot];
     take_away(slot);
+    if (p->state == PEER_IN_GAME)
+        TEL("mapship.removed", slot, TEL_SHIP(p->ship.instance), TEL_N("alive", p->has_ship));
     p->state = PEER_EMPTY;
     p->has_ship = false;
     p->ship.dying_time = 0.0f;
@@ -322,6 +377,11 @@ static void defend(bc_peer_t *p, f32 dt)
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
     if (cls && !bc_ship_sees(&p->ship, cls)) {
         bc_gunnery_stop(&g_guns, BC_BASE_SLOT);
+    if (!g_base_dead_told) {
+        g_base_dead_told = true;
+        TEL("mapship.dead", BC_BASE_SLOT, TEL_SHIP(p->ship.instance),
+            TEL_N("burns", p->ship.dying_time), TEL_N("ends_round", 1));
+    }
         g_wait = 0.0f;      /* it looks again as soon as it sees, as the original's AI does */
         return;
     }
@@ -408,6 +468,9 @@ static void map_ships_tick(f32 dt)
         /* Where its end ends the round, the original takes every ship away in the same
          * instant, so no screen there shows its blast. */
         if (p->ship.dying_time > 0.0f) {
+            if (!g_map_ship[s - BC_BASE_SLOT - 1].burning)
+                TEL("mapship.dead", s, TEL_SHIP(p->ship.instance),
+                    TEL_N("burns", p->ship.dying_time), TEL_N("ends_round", def->ends_round));
             g_map_ship[s - BC_BASE_SLOT - 1].burning = true;
         } else if (g_map_ship[s - BC_BASE_SLOT - 1].burning) {
             g_map_ship[s - BC_BASE_SLOT - 1].burning = false;
@@ -433,6 +496,22 @@ static bool copy_of(const char *name, const char *said, int len)
     return true;
 }
 
+/* Counted, and told once a second: a sender can repeat it as fast as it likes. */
+static void tell_built_twice(void)
+{
+    static u32 told_at;
+    const u32 now = bc_ms_now();
+    if (now - told_at < 1000u) return;
+    told_at = now;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (!g_twice[i].count) continue;
+        const bc_map_ship_t *def = map_ship(g_twice[i].ship);
+        TEL("mapship.built_twice", i, TEL_OTHER(g_twice[i].ship), TEL_N("count", g_twice[i].count),
+            TEL_DATA("name", def ? def->name : ""));
+        g_twice[i].count = 0;
+    }
+}
+
 bool bc_server_ships_built_twice(int from, const u8 *payload, int len)
 {
     /* [02][seat][class:4][number:4][species][33 bytes][speed:f][name][region], as in
@@ -453,6 +532,8 @@ bool bc_server_ships_built_twice(int from, const u8 *payload, int len)
         const int n = id == g_peers.peers[s].ship.object_id
             ? 0 : bc_build_destroy_obj(msg, sizeof(msg), id);
         if (n > 0) bc_queue_reliable(from, msg, n);
+        g_twice[from].count++;
+        g_twice[from].ship = s;
         LOG_DEBUG("game", "slot=%d built %s itself, told to drop it", from, def->name);
         return true;
     }
@@ -467,7 +548,9 @@ bool bc_server_ship_scores(int slot)
 
 void bc_server_ships_tick(f32 dt)
 {
+    tell_built_twice();
     map_ships_tick(dt);
+    bc_scripts_tick();
     bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
     if (bc_script_mission_on()) {               /* the round is the script's to end */
         bc_script_mission_tick();

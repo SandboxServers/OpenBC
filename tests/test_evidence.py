@@ -13,6 +13,7 @@ import areas        # noqa: E402
 import atlas        # noqa: E402
 import csource      # noqa: E402
 import history      # noqa: E402
+import limits       # noqa: E402
 import recordings   # noqa: E402
 import renew        # noqa: E402
 import scatter      # noqa: E402
@@ -141,6 +142,45 @@ def case_missing_from_target(repo, base):
     fixed = commit(repo, {"src/shared/game/combat.c": COMBAT.replace("x + SHIELD_STEP", "x")}, "fix")
     found = state(repo, fixed, base)
     assert found["state"] == "old" and found["own"][0]["missing"], found
+
+
+def case_the_cache_keeps_what_was_asked(repo, base):
+    """One copy of a change alike between two pairs, and only this run's pairs on file."""
+    git(repo, "checkout", "-q", base)
+    one = commit(repo, {"src/shared/game/combat.c": COMBAT.replace("x + SHIELD_STEP", "x + 1")}, "one")
+    two = commit(repo, {"data/v/ships/akira/ship.json": "[2]"}, "two")
+    with tempfile.TemporaryDirectory() as folder:
+        open(os.path.join(folder, "changes.pickle"), "wb").close()     # the former cache
+        first = history.Changes(history.Git(repo), folder)
+        rows = [[r for r in first.between(base, t) if r["name"] == "bc_combat_shield_tick"][0]
+                for t in (one, two)]
+        assert rows[0] is rows[1], rows
+        first.keep()
+        assert not os.path.exists(os.path.join(folder, "changes.pickle"))
+        second = history.Changes(history.Git(repo), folder)
+        assert set(second._done) == {(base, one), (base, two)}, second._done
+        second.between(base, two)
+        second.keep()
+        assert set(history.Changes(history.Git(repo), folder)._done) == {(base, two)}
+
+
+def case_a_run_is_held_to_its_size():
+    """The system refuses more than the limit, and a second run waits for the first."""
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); import limits\n"
+            "if not limits.cap(0.3): print('none'); sys.exit()\n"
+            "try:\n    x = bytearray(600 * 2 ** 20)\n    print('taken')\n"
+            "except MemoryError:\n    print('refused')")
+    said = subprocess.run([sys.executable, "-B", "-c", code, os.path.join(ROOT, "tools", "evidence")],
+                          check=True, capture_output=True, text=True).stdout.strip()
+    assert said == ("none" if sys.platform == "darwin" else "refused"), said
+    with tempfile.TemporaryDirectory() as folder:
+        lock, words = os.path.join(folder, "lock"), []
+        with limits.alone(lock):
+            with open(lock, "a+b") as other:
+                assert not limits._try_lock(other)
+        with limits.alone(lock, say=words.append):
+            pass
+        assert not words, words
 
 
 def case_fineness():
@@ -953,6 +993,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
+                 (case_the_cache_keeps_what_was_asked, (repo, base)), (case_a_run_is_held_to_its_size, ()),
                  (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_a_row_of_an_untrusted_run_stands_no_longer, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_note_reads_past_a_kept_score, ()), (case_the_note_leaves_out_what_the_grader_refuses, ()), (case_the_set_is_of_like_runs, ()), (case_what_the_grader_parts_is_not_put_together, ()), (case_a_scene_added_by_hand_has_its_own_build, ()), (case_a_note_is_of_one_kind_of_run, ()), (case_points_from_a_fight_rest_on_the_fight, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()), (case_no_further_original_is_no_option, ()), (case_an_unproven_scene_waits_for_its_proof, ()), (case_an_unproven_scene_seen_undrawn_closes_nothing, ()),
                   (case_modded_runs_are_no_stock_evidence, ()),
                  (case_every_group_has_areas, ()),

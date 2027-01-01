@@ -33,7 +33,11 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
-from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, public, records, repo, scoreboard, seen, sessions, standing, telemetry, views, web  # noqa: E402
+from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, outcomes, public, records, repo, scoreboard, seen, sessions, standing, telemetry, views, web  # noqa: E402
+
+# The board runs git below the others' priority, so as not to disturb flights. On a full machine such a git may wait for
+# minutes, and here it is its answer that counts.
+repo.LOW = repo.NO_WINDOW
 
 NOW = 1_800_000_000.0
 
@@ -503,6 +507,14 @@ class Folders(unittest.TestCase):
         row = lambda d, new, again, reopened, net, renewed=None, grew_old=None: dict(day='2026-01-0' + d, new=new, again=again, reopened=reopened, net=net, renewed=renewed, grew_old=grew_old)
         self.assertEqual(got, [row('5', 0, 0, 0, 0), row('4', 0, 0, 1, -1, 1, 1), row('3', 2, 1, 1, 2), row('1', 2, 0, 0, 2)])
 
+    def test_another_frozen_build_is_not_told_as_checks_that_grew_old(self):
+        stood = {'2026-01-01': {'a': True, 'b': False}, '2026-01-02': {'a': False, 'b': True}, '2026-01-03': {'a': True, 'b': True}}
+        told = lambda on: [(r['renewed'], r['grew_old']) for r in standing.by_day([], stood, '2026-01-03', on=on)]
+        self.assertEqual(told({}), [(1, 0), (1, 1)])
+        self.assertEqual(told({'2026-01-02': 'f', '2026-01-03': 'f'}), [(1, 0), (None, None)])      # the 2nd keeps its line
+        self.assertEqual(told({'2026-01-03': 'f'}), [(None, None), (1, 1)])                   # today has one all the same
+        self.assertEqual(told({d: 'f' for d in stood}), [(1, 0), (1, 1)])
+
     def test_the_reckoning_is_kept_and_not_asked_for_twice(self):
         report = {'made': 1e9, 'targets': [{'target': 'abc', 'jobs': [], 'checks': [{'id': 'A', 'state': 'holds', 'by': 'test', 'status': 'Proven'},
                                                                                       {'id': 'D', 'state': 'old', 'by': 'pairs', 'status': 'Different'}]}]}
@@ -510,6 +522,7 @@ class Folders(unittest.TestCase):
         os.makedirs(config.shared)
         s = standing.Standing(config, ask=lambda: asked.append(1) or report)
         s.make()
+        self.assertEqual(list(s.kept['on'].values()), [''])                 # none is frozen: main's newest was asked about
         again = standing.Standing(config, ask=lambda: asked.append(1) or 1 / 0)
         self.assertEqual((again.kept['now']['commit'], list(again.kept['days'].values())), ('abc', [{'A': True}]))
         again.fresh('abc', 1e9)
@@ -524,6 +537,15 @@ class Folders(unittest.TestCase):
             self.assertEqual(again.busy, True)
         again.make()                                                        # fails: the kept answer stays
         self.assertEqual((again.kept['now']['commit'], again.error, again.busy), ('abc', 'ZeroDivisionError: division by zero', False))
+
+    def test_a_paused_reckoning_is_not_started_and_the_last_answer_stays(self):
+        asked = []
+        where = types.SimpleNamespace(state=os.path.join(self.dir, 'pa'), repo='', shared=self.dir, evidence_paused=True)
+        s = standing.Standing(where, ask=lambda: asked.append(1))
+        s.kept = {'now': {'commit': 'abc'}, 'days': {}}
+        s.fresh('def', 1e9)
+        self.assertEqual((asked, s.busy, s.tried, s.kept['now']['commit']), ([], False, 0, 'abc'))
+        self.assertEqual([config.Config(d).evidence_paused for d in ({}, {'evidence_paused': True}, {'evidence_paused': 'no'})], [False, True, False])
 
     def test_the_reckoning_reads_the_shared_folder_of_the_board(self):
         config = types.SimpleNamespace(state=os.path.join(self.dir, 'ev'), repo='', shared='the-shared-folder')
@@ -573,6 +595,7 @@ class Folders(unittest.TestCase):
             self.assertRaises(RuntimeError, s.evidence)
             self.assertEqual((words[words.index('--target') + 1], words[words.index('--also') + 1]), ('f' * 40, 'main=origin/main'))
             s.make()
+            self.assertEqual(list(s.kept['on'].values()), ['f' * 40])       # as the answer says, whatever the file says by now
             s.tried = time.time()
             got = s.look()
             self.assertEqual((got['frozen'], got['wrong'], got['commit'], got['on']['commit'], got['on']['backed'], got['on']['waiting'], got['newest']),
@@ -1589,6 +1612,72 @@ class Waiting(unittest.TestCase):
         self.assertLess(source.every - source.took, 5)
 
 
+class HowItEnded(unittest.TestCase):
+    """A flight's outcome is more than its exit code."""
+
+    def kind(self, run, answers=(), looked_into=False):
+        return outcomes.told(run, [{'what': f'do {i}', 'answer': a} for i, a in enumerate(answers, 1)], looked_into)
+
+    def test_the_labs_word_on_a_hang_counts_and_older_files_need_three_signs(self):
+        got = self.kind({'games hung': ['client'], 'halt ms': {'client': 20400}}, ['done', 'no answer'])
+        self.assertEqual((got['kind'], got['who'], got['step'], got['seconds'], got['why']), ('hang', 'client', 2, 20, 'client hung, silent for 20 s'))
+        old = {'halt ms': {'alpha': 76035, 'beta': 38}}
+        self.assertEqual(self.kind(old, ['done', 'no answer'], True)['who'], 'alpha')
+        for run, answers, looked in ((old, ['no answer'], False), (old, ['done'], True), ({'halt ms': {'alpha': 900}}, ['no answer'], True), ({}, ['no answer'], True),
+                                     (dict(old, **{'games hung': []}), ['no answer'], True)):      # the lab looked and found none
+            self.assertEqual(self.kind(run, answers, looked)['kind'], 'clean', (run, answers, looked))
+
+    def test_a_crash_wins_over_a_hang_and_a_hang_over_a_miss(self):
+        everything = {'games crashed': 2, 'games hung': ['beta']}
+        self.assertEqual(self.kind(everything, ['no ship'])['why'], '2 games crashed')
+        self.assertEqual(self.kind(dict(everything, **{'server stopped': True}))['who'], 'server')
+        self.assertEqual(self.kind({'games hung': ['beta'], 'games crashed': 0}, ['no ship'])['kind'], 'hang')
+        got = self.kind({}, ['done', 'no ship'])
+        self.assertEqual((got['kind'], got['step'], got['why']), ('missed', 2, 'step 2, \u201cdo 2\u201d, found no ship'))
+        self.assertEqual(self.kind({}, ['never lost', 'never over', 'failed', 'disabled'])['kind'], 'clean')       # only the scene knows what it wanted
+        self.assertEqual(outcomes.told({'halt ms': None}, None, True)['kind'], 'clean')
+
+    def test_a_server_that_refused_to_start_did_not_crash(self):
+        run = {'server': 'ours', 'server stopped': True}
+        for log, why in (('a\n[00:00:00.353] [ERROR] [init] --x: needs --y\n\n', '--x: needs --y'), ('a\n==== 2026-12-31 22:55:03 not starting: cannot play this ====\n', 'cannot play this')):
+            got = outcomes.told(run, [], False, log)
+            self.assertEqual((got['kind'], got['why']), ('broke', 'our server didn’t start: ' + why))
+        for where in ('Q:\\some\\place\\data/modes/', '/some/place/data/modes/', '.\\place\\'):
+            self.assertEqual(outcomes.refused(f'==== not starting: cannot play this: {where}four.json: it is odd ===='), 'cannot play this: four.json: it is odd')
+        self.assertEqual(outcomes.refused('[0] [ERROR] [init] Cannot use the scripts of that game: The script Some/Mod.py is odd'), 'it can’t use the scripts of that game')
+        for log in ('', '[00:00:00.353] [ERROR] [init] x\n[00:01:00.000] [INFO ] [net] y'):        # it ran
+            self.assertEqual(outcomes.told(run, [], False, log)['kind'], 'crash')
+        self.assertEqual(outcomes.told(dict(run, server='stock'), [], False, '[1] [ERROR] [init] x')['kind'], 'crash')
+
+    def test_what_is_read_of_a_recording(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(outcomes.of(d))
+            for name, body in (('run.json', {'server': 'ours', 'openbc_build': 'abcdef12 99', 'machine': 'alpha', 'machine trusted': True, 'halt ms': {'a': 60000}}), ('steps.json', [{'answer': 'no answer'}])):
+                with open(os.path.join(d, name), 'w') as f:
+                    json.dump(body, f)
+            self.assertEqual(outcomes.of(d)['kind'], 'clean')
+            open(os.path.join(d, 'hang.txt'), 'w').close()
+            got = outcomes.of(d)
+            self.assertEqual((got['kind'], got['trusted'], got['machine'], got['build'], got['ours']), ('hang', True, 'alpha', 'abcdef12', True))
+
+    def test_a_day_is_counted_and_each_recording_read_once(self):
+        said, asked = {'a': {'kind': 'clean'}, 'b': {'kind': 'hang'}, 'c2': {'kind': 'missed'}, 'd': {'kind': 'clean'}, 'e': {'kind': 'crash'}}, []
+        o = outcomes.Outcomes(lambda d: asked.append(d) or said.get(d))
+        ended = [(NOW - 10, ['a'], False), (NOW - 20, ['b'], False), (NOW - 30, ['c1', 'c2'], False), (NOW - 40, ['d'], True), (NOW - 50, ['e'], True),
+                 (NOW - 60, ['gone'], False), (NOW - 60, [], True), (NOW - 90000, ['old'], False)]
+        known, tally = o.look(ended, NOW)
+        self.assertEqual(tally, {'clean': 1, 'hang': 1, 'missed': 1, 'broke': 2, 'crash': 1, 'unread': 1})
+        self.assertNotIn('old', known)
+        del asked[:]
+        o.look(ended, NOW)
+        self.assertEqual(asked, ['c1', 'gone'])                 # not here yet, perhaps on their way
+        o.look(ended, NOW + 7200), asked.clear(), o.look(ended, NOW + 7200)
+        self.assertEqual(asked, [])                             # two hours later they will not come any more
+        with unittest.mock.patch.object(outcomes, 'AT_ONCE', 2):
+            fresh = outcomes.Outcomes(lambda d: said.get(d))
+            self.assertEqual([fresh.look(ended[:5], NOW)[1]['unread'] for _ in range(3)], [1, 0, 0])
+
+
 class Handover(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -2598,6 +2687,7 @@ class Designs(unittest.TestCase):
             console.log(/panel above/.test(holdWords(t, cells, true)), /1 of the 1 closed/.test(holdWords(t, cells)));
             S.standing.failed = 'RuntimeError: MemoryError'; S.standing.on.made = 1e9; S.standing.newest = {commit: 'm'}; buildShown = 'b';
             console.log(plain(standingPanel()).match(/The last try.*?with main at m, /)[0], /5 of them still hold for main after change #8/.test(standingPanel()), standingPanel().match(/MemoryError/g).length);
+            S.standing.failed = null; S.standing.paused = true; console.log(/is paused, because it took too much memory[.] Which checks still hold is as of .*, with main at m[.]/.test(plain(standingPanel())));
             me.public = true; console.log(standingPanel() === '');""").splitlines()
         self.assertEqual(said, ['5 of 9 checks have been shown once. How many still hold is being worked out; that takes some minutes.', '5 shown once, on some build, not known still hold for this build',
                                 '5 of 9 checks have been shown once. 3 of them still hold for the frozen build. 2 need another look, because code they judge is different there. That doesn’t mean they’re broken.',
@@ -2606,7 +2696,7 @@ class Designs(unittest.TestCase):
                                 '5 shown once, on some build, 1 still hold for this build', '5 of 9 checks have been shown once. 5 of them still hold for main after change #8.', 'true',
                                 '5 shown once, on some build, 3 still hold for this build', 'true true', 'Today: not known newly closed, not known renewed, not known reopened',
                                 'Today: 2 newly closed, 20 renewed, 1 reopened', 'true', 'true true',
-                                'The last try to work this out again failed (RuntimeError: MemoryError). The numbers here, for whichever build, rest on the last try that worked: with main at m,  true 1', 'true'])
+                                'The last try to work this out again failed (RuntimeError: MemoryError). The numbers here, for whichever build, rest on the last try that worked: with main at m,  true 1', 'true', 'true'])
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_this_pc_has_one_row_of_what_flies_here(self):

@@ -12,7 +12,14 @@ ship carries (SHOT checks). Flights: `shots1`, `shots2`, `shots3`, three pairs e
 | Damage | the same: the damage the shot carries | exact |
 | Impact | the scene's grade (`stock_controls.py --compare`): hull, shields and systems after each volley | the scene's tolerance |
 | Observer creation | `shot_types.py` again, for the viewer who did not fire: how many shots that game had | plus 2 and 15 % |
-| Depletion | Not measured. The pilot logs no ammunition count, and the count is the firing client's own: the server is told of a shot, not asked for one | Open; to be agreed with evidence engineering |
+| Depletion | `tools/tube_counts.py`: the pilot's "tubes" lines, as each player's game has them when each step ends: the type chosen, torpedoes left of each type, how many tubes are loaded | type exact; counts within the original's range, widened only by what one original run lies outside the other two (below) |
+
+Where the torpedo-count widths come from (the original's 3 runs of each scene, 31 December 2026,
+`fights-sweeps/inv`, before any run of ours): `shots2` none. `shots1` and `shots3`: 1 torpedo and 1
+loaded tube. `roster1`: 2 loaded tubes. A run's row says so in its tolerance. Where "left" has a
+width, a single missed or extra torpedo is not seen, and a check that asks for the exact count does
+not close on it: by these runs that is the projectiles of `shots1` and `shots3`, except those
+`shots2` also fires (photon).
 
 A projectile closes when `shot_types.py` says nothing differs for both viewers, and the scenes it
 flew in grade as matching. A flight of another scene version does not count: shot counts depend on it.

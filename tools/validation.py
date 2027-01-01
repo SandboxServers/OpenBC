@@ -517,6 +517,30 @@ def stale(files, reference):
     return out
 
 
+def name_problems(folder, names=None):
+    """The repository is public and says nothing of whose computers fly: where the records
+    use a test machine's real name, and what to write instead. The list, a line each of
+    real name, tab, neutral name, is kept outside the repository; without it nothing is
+    looked for."""
+    names = names or os.environ.get("OPENBC_NAMES") or os.path.join(
+        validation_screen.shared_folder(), "machine-names.tsv")
+    try:
+        with open(names, encoding="utf-8") as f:
+            known = [line.split("\t") for line in f.read().splitlines() if "\t" in line]
+    except OSError:
+        return []
+    out = []
+    for top, _, files in os.walk(folder):
+        for name in sorted(files):
+            path = os.path.join(top, name)
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            out += [f"{os.path.relpath(path, folder)}: a test machine's real name, write {neutral}"
+                    for real, neutral in known
+                    if re.search(rf"\b{re.escape(real)}\b", text, re.IGNORECASE)]
+    return out
+
+
 def cell(text):
     return text.replace("|", "\\|").replace("\n", " ")
 
@@ -661,6 +685,8 @@ def main():
         elif old:
             wrong.append(f"{len(old)} pages of the checks are out of date ({old[0]} ...): "
                          "run tools/validation.py report")
+    # after the pages are written: old ones are not held against new records
+    wrong += name_problems(HOME)
     lab = validation_screen.names(os.path.join(validation_screen.shared_folder(), "proven-scenes"))
     if lab is not None:
         ours = proven_undrawn()
