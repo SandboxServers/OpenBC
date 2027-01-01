@@ -5582,6 +5582,101 @@ TEST(the_scores_go_in_the_order_of_the_originals_script)
     ASSERT(teams[0] == 1 && teams[1] == 0);
 }
 
+static void check_mission5_burnout_restart(void)
+{
+    ASSERT(mission5());
+    teams();
+    g_team_scores[0] = 0;
+    g_restart_after = 2;
+    g_accept_new_players = true;
+    bc_next_round_tick(0.0f);
+
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, base->class_index);
+    ASSERT(cls && base->has_ship && cls->species_id == 30);
+    const i32 old = base->ship.object_id;
+
+    /* The leaver's torpedo comes from -Y. Put the top of the station there. */
+    base->ship.fwd = (bc_vec3_t){ 1, 0, 0 };
+    base->ship.up = (bc_vec3_t){ 0, -1, 0 };
+    bc_ship_place(&base->ship, 0, 0, 0);
+    leavers_torpedo(BC_BASE_SLOT, 1000000.0f);
+    ASSERT(g_base_lost && bc_server_ships_dying());
+    ASSERT_EQ_INT(g_team_kills[0], 1);
+    ASSERT_EQ_INT(g_gone_scores[GONE_NUMBER].kills, 1);
+    ASSERT(g_team_scores[0] > 0);
+    ASSERT_EQ_INT(g_gone_scores[GONE_NUMBER].score, g_team_scores[0]);
+
+    g_round_end_time = g_game_time;
+    bc_check_time_limit();
+    bc_server_ships_tick(0.1f);
+    ASSERT(!g_game_ended && ends(2) == 0);
+
+    bc_ship_dying_tick(&base->ship, cls, base->ship.dying_time);
+    bc_server_ships_tick(0.1f);
+    bc_server_ships_tick(0.1f);
+    ASSERT(g_game_ended && !g_accept_new_players);
+    ASSERT_EQ_INT(end_reason_told(2), BC_END_REASON_STARBASE_DEAD);
+    seconds(1);
+    ASSERT(g_game_ended && !base->has_ship);
+    ASSERT_EQ_INT(told_of(2, BC_MSG_RESTART), 0);
+
+    seconds(1);
+    ASSERT_EQ_INT(ships_told(2), 1);
+    bc_server_ships_tell_new();
+    bc_check_time_limit();
+    ASSERT(!g_game_ended && !g_base_lost && g_accept_new_players);
+    ASSERT_EQ_INT(g_team_kills[0], 0);
+    ASSERT_EQ_INT(g_team_scores[0], 0);
+    ASSERT_EQ_INT(g_gone_scores[GONE_NUMBER].kills, 0);
+    ASSERT_EQ_INT(g_gone_scores[GONE_NUMBER].score, 0);
+    ASSERT(base->has_ship && base->ship.alive && base->ship.hull_hp == cls->hull_hp);
+    ASSERT(base->ship.object_id != old && base->ship.dying_time == 0.0f);
+    ASSERT_EQ_INT(bc_server_ship_slot(old), -1);
+    ASSERT_EQ_INT(bc_server_ship_slot(base->ship.object_id), BC_BASE_SLOT);
+
+    ASSERT_EQ_INT(told_of(2, BC_MSG_SCORE_CHANGE), 1);
+    ASSERT_EQ_INT(ends(2), 1);
+    ASSERT_EQ_INT(told_of(2, BC_MSG_RESTART), 1);
+    ASSERT_EQ_INT(told_of(2, BC_OP_DESTROY_OBJ), 0);
+    ASSERT_EQ_INT(ships_told(2), 1);
+    ASSERT(place_of(2, BC_MSG_END_GAME) < place_of(2, BC_MSG_RESTART));
+    ASSERT(place_of(2, BC_MSG_RESTART) < place_of(2, BC_OP_OBJ_CREATE));
+    for (const bc_reliable_entry_t *e = g_peers.peers[2].reliable_out.first; e; e = e->next) {
+        if (e->data[5] != BC_OP_OBJ_CREATE) continue;
+        i32 id;
+        ASSERT(e->len >= 15);
+        memcpy(&id, e->data + 5 + 6, sizeof(id));
+        ASSERT_EQ(id, base->ship.object_id);
+    }
+}
+
+TEST(mission5_burnout_restarts_once_with_a_clean_starbase)
+{
+    const int after = g_restart_after, limit = g_frag_limit, system = g_system_index;
+    const f32 deadline = g_round_end_time;
+    const bool team = g_team_mode, open = g_accept_new_players, ended = g_game_ended;
+    const bool lost = g_base_lost;
+    const u32 losses = g_ship_losses[BC_BASE_SLOT];
+    const bc_gone_score_t gone = g_gone_scores[GONE_NUMBER];
+
+    check_mission5_burnout_restart();
+
+    one_ship();
+    mission1();
+    g_base_lost = lost;
+    g_ship_losses[BC_BASE_SLOT] = losses;
+    g_gone_scores[GONE_NUMBER] = gone;
+    g_team_kills[0] = g_team_scores[0] = 0;
+    g_restart_after = after;
+    g_frag_limit = limit;
+    g_system_index = system;
+    g_round_end_time = deadline;
+    g_team_mode = team;
+    g_accept_new_players = open;
+    g_game_ended = ended;
+}
+
 TEST_MAIN_BEGIN()
     RUN(the_scores_go_in_the_order_of_the_originals_script);
     RUN(a_new_round_waits_for_a_ship_in_warp);
@@ -5705,6 +5800,7 @@ TEST_MAIN_BEGIN()
     RUN(a_limit_of_kills_is_announced_as_the_score_limit);
     RUN(mission5_has_no_score_limit);
     RUN(mission5_time_and_restart_with_the_limit_almost_reached);
+    RUN(mission5_burnout_restarts_once_with_a_clean_starbase);
     RUN(a_leavers_wreck_is_told_of_until_it_has_burned_out);
     RUN(a_leavers_wreck_that_is_dropped_is_not_told_of);
     RUN(named_shots_begin_for_each_game_at_the_mark);
