@@ -8,6 +8,7 @@
 """
 import argparse
 import collections
+import contextlib
 import json
 import os
 import sys
@@ -17,6 +18,7 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path
 
 import atlas        # noqa: E402
 import history      # noqa: E402
+import limits       # noqa: E402
 import recordings   # noqa: E402
 import renew as rounds      # noqa: E402
 import scatter      # noqa: E402
@@ -83,6 +85,15 @@ def sets(git, records, recorded, job_file, lines, rows, lab_of, folder):
 
 
 def main(argv=None):
+    a = arguments(argv)
+    if not limits.cap(a.max_gb):
+        print('no memory limit on this system', file=sys.stderr)
+    # these read every record and recording: two at once would take twice the memory
+    with limits.alone() if a.what in ('holds', 'scatter', 'tried') else contextlib.nullcontext():
+        run(a)
+
+
+def arguments(argv):
     p = argparse.ArgumentParser(prog='evidence', description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('what', choices=['holds', 'renew', 'judge', 'scatter', 'tried'])
@@ -101,7 +112,12 @@ def main(argv=None):
     p.add_argument('--shared', default=os.path.join(ROOT, '..', 'OBC-wt-lab', 'build-win', 'shared'),
                    help="the sessions' shared folder: scene lists and renewals.tsv")
     p.add_argument('--also', action='append', default=[], help='more targets for --json, as name=REF')
-    a = p.parse_intermixed_args(argv)        # check names may follow the options
+    p.add_argument('--max-gb', type=float, default=2.0,
+                   help='the memory the system lets this run take; past it the run ends with MemoryError')
+    return p.parse_intermixed_args(argv)        # check names may follow the options
+
+
+def run(a):
     git = history.Git(a.repo)
     labs = a.lab or [os.path.join(ROOT, '..', 'OBC-wt-lab', 'build-win'), 'B:/openbc']
     table = os.path.join(a.shared, 'renewals.tsv')
@@ -162,8 +178,9 @@ def main(argv=None):
     checks = a.checks if a.what == 'holds' else []
     targets = [('', a.target)] + [tuple(x.split('=', 1)) for x in a.also]
     reports = []
+    changes = history.Changes(git, a.state)     # one for all targets, read once
     for name, ref in targets:
-        judge = verdicts.Judge(git, records, ref, recorded, state=a.state, renewals=rounds.counting(rounds.standing(rounds.read_table(table)), a.shared))
+        judge = verdicts.Judge(git, records, ref, recorded, state=a.state, changes=changes, renewals=rounds.counting(rounds.standing(rounds.read_table(table)), a.shared))
         found = [v for v in judge.all() if not checks or v['id'] in checks]
         renew = judge.on_disk(verdicts.renewals(found))
         judge.changes.keep()
