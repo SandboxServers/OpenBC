@@ -287,6 +287,22 @@ void bc_server_ships_put(int slot, bc_vec3_t at)
 {
     bc_peer_t *p = &g_peers.peers[slot];
     if (slot < BC_BASE_SLOT || slot >= bc_ship_slots() || !p->has_ship) return;
+    /* A place must be a real number inside the world's bounds. The rest of the engine
+     * counts on a ship's stored position being finite (the movement tick only recovers
+     * from a bad step by holding the last place); a place that is not a number or lies
+     * beyond the limit is refused, and the ship stays where it was. */
+    if (!isfinite(at.x) || !isfinite(at.y) || !isfinite(at.z) ||
+        fabsf(at.x) >= BC_POS_LIMIT || fabsf(at.y) >= BC_POS_LIMIT || fabsf(at.z) >= BC_POS_LIMIT) {
+        /* Said once, so a broken script that repeats it does not fill the log: the author
+         * of the mission gets a hint that a place was turned away. */
+        static bool warned;
+        if (!warned) {
+            warned = true;
+            LOG_WARN("game", "a script gave %s a place that is not a real number or is beyond the "
+                             "limit; it was refused and the ship kept its place (said once)", p->name);
+        }
+        return;
+    }
     bc_ship_place(&p->ship, at.x, at.y, at.z);
     write_again(slot);
     LOG_INFO("game", "%s at %.0f %.0f %.0f", p->name, (double)at.x, (double)at.y, (double)at.z);
