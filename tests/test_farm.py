@@ -1272,7 +1272,9 @@ def test_unsigned_errors_say_nothing():
         w = worker.Worker(folder)
         r.submit({})
         w.once()
-        w.running["t-0"]["thread"].join(30)
+        flight = w.running["t-0"]["thread"]
+        flight.join(120)
+        assert not flight.is_alive(), "the flight is not over: a slow machine, not this test's matter"
         real = scheduler.Handler.reply
 
         def forged(self, status, body=b"", sign=None):
