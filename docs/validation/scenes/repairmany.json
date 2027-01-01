@@ -1,0 +1,56 @@
+[{
+    "version": 1,
+    "about": "REPAIR-02: eight systems of a Sovereign hurt to different depths at once, more than it has repair teams. In what order and how fast do they come back over three minutes?",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0,
+            "often": 1,
+            "shots": 1
+        },
+        "Beta": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 60 0",
+            "team": 0,
+            "shots": 1
+        },
+        "limits": {}
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {
+        "hull": 3.0,
+        "shield": 5.0
+    },
+    "tolerance_from": "A first guess, to be set from repeats of the original.",
+    "steps": [
+      {"do": "wait", "watch": 3, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "host condition Alpha 100 Forward_Torpedo_1", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "host condition Alpha 600 Forward_Torpedo_2", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "host condition Alpha 1200 Forward_Torpedo_3", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "host condition Alpha 1900 Forward_Torpedo_4", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "host condition Alpha 100 Dorsal_Phaser_1", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "host condition Alpha 500 Dorsal_Phaser_2", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "host condition Alpha 300 Aft_Torpedo_1", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "host condition Alpha 900 Aft_Torpedo_2", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "hurt", "events": []}
+    ]
+}]
