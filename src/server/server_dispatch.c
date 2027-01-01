@@ -1695,6 +1695,11 @@ void bc_next_round_tick(f32 dt)
 {
     static f32 waited;
     watch_warps(dt);
+    if (bc_script_mission_deserted()) {
+        LOG_INFO("game", "Nobody is left in the story: it waits for the next captain");
+        start_new_round(false);
+        return;
+    }
     if (g_round_waits) {
         waited = 0.0f;
         tick_waiting_round();

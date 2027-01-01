@@ -36,12 +36,36 @@ static const char CAMPAIGN[] =
     "def PreLoadAssets(mission):\n"
     "\tloadspacehelper.PreloadShip('Galor', 1)\n"
     "def Initialize(mission):\n"
+    "\ttexts = mission.SetDatabase('data/TGL/Story/Lines.tgl')\n"
+    "\tif texts.HasString('Any') or texts.GetString('Any') != 'Any': raise ValueError\n"
+    "\tif mission.GetDatabase() == None: raise ValueError\n"
+    "\tMissionLib.SetupBridgeSet('OtherBridge', 'a.nif', 0, 0, 0)\n"
+    "\tcaptain = MissionLib.SetupCharacter('Bridge.Characters.Somebody', 'OtherBridge')\n"
+    "\tcaptain.SetLocation('Seated')\n"
+    "\tif App.g_kSetManager.GetSet('OtherBridge').GetName() != 'OtherBridge': raise ValueError\n"
+    "\tif App.g_kSetManager.GetSet('Nowhere') != None: raise ValueError\n"
+    "\tif App.CharacterClass_GetObject(None, 'Somebody') == None: raise ValueError\n"
+    "\tApp.g_kUtopiaModule.SetMaxFriendlyFire(100)\n"
     "\there = MissionLib.SetupSpaceSet('Systems.Made.Here')\n"
+    "\tyard = MissionLib.SetupSpaceSet('Systems.Made.Yard')\n"
+    "\tif MissionLib.CreatePlayerShip('Galaxy', yard, 'player', 'x') == None: raise ValueError\n"
+    "\tif yard.GetName() != 'Yard': raise ValueError\n"
+    "\tApp.Waypoint_Create('Dock', 'Yard', None).SetTranslateXYZ(5, 6, 7)\n"
+    "\tloadspacehelper.CreateShip('Galor', yard, 'Docked', 'Dock')\n"
     "\taway = MissionLib.SetupSpaceSet('Systems.Far.Away')\n"
     "\tat = App.Waypoint_Create('GuardStart', 'Here', None)\n"
     "\tat.SetTranslateXYZ(150.0, 250.0, 20.0)\n"
     "\tat.Update(0)\n"
-    "\tloadspacehelper.CreateShip('Galor', here, 'Guard', 'GuardStart')\n"
+    "\tif App.AT_TWO != 1 or App.Game.HARD != 2: raise ValueError\n"
+    "\tMissionLib.SetupFriendlyFire()\n"
+    "\ttargets = App.ObjectGroupWithInfo()\n"
+    "\ttargets['Guard'] = {'Priority': 1.0}\n"
+    "\tif not targets.IsNameInGroup('Guard'): raise ValueError\n"
+    "\tguard = loadspacehelper.CreateShip('Galor', here, 'Guard', 'GuardStart')\n"
+    "\tguard.SetInvincible(0)\n"
+    "\tguard.SetInvincible(1)\n"
+    "\tMissionLib.MakeSubsystemsInvincible(None)\n"
+    "\tguard.SetSplashDamage(0.0, 1.0)\n"
     "\tloadspacehelper.CreateShip('Galor', away, 'Elsewhere', 'GuardStart')\n";
 static const char *g_mission = MISSION_NAME;
 enum { STORY = 0x60, LINE = 1, GOAL_ADD, GOAL_DONE, CUTSCENE, CUTSCENE_END, WORDS };
@@ -355,17 +379,63 @@ TEST(a_story_can_be_lost)
     forget();
 }
 
-TEST(a_campaign_mission_puts_its_ships_on_its_places)
+TEST(a_plot_that_needs_a_ship_safe_from_harm_stops_the_mission)
 {
     g_mission = CAMPAIGN_NAME;
     const bool began = story_begins();
     g_mission = MISSION_NAME;
+    ASSERT(began);
+    gets_ship(1);
+    time_goes(1.0f);
+    ASSERT(g_game_ended);
+    bc_script_mission_stop();
+    forget();
+}
+
+TEST(a_campaign_mission_begins_with_its_first_captain)
+{
+    bc_script_mission_try();                            /* --story-try: past that */
+    g_mission = CAMPAIGN_NAME;
+    const bool began = story_begins();
+    g_mission = MISSION_NAME;
     if (!began) { printf("[%s] ", g_why); ASSERT(false); }
+    time_goes(5.0f);
+    ASSERT_EQ_INT(0, slot_of("Guard"));                 /* nobody is there: nothing has happened */
+    gets_ship(1);
     const int guard = slot_of("Guard");
     ASSERT(guard);
     ASSERT(g_peers.peers[guard].ship.pos.x > 149.0f && g_peers.peers[guard].ship.pos.x < 151.0f);
     ASSERT(g_peers.peers[guard].ship.pos.y > 249.0f && g_peers.peers[guard].ship.pos.y < 251.0f);
     ASSERT_EQ_INT(0, slot_of("Elsewhere"));             /* not where the players are */
+    /* Their region is the one their ship is made in, whatever the map is called. */
+    const int docked = slot_of("Docked");
+    ASSERT(docked);
+    ASSERT(g_peers.peers[docked].ship.pos.z > 6.0f && g_peers.peers[docked].ship.pos.z < 8.0f);
+    /* Who joins is told the map as with no script, and nothing of the story stops at it. */
+    forget();
+    ASSERT(bc_script_mission_tell(2, 1, 8, -1, 0));
+    ASSERT_EQ_INT(BC_MSG_MISSION_INIT, g_peers.peers[2].reliable_out.first->data[5]);
+    time_goes(1.0f);
+    ASSERT_EQ_INT(0, ends(1));
+    /* Another captain does not begin it again, and it goes on when the first has gone. */
+    gets_ship(2);
+    g_peers.peers[1].state = PEER_EMPTY;
+    g_peers.peers[1].has_ship = false;
+    time_goes(2.0f);
+    ASSERT(!bc_script_mission_deserted());
+    ASSERT(slot_of("Guard"));
+    /* When the last has gone it starts over, and waits. */
+    g_peers.peers[2].state = PEER_EMPTY;
+    g_peers.peers[2].has_ship = false;
+    ASSERT(bc_script_mission_deserted());
+    forget();
+    bc_next_round_tick(0.1f);
+    time_goes(2.0f);
+    ASSERT(!bc_script_mission_deserted());
+    ASSERT_EQ_INT(0, slot_of("Guard"));
+    g_peers.peers[1].state = PEER_IN_GAME;
+    gets_ship(1);
+    ASSERT(slot_of("Guard"));
     bc_script_mission_stop();
     forget();
 }
@@ -376,7 +446,8 @@ int main(void)
     run_test_one_who_joins_in_the_wait_gets_one_goal();
     run_test_one_who_joins_the_fight_is_told_where_it_stands();
     run_test_a_story_can_be_lost();
-    run_test_a_campaign_mission_puts_its_ships_on_its_places();
+    run_test_a_plot_that_needs_a_ship_safe_from_harm_stops_the_mission();
+    run_test_a_campaign_mission_begins_with_its_first_captain();
     printf("%d/%d passed\n", test_pass, test_count);
     return test_fail ? 1 : 0;
 }

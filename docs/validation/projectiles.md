@@ -12,7 +12,7 @@ ship carries (SHOT checks). Flights: `shots1`, `shots2`, `shots3`, three pairs e
 | Damage | the same: the damage the shot carries | exact |
 | Impact | the scene's grade (`stock_controls.py --compare`): hull, shields and systems after each volley | the scene's tolerance |
 | Observer creation | `shot_types.py` again, for the viewer who did not fire: how many shots that game had | plus 2 and 15 % |
-| Depletion | Not measured. The pilot logs no ammunition count, and the count is the firing client's own: the server is told of a shot, not asked for one | Open; to be agreed with evidence engineering |
+| Depletion | `tools/tube_counts.py`: the pilot's "tubes" lines, torpedoes left of each type, loaded count of each tube and the type chosen, as each player's game has them when each step ends | exact: every run of ours shows a value one of the original's three runs showed at that step |
 
 A projectile closes when `shot_types.py` says nothing differs for both viewers, and the scenes it
 flew in grade as matching. A flight of another scene version does not count: shot counts depend on it.
