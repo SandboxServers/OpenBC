@@ -1,6 +1,6 @@
 [
  {
-  "version": 5,
+  "version": 6,
   "about": "HULL-*: warbird, marauder, keldon, cardhybrid, kessokheavy, kessoklight, shuttle. Each in turn is Beta: tractor on a target ahead, fly with it, off; cloak and decloak; whichever it has (docs/validation/hull-rule.md).",
   "setup": {
    "mission": "Mission1",
@@ -57,6 +57,13 @@
     "events": []
    },
    {
+    "do": "fly 0",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beta beside Alpha 0 15 0",
     "watch": 2,
     "answer": "done",
@@ -80,6 +87,13 @@
    {
     "do": "beta tractor 1",
     "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tow 1",
+    "watch": 2,
     "answer": "done",
     "look": "",
     "events": []
@@ -176,6 +190,13 @@
     "events": []
    },
    {
+    "do": "fly 0",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beta beside Alpha 0 15 0",
     "watch": 2,
     "answer": "done",
@@ -199,6 +220,13 @@
    {
     "do": "beta tractor 1",
     "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tow 1",
+    "watch": 2,
     "answer": "done",
     "look": "",
     "events": []
@@ -281,6 +309,13 @@
     "events": []
    },
    {
+    "do": "fly 0",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beta beside Alpha 0 15 0",
     "watch": 2,
     "answer": "done",
@@ -304,6 +339,13 @@
    {
     "do": "beta tractor 1",
     "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tow 1",
+    "watch": 2,
     "answer": "done",
     "look": "",
     "events": []
@@ -386,6 +428,13 @@
     "events": []
    },
    {
+    "do": "fly 0",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beta beside Alpha 0 -15 0",
     "watch": 2,
     "answer": "done",
@@ -409,6 +458,13 @@
    {
     "do": "beta tractor 1",
     "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tow 1",
+    "watch": 2,
     "answer": "done",
     "look": "",
     "events": []
@@ -491,6 +547,13 @@
     "events": []
    },
    {
+    "do": "fly 0",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beta cloak 1",
     "watch": 10,
     "answer": "done",
@@ -535,6 +598,13 @@
    {
     "do": "host condition Alpha 12000 Hull",
     "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fly 0",
+    "watch": 6,
     "answer": "done",
     "look": "",
     "events": []
@@ -589,6 +659,13 @@
     "events": []
    },
    {
+    "do": "fly 0",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beta beside Alpha 0 -15 0",
     "watch": 2,
     "answer": "done",
@@ -612,6 +689,13 @@
    {
     "do": "beta tractor 1",
     "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tow 1",
+    "watch": 2,
     "answer": "done",
     "look": "",
     "events": []

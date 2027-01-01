@@ -1,6 +1,6 @@
 [
  {
-  "version": 5,
+  "version": 6,
   "about": "HULL-*: akira, ambassador, galaxy, nebula, sovereign, birdofprey, vorcha. Each in turn is Beta: tractor on a target ahead, fly with it, off; cloak and decloak; whichever it has (docs/validation/hull-rule.md).",
   "setup": {
    "mission": "Mission1",
@@ -57,6 +57,13 @@
     "events": []
    },
    {
+    "do": "fly 0",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beta beside Alpha 0 15 0",
     "watch": 2,
     "answer": "done",
@@ -80,6 +87,13 @@
    {
     "do": "beta tractor 1",
     "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tow 1",
+    "watch": 2,
     "answer": "done",
     "look": "",
     "events": []
@@ -162,6 +176,13 @@
     "events": []
    },
    {
+    "do": "fly 0",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beta beside Alpha 0 15 0",
     "watch": 2,
     "answer": "done",
@@ -185,6 +206,13 @@
    {
     "do": "beta tractor 1",
     "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tow 1",
+    "watch": 2,
     "answer": "done",
     "look": "",
     "events": []
@@ -267,6 +295,13 @@
     "events": []
    },
    {
+    "do": "fly 0",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beta beside Alpha 0 15 0",
     "watch": 2,
     "answer": "done",
@@ -290,6 +325,13 @@
    {
     "do": "beta tractor 1",
     "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tow 1",
+    "watch": 2,
     "answer": "done",
     "look": "",
     "events": []
@@ -372,6 +414,13 @@
     "events": []
    },
    {
+    "do": "fly 0",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beta beside Alpha 0 15 0",
     "watch": 2,
     "answer": "done",
@@ -395,6 +444,13 @@
    {
     "do": "beta tractor 1",
     "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tow 1",
+    "watch": 2,
     "answer": "done",
     "look": "",
     "events": []
@@ -477,6 +533,13 @@
     "events": []
    },
    {
+    "do": "fly 0",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beta beside Alpha 0 15 0",
     "watch": 2,
     "answer": "done",
@@ -500,6 +563,13 @@
    {
     "do": "beta tractor 1",
     "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tow 1",
+    "watch": 2,
     "answer": "done",
     "look": "",
     "events": []
@@ -582,6 +652,13 @@
     "events": []
    },
    {
+    "do": "fly 0",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beta cloak 1",
     "watch": 10,
     "answer": "done",
@@ -631,6 +708,13 @@
     "events": []
    },
    {
+    "do": "fly 0",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
     "do": "beta beside Alpha 0 15 0",
     "watch": 2,
     "answer": "done",
@@ -654,6 +738,13 @@
    {
     "do": "beta tractor 1",
     "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta tow 1",
+    "watch": 2,
     "answer": "done",
     "look": "",
     "events": []
