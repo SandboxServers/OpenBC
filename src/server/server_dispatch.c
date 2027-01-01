@@ -2925,6 +2925,8 @@ bool bc_server_warp_step(int slot, f32 dt)
     if (!g_peers.peers[slot].has_ship || !ship->alive) return false;
     const bool on_the_way = ship->place == BC_PLACE_WARPING;
     if (bc_ship_warp_tick(ship, dt)) {
+        LOG_DEBUG("game", "slot=%d out of warp in %s", slot,
+                  bc_world_place_name(&g_world, ship->place));
         tell_arrival(ship->object_id, bc_world_place_name(&g_world, ship->place));
         bc_show_unseen(slot);
     }
