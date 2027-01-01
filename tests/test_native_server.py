@@ -6,15 +6,19 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import native_server  # noqa: E402
 
 FAKE = """#!/bin/sh
-trap 'echo stopped; exit 0' TERM
+trap 'echo stopped; exit 0' TERM INT
 echo "options: $*"
-while :; do sleep 0.1; done
+while :; do
+  sleep 1 &
+  wait $!
+done
 """
 
 
@@ -77,6 +81,10 @@ class NativeServer(unittest.TestCase):
             server = native_server.Server(os.path.join(folder, "openbc-server"), ["-p", "22101"],
                                           out, folder, folder, unix=lambda p: p, run=sh)
             self.assertIsNone(server.poll())
+            for _ in range(50):
+                if os.path.getsize(out) > 0:
+                    break
+                time.sleep(0.02)
             self.assertEqual(server.stop(10), "asked")
             self.assertEqual(server.poll(), 0)
             with open(out) as f:

@@ -81,7 +81,11 @@ class Server:
             f"( n=0; while [ $n -lt {LONGEST // 10} ] && kill -0 $server 2>/dev/null; do "
             "sleep 10; n=$((n+1)); done; kill $server 2>/dev/null ) >/dev/null 2>&1 &",
             "wait $server",
-            f"echo $? > {shlex.quote(unix(self.done_file))}"])
+            "rc=$?",
+            # bash 3.2 on macOS reports 143 when a background job gets SIGTERM, even if the
+            # server handles it; a directed stop is still success for the launcher.
+            "case $rc in 143|130) rc=0 ;; esac",
+            f"echo $rc > {shlex.quote(unix(self.done_file))}"])
         run(script)
         end = time.monotonic() + STARTS
         self.pid = self.number(self.pid_file)
