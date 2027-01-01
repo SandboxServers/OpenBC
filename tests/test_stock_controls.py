@@ -82,7 +82,13 @@ def test_games_crashed():
     game.crashes.return_value = 2
     assert stock_controls.games_crashed([], []) == 0
     assert stock_controls.games_crashed([1], [game]) == 3
-    assert stock_controls.games_crashed([1], [game], 1) == 4
+    # A watched game that fell without a report counts once; one with a report not twice.
+    quiet = mock.Mock()
+    quiet.crashes.return_value = 0
+    sides = {"alpha": quiet, "beta": game}
+    assert stock_controls.games_crashed([], [quiet, game], sides, lambda name: True) == 3
+    game.crashes.side_effect = PermissionError("the report is held")
+    assert stock_controls.games_crashed([1], [game]) is None
 
 
 def test_shared_addresses():
