@@ -3808,6 +3808,33 @@ TEST(who_comes_back_has_what_was_earned_meanwhile)
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
 }
 
+TEST(two_who_come_back_together_hear_of_each_other)
+{
+    (void)damage_and_leave("Gone");         /* seat 3 plays on */
+    bc_player_id_take(&g_player_ids, 2, 0);
+    g_peers.peers[2].state = PEER_CHECKSUMMING;
+    g_peers.peers[3].state = PEER_CHECKSUMMING;
+    memset(g_player_deaths, 0, sizeof(g_player_deaths));
+    g_player_deaths[3] = 1;                 /* restored before either is in */
+
+    g_peers.peers[2].state = PEER_IN_GAME;
+    bc_send_late_join_state(2, false);      /* seat 3 is left out of this */
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+
+    g_peers.peers[3].state = PEER_IN_GAME;
+    bc_send_late_join_state(3, false);
+    ASSERT_EQ(told_of(2, BC_MSG_SCORE), 1);
+
+    /* one without a score says nothing to the others */
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+    memset(g_player_deaths, 0, sizeof(g_player_deaths));
+    g_player_kills[2] = g_player_scores[2] = 0;
+    bc_send_late_join_state(2, false);
+    ASSERT_EQ(told_of(3, BC_MSG_SCORE), 0);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+}
+
 /* A game that says it has died and names a killer (no stock one does): the named player
  * has the kill only with a hit of theirs on that ship in our own record. */
 static int reported_kill(f32 hit)
@@ -6060,6 +6087,7 @@ TEST_MAIN_BEGIN()
     RUN(no_ship_is_taken_from_a_player_who_could_not_be_told);
     RUN(who_has_left_is_still_credited);
     RUN(who_comes_back_has_what_was_earned_meanwhile);
+    RUN(two_who_come_back_together_hear_of_each_other);
     RUN(more_contributors_than_one_message_takes_are_all_told);
     RUN(who_has_left_can_reach_the_score_limit);
     RUN(a_leavers_points_count_for_one_team);
