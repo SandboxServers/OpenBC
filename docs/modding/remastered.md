@@ -56,6 +56,13 @@ players on one map. Some runs used earlier builds.
 | In AI Deathmatch the computer ships come back with every round. On the original no new ones come. One left over from the round before stays on the server alone: the players don't see it, and the player of the other side loses shields and hull to it ([DIFF-43](../validation/deliberate-differences.md)). | AI Deathmatch |
 | The Borg rectangle's steering pulse bolts always hit; the original loses some of them. Kept on purpose ([DIFF-26](../validation/deliberate-differences.md)). | Borg rectangle |
 
+## Long battles
+
+**Without the torpedo fix a long fight closes the game after about half an hour.** In three-hour Deathmatch tests with
+one game with the mod among seven computer captains on our server: without the fix the game closed after 25 and 32
+minutes; with it, both games were still running after three hours. A host turns it on with `--torpedo-fix`, and each
+player is asked once to accept [one small file](../play/long-battles-file.md). Two runs each way, on our server only.
+
 ## Not ready
 
 - **AI Deathmatch:** flown by test pilots only, on one map with one choice of ships. People haven't tried it.

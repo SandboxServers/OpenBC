@@ -239,6 +239,27 @@ i32    bc_script_guns_left(const bc_script_ship_t *s, int kind);   /* torpedoes;
 void   bc_script_guns_load(const bc_script_ship_t *s, int kind, bool at_once);
 void   bc_script_guns_fire_ahead(const bc_script_ship_t *s, int hp);     /* the tube at this place, straight ahead */
 
+/* --- server_script_story.c: sequences and what a story mission shows --- */
+
+/* On for a mission that is not a multiplayer one; off, its functions give nothing. */
+void   bc_script_story_start(py_vm *vm, const char *mission);
+void   bc_script_story_stop(void);
+bool   bc_script_story_on(void);
+void   bc_script_story_hold(py_vm *vm);             /* for py_watch() */
+void   bc_script_story_tick(void);
+void   bc_script_story_joined(int slot);           /* told the goals and a running cutscene */
+u32    bc_script_story_steps(void);                 /* its calls took in the last tick */
+/* A region of the mission's that is not the map's, where no ship is made */
+bool   bc_script_story_elsewhere(py_val set);
+/* A named place the mission has made in that region */
+bool   bc_script_story_place(const char *region, const char *name,
+                             bc_vec3_t *pos, bc_vec3_t *fwd, bc_vec3_t *up);
+void   bc_script_story_failed(const char *what);    /* it needs that: the round ends */
+py_val bc_script_story_app(py_vm *vm, const char *name);
+py_val bc_script_story_mission_lib(py_vm *vm, const char *name);
+py_val bc_script_story_manager(py_vm *vm, const char *name);
+py_val bc_script_story_helper(py_vm *vm, const char *name);   /* loadspacehelper's */
+
 /* --- server_script_mission.c --- */
 
 py_val bc_script_mission_side(const char *name);    /* the friends or the enemies, whoever name it; without a kind: none do */
