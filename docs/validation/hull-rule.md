@@ -1,7 +1,8 @@
-# When a ship (HULL) check closes: a proposed rule
+# When a ship (HULL) check closes
 
-Proposed on 1 January 2027 for flights made after it is agreed; it judges no flight made before.
-To be reviewed by evidence engineering and agreed by the orchestrator. It covers the 15 HULL rows
+Agreed on 1 January 2027 (reviewed by evidence engineering, agreed by the orchestrator) for flights
+made from then on; it judges no flight made before. One build is used for all 15 ships, named before
+the first judged flight and fixed until the last pair is flown. It covers the 15 HULL rows
 in progress; HULL-cardfreighter is excluded already (no player can choose it).
 
 ## Flights and grade
