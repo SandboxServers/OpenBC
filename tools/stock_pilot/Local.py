@@ -592,6 +592,8 @@ def Pilot():
         State("joining")
         return
     Beams(pGame)
+    if g_pTold is None:
+        Groups(pGame)
     if Order("collisions", "") == "1":
         Collisions(pGame)
     import Multiplayer.MissionMenusShared
@@ -699,7 +701,6 @@ def Collisions(pGame):
         for eType, sName in ((App.ET_OBJECT_COLLISION, ".Collided"),
                              (App.ET_HOST_OBJECT_COLLISION, ".Reported")):
             App.g_kEventManager.AddBroadcastPythonFuncHandler(eType, pGame, __name__ + sName)
-        Groups(pGame)
 
 
 # group: game time, how many names the enemies' and the friends' group have, and how often
