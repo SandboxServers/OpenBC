@@ -1,10 +1,12 @@
 """tools/m2_judge.py tells engines and update fields that match the original's from ones
 that do not.
 python tests/test_m2_judge.py"""
+import json
 import math
 import os
 import struct
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import m2_judge as mj                                       # noqa: E402
@@ -14,7 +16,7 @@ import view_packets as vp                                   # noqa: E402
 TOPS = (3.0, 6.0, 7.5, 1.5, 3.6, 0.0)       # the six parts' top speeds
 
 
-def flight(tops=TOPS, turn=20.0, seen=1.0):
+def flight(tops=TOPS, turn=20.0, seen=1.0, lost=()):
     """A run of m2engines: steps, the owner's rows and the other's. Each part: 15 s
     ahead, 8 s of turning at `turn` degrees a second, 4 s, 8 s stopping."""
     steps, own, t = [], [], 0.0
@@ -33,6 +35,10 @@ def flight(tops=TOPS, turn=20.0, seen=1.0):
                 own.append((t + s + 1.0, speed, tuple(place)))
             t += seconds
     other = [(when, speed * seen, at) for when, speed, at in own]
+    # rows lost around 3 s after each 'fly 100'
+    own = [r for r in own if not any(
+        s["what"] == "fly 100" and abs(r[0] - s["began"] - 3.0) <= 1.0 for s in steps
+        if "accel" in lost)]
     return mj.motion_of(steps, own, other)
 
 
@@ -45,7 +51,7 @@ def test_the_readings_of_a_part():
     assert whole["top"] == 6.0 and whole["other"] == 6.0
     assert abs(whole["accel"] - 3.6) < 0.01 and abs(whole["brake"] - 2.4) < 0.01
     assert abs(whole["turn"] - 20.0) < 0.5
-    assert flight()[5]["turn"] is None          # a ship that stands turns no way
+    assert flight()[5]["turn"] == mj.STILL      # seen not to move
 
 
 def test_like_the_original_is_the_same():
@@ -72,6 +78,33 @@ def test_a_part_the_original_does_not_tell_apart():
     found = verdicts(mj.judge_motion([flight(alike)] * 3, [flight(alike)] * 3))
     assert found["asked 125%", "cause"] == "shows nothing"
     assert ("asked 25%", "cause") not in found
+
+
+def test_a_reading_nobody_has_is_not_the_same():
+    found = verdicts(mj.judge_motion([flight(lost=("accel",))] * 3,
+                                     [flight(lost=("accel",))] * 3))
+    assert found["whole", "accel"] == "not told"
+    assert found["disabled at 10%", "accel"] == "not told"
+    assert found["disabled at 10%", "turn"] == "same"      # a ship seen not to move
+
+
+def test_a_flight_that_missed_a_step_does_not_count():
+    scene = {"s": [{"version": 1, "steps": [{"do": "fly 100", "answer": "done"},
+                                            {"do": "cloak 1", "answer": "done"}]}]}
+    good = [{"what": "fly 100", "answer": "done"}, {"what": "cloak 1", "answer": "done"}]
+    with tempfile.TemporaryDirectory() as folder:
+        def why(steps, crashed=0):
+            for name, what in (("run.json", {"scene": "s 1 abc", "games crashed": crashed}),
+                               ("steps.json", steps)):
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                    json.dump(what, f)
+            return mj.why_invalid(folder, scene)
+
+        assert why(good) is None
+        assert "not 'done'" in why([good[0], {"what": "cloak 1", "answer": "no answer"}])
+        assert "1 steps flown of 2" in why(good[:1])
+        assert "crashed" in why(good, crashed=1)
+        assert mj.main(["motion", "--stock", folder, "--ours", folder]) == 2
 
 
 def update(ship, flags, extra=b""):

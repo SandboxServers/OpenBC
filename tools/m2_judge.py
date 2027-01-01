@@ -3,6 +3,8 @@
 python tools/m2_judge.py motion --stock RUN RUN RUN --ours RUN RUN RUN   (scene m2engines)
 python tools/m2_judge.py kinds --stock RUN RUN RUN --ours RUN RUN RUN    (scene m2damaged, tapped)
 
+A flight that did not do its steps is left out, and counts neither way.
+
 Exit code 0 the same, 1 different, 2 more flights needed or not to be told."""
 import argparse
 import csv
@@ -31,6 +33,9 @@ KINDS = ((view_packets.WHOLE, "place"), (view_packets.OFFSET, "place change"),
          (view_packets.SPEED, "speed"), (view_packets.SYSTEMS, "systems"),
          (view_packets.WEAPONS, "weapons"), (view_packets.CLOAK, "cloak"))
 DIRECTIONS = ("owner to server", "server to owner", "server to other")
+STILL = "still"             # the turn rate of a ship that did not move
+SCENES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "validation",
+                      "scenes.json")
 
 
 def rows_of(path, ship):
@@ -60,9 +65,12 @@ def top_speed(rows, step):
 
 
 def turn_rate(rows, step):
-    """Degrees a second the direction of travel turns over the step's last 4 s; None for
-    a ship that does not travel or too few rows."""
+    """Degrees a second the direction of travel turns over the step's last 4 s; STILL
+    for a ship the rows show not moving, None where they do not say."""
     window = between(rows, step["ended"] - 5.0, step["ended"])
+    if len(window) >= 4 and all(math.dist(a[2], b[2]) < 0.05
+                                for a, b in zip(window, window[1:])):
+        return STILL
     ways = []
     for (t0, _, a), (t1, _, b) in zip(window, window[1:]):
         way = tuple(q - p for p, q in zip(a, b))
@@ -100,9 +108,9 @@ def margin(value, share, least):
 def range_of(runs, part, reading):
     """(lowest, highest) of the runs' values, None where a run has none; None if none."""
     values = [run[part][reading] for run in runs]
-    if all(v is None for v in values):
-        return "none"
-    if any(v is None for v in values):
+    if values and all(v == STILL for v in values):
+        return STILL
+    if not values or any(v is None or v == STILL for v in values):
         return None
     return min(values), max(values)
 
@@ -114,10 +122,10 @@ def judge_motion(stock, ours):
     for part, name in enumerate(PARTS):
         for reading, (_, share, least) in READINGS.items():
             theirs, mine = range_of(stock, part, reading), range_of(ours, part, reading)
-            if theirs == "none" and mine == "none":
-                out.append((name, reading, "same", "neither has one"))
+            if theirs == STILL and mine == STILL:
+                out.append((name, reading, "same", "neither moves"))
                 continue
-            if theirs in (None, "none") or mine in (None, "none"):
+            if not isinstance(theirs, tuple) or not isinstance(mine, tuple):
                 out.append((name, reading, "not told",
                             f"original {[r[part][reading] for r in stock]}, "
                             f"ours {[r[part][reading] for r in ours]}"))
@@ -186,6 +194,32 @@ def judge_kinds(stock, ours):
     return out
 
 
+def why_invalid(folder, definitions):
+    """Why a flight does not count, None if it does: every step of its scene was flown
+    and answered as the scene says, and no game crashed."""
+    try:
+        with open(os.path.join(folder, "run.json"), encoding="utf-8") as f:
+            run = json.load(f)
+        with open(os.path.join(folder, "steps.json"), encoding="utf-8") as f:
+            flown = json.load(f)
+    except (OSError, ValueError) as error:
+        return f"not readable: {error}"
+    name, version = (run.get("scene", "").split() + ["", ""])[:2]
+    wanted = next((d["steps"] for d in definitions.get(name, [])
+                   if str(d["version"]) == version), None)
+    if wanted is None:
+        return f"its scene is not known: {run.get('scene')!r}"
+    if run.get("games crashed") != 0:
+        return f"games crashed: {run.get('games crashed')}"
+    if len(flown) != len(wanted):
+        return f"{len(flown)} steps flown of {len(wanted)}"
+    for number, (did, should) in enumerate(zip(flown, wanted)):
+        if did.get("what") != should["do"] or did.get("answer") != should["answer"]:
+            return (f"step {number} {should['do']!r}: answered {did.get('answer')!r}, "
+                    f"not {should['answer']!r}")
+    return None
+
+
 def motion_run(folder):
     with open(os.path.join(folder, "steps.json"), encoding="utf-8") as f:
         steps = json.load(f)
@@ -205,12 +239,27 @@ def main(argv=None):
     args = parser.parse_args(argv)
     read, judge = (motion_run, judge_motion) if args.what == "motion" \
         else (kinds_run, judge_kinds)
-    results = judge([read(r) for r in args.stock], [read(r) for r in args.ours])
+    with open(SCENES, encoding="utf-8") as f:
+        definitions = json.load(f)
+    valid = []
+    for side, folders in (("original", args.stock), ("ours", args.ours)):
+        valid.append([])
+        for folder in folders:
+            why = why_invalid(folder, definitions)
+            if why:
+                print(f"left out, {side}: {folder}: {why}")
+            else:
+                valid[-1].append(folder)
+    print(f"valid flights: original {len(valid[0])}, ours {len(valid[1])}")
+    if not all(valid):
+        print("nothing to compare")
+        return 2
+    results = judge([read(r) for r in valid[0]], [read(r) for r in valid[1]])
     for row in results:
         print("  ".join(f"{cell:24}" for cell in row[:-1]) + "  " + row[-1])
     verdicts = {row[-2] for row in results}
-    if min(len(args.stock), len(args.ours)) < 3:
-        print("fewer than three runs of a server: no pass")
+    if min(map(len, valid)) < 3:
+        print("fewer than three valid flights of a server: no pass")
         verdicts.add("more flights")
     return 1 if "different" in verdicts else \
         2 if verdicts & {"more flights", "not told"} else 0
