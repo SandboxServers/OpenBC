@@ -680,19 +680,26 @@ def test_a_ship_after_a_restart_is_held_to_its_own_game():
             rules, {}, [*originals, ours], [["Alpha", "Beta"]] * 2,
             [str(n) for n in range(len(originals) + 1)], {},
             stock_controls.collections.Counter(), own_game=judged))
-        return [line for _, numbers, path, _ in out for line in numbers[0] + path[0]], judged
+        lines = [line for _, numbers, path, _ in out
+                 for line in numbers[0] + numbers[1] + path[0] + path[1]]
+        return lines, judged
 
     flown_off = [run(off), run(off), run(off)]
     wrong, judged = grade(flown_off, run(still))
-    assert not wrong and judged, wrong
+    assert not wrong and judged, wrong      # neither different nor unclear
     # ours wrong: where the originals have it, or anywhere else, is a difference
     for at in (off, [0.0, 40.0, 0.0]):
         wrong, _ = grade(flown_off, run(at))
-        assert any("from where its own game has it (DIFF-48)" in line for line in wrong), at
+        assert any("from its own game's (DIFF-48)" in line for line in wrong), at
     # before a restart, and where one original has it right, the originals are the measure
     assert not grade(flown_off, run(off), first="wait")[1]
     wrong, judged = grade([run(off), run(still), run(off)], run(still))
-    assert not judged and not wrong, wrong
+    assert not judged and not any("path" in line for line in wrong), wrong
+    # the distance does not tell two runs' readings apart
+    read = [stock_controls.readings([(([line], []),)]) for line in grade(
+        flown_off, run([0.0, 40.0, 0.0]))[0] + grade(flown_off, run([0.0, 41.0, 0.0]))[0]
+        if "path" in line]
+    assert len(read) == 2 and read[0] == read[1], read
 
 
 def test_path_reading():

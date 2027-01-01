@@ -1844,8 +1844,13 @@ def by_own_game(runs, i, side, name):
         return None
     off, wrong = ours
     at = runs[-1][i][side]["ships"][name]["at"]
-    return (f"{side} sees {name}'s path {off:.0f} from where its own game has it (DIFF-48), "
-            f"at: {at}" if wrong else None,)
+    if not wrong:
+        return (None,)
+    true = runs[-1][i][name.lower()]["ships"][name]["at"]
+    axis = max(range(3), key=lambda k: abs(at[k] - true[k]))
+    way = ("+" if at[axis] > true[axis] else "-") + "xyz"[axis]
+    return (f"{side} sees {name}'s path {off:.0f} from its own game's (DIFF-48), "
+            f"towards {way}: {at}",)
 
 
 def happened(event, before, s, side):
@@ -2625,8 +2630,8 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                 if of_ship(key) in fired_at:
                     continue
                 # The paths above already hold ours to the ship's own game.
-                if key.endswith(SAME_PLACE) and own_game is not None and \
-                        (side, of_ship(key), rule["do"]) in own_game:
+                if key.endswith(SAME_PLACE) and own_game and any(
+                        (x, key[:-len(SAME_PLACE)], rule["do"]) in own_game for x in SCREENS):
                     continue
                 *known, ours = [v.get(key) for v in values]
                 line = f"{side} sees {key}: original {either(known)} | ours {ours}"
@@ -3014,7 +3019,8 @@ SURE = re.compile(r" sees (players|messages|ships there|kills|deaths|team|round|
                   r"(kills|deaths|points) [+-]?\w+)|round \w+)' did not happen on ours")
 
 
-PATH = re.compile(r"(.+'s path) \d+ from the original's, towards (\S+): ")
+PATH = re.compile(r"(.+'s path) \d+ from (?:the original's|its own game's \(DIFF-48\)), "
+                  r"towards (\S+): ")
 
 
 def readings(found):
@@ -3293,7 +3299,9 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
                                            {}, collections.Counter())))
         print(f"an original differs from the others in {odd} of {len(picks)}")
     # What is recorded as known neither needs confirming nor confirms.
-    own_game = set() if about[-1].get("server") == "ours" else None
+    # Only for a run of ours: not where a run of the original stands in its place.
+    own_game = (set() if not calibrate and about[-1].get("server") == "ours"
+                and not about[-1].get("stands for ours") else None)
     mine = readings(grade(rules, scene.get("tolerance", {}), runs, there, names, {},
                           collections.Counter(), differences, [], own_game))
     if found is not None:
