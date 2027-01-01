@@ -1,11 +1,11 @@
-# JOIN-12: Leaving and losing the host end alike. Kept on purpose, awaiting the owner: a player straight back is let in at once; the original often fails that return or crashes it.
+# JOIN-12: Straight back, ours takes a player again; the original often fails. Owner: right after a lost connection; what a player who left by the menu gets is still open.
 
 [All checks](../README.md) > [Admission and identity](../categories/admission-and-identity.md) > JOIN-12
 
 > [!WARNING]
-> **To renew, not final.** This check differs on purpose, but code it rests on has changed since. It is not known to be wrong; it is not confirmed on the current code.
+> **Different. This is not final.** openbc-server differs here, or a later flight disagreed with the result. What follows is the proof so far.
 
-**How it is known:** Measured in paired games.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 

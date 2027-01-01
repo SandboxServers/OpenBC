@@ -9,7 +9,7 @@
 | Check | State | How it is known | What it says |
 |---|---|---|---|
 | [HOST-06](../checks/HOST-06.md) | To renew | Measured in paired games | The server browser lists players as the original does, with graphics. |
-| [HOST-09](../checks/HOST-09.md) | To renew | Measured in paired games | The server list is alike until a round ends. Kept on purpose, awaiting the owner: ours reopens after a reset, and a newcomer at a full server during the results is told why. |
+| [HOST-09](../checks/HOST-09.md) | To renew | Measured in paired games | The server list is alike until a round ends. Kept on purpose (the owner, 2026-12-31): ours reopens after a reset, and a newcomer at a full server during the results is told why. |
 | [HOST-10](../checks/HOST-10.md) | To renew | Measured in paired games | Player and server names show the same on both servers, spaces and accents included, also at their longest. |
 | [HOST-11](../checks/HOST-11.md) | To renew | Measured in paired games | A missing or wrong password is refused and the right one accepted, as on the original. The server list's password box is untried. |
 | [HOST-01](../checks/HOST-01.md) | In progress | Measured in paired games, not complete | With nothing to do both servers advertise the same and stay up; ours uses far less processor. The original's own default system is not measured. |

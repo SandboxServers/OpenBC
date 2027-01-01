@@ -28,7 +28,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 |---|---|---|---|---|---|---|---|---|
 | [Evidence and instrumentation](categories/evidence-and-instrumentation.md) |  | 7 | 2 |  |  | 2 |  | 11 |
 | [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 4 |  |  | 9 |  | 13 |
-| [Admission and identity](categories/admission-and-identity.md) |  |  | 15 | 1 |  | 7 |  | 23 |
+| [Admission and identity](categories/admission-and-identity.md) |  |  | 14 | 2 |  | 7 |  | 23 |
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  |  |  | 1 | 10 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  |  |  |  | 7 | 2 | 9 |
 | [Helm and host simulation](categories/helm-and-host-simulation.md) |  |  | 1 |  |  | 7 | 1 | 9 |
@@ -44,7 +44,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Tractor beams](categories/tractor-beams.md) |  | 2 |  |  |  | 7 |  | 9 |
 | [Hit resolution and destructive geometry](categories/hit-resolution-and-destructive-geometry.md) |  |  |  | 1 |  | 3 | 4 | 8 |
 | [Ramming and environments](categories/ramming-and-environments.md) |  |  |  |  |  | 4 | 7 | 11 |
-| [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 3 |  |  | 14 |  | 17 |
+| [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 4 |  |  | 13 |  | 17 |
 | [Transport and endurance](categories/transport-and-endurance.md) |  |  |  |  |  | 3 | 11 | 14 |
 | [Dedicated policies and deployment](categories/dedicated-policies-and-deployment.md) |  |  |  |  |  | 2 | 5 | 7 |
 | [Full match acceptance](categories/full-match-acceptance.md) |  |  |  |  |  | 1 | 5 | 6 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 25 | 59 | 2 | 1 | 205 | 55 | 347 |
+| **All** |  | 25 | 59 | 3 | 1 | 204 | 55 | 347 |

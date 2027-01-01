@@ -1,4 +1,4 @@
-# HOST-09: The server list is alike until a round ends. Kept on purpose, awaiting the owner: ours reopens after a reset, and a newcomer at a full server during the results is told why.
+# HOST-09: The server list is alike until a round ends. Kept on purpose (the owner, 2026-12-31): ours reopens after a reset, and a newcomer at a full server during the results is told why.
 
 [All checks](../README.md) > [Headless launch and discovery](../categories/headless-launch-and-discovery.md) > HOST-09
 
