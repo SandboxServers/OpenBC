@@ -3864,6 +3864,37 @@ TEST(a_reported_death_gives_a_kill_only_for_a_hit_we_saw)
     ASSERT_EQ_INT(hit, 11);
 }
 
+/* The same report, but naming ANOTHER player's ship as the victim: the guard that a
+ * report may only be about the sender's own ship drops it, so that ship stays and no
+ * death or kill is recorded -- even when the sender has a real hit of its own on it. */
+TEST(a_reported_death_of_anothers_ship_is_ignored)
+{
+    one_ship();
+    teams();
+    g_team_mode = false;
+    const i32 me = bc_player_id_take(&g_player_ids, 1, 0);
+    bc_player_id_take(&g_player_ids, 2, 0);
+    g_peers.peers[1].ship.object_id = bc_make_ship_id(0);   /* the sender's own ship */
+    bc_peer_t *victim = &g_peers.peers[2];                  /* another player's ship */
+    victim->state = PEER_IN_GAME;
+    victim->has_ship = true;
+    victim->ship.alive = true;
+    victim->ship.object_id = bc_make_ship_id(1);
+    memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    g_damage_ledger[2][1].hull_damage = 100.0f;    /* the sender even has a real hit on it */
+    g_player_kills[1] = g_player_deaths[2] = 0;
+    u8 msg[64];
+    /* Sent as slot 1, but naming slot 2's ship as the victim and slot 1 as the killer. */
+    const int len = bc_build_python_exploding_event(msg, sizeof(msg), 0,
+                                                    victim->ship.object_id, me, 1.0f);
+    bc_handle_payload(1, msg, len);
+    memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    ASSERT(g_peers.peers[2].ship.alive);       /* the other ship is untouched */
+    ASSERT(g_peers.peers[2].has_ship);
+    ASSERT_EQ_INT(g_player_deaths[2], 0);      /* no death recorded for it */
+    ASSERT_EQ_INT(g_player_kills[1], 0);       /* and no kill manufactured */
+}
+
 /* A score is kept under the name as it was written. Nothing else says who is back, so
  * other capitals are somebody else, who may come later though not at the same time. */
 TEST(other_capitals_do_not_take_over_a_score)
@@ -5986,6 +6017,7 @@ TEST_MAIN_BEGIN()
     RUN(what_happens_before_a_held_end_arrives_counts_for_nothing);
     RUN(the_second_of_two_kills_at_the_limit_counts_and_says_the_end_again);
     RUN(a_reported_death_gives_a_kill_only_for_a_hit_we_saw);
+    RUN(a_reported_death_of_anothers_ship_is_ignored);
     RUN(other_capitals_do_not_take_over_a_score);
     RUN(holes_are_sent_and_the_oldest_give_way);
     RUN(starbase_picks_only_targets_its_sensors_show);
