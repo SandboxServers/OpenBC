@@ -43,7 +43,7 @@ A test that links server code may need its own rule in the [Makefile](../../Make
 ## What checks your platform
 
 The [online build](../../azure-pipelines.yml) builds and runs the C tests on all three for pull requests to `main`. It
-runs only one of the Python tests. A test that waits for the network should also be run on Windows several times,
+runs only two of the Python tests. A test that waits for the network should also be run on Windows several times,
 because timing differs there.
 
 Built and tested online isn't the same as used by a person: nobody has run the macOS server by hand. Say which of the

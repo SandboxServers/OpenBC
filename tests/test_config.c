@@ -578,6 +578,24 @@ TEST(test_shipped_file_sets_the_defaults)
  * Runner
  * ---------------------------------------------------------------------- */
 
+TEST(test_ships_of_captains)
+{
+    obc_server_cfg_t cfg;
+    obc_config_defaults(&cfg);
+    ASSERT(!cfg.captain_ships[0]);
+    ASSERT(obc_config_load_str("[server]\ncaptain_ships = [\"Galaxy\", \"Akira\"]\n", &cfg));
+    ASSERT(strcmp(cfg.captain_ships, "Galaxy,Akira") == 0 && !cfg.refused);
+    ASSERT(obc_config_load_str("[server]\ncaptain_ships = []\n", &cfg) && !cfg.captain_ships[0] && !cfg.refused);
+    static const char *const WRONG[] = { "[1]", "[\"\"]", "[\"Galaxy,Akira\"]", "[\"Galaxy\", 2]" };
+    for (int i = 0; i < 4; i++) {
+        char text[80];
+        obc_config_defaults(&cfg);
+        snprintf(text, sizeof(text), "[server]\ncaptain_ships = %s\n", WRONG[i]);
+        obc_config_load_str(text, &cfg);
+        ASSERT(cfg.refused);
+    }
+}
+
 int main(void)
 {
     RUN(test_defaults);
@@ -603,6 +621,7 @@ int main(void)
     RUN(test_mod_parse_validation);
     RUN(test_config_free_noop);
     RUN(test_full_parse);
+    RUN(test_ships_of_captains);
     RUN(test_shipped_file_sets_the_defaults);
 
     return test_fail > 0 ? 1 : 0;
