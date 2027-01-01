@@ -14,6 +14,7 @@
 #include "server_ships.h"
 
 #include "openbc/game_builders.h"
+#include "openbc/handshake.h"
 #include "openbc/log.h"
 #include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
@@ -1322,6 +1323,14 @@ bool bc_script_mission_tell(int slot, int system, int player_limit, int time_lim
 {
     static const char SHARED[] = "Multiplayer.MissionMenusShared";
     if (!g_m.begun) return false;
+    if (bc_script_story_on()) {             /* a campaign mission has no message of its own for it */
+        u8 msg[32];
+        int len = bc_mission_init_build(msg, sizeof(msg), system, player_limit, time_limit, end_time,
+                                        g_frag_limit);
+        if (len <= 0) return false;
+        if (bc_mode()->spectators) msg[len++] = 0;
+        return bc_queue_reliable(slot, msg, len);
+    }
     set_in(SHARED, "g_iSystem", py_int(system));
     pick_map(system);
     set_in(SHARED, "g_iPlayerLimit", py_int(player_limit));

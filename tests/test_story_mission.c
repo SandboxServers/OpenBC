@@ -380,6 +380,12 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     ASSERT(g_peers.peers[guard].ship.pos.x > 149.0f && g_peers.peers[guard].ship.pos.x < 151.0f);
     ASSERT(g_peers.peers[guard].ship.pos.y > 249.0f && g_peers.peers[guard].ship.pos.y < 251.0f);
     ASSERT_EQ_INT(0, slot_of("Elsewhere"));             /* not where the players are */
+    /* Who joins is told the map as with no script, and nothing of the story stops at it. */
+    forget();
+    ASSERT(bc_script_mission_tell(2, 1, 8, -1, 0));
+    ASSERT_EQ_INT(BC_MSG_MISSION_INIT, g_peers.peers[2].reliable_out.first->data[5]);
+    time_goes(1.0f);
+    ASSERT_EQ_INT(0, ends(1));
     /* Another captain does not begin it again, and it goes on when the first has gone. */
     gets_ship(2);
     g_peers.peers[1].state = PEER_EMPTY;
