@@ -112,6 +112,11 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `mapship.dead` | server | one of them is destroyed | how long it burns, whether the round ends with it |
 | `mapship.removed` | server | one of them is taken away | whether it was still alive |
 | `mapship.built_twice` | server | a player's game built its own copy of one and is told to drop it | how many since the last such row (at most one a second for a seat), the last one's ship and name |
+| `module.load` | server | a module was loaded, or could not be | name, ok, API version |
+| `module.unload` | server | a module is shut down | name |
+| `module.event` | server | an event with handlers was fired | name, who sent it, handlers run, cancelled, relay held back, time taken |
+| `lab.order` | server | an order of `--lab-orders` was carried out, or not | number, done, the verb |
+| `gunnery.targets` | server | a ship of the server's takes a target on or lets some go | why, the target, how many it has |
 | `server.start` | server | the server began | its settings |
 | `server.stop` | server | the server ends | |
 | `shots.named` | server | a player's game passes the `--named-shots-after` mark | shots it has had without a name |

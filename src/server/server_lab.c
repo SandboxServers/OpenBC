@@ -1,6 +1,7 @@
 #include "server_lab.h"
 
 #include "openbc/game_builders.h"
+#include "openbc/telemetry.h"
 #include "openbc/log.h"
 #include "openbc/opcodes.h"
 #include "openbc/server_door.h"
@@ -37,6 +38,14 @@ static bool is_called(const char *name, const char *word)
 }
 
 /* The player or starbase of this name who has a ship that lives, or -1. */
+/* The verb alone: what follows names ships, which may carry a player's name. */
+static void tell_order(long number, const char *words, bool done)
+{
+    char verb[16] = "";
+    sscanf(words, "%15s", verb);
+    TEL("lab.order", -1, TEL_N("number", number), TEL_N("done", done), TEL_DATA("verb", verb));
+}
+
 static int slot_of(const char *name)
 {
     int like = -1;                          /* "A_B" is that one first, then "A B" */
@@ -155,6 +164,7 @@ void bc_lab_orders_tick(u32 now_ms)
             g_done_no = no;
             LOG_WARN("lab", "order %ld is too long", no);
             printf("order %ld failed\n", no);
+            tell_order(no, words, false);
             fflush(stdout);
             continue;
         }
@@ -166,6 +176,7 @@ void bc_lab_orders_tick(u32 now_ms)
         while (*words == ' ') words++;
         bool done = do_order(words);
         LOG_WARN("lab", "order %ld \"%s\" %s", n, words, done ? "done" : "failed");
+        tell_order(n, words, done);
         printf("order %ld %s\n", n, done ? "done" : "failed");
         fflush(stdout);
     }
