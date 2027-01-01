@@ -5582,6 +5582,122 @@ TEST(the_scores_go_in_the_order_of_the_originals_script)
     ASSERT(teams[0] == 1 && teams[1] == 0);
 }
 
+TEST(mission5_burnout_auto_restart_clears_result)
+{
+    ASSERT(mission5());
+    bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, base->class_index);
+    ASSERT(base->has_ship && cls && cls->species_id == 30);
+    const i32 old_id = base->ship.object_id;
+    const f32 full_hull = base->ship.hull_hp;
+    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+
+    const int saved_restart = g_restart_after;
+    const int saved_time_limit = g_time_limit;
+    const int saved_frag_limit = g_frag_limit;
+    const f32 saved_time = g_game_time;
+    const f32 saved_deadline = g_round_end_time;
+    const bool saved_accept = g_accept_new_players;
+    const bool saved_team_mode = g_team_mode;
+    const bc_gone_score_t saved_gone = g_gone_scores[GONE_NUMBER];
+
+    g_team_mode = true;
+    g_game_ended = false;
+    g_accept_new_players = true;
+    g_restart_after = 2;
+    g_time_limit = 1;
+    g_frag_limit = -1;
+    g_game_time = 100.0f;
+    g_round_end_time = 160.0f;
+    memset(g_team_kills, 0, sizeof(g_team_kills));
+    memset(g_team_scores, 0, sizeof(g_team_scores));
+    memset(g_damage_ledger[BC_BASE_SLOT], 0, sizeof(g_damage_ledger[BC_BASE_SLOT]));
+    memset(g_gone_damage[BC_BASE_SLOT], 0, sizeof(g_gone_damage[BC_BASE_SLOT]));
+    bc_reliable_clear(heard);
+    bc_next_round_tick(0.0f);
+
+    bc_ship_set_hull_hp(&base->ship, cls, 1.0f);
+    leavers_torpedo(BC_BASE_SLOT, 1000000.0f);
+    const bool scored = g_team_kills[0] == 1 && g_team_scores[0] > 0 &&
+                        g_gone_scores[GONE_NUMBER].kills == 1 &&
+                        g_gone_scores[GONE_NUMBER].score > 0;
+    bc_server_ships_tick(0.1f);
+    bc_next_round_tick(3.0f);
+    const bool still_burning = g_base_lost && bc_server_ships_dying() &&
+                               bc_server_ships_object() == old_id && !g_game_ended &&
+                               told_of(2, BC_MSG_END_GAME) == 0 &&
+                               told_of(2, BC_MSG_RESTART) == 0;
+
+    bc_ship_dying_tick(&base->ship, cls, base->ship.dying_time);
+    bc_server_ships_tick(0.1f);
+    const bool ended = g_game_ended && !g_accept_new_players;
+    /* Move the clock so a stale deadline cannot pass for a fresh minute. */
+    g_game_time = 110.0f;
+    bc_next_round_tick(1.0f);
+    const bool waited = g_game_ended && told_of(2, BC_MSG_RESTART) == 0;
+    bc_next_round_tick(1.0f);
+    bc_server_ships_tick(0.1f);
+    bc_next_round_tick(3.0f);
+
+    const i32 fresh_id = bc_server_ships_object();
+    const bool fresh = fresh_id != 0 && fresh_id != old_id &&
+                       bc_server_ship_slot(old_id) == -1 &&
+                       base->has_ship && base->ship.alive &&
+                       base->ship.hull_hp == full_hull;
+    const bool reset = !g_base_lost && !g_game_ended && g_accept_new_players &&
+                       g_team_kills[0] == 0 && g_team_scores[0] == 0 &&
+                       g_gone_scores[GONE_NUMBER].kills == 0 &&
+                       g_gone_scores[GONE_NUMBER].score == 0 &&
+                       g_round_end_time == 170.0f;
+    const int first_reason = end_reason_told(2);
+    const int first_ends = told_of(2, BC_MSG_END_GAME);
+    int restarts = 0, creates = 0;
+    bool announced_fresh = false;
+    for (const bc_reliable_entry_t *e = heard->first; e; e = e->next) {
+        if (e->len < 6) continue;
+        const u8 *msg = e->data + 5;
+        if (msg[0] == BC_MSG_RESTART) restarts++;
+        if (msg[0] != BC_OP_OBJ_CREATE || e->len < 16 || msg[10] != 30) continue;
+        i32 id;
+        memcpy(&id, msg + 6, sizeof(id));
+        creates++;
+        announced_fresh = restarts == 1 && id == fresh_id;
+    }
+
+    bc_reliable_clear(heard);
+    g_game_time = 170.0f;
+    bc_check_time_limit();
+    const int next_reason = end_reason_told(2);
+    const bool timed_out_with_base = g_game_ended && base->has_ship &&
+                                     base->ship.object_id == fresh_id &&
+                                     told_of(2, BC_MSG_END_GAME) == 1;
+
+    one_ship();
+    mission1();
+    g_game_ended = false;
+    bc_next_round_tick(0.0f);
+    g_restart_after = saved_restart;
+    g_time_limit = saved_time_limit;
+    g_frag_limit = saved_frag_limit;
+    g_game_time = saved_time;
+    g_round_end_time = saved_deadline;
+    g_accept_new_players = saved_accept;
+    g_team_mode = saved_team_mode;
+    g_gone_scores[GONE_NUMBER] = saved_gone;
+
+    ASSERT(scored);
+    ASSERT(still_burning);
+    ASSERT(ended && waited);
+    ASSERT_EQ_INT(first_reason, BC_END_REASON_STARBASE_DEAD);
+    ASSERT_EQ_INT(first_ends, 1);
+    ASSERT(reset && fresh);
+    ASSERT_EQ_INT(restarts, 1);
+    ASSERT_EQ_INT(creates, 1);
+    ASSERT(announced_fresh);
+    ASSERT_EQ_INT(next_reason, BC_END_REASON_TIME_UP);
+    ASSERT(timed_out_with_base);
+}
+
 TEST_MAIN_BEGIN()
     RUN(the_scores_go_in_the_order_of_the_originals_script);
     RUN(a_new_round_waits_for_a_ship_in_warp);
@@ -5705,6 +5821,7 @@ TEST_MAIN_BEGIN()
     RUN(a_limit_of_kills_is_announced_as_the_score_limit);
     RUN(mission5_has_no_score_limit);
     RUN(mission5_time_and_restart_with_the_limit_almost_reached);
+    RUN(mission5_burnout_auto_restart_clears_result);
     RUN(a_leavers_wreck_is_told_of_until_it_has_burned_out);
     RUN(a_leavers_wreck_that_is_dropped_is_not_told_of);
     RUN(named_shots_begin_for_each_game_at_the_mark);
