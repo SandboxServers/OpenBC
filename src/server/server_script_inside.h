@@ -248,6 +248,8 @@ void   bc_script_story_stop(void);
 bool   bc_script_story_on(void);
 void   bc_script_story_hold(py_vm *vm);             /* for py_watch() */
 void   bc_script_story_tick(void);
+/* An event for the action manager: the step it is about is over. false: not for it */
+bool   bc_script_story_takes(py_val to, py_val about);
 void   bc_script_story_starting(bool starting);     /* "the player" waits to be made */
 void   bc_script_story_joined(int slot);           /* told the goals and a running cutscene */
 u32    bc_script_story_steps(void);                 /* its calls took in the last tick */
