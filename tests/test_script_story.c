@@ -61,6 +61,27 @@ static const char *const SOURCE =
     "\theld.Completed()\n"
     "def script(what):\n"
     "\treturn App.TGScriptAction_Create(__name__, 'note', what)\n"
+    "def bookkeeping():\n"
+    "\tdb = App.g_kLocalizationManager.Load('data/TGL/Made/Up.tgl')\n"
+    "\tMissionLib.AddGoal('Goal')\n"
+    "\ts = App.TGSequence_Create()\n"
+    "\ts.AppendAction(App.TGScriptAction_Create('MissionLib', 'SubtitledLine', db, 'Sub1', 'Set', 'Science'))\n"
+    "\ts.Play()\n"
+    "\tgone = App.TGSequence_Create()\n"
+    "\tgone.AppendAction(script('killed'), 1.0)\n"
+    "\tApp.TGActionManager_RegisterAction(gone, 'Stay')\n"
+    "\tgone.Play()\n"
+    "\tApp.TGActionManager_KillActions('Stay')\n"
+    "\tMissionLib.QueueActionToPlay(script('dropped'))\n"
+    "\tMissionLib.DeleteQueuedActions()\n"
+    "\tMissionLib.QueueActionToPlay(script('kept'))\n"
+    "\tApp.CharacterClass_GetObject(None, 'Tactical').SayLine(db, 'Said1', 'Set', 1)\n"
+    "\tMissionLib.DeleteAllGoals()\n"
+    "def over():\n"
+    "\ts = App.TGSequence_Create()\n"
+    "\ts.AppendAction(App.TGScriptAction_Create('MissionLib', 'GameOver'))\n"
+    "\ts.AppendAction(script('after the end'))\n"
+    "\ts.Play()\n"
     "def play():\n"
     "\tdb = App.g_kLocalizationManager.Load('data/TGL/Made/Up.tgl')\n"
     "\thelm = App.CharacterClass_GetObject(None, 'Helm')\n"
@@ -86,7 +107,7 @@ static const char *const SOURCE =
     "\tseen.append(str(MissionLib.GetPlayer()))\n"
     "def lacking():\n"
     "\ts = App.TGSequence_Create()\n"
-    "\ts.AppendAction(App.TGScriptAction_Create('MissionLib', 'GameOver'))\n"
+    "\ts.AppendAction(App.TGScriptAction_Create('MissionLib', 'NotBuilt'))\n"
     "\ts.AppendAction(script('gone on'))\n"
     "\ts.Play()\n"
     "def broken():\n"
@@ -104,7 +125,7 @@ static const char *const SOURCE =
     "\tApp.Waypoint_Create('Start', 'Away', None).SetTranslateXYZ(7, 8, 9)\n"
     "def lacking_with_events():\n"
     "\ts = App.TGSequence_Create()\n"
-    "\tfirst = App.TGScriptAction_Create('MissionLib', 'GameOver')\n"
+    "\tfirst = App.TGScriptAction_Create('MissionLib', 'NotBuilt')\n"
     "\tfirst.AddCompletedEvent('over')\n"
     "\ts.AddAction(first)\n"
     "\ts.AddAction(script('due with it'))\n"
@@ -223,6 +244,25 @@ TEST(a_sequence_runs_in_order_and_the_players_are_told)
     stop();
 }
 
+TEST(goals_lines_and_actions_are_kept_and_ended_and_a_mission_can_be_lost)
+{
+    ASSERT(start("Story.Made.Up"));
+    g_told[0] = 0;
+    ASSERT(run("bookkeeping"));
+    pass_seconds(6.0f);
+    ASSERT(seen_is("kept;"));                       /* the killed and the dropped never happen */
+    ASSERT(strstr(g_told, "2::Goal;"));
+    ASSERT(strstr(g_told, "1:data/TGL/Made/Up.tgl:Said1:Tactical;"));
+    ASSERT(strstr(g_told, "3:Goal;"));
+    ASSERT(strstr(g_told, "1:data/TGL/Made/Up.tgl:Sub1:Science;"));
+    const int ended = g_ended;
+    ASSERT(run("over"));
+    pass_seconds(2.0f);
+    ASSERT_EQ_INT(ended + 1, g_ended);
+    ASSERT(seen_is("kept;"));
+    stop();
+}
+
 TEST(queued_sequences_play_one_after_another)
 {
     ASSERT(start("Story.Made.Up"));
@@ -280,7 +320,7 @@ TEST(the_player_is_the_lead_captain_and_there_is_always_one)
 TEST(a_story_that_lacks_something_stops_and_says_what)
 {
     static const char *const RUNS[] = { "lacking", "broken" };
-    static const char *const WHAT[] = { "MissionLib.GameOver", "not_there" };
+    static const char *const WHAT[] = { "MissionLib.NotBuilt", "not_there" };
     for (int i = 0; i < 2; i++) {
         ASSERT(start("Story.Made.Up"));
         ASSERT(run(RUNS[i]));
@@ -350,6 +390,7 @@ TEST(a_multiplayer_mission_has_none_of_it)
 int main(void)
 {
     run_test_a_sequence_runs_in_order_and_the_players_are_told();
+    run_test_goals_lines_and_actions_are_kept_and_ended_and_a_mission_can_be_lost();
     run_test_queued_sequences_play_one_after_another();
     run_test_there_is_a_most_and_what_is_over_makes_room();
     run_test_the_player_is_the_lead_captain_and_there_is_always_one();

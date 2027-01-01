@@ -37,6 +37,8 @@ typedef struct {
     py_val module, function, args[MANY_ARGS];
     int count;
     char line[64], speaker[32], database[96];
+    bool queued;                    /* one of those that play one after another */
+    char group[24];                 /* the name it was registered under, to be ended by */
 } action;
 
 typedef struct { u32 action; py_val event; } waiting_event;
@@ -261,6 +263,21 @@ static py_val action_attr(py_vm *vm, py_val self, const char *name)
 
 FN(new_sequence) { IDLE; return handle_of(vm, new_action(A_SEQUENCE)); }
 
+static py_val database_attr(py_vm *vm, py_val self, const char *name);
+static const py_type DATABASE;
+static py_val character_attr(py_vm *vm, py_val self, const char *name);
+static const py_type CHARACTER;
+
+/* MissionLib.SubtitledLine(database, line, set, who): a step that says a line */
+static void a_subtitled_line(action *a, const py_val *arg, int n)
+{
+    const i32 from = py_host_type(arg[0]) == &DATABASE ? py_host_id(arg[0]) : -1;
+    a->kind = A_LINE;
+    snprintf(a->line, sizeof(a->line), "%s", py_text(arg[1]));
+    if (n > 3 && arg[3].kind == PY_STR) snprintf(a->speaker, sizeof(a->speaker), "%s", py_text(arg[3]));
+    if (from >= 0 && from < MANY_DATABASES) memcpy(a->database, g_s.databases[from], sizeof(a->database));
+}
+
 /* TGScriptAction_Create(module, function, what else the function gets) */
 FN(new_script_action)
 {
@@ -270,15 +287,26 @@ FN(new_script_action)
         a->module = arg[0];
         a->function = arg[1];
         for (int i = 2; i < n && a->count < MANY_ARGS; i++) a->args[a->count++] = arg[i];
+        if (n > 3 && !strcmp(py_text(a->module), "MissionLib") && !strcmp(py_text(a->function), "SubtitledLine"))
+            a_subtitled_line(a, arg + 2, n - 2);
     }
     return handle_of(vm, a);
 }
 
 /* --- who speaks, and from which of the game's text files --- */
 
+FN(say_line)
+{
+    (void)vm;
+    const i32 who = py_host_id(self), from = n && py_host_type(arg[0]) == &DATABASE ? py_host_id(arg[0]) : -1;
+    if (n > 1 && who >= 0 && who < MANY_NAMES)
+        tell(TELL_LINE, 3, from >= 0 && from < MANY_DATABASES ? g_s.databases[from] : "", py_text(arg[1]),
+             g_s.names[who]);
+    return py_none();
+}
 static py_val character_attr(py_vm *vm, py_val self, const char *name)
 {
-    static const entry LIST[] = {
+    static const entry LIST[] = { { "SayLine", say_line },
         { "GetObjID", object_id }, { "SetLocation", nothing_to_do },       /* for the eye */
         { "SetCharacterName", nothing_to_do },
     };
@@ -358,6 +386,7 @@ FN(queue_action)
     action *a = arg_action(arg, n, 0);
     if (a && a->state == BUILT && !a->parent) {
         a->after = (i32)g_s.queued;
+        a->queued = true;
         a->state = PENDING;
         g_s.queued = a->number;
     }
@@ -394,6 +423,16 @@ static const char *const ONLY_SHOWN[] = {
     "StartCutscene", "CutsceneCameraBegin", "CutsceneCameraEnd", "ChangeRenderedSet", "ChangeToBridge",
     "PreloadSequenceLines", "ViewscreenOn", "ViewscreenOff", "ViewscreenWatchObject", "CallWaiting", "FadeOut",
 };
+/* MissionLib.GameOver: the mission is lost. Nothing else of it happens. */
+static void mission_over(void)
+{
+    if (g_s.broken) return;
+    g_s.broken = true;
+    LOG_INFO("script", "The mission is over: lost");
+    tell(TELL_WORDS, 1, "Mission over.", "", "");
+    bc_end_round(BC_END_REASON_OVER, "story");
+}
+
 static bool shown_not_run(const action *a)
 {
     const char *module = py_text(a->module), *function = py_text(a->function);
@@ -410,6 +449,9 @@ static bool shown_not_run(const action *a)
     } else if (!strcmp(function, "EndCutscene")) {
         g_s.watched[0] = '\0';
         tell(TELL_CUTSCENE_END, 0, "", "", "");
+    }
+    else if (!strcmp(module, "MissionLib") && !strcmp(function, "GameOver")) {
+        mission_over();
     }
     else if (!shown && strcmp(function, "DropAndWatch") && strcmp(function, "TargetWatch") &&
              strcmp(function, "LockedView")) {
@@ -689,6 +731,60 @@ FN(setup_character)
     const int i = name_number(g_s.names[0], MANY_NAMES, sizeof(g_s.names[0]), dot ? dot + 1 : module);
     return i < 0 ? py_none() : py_host_obj(vm, &CHARACTER, i, 0);
 }
+FN(game_over) { IDLE; mission_over(); return py_none(); }
+FN(delete_all_goals)
+{
+    IDLE;
+    for (int i = 0; i < MANY_GOALS; i++) {
+        if (!g_s.goals[i][0]) continue;
+        tell(TELL_GOAL_DONE, 1, g_s.goals[i], "", "");
+        g_s.goals[i][0] = '\0';
+    }
+    return py_none();
+}
+/* Those queued and not yet over never happen. */
+FN(delete_queued)
+{
+    IDLE;
+    for (int i = 0; i < MANY_ACTIONS; i++)
+        if (g_s.actions[i].state != FREE_SLOT && g_s.actions[i].queued) away(g_s.actions[i].number);
+    g_s.queued = 0;
+    return py_none();
+}
+/* App.TGActionManager_RegisterAction(action, name) and _KillActions(name) */
+FN(register_action)
+{
+    IDLE;
+    action *a = arg_action(arg, n, 0);
+    if (a && n > 1) snprintf(a->group, sizeof(a->group), "%s", py_text(arg[1]));
+    return py_none();
+}
+FN(kill_actions)
+{
+    IDLE;
+    char name[24];
+    snprintf(name, sizeof(name), "%s", n ? py_text(arg[0]) : "");
+    for (int i = 0; name[0] && i < MANY_ACTIONS; i++)
+        if (g_s.actions[i].state != FREE_SLOT && !strcmp(g_s.actions[i].group, name))
+            away(g_s.actions[i].number);
+    return py_none();
+}
+static py_val manager_attr(py_vm *vm, py_val self, const char *name)
+{
+    (void)vm; (void)self; (void)name;
+    return nothing();
+}
+static const py_type ACTION_MANAGER = { "TGActionManager", manager_attr };
+
+/* The event a script sends that manager to say a step of its own is over. */
+bool bc_script_story_takes(py_val to, py_val about)
+{
+    if (py_host_type(to) != &ACTION_MANAGER) return false;
+    action *a = py_host_type(about) == &ACTION ? self_of(about) : NULL;
+    if (a && a->state == RUNNING && a->kind == A_SCRIPT) a->state = DONE;
+    return true;
+}
+
 /* App.Game's difficulties. Game_GetDifficulty() says medium. */
 static py_val difficulties(py_vm *vm, py_val self, const char *name)
 {
@@ -704,11 +800,13 @@ py_val bc_script_story_app(py_vm *vm, const char *name)
         { "TGSequence_Create", new_sequence }, { "TGScriptAction_Create", new_script_action },
         { "CharacterAction_Create", new_character_action },
         { "CharacterClass_GetObject", get_character }, { "Game_GetCurrentPlayer", get_player },
-        { "Waypoint_Create", new_place },
+        { "Waypoint_Create", new_place }, { "TGActionManager_RegisterAction", register_action },
+        { "TGActionManager_KillActions", kill_actions },
     };
     py_val self = py_none();
     if (!g_s.on) return nothing();
     if (!strcmp(name, "CharacterAction")) return py_host_obj(vm, &CHARACTER_ACTION, 0, 0);
+    if (!strcmp(name, "g_kTGActionManager")) return py_host_obj(vm, &ACTION_MANAGER, 0, 0);
     if (!strcmp(name, "Game")) return py_host_obj(vm, &DIFFICULTIES, 0, 0);
     static const char *const TYPES[] = { "AT_ONE", "AT_TWO", "AT_THREE", "AT_FOUR" };
     for (int i = 0; i < 4; i++)
@@ -765,7 +863,8 @@ py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
     static const entry LIST[] = {
         { "QueueActionToPlay", queue_action }, { "GetPlayer", get_player }, { "AddGoal", add_goal }, { "RemoveGoal", remove_goal },
         { "SetupSpaceSet", setup_region }, { "SetupBridgeSet", setup_bridge_set },
-        { "SetupCharacter", setup_character }, { "CreatePlayerShip", create_player_ship }, { "MakeSubsystemsInvincible", protect }, { "SetupFriendlyFire", friendly_fire }, { "SetTotalTorpsAtStarbase", starbase_stock }, { "SaveGame", save_game },
+        { "SetupCharacter", setup_character }, { "CreatePlayerShip", create_player_ship }, { "MakeSubsystemsInvincible", protect }, { "SetupFriendlyFire", friendly_fire }, { "SetTotalTorpsAtStarbase", starbase_stock }, { "SaveGame", save_game }, { "GameOver", game_over }, { "DeleteAllGoals", delete_all_goals },
+        { "DeleteQueuedActions", delete_queued }, { "ShutdownFriendlyFire", friendly_fire },
         { "ViewscreenWatchObject", watch_on_viewscreen }, { "GetPlayerSet", players_set },
     };
     py_val self = py_none();
