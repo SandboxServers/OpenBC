@@ -169,14 +169,14 @@ int bc_build_restart_game(u8 *buf, int buf_size);
 #define BC_EVENT_PLAYER_REMOVED      0x00060005  /* removes player from engine player list */
 
 /* SubsystemEvent: [0x06][factory=0x101:i32][event_type:i32][source:i32][dest:i32]
- * 17 bytes total. Used for ADD_TO_REPAIR_LIST, REPAIR_COMPLETED, etc. */
+ * 17 bytes total. Used for ADD_TO_REPAIR_LIST. */
 int bc_build_python_subsystem_event(u8 *buf, int buf_size,
                                      i32 event_type,
                                      i32 source_obj_id,
                                      i32 dest_obj_id);
 
 /* ObjPtrEvent: [0x06][factory=0x010C:i32][event_type:i32][source:i32][dest:i32][obj_ptr:i32]
- * 21 bytes total. Carries weapon-fire and tractor/repair-priority events.
+ * 21 bytes total. Carries weapon, tractor, repair priority and terminal repair events.
  * obj_ptr is the network object ID of a third referenced object (e.g. the weapon). */
 int bc_build_python_obj_ptr_event(u8 *buf, int buf_size,
                                    i32 event_type,

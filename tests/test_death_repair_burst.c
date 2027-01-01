@@ -12,6 +12,36 @@
 #include "openbc/game_builders.h"
 #include <string.h>
 
+/* Exercise the actual combat handlers and inspect their in-memory outboxes.
+ * These server translation units are outside the generic test link target. */
+#include "../src/server/server_state.c"
+#include "../src/server/server_send.c"
+#include "../src/server/server_dispatch.c"
+
+/* Handshake entry points are unused by the combat fixture. */
+void bc_handle_connect(const bc_addr_t *from, int len)
+{
+    (void)from;
+    (void)len;
+}
+
+void bc_handle_checksum_response(int peer_slot, const bc_transport_msg_t *msg)
+{
+    (void)peer_slot;
+    (void)msg;
+}
+
+void bc_handle_peer_disconnect(int slot)
+{
+    (void)slot;
+}
+
+void bc_try_restore_reconnect_score(int slot, const char *name)
+{
+    (void)slot;
+    (void)name;
+}
+
 #define REGISTRY_DIR "data/vanilla-1.1"
 
 static bc_game_registry_t g_reg;
@@ -280,6 +310,89 @@ TEST(first_ship_deficit_regression)
     ASSERT(ship.repair_count >= pre_queued);
 }
 
+/* Issue #191: weapon kills must retain the reliable OBJECT_EXPLODING
+ * notification and score change without generating an extra Explosion. */
+TEST(weapon_kills_do_not_broadcast_explosion)
+{
+    bc_peer_t *shooter = &g_peers.peers[1];
+    bc_peer_t *victim = &g_peers.peers[2];
+    const i32 shooter_id = bc_make_ship_id(0);
+    const i32 victim_id = bc_make_ship_id(1);
+
+    /* A single live beam bank and a shieldless victim with no subsystem
+     * absorption make both damage paths deterministically lethal. */
+    g_registry.ship_count = 2;
+    g_registry.ships[0].hull_hp = 100.0f;
+    g_registry.ships[0].subsystem_count = 1;
+    memcpy(g_registry.ships[0].subsystems[0].type, "phaser", sizeof("phaser"));
+    g_registry.ships[0].subsystems[0].max_condition = 100.0f;
+    g_registry.ships[0].subsystems[0].max_damage = 100.0f;
+    g_registry.ships[1].hull_hp = 50.0f;
+    g_registry.ships[1].damage_radius_multiplier = 1.0f;
+
+    shooter->state = PEER_IN_GAME;
+    shooter->class_index = 0;
+    shooter->has_ship = true;
+    bc_ship_init(&shooter->ship, &g_registry.ships[0], 0, shooter_id, 0, 0);
+    shooter->ship.pos.x = -10.0f;
+    victim->state = PEER_IN_GAME;
+    victim->class_index = 1;
+
+    for (int weapon = 0; weapon < 2; weapon++) {
+        victim->has_ship = true;
+        bc_ship_init(&victim->ship, &g_registry.ships[1], 1, victim_id, 1, 0);
+        bc_outbox_init(&shooter->outbox);
+        bc_outbox_init(&victim->outbox);
+        bc_reliable_init(&shooter->reliable_out);
+        bc_reliable_init(&victim->reliable_out);
+
+        if (weapon == 0) {
+            apply_beam_damage(1, 2);
+        } else {
+            const bc_vec3_t impact = { -1.0f, 0.0f, 0.0f };
+            bc_torpedo_hit_callback(1, victim_id, 100.0f, 5.0f, impact, NULL);
+        }
+
+        ASSERT(!victim->ship.alive);
+        ASSERT(!victim->has_ship);
+        ASSERT(victim->ship.hull_hp == 0.0f);
+        ASSERT_EQ_INT(g_player_kills[1], weapon + 1);
+        ASSERT_EQ_INT(g_player_deaths[2], weapon + 1);
+
+        for (int slot = 1; slot <= 2; slot++) {
+            u8 wire[BC_MAX_PACKET_SIZE];
+            bc_packet_t packet;
+            int len = bc_outbox_flush_to_buf(&g_peers.peers[slot].outbox,
+                                             wire, sizeof(wire));
+            ASSERT(len > 0);
+            ASSERT(bc_transport_parse(wire, len, &packet));
+
+            int exploding = 0;
+            int scores = 0;
+            for (int i = 0; i < packet.msg_count; i++) {
+                const bc_transport_msg_t *msg = &packet.msgs[i];
+                ASSERT(msg->payload_len > 0);
+                ASSERT(msg->payload[0] != BC_OP_EXPLOSION);
+                if (msg->payload[0] == BC_OP_PYTHON_EVENT &&
+                    msg->payload_len == 25) {
+                    u8 expected[25];
+                    int n = bc_build_python_exploding_event(
+                        expected, sizeof(expected), shooter_id, victim_id,
+                        shooter_id, BC_SHIP_DEATH_EXPLODING_EVENT_LIFETIME_SEC);
+                    ASSERT_EQ_INT(n, 25);
+                    ASSERT(memcmp(msg->payload, expected, sizeof(expected)) == 0);
+                    ASSERT((msg->flags & 0x80) != 0);
+                    exploding++;
+                }
+                if (msg->payload[0] == BC_MSG_SCORE_CHANGE)
+                    scores++;
+            }
+            ASSERT_EQ_INT(exploding, 1);
+            ASSERT_EQ_INT(scores, 1);
+        }
+    }
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(death_burst_covers_all_damaged);
@@ -287,4 +400,5 @@ TEST_MAIN_BEGIN()
     RUN(death_burst_skips_undamaged);
     RUN(death_burst_uses_valid_subsystem_ids);
     RUN(first_ship_deficit_regression);
+    RUN(weapon_kills_do_not_broadcast_explosion);
 TEST_MAIN_END()

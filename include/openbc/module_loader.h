@@ -43,6 +43,10 @@ int obc_module_path_validate(const char *path);
  */
 void obc_module_api_build(obc_engine_api_t *api, const obc_server_cfg_t *cfg);
 
+/* Fire a local event using the same engine API table supplied to modules. */
+obc_event_result_t obc_module_event_fire(const char *event_name,
+                                         int sender_slot, const void *data);
+
 /*
  * Load all DLL modules listed in cfg->modules[].
  * Lua-only entries are skipped with a log message.

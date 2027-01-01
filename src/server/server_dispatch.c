@@ -614,7 +614,7 @@ static void reset_round_for_restart(void)
                      : -1.0f;
 }
 
-/* Apply beam damage: compute, send Explosion, check kill. */
+/* Apply beam damage, replicate health and handle ship death. */
 static void apply_beam_damage(int shooter_slot, int target_slot)
 {
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
@@ -695,22 +695,6 @@ static void apply_beam_damage(int shooter_slot, int target_slot)
                 shooter->ship.object_id,
                 BC_SHIP_DEATH_EXPLODING_EVENT_LIFETIME_SEC);
             if (elen > 0) bc_send_to_all(expl, elen, true);
-        }
-
-        /* Send Explosion (0x29) -- visual effect for the kill.
-         * Stock BC does NOT send DestroyObject (0x14) for ship deaths;
-         * the old ship is implicitly replaced when the respawn ObjCreateTeam
-         * arrives. Verified: 0 DestroyObject messages across 59 ship deaths
-         * in a 33.5-minute combat session. */
-        {
-            u8 boom[16];
-            int blen = bc_build_explosion(boom, sizeof(boom),
-                                           target->ship.object_id,
-                                           target->ship.pos.x,
-                                           target->ship.pos.y,
-                                           target->ship.pos.z,
-                                           damage, 300.0f);
-            if (blen > 0) bc_send_to_all(boom, blen, true);
         }
 
         process_ship_kill(shooter_slot, target_slot, false);
@@ -797,19 +781,6 @@ void bc_torpedo_hit_callback(int shooter_slot, i32 target_id,
                 shooter->ship.object_id,
                 BC_SHIP_DEATH_EXPLODING_EVENT_LIFETIME_SEC);
             if (elen > 0) bc_send_to_all(expl, elen, true);
-        }
-
-        /* Send Explosion (0x29) -- visual effect for the kill.
-         * Stock BC does NOT send DestroyObject (0x14) for ship deaths. */
-        {
-            u8 boom[16];
-            int blen = bc_build_explosion(boom, sizeof(boom),
-                                           target->ship.object_id,
-                                           impact_pos.x,
-                                           impact_pos.y,
-                                           impact_pos.z,
-                                           damage, damage_radius > 0.0f ? damage_radius : 300.0f);
-            if (blen > 0) bc_send_to_all(boom, blen, true);
         }
 
         process_ship_kill(shooter_slot, target_slot, false);
@@ -1388,11 +1359,8 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             LOG_INFO("combat", "Client DestroyObj: %s's ship",
                      object_owner_name(ev.object_id));
         }
-        /* 2026-05-29: relay removed per stock-parity binary RE.
-         * Stock binary handles 0x14 LOCAL-ONLY (memo C1); OpenBC's own
-         * death pipeline emits EXPLODING + Explosion downstream
-         * (server_dispatch.c lines 682, 698, 784, 797), so removing the
-         * relay does not break bystander visuals. */
+        /* Handle DestroyObj locally. The ship death pipeline broadcasts
+         * OBJECT_EXPLODING for the destruction visual. */
         break;
     }
 
@@ -2024,22 +1992,24 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
 
     /* Handle connection requests (direction 0xFF) */
     if (pkt.direction == BC_DIR_INIT) {
-        if (slot < 0) {
-            /* Unknown peer with init direction -- new connection */
-            bc_handle_connect(from, len);
-            return;
-        }
-        /* Known peer still using init direction (hasn't received ConnectAck yet).
-         * Check if this is a Connect retry or a regular message (e.g. ACK).
-         * Connect retries have transport type 0x03; other messages should
-         * be processed normally. */
+        /* INIT alone does not establish a peer. Require a complete Connect
+         * message before allocating a slot. The client builder emits an
+         * eight-byte message, including the two-byte transport prefix.
+         * The stock Connect documented in the wire audit is longer. */
         bool has_connect = false;
         for (int i = 0; i < pkt.msg_count; i++) {
-            if (pkt.msgs[i].type == BC_TRANSPORT_CONNECT) {
+            if (pkt.msgs[i].type == BC_TRANSPORT_CONNECT &&
+                (slot >= 0 || pkt.msgs[i].payload_len >= 6)) {
                 has_connect = true;
                 break;
             }
         }
+        if (slot < 0) {
+            if (has_connect && pkt.msg_count == data[1])
+                bc_handle_connect(from, len);
+            return;
+        }
+        /* Known peers can retry Connect or send ordinary ACKs on INIT. */
         if (has_connect) {
             char dup_addr[32];
             bc_addr_to_string(from, dup_addr, sizeof(dup_addr));

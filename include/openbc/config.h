@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 
 /* Maximum counts for array fields in obc_server_cfg_t. */
 #define OBC_CFG_MODULES_MAX    16
@@ -105,6 +106,14 @@ bool obc_config_load(const char *path, obc_server_cfg_t *cfg);
  * Returns true on success, false on parse failure.
  */
 bool obc_config_load_str(const char *src, obc_server_cfg_t *cfg);
+
+/* Select master addresses without DNS or network access.
+ * CLI entries replace TOML entries. An optional caller-owned stream supplies
+ * the fallback list. An empty enabled list selects the built-in defaults.
+ * Returns false when registration is disabled. */
+bool obc_config_select_masters(obc_server_cfg_t *cfg,
+                               const char *const *cli, int cli_count,
+                               bool disabled, FILE *fallback);
 
 /*
  * Release resources held by cfg.  Currently a no-op (all strings are

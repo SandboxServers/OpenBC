@@ -247,6 +247,109 @@ TEST(test_load_str_gamespy_section)
     ASSERT_EQ_INT(120, cfg.heartbeat_interval);
 }
 
+TEST(masterserver_txt_entries_and_bounds)
+{
+    static obc_server_cfg_t cfg;
+    obc_config_defaults(&cfg);
+    FILE *fp = tmpfile();
+    ASSERT(fp != NULL);
+
+    fputs("  # community masters\r\n"
+          "\n\t \r\n"
+          "  primary.example.com:27900  \r\n"
+          "missing-port\n"
+          ":27900\n"
+          "bad host:27900\n"
+          "bad..name:27900\n"
+          "host:0\n"
+          "host:-1\n"
+          "host:65536\n"
+          "host:999999999999999999999999999999\n"
+          "host:123junk\n"
+          "host:12:34\n", fp);
+    /* A valid-looking suffix must not become a separate entry. */
+    for (int i = 0; i < 300; i++) fputc('x', fp);
+    fputs("suffix.example.com:1234\n", fp);
+    fputs("backup.example.com:65535\t# secondary\n"
+          "127.0.0.1:1", fp);
+
+    bool written = !ferror(fp) && fflush(fp) == 0;
+    rewind(fp);
+    bool enabled = obc_config_select_masters(&cfg, NULL, 0, false, fp);
+    fclose(fp);
+
+    ASSERT(written);
+    ASSERT(enabled);
+    ASSERT_EQ_INT(cfg.master_count, 3);
+    ASSERT(strcmp(cfg.masters[0], "primary.example.com:27900") == 0);
+    ASSERT(strcmp(cfg.masters[1], "backup.example.com:65535") == 0);
+    ASSERT(strcmp(cfg.masters[2], "127.0.0.1:1") == 0);
+
+    obc_config_defaults(&cfg);
+    fp = tmpfile();
+    ASSERT(fp != NULL);
+    for (int i = 0; i < OBC_CFG_MASTERS_MAX + 5; i++)
+        fprintf(fp, "master%d.example.com:27900\n", i);
+    written = !ferror(fp) && fflush(fp) == 0;
+    rewind(fp);
+    enabled = obc_config_select_masters(&cfg, NULL, 0, false, fp);
+    fclose(fp);
+
+    ASSERT(written);
+    ASSERT(enabled);
+    ASSERT_EQ_INT(cfg.master_count, OBC_CFG_MASTERS_MAX);
+    char expected[64];
+    snprintf(expected, sizeof(expected), "master%d.example.com:27900",
+             OBC_CFG_MASTERS_MAX - 1);
+    ASSERT(strcmp(cfg.masters[OBC_CFG_MASTERS_MAX - 1], expected) == 0);
+}
+
+TEST(masterserver_txt_precedence)
+{
+    static obc_server_cfg_t cfg;
+    const char *cli[] = { "cli.example.com:27900", "second.example.com:27901" };
+    obc_config_defaults(&cfg);
+
+    /* A missing file leaves registration enabled with the default list. */
+    ASSERT(obc_config_select_masters(&cfg, NULL, 0, false, NULL));
+    ASSERT_EQ_INT(cfg.master_count, 0);
+
+    FILE *fp = tmpfile();
+    ASSERT(fp != NULL);
+    fputs("# no usable entries\ninvalid:0\n", fp);
+    bool written = !ferror(fp) && fflush(fp) == 0;
+    rewind(fp);
+    bool enabled = obc_config_select_masters(&cfg, NULL, 0, false, fp);
+    fclose(fp);
+    ASSERT(written);
+    ASSERT(enabled);
+    ASSERT_EQ_INT(cfg.master_count, 0);
+
+    ASSERT(obc_config_load_str(
+        "[gamespy]\nmaster = [\"toml.example.com:27900\"]\n", &cfg));
+    fp = tmpfile();
+    ASSERT(fp != NULL);
+    fputs("file.example.com:27900\n", fp);
+    written = !ferror(fp) && fflush(fp) == 0;
+    rewind(fp);
+    enabled = obc_config_select_masters(&cfg, NULL, 0, false, fp);
+    long position = ftell(fp);
+    fclose(fp);
+    ASSERT(written);
+    ASSERT(enabled);
+    ASSERT(position == 0);
+    ASSERT_EQ_INT(cfg.master_count, 1);
+    ASSERT(strcmp(cfg.masters[0], "toml.example.com:27900") == 0);
+
+    ASSERT(obc_config_select_masters(&cfg, cli, 2, false, NULL));
+    ASSERT_EQ_INT(cfg.master_count, 2);
+    ASSERT(strcmp(cfg.masters[0], cli[0]) == 0);
+    ASSERT(strcmp(cfg.masters[1], cli[1]) == 0);
+
+    ASSERT(!obc_config_select_masters(&cfg, cli, 2, true, NULL));
+    ASSERT_EQ_INT(cfg.master_count, 0);
+}
+
 TEST(test_load_str_modules)
 {
     obc_server_cfg_t cfg;
@@ -513,6 +616,8 @@ int main(void)
     RUN(test_load_str_int_range_valid_boundaries);
     RUN(test_load_str_data_section);
     RUN(test_load_str_gamespy_section);
+    RUN(masterserver_txt_entries_and_bounds);
+    RUN(masterserver_txt_precedence);
     RUN(test_load_str_modules);
     RUN(test_load_str_absent_fields_unchanged);
     RUN(test_load_nonexistent_returns_false);
@@ -527,5 +632,5 @@ int main(void)
     RUN(test_config_free_noop);
     RUN(test_full_parse);
 
-    return 0;
+    return test_fail > 0 ? 1 : 0;
 }

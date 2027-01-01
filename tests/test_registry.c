@@ -688,11 +688,11 @@ TEST(cloak_full_cycle)
     /* Start cloaking */
     ASSERT(bc_cloak_start(&ship, cls));
     ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_CLOAKING);
-    ASSERT(ship.shield_hp[0] > 0.0f); /* shields preserved (functionally disabled) */
+    ASSERT(ship.shield_hp[0] > 0.0f); /* shield HP preserved */
 
     /* Can't fire while cloaking */
     ASSERT(!bc_cloak_can_fire(&ship));
-    ASSERT(!bc_cloak_shields_active(&ship));
+    ASSERT(bc_cloak_shields_active(&ship));
 
     /* Tick through transition */
     bc_cloak_tick(&ship, /* cloak_efficiency */ 1.0f,
@@ -701,6 +701,7 @@ TEST(cloak_full_cycle)
 
     /* Still can't fire while cloaked */
     ASSERT(!bc_cloak_can_fire(&ship));
+    ASSERT(!bc_cloak_shields_active(&ship));
 
     /* Start decloaking */
     ASSERT(bc_cloak_stop(&ship));
@@ -715,8 +716,10 @@ TEST(cloak_full_cycle)
                   /* dt */ BC_CLOAK_TRANSITION_TIME + 0.1f);
     ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_DECLOAKED);
 
-    /* Now can fire and shields active again */
+    /* Weapons recover immediately, shields retain the remaining delay. */
     ASSERT(bc_cloak_can_fire(&ship));
+    ASSERT(!bc_cloak_shields_active(&ship));
+    bc_cloak_tick(&ship, 1.0f, 0.9f);
     ASSERT(bc_cloak_shields_active(&ship));
 }
 
@@ -743,9 +746,116 @@ TEST(cloak_auto_decloak_on_low_power)
                   /* dt */ BC_CLOAK_TRANSITION_TIME + 0.1f);
     ASSERT_EQ((int)ship.cloak_state, BC_CLOAK_DECLOAKED);
 
-    /* Fully decloaked: can fire and shields active */
+    /* Forced decloak follows the same delayed shield recovery. */
     ASSERT(bc_cloak_can_fire(&ship));
+    ASSERT(!bc_cloak_shields_active(&ship));
+    bc_cloak_tick(&ship, 0.0f, 0.8f);
+    ASSERT(!bc_cloak_shields_active(&ship));
+    bc_cloak_tick(&ship, 0.0f, 0.1f);
     ASSERT(bc_cloak_shields_active(&ship));
+}
+
+TEST(cloak_shield_delay_damage_and_recharge)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 6);
+    ASSERT(cls != NULL);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 5, bc_make_ship_id(0), 0, 0);
+    const bc_vec3_t impact = { 0.0f, 1.0f, 0.0f };
+    const f32 hull = ship.hull_hp;
+    const f32 front = ship.shield_hp[BC_SHIELD_FRONT];
+
+    ASSERT(bc_cloak_shields_active(&ship));
+    ASSERT(bc_cloak_start(&ship, cls));
+    ASSERT(!bc_cloak_can_fire(&ship));
+    bc_cloak_tick(&ship, 1.0f, 0.75f);
+    ASSERT(bc_cloak_shields_active(&ship));
+
+    /* Directed damage is absorbed during the first second. */
+    bc_combat_apply_damage(&ship, cls, 100.0f, 0.0f, impact, false, 1.0f);
+    ASSERT(ship.hull_hp == hull);
+    ASSERT(ship.shield_hp[BC_SHIELD_FRONT] == front - 100.0f);
+    bc_combat_shield_tick(&ship, cls, 1.0f, 0.25f);
+    f32 preserved = ship.shield_hp[BC_SHIELD_FRONT];
+    ASSERT(preserved > front - 100.0f);
+    ASSERT(preserved < front);
+
+    /* Exactly one second after cloak start, both gates close. */
+    bc_cloak_tick(&ship, 1.0f, 0.25f);
+    ASSERT(!bc_cloak_shields_active(&ship));
+    bc_combat_shield_tick(&ship, cls, 1.0f, 1.0f);
+    bc_combat_apply_damage(&ship, cls, 10.0f, 0.0f, impact, false, 1.0f);
+    ASSERT(ship.shield_hp[BC_SHIELD_FRONT] == preserved);
+    ASSERT(ship.hull_hp == hull - 10.0f);
+
+    bc_cloak_tick(&ship, 1.0f, BC_CLOAK_TRANSITION_TIME - 1.0f);
+    ASSERT_EQ(ship.cloak_state, BC_CLOAK_CLOAKED);
+    ASSERT(bc_cloak_stop(&ship));
+    ship.shield_hp[BC_SHIELD_REAR] = 0.0f;
+    bc_cloak_tick(&ship, 1.0f, BC_CLOAK_TRANSITION_TIME);
+    ASSERT_EQ(ship.cloak_state, BC_CLOAK_DECLOAKED);
+    ASSERT(bc_cloak_can_fire(&ship));
+    ASSERT(!bc_cloak_shields_active(&ship));
+    ASSERT(ship.shield_hp[BC_SHIELD_REAR] == 1.0f);
+    ASSERT(ship.shield_hp[BC_SHIELD_FRONT] == preserved);
+
+    /* Visible ships remain unprotected for one full second. */
+    bc_cloak_tick(&ship, 1.0f, 0.75f);
+    ASSERT(!bc_cloak_shields_active(&ship));
+    bc_combat_shield_tick(&ship, cls, 1.0f, 0.25f);
+    bc_combat_apply_damage(&ship, cls, 10.0f, 0.0f, impact, false, 1.0f);
+    ASSERT(ship.hull_hp == hull - 20.0f);
+    ASSERT(ship.shield_hp[BC_SHIELD_FRONT] == preserved);
+
+    bc_cloak_tick(&ship, 1.0f, 0.25f);
+    ASSERT(bc_cloak_shields_active(&ship));
+    bc_combat_apply_damage(&ship, cls, 10.0f, 0.0f, impact, false, 1.0f);
+    ASSERT(ship.hull_hp == hull - 20.0f);
+    ASSERT(ship.shield_hp[BC_SHIELD_FRONT] == preserved - 10.0f);
+    bc_combat_shield_tick(&ship, cls, 1.0f, 0.25f);
+    ASSERT(ship.shield_hp[BC_SHIELD_FRONT] > preserved - 10.0f);
+}
+
+TEST(cloak_shield_delay_crossing_and_reversal)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 6);
+    ASSERT(cls != NULL);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 5, bc_make_ship_id(0), 0, 0);
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++)
+        ship.shield_hp[i] = 100.0f;
+    const f32 rate = cls->shield_recharge[BC_SHIELD_FRONT];
+    ASSERT(rate > 0.0f);
+
+    ASSERT(bc_cloak_start(&ship, cls));
+    bc_combat_cloak_shield_tick(&ship, cls, 1.0f, 1.0f, 1.5f);
+    ASSERT(!bc_cloak_shields_active(&ship));
+    ASSERT(fabsf(ship.shield_hp[BC_SHIELD_FRONT] - (100.0f + rate)) < 0.01f);
+
+    /* A long tick spanning decloak and recovery credits only the excess. */
+    ASSERT(bc_cloak_stop(&ship));
+    bc_combat_cloak_shield_tick(&ship, cls, 1.0f, 1.0f,
+                                BC_CLOAK_TRANSITION_TIME + 1.25f);
+    ASSERT(bc_cloak_shields_active(&ship));
+    ASSERT(fabsf(ship.shield_hp[BC_SHIELD_FRONT] -
+                 (100.0f + 1.25f * rate)) < 0.01f);
+
+    /* Aborting cloak-up must not restart the original disable delay. */
+    ASSERT(bc_cloak_start(&ship, cls));
+    bc_cloak_tick(&ship, 1.0f, 0.5f);
+    ASSERT(bc_cloak_stop(&ship));
+    ASSERT(bc_cloak_shields_active(&ship));
+    bc_cloak_tick(&ship, 1.0f, 0.5f);
+    ASSERT(!bc_cloak_shields_active(&ship));
+
+    /* Re-cloaking before recovery must not grant a fresh shield window. */
+    bc_cloak_tick(&ship, 1.0f, BC_CLOAK_TRANSITION_TIME);
+    ASSERT_EQ(ship.cloak_state, BC_CLOAK_DECLOAKED);
+    ASSERT(!bc_cloak_shields_active(&ship));
+    ASSERT(bc_cloak_start(&ship, cls));
+    ASSERT(!bc_cloak_shields_active(&ship));
+    bc_cloak_tick(&ship, 1.0f, 1.0f);
+    ASSERT(!bc_cloak_shields_active(&ship));
 }
 
 TEST(cloak_energy_loss_during_transition)
@@ -1028,6 +1138,8 @@ TEST_MAIN_BEGIN()
     RUN(charge_tick_recharges);
     RUN(cloak_full_cycle);
     RUN(cloak_auto_decloak_on_low_power);
+    RUN(cloak_shield_delay_damage_and_recharge);
+    RUN(cloak_shield_delay_crossing_and_reversal);
     RUN(cloak_energy_loss_during_transition);
     RUN(non_cloaker_cannot_cloak);
     RUN(cloak_prevents_phaser_fire);

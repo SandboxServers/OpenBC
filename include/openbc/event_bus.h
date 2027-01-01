@@ -26,6 +26,15 @@ typedef struct obc_engine_api obc_engine_api_t;
 /* Maximum length of an event name (including NUL terminator). */
 #define OBC_EVENT_NAME_MAX    64
 
+/* "new_peer_connected" (ET_NEW_PEER_CONNECTED, 0x60007).
+ * Fired synchronously after registration and before checksum round zero.
+ * sender_slot is the new peer's array index. The payload is valid only
+ * during dispatch. Cancellation does not undo an accepted connection. */
+typedef struct {
+    int slot;
+    int wire_slot;
+} obc_new_peer_connected_t;
+
 /*
  * Event context passed to every handler.
  *

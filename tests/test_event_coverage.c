@@ -1,9 +1,8 @@
 /*
  * Event Coverage Tests (Unit)
  *
- * Pure builder/parser verification for game event codes that previously
- * had zero test coverage. No network -- only buffer construction and
- * byte-level layout assertions.
+ * Builder/parser and host repair notification verification.
+ * No network access. Host broadcasts are captured in memory.
  *
  * Covers: EndGame, TeamMessage, ObjPtrEvent variants (weapon_fired,
  * phaser_started/stopped, tractor_started/stopped, repair_priority),
@@ -12,6 +11,7 @@
  */
 
 #include "test_util.h"
+#include "openbc/combat.h"
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
 #include "openbc/opcodes.h"
@@ -155,7 +155,94 @@ TEST(repair_priority_event_layout)
     ASSERT_EQ_INT(read_i32_le(buf + 17), subsys);
 }
 
-/* === SubsystemEvent builders (factory=0x101) === */
+/* === Host repair notifications (factory=0x010C) === */
+
+static u8 repair_events[3][21];
+static int repair_event_count;
+
+static void capture_repair_event(const u8 *payload, int len, bool reliable)
+{
+    ASSERT(reliable);
+    ASSERT_EQ_INT(len, 21);
+    ASSERT(repair_event_count < 3);
+    memcpy(repair_events[repair_event_count], payload, sizeof(repair_events[0]));
+    repair_event_count++;
+}
+
+TEST(repair_terminal_notifications)
+{
+    static const bc_ship_class_t cls = {
+        .max_repair_points = 10.0f,
+        .num_repair_teams = 1,
+        .subsystem_count = 5,
+        .subsystems = {
+            { .type = "repair", .max_condition = 100.0f },
+            { .max_condition = 100.0f },
+            { .max_condition = 100.0f, .repair_complexity = 1.0f },
+            { .max_condition = 100.0f, .repair_complexity = 1.0f },
+            { .max_condition = 100.0f }
+        }
+    };
+    bc_ship_state_t ship = {
+        .alive = true,
+        .object_id = 0x3FFFFFFF,
+        .subsystem_hp = { 100.0f, 20.0f, 85.0f, 50.0f, 30.0f },
+        .subsys_obj_id = { 0x123401, 0x123402, 0x123403, 0x123404, 0x123405 },
+        .repair_subsys_obj_id = 0x123401
+    };
+    repair_event_count = 0;
+    ASSERT(bc_repair_add(&ship, 1));
+    ASSERT(bc_repair_add(&ship, 2));
+    ASSERT(bc_repair_add(&ship, 3));
+    ASSERT(bc_repair_add(&ship, 4));
+
+    /* Destroy both the active entry and one waiting behind live work. */
+    ship.subsystem_hp[1] = 0.0f;
+    ship.subsystem_hp[4] = -1.0f;
+    bc_repair_tick_host(&ship, &cls, 1.0f, capture_repair_event);
+    ASSERT_EQ_INT(repair_event_count, 2);
+    ASSERT_EQ_INT(ship.repair_count, 2);
+    ASSERT_EQ(ship.repair_queue[0], 2);
+    ASSERT_EQ(ship.repair_queue[1], 3);
+    ASSERT(ship.subsystem_hp[1] == 0.0f);
+    ASSERT(ship.subsystem_hp[2] == 95.0f);
+    ASSERT(ship.subsystem_hp[3] == 50.0f);
+    ASSERT(ship.subsystem_hp[4] == -1.0f);
+
+    /* The next tick overshoots maximum HP and must emit exactly once. */
+    bc_repair_tick_host(&ship, &cls, 1.0f, capture_repair_event);
+    ASSERT_EQ_INT(repair_event_count, 3);
+    ASSERT(ship.subsystem_hp[2] == 100.0f);
+    ASSERT_EQ_INT(ship.repair_count, 1);
+    ASSERT_EQ(ship.repair_queue[0], 3);
+
+    const u8 targets[] = { 1, 4, 2 };
+    for (int i = 0; i < 3; i++) {
+        const u8 *evt = repair_events[i];
+        i32 target = ship.subsys_obj_id[targets[i]];
+        i32 type = i == 2 ? BC_EVENT_REPAIR_COMPLETED : BC_EVENT_REPAIR_CANNOT;
+        ASSERT_EQ(evt[0], BC_OP_PYTHON_EVENT);
+        ASSERT_EQ_INT(read_i32_le(evt + 1), BC_FACTORY_OBJ_PTR_EVENT);
+        ASSERT_EQ_INT(read_i32_le(evt + 5), type);
+        ASSERT_EQ_INT(read_i32_le(evt + 9), ship.repair_subsys_obj_id);
+        ASSERT_EQ_INT(read_i32_le(evt + 13), target);
+        ASSERT_EQ_INT(read_i32_le(evt + 17), target);
+    }
+
+    bc_repair_auto_queue(&ship, &cls);
+    bc_repair_tick_host(&ship, &cls, 1.0f, capture_repair_event);
+    ASSERT_EQ_INT(repair_event_count, 3);
+    ASSERT(ship.subsystem_hp[3] == 60.0f);
+
+    /* The original standalone API still advances and removes repairs. */
+    bc_repair_tick(&ship, &cls, 4.0f);
+    ASSERT_EQ_INT(ship.repair_count, 0);
+    ASSERT(ship.subsystem_hp[3] == 100.0f);
+    ASSERT_EQ_INT(repair_event_count, 3);
+}
+
+/* === Generic base-event builder coverage (factory=0x101).
+ * Terminal repair broadcasts use the ObjPtrEvent path tested above. === */
 
 TEST(repair_completed_event_layout)
 {
@@ -224,6 +311,7 @@ TEST_MAIN_BEGIN()
     RUN(tractor_started_event_layout);
     RUN(tractor_stopped_event_layout);
     RUN(repair_priority_event_layout);
+    RUN(repair_terminal_notifications);
 
     /* SubsystemEvent variants */
     RUN(repair_completed_event_layout);

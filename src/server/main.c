@@ -96,7 +96,8 @@ static void usage(const char *prog)
         "  --data <path>      Ship data registry versioned directory\n"
         "                     (e.g. data/vanilla-1.1/)\n"
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
-        "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
+        "  --master <h:p>     Repeatable override of TOML and masterserver.txt\n"
+        "                     Empty TOML master list uses masterserver.txt, then defaults\n"
         "  --no-master        Disable all master server heartbeating\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
         "  --log-file <path>  Write log to this file (default: openbc-YYYYMMDD-HHMMSS.log)\n"
@@ -224,9 +225,8 @@ int main(int argc, char **argv)
     int max_players = BC_MAX_PLAYERS;
     const char *manifest_path = NULL;
     const char *data_path = NULL;
-    const char *user_masters[BC_MAX_MASTERS];
-    int user_master_count = 0;
-    bool cli_master_seen = false;
+    const char *cli_masters[BC_MAX_MASTERS];
+    int cli_master_count = 0;
     bool no_master = false;
     bc_log_level_t log_level = LOG_INFO;
     const char *log_file_path = NULL;
@@ -268,11 +268,6 @@ int main(int argc, char **argv)
         manifest_path = g_server_cfg.manifest_path;
     if (g_server_cfg.registry[0])
         data_path = g_server_cfg.registry;
-
-    for (int ci = 0; ci < g_server_cfg.master_count &&
-                     user_master_count < BC_MAX_MASTERS; ci++) {
-        user_masters[user_master_count++] = g_server_cfg.masters[ci];
-    }
 
     if (g_server_cfg.log_level[0])
         log_level = parse_log_level(g_server_cfg.log_level);
@@ -316,13 +311,9 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--no-friendly-fire") == 0) {
             g_friendly_fire = false;
         } else if (strcmp(argv[i], "--master") == 0 && i + 1 < argc) {
-            /* First CLI --master replaces any masters loaded from server.toml. */
-            if (!cli_master_seen) {
-                user_master_count = 0;
-                cli_master_seen = true;
-            }
-            if (user_master_count < BC_MAX_MASTERS)
-                user_masters[user_master_count++] = argv[++i];
+            const char *address = argv[++i];
+            if (cli_master_count < BC_MAX_MASTERS)
+                cli_masters[cli_master_count++] = address;
         } else if (strcmp(argv[i], "--no-master") == 0) {
             no_master = true;
         } else if (strcmp(argv[i], "--log-level") == 0 && i + 1 < argc) {
@@ -649,12 +640,21 @@ int main(int argc, char **argv)
              "Dedicated Server");
     g_info.player_count = 1;
 
-    /* Master server registration */
+    /* Select addresses before DNS resolution. Explicit overrides retain
+     * priority even when their hosts cannot be resolved. */
     memset(&g_masters, 0, sizeof(g_masters));
-    if (!no_master) {
-        if (user_master_count > 0) {
-            for (int i = 0; i < user_master_count; i++)
-                bc_master_add(&g_masters, user_masters[i], port);
+    FILE *master_file = NULL;
+    if (!no_master && cli_master_count == 0 && g_server_cfg.master_count == 0)
+        master_file = fopen("masterserver.txt", "rb");
+
+    bool masters_enabled = obc_config_select_masters(
+        &g_server_cfg, cli_masters, cli_master_count, no_master, master_file);
+    if (master_file) fclose(master_file);
+
+    if (masters_enabled) {
+        if (g_server_cfg.master_count > 0) {
+            for (int i = 0; i < g_server_cfg.master_count && i < BC_MAX_MASTERS; i++)
+                bc_master_add(&g_masters, g_server_cfg.masters[i], port);
         } else {
             bc_master_init_defaults(&g_masters, port);
         }
@@ -711,19 +711,18 @@ int main(int argc, char **argv)
 
     /* Initialize event bus and load modules */
     obc_event_bus_init();
-    if (g_server_cfg.module_count > 0) {
-        if (obc_module_loader_init(&g_module_loader, &g_server_cfg) != 0) {
-            LOG_ERROR("init", "Module loading failed -- aborting");
-            obc_event_bus_shutdown();
-            if (g_query_socket_open) {
-                bc_socket_close(&g_query_socket);
-                g_query_socket_open = false;
-            }
-            bc_socket_close(&g_socket);
-            bc_net_shutdown();
-            bc_log_shutdown();
-            return 1;
+    /* Build the event API even when no DLL modules are configured. */
+    if (obc_module_loader_init(&g_module_loader, &g_server_cfg) != 0) {
+        LOG_ERROR("init", "Module loading failed -- aborting");
+        obc_event_bus_shutdown();
+        if (g_query_socket_open) {
+            bc_socket_close(&g_query_socket);
+            g_query_socket_open = false;
         }
+        bc_socket_close(&g_socket);
+        bc_net_shutdown();
+        bc_log_shutdown();
+        return 1;
     }
 
     /* Diagnostic: check for ghost peers created during startup/probe.
@@ -856,9 +855,6 @@ int main(int argc, char **argv)
                     f32 eng_eff = bc_powered_efficiency(&p->ship, cls, "impulse");
                     bc_ship_move_tick(&p->ship, eng_eff, dt);
 
-                    /* Shield recharge (shield gen is Base format, eff = 1.0) */
-                    bc_combat_shield_tick(&p->ship, cls, 1.0f, dt);
-
                     /* Phaser charge + torpedo cooldown (use weapon efficiency).
                      * Gate at 3 Hz (BC_WEAPON_TICK_INTERVAL) to match stock
                      * WeaponSystem cadence -- ticking per-frame (~30 Hz) made
@@ -878,13 +874,13 @@ int main(int argc, char **argv)
                                                BC_WEAPON_TICK_INTERVAL);
                     }
 
-                    /* Cloak state machine (energy-failure auto-decloak) */
+                    /* Advance cloak and recharge only during shield-active time.
+                     * The shield generator uses Base format, efficiency 1.0. */
                     f32 clk_eff = bc_powered_efficiency(&p->ship, cls, "cloak");
-                    bc_cloak_tick(&p->ship, /* cloak_efficiency */ clk_eff,
-                                 /* dt */ dt);
+                    bc_combat_cloak_shield_tick(&p->ship, cls, clk_eff, 1.0f, dt);
 
                     /* Repair */
-                    bc_repair_tick(&p->ship, cls, dt);
+                    bc_repair_tick_host(&p->ship, cls, dt, bc_send_to_all);
                     bc_repair_auto_queue(&p->ship, cls);
 
                     /* Tractor beam physics: drag target if engaged */

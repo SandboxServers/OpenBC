@@ -308,7 +308,7 @@ void bc_combat_apply_damage(bc_ship_state_t *target,
 
     f32 overflow = 0.0f;
 
-    /* Bug 9: shields don't absorb while cloaked */
+    /* Absorption follows the delayed shield state during cloak transitions. */
     if (!bc_cloak_shields_active(target)) {
         overflow = damage;
     } else if (area_effect) {
@@ -419,7 +419,10 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
                            f32 power_level, f32 dt)
 {
     if (!ship->alive || dt <= 0.0f) return;
-    if (ship->cloak_state != BC_CLOAK_DECLOAKED) return;
+    if (!bc_cloak_shields_active(ship)) return;
+    /* Recharge only until the pending disable takes effect. */
+    if (ship->shield_delay_timer > 0.0f && dt > ship->shield_delay_timer)
+        dt = ship->shield_delay_timer;
 
     /* Special recovery path: if shield subsystem is destroyed/disabled,
      * recharge surviving facings using backup battery directly. */
@@ -574,13 +577,11 @@ bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
     int ss = find_cloak_subsys(cls);
     if (ss >= 0 && ship->subsystem_hp[ss] <= 0.0f) return false;
 
+    /* Re-cloaking during delayed recovery must not raise shields. */
+    ship->shield_delay_timer = bc_cloak_shields_active(ship)
+                             ? BC_CLOAK_SHIELD_DELAY : 0.0f;
     ship->cloak_state = BC_CLOAK_CLOAKING;
     ship->cloak_timer = BC_CLOAK_TRANSITION_TIME;
-
-    /* Shield HP preserved — shields are functionally disabled via
-     * bc_cloak_shields_active() returning false, which causes
-     * apply_damage to skip absorption and shield_tick to skip recharge. */
-
     return true;
 }
 
@@ -589,6 +590,7 @@ bool bc_cloak_stop(bc_ship_state_t *ship)
     if (ship->cloak_state == BC_CLOAK_DECLOAKED) return false;
     if (ship->cloak_state == BC_CLOAK_DECLOAKING) return false;
 
+    /* An early reversal retains the original shield-disable deadline. */
     ship->cloak_state = BC_CLOAK_DECLOAKING;
     ship->cloak_timer = BC_CLOAK_TRANSITION_TIME;
     return true;
@@ -597,7 +599,15 @@ bool bc_cloak_stop(bc_ship_state_t *ship)
 /* Bug 9: on DECLOAKING->DECLOAKED, reset any 0 HP facing to 1.0 */
 void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt)
 {
-    if (dt <= 0.0f) { return; }
+    if (!isfinite(dt) || dt <= 0.0f) return;
+
+    /* Advance an existing delay once, including while fully decloaked.
+     * Absorb sub-microsecond rounding residue from split ticks. */
+    if (ship->shield_delay_timer > 0.0f) {
+        ship->shield_delay_timer -= dt;
+        if (ship->shield_delay_timer <= 0.000001f)
+            ship->shield_delay_timer = 0.0f;
+    }
 
     /* Sanitize efficiency: NaN/inf → 0, then clamp to [0,1] */
     if (!isfinite(cloak_efficiency) || cloak_efficiency < 0.0f) {
@@ -617,13 +627,17 @@ void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt)
     case BC_CLOAK_CLOAKED:
         /* Energy failure: if cloak can't get enough power, force decloak */
         if (cloak_efficiency < BC_CLOAK_ENERGY_THRESHOLD) {
-            ship->cloak_state = BC_CLOAK_DECLOAKING;
-            ship->cloak_timer = BC_CLOAK_TRANSITION_TIME;
+            bc_cloak_stop(ship);
         }
         break;
     case BC_CLOAK_DECLOAKING:
         ship->cloak_timer -= dt;
         if (ship->cloak_timer <= 0.0f) {
+            /* Negative transition time is the portion of this tick spent
+             * fully visible. Count only that portion toward shield recovery. */
+            ship->shield_delay_timer = BC_CLOAK_SHIELD_DELAY + ship->cloak_timer;
+            if (ship->shield_delay_timer <= 0.000001f)
+                ship->shield_delay_timer = 0.0f;
             ship->cloak_timer = 0.0f;
             ship->cloak_state = BC_CLOAK_DECLOAKED;
             /* Any shield facing at 0 HP gets reset to 1.0 */
@@ -645,7 +659,34 @@ bool bc_cloak_can_fire(const bc_ship_state_t *ship)
 
 bool bc_cloak_shields_active(const bc_ship_state_t *ship)
 {
-    return ship->cloak_state == BC_CLOAK_DECLOAKED;
+    /* A pending toggle preserves the previous shield state. During an
+     * interrupted cloak-up, the pending disable can extend into decloaking. */
+    if (ship->cloak_state == BC_CLOAK_DECLOAKED)
+        return ship->shield_delay_timer <= 0.0f;
+    return ship->shield_delay_timer > 0.0f;
+}
+
+void bc_combat_cloak_shield_tick(bc_ship_state_t *ship,
+                                 const bc_ship_class_t *cls,
+                                 f32 cloak_efficiency, f32 shield_power, f32 dt)
+{
+    if (!isfinite(dt) || dt <= 0.0f) return;
+
+    /* Determine whether shield recovery falls inside this simulation step. */
+    f32 resume_at = dt;
+    if (ship->cloak_state == BC_CLOAK_DECLOAKING) {
+        resume_at = ship->cloak_timer + BC_CLOAK_SHIELD_DELAY;
+    } else if (ship->cloak_state == BC_CLOAK_DECLOAKED &&
+               ship->shield_delay_timer > 0.0f) {
+        resume_at = ship->shield_delay_timer;
+    }
+
+    /* The recharge tick clips any pending disable. After advancing the
+     * cloak, credit only time actually spent with shields restored. */
+    bc_combat_shield_tick(ship, cls, shield_power, dt);
+    bc_cloak_tick(ship, cloak_efficiency, dt);
+    if (dt > resume_at)
+        bc_combat_shield_tick(ship, cls, shield_power, dt - resume_at);
 }
 
 /* --- Tractor beams --- */
@@ -799,17 +840,67 @@ void bc_repair_remove(bc_ship_state_t *ship, u8 subsys_idx)
     }
 }
 
+/* Remove terminal entries in queue order, including waiting subsystems.
+ * Only the host supplies a sender. */
+static void repair_remove_terminal(bc_ship_state_t *ship,
+                                   const bc_ship_class_t *cls,
+                                   bc_repair_send_fn send_all)
+{
+    int kept = 0;
+    for (int q = 0; q < ship->repair_count; q++) {
+        u8 idx = ship->repair_queue[q];
+        if (idx >= BC_MAX_SUBSYSTEMS || idx >= cls->subsystem_count) continue;
+
+        f32 hp = ship->subsystem_hp[idx];
+        f32 max_hp = cls->subsystems[idx].max_condition;
+        i32 event_type;
+        if (hp <= 0.0f) {
+            event_type = BC_EVENT_REPAIR_CANNOT;
+        } else if (hp >= max_hp) {
+            ship->subsystem_hp[idx] = max_hp;
+            event_type = BC_EVENT_REPAIR_COMPLETED;
+        } else {
+            ship->repair_queue[kept++] = idx;
+            continue;
+        }
+
+        if (send_all) {
+            i32 source = ship->repair_subsys_obj_id;
+            i32 target = ship->subsys_obj_id[idx];
+            if (source == 0 || source == -1 || target == 0 || target == -1)
+                continue;
+
+            u8 evt[21];
+            int len = bc_build_python_obj_ptr_event(
+                evt, sizeof(evt), event_type, source, target, target);
+            if (len > 0) send_all(evt, len, true);
+        }
+    }
+    ship->repair_count = kept;
+}
+
+void bc_repair_tick(bc_ship_state_t *ship,
+                    const bc_ship_class_t *cls,
+                    f32 dt)
+{
+    bc_repair_tick_host(ship, cls, dt, NULL);
+}
+
 /* Bug 5: repair rate formula per spec.
  * raw_repair = max_repair_points * repair_sys_health_pct * dt
  * active = min(queue_count, num_repair_teams)
  * per_sub = raw_repair / active
  * condition_gain = per_sub / repair_complexity
- * Multiple subsystems repaired simultaneously; destroyed (0 HP) skipped. */
-void bc_repair_tick(bc_ship_state_t *ship,
-                    const bc_ship_class_t *cls,
-                    f32 dt)
+ * Destroyed entries do not consume repair teams or dilute repair output. */
+void bc_repair_tick_host(bc_ship_state_t *ship,
+                         const bc_ship_class_t *cls,
+                         f32 dt, bc_repair_send_fn send_all)
 {
     if (!ship->alive || dt <= 0.0f) return;
+    if (ship->repair_count == 0) return;
+
+    /* Resolve existing terminal entries even if the repair bay is offline. */
+    repair_remove_terminal(ship, cls, send_all);
     if (ship->repair_count == 0) return;
     if (cls->max_repair_points <= 0.0f || cls->num_repair_teams <= 0) return;
 
@@ -834,39 +925,18 @@ void bc_repair_tick(bc_ship_state_t *ship,
 
     f32 per_sub = raw_repair / (f32)active;
 
-    /* Process the first 'active' queue entries */
-    int repaired = 0;
-    for (int q = 0; q < active && q < ship->repair_count; q++) {
+    /* The compacted queue contains only valid, damaged subsystems. */
+    for (int q = 0; q < active; q++) {
         u8 ss_idx = ship->repair_queue[q];
-        if (ss_idx >= (u8)cls->subsystem_count) continue;
-
-        /* Skip destroyed subsystems (0 HP) but keep in queue */
-        if (ship->subsystem_hp[ss_idx] <= 0.0f) continue;
-
         f32 complexity = cls->subsystems[ss_idx].repair_complexity;
         if (complexity <= 0.0f) complexity = 1.0f;
         f32 gain = per_sub / complexity;
 
-        f32 max_hp = cls->subsystems[ss_idx].max_condition;
         ship->subsystem_hp[ss_idx] += gain;
-        if (ship->subsystem_hp[ss_idx] >= max_hp) {
-            ship->subsystem_hp[ss_idx] = max_hp;
-            /* Mark for removal (defer to avoid modifying while iterating) */
-            ship->repair_queue[q] = 0xFF; /* sentinel */
-            repaired++;
-        }
     }
 
-    /* Remove fully repaired entries (marked 0xFF) */
-    if (repaired > 0) {
-        int w = 0;
-        for (int r = 0; r < ship->repair_count; r++) {
-            if (ship->repair_queue[r] != 0xFF) {
-                ship->repair_queue[w++] = ship->repair_queue[r];
-            }
-        }
-        ship->repair_count = w;
-    }
+    /* Clamp and notify newly completed repairs in the same tick. */
+    repair_remove_terminal(ship, cls, send_all);
 }
 
 void bc_repair_auto_queue(bc_ship_state_t *ship,

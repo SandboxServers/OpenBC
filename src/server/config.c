@@ -373,6 +373,75 @@ static void process_toml(toml_table_t *root, obc_server_cfg_t *cfg)
     process_modules_section(root, cfg);
 }
 
+/* Validate an IPv4 hostname or DNS name and a decimal UDP port before
+ * passing a file-supplied address to the resolver. */
+static bool valid_master_endpoint(const char *entry)
+{
+    const char *colon = strchr(entry, ':');
+    if (!colon || colon == entry || !colon[1]) return false;
+
+    size_t label_len = 0;
+    for (const char *p = entry; p < colon; p++) {
+        if (*p == '.') {
+            if (label_len == 0 || p[-1] == '-') return false;
+            label_len = 0;
+            continue;
+        }
+        bool alnum = (*p >= 'a' && *p <= 'z') ||
+                     (*p >= 'A' && *p <= 'Z') ||
+                     (*p >= '0' && *p <= '9');
+        if (!alnum && (*p != '-' || label_len == 0)) return false;
+        if (++label_len > 63) return false;
+    }
+    if (label_len == 0 || colon[-1] == '-') return false;
+
+    unsigned port = 0;
+    for (const char *p = colon + 1; *p; p++) {
+        if (*p < '0' || *p > '9') return false;
+        port = port * 10u + (unsigned)(*p - '0');
+        if (port > 65535u) return false;
+    }
+    return port != 0;
+}
+
+static void read_master_entries(FILE *fp, obc_server_cfg_t *cfg)
+{
+    char line[256];
+    while (cfg->master_count < OBC_CFG_MASTERS_MAX) {
+        size_t len = 0;
+        bool invalid = false;
+        int ch;
+        while ((ch = fgetc(fp)) != EOF && ch != '\n') {
+            /* Consume the entire physical line even after overflow. */
+            if (ch == '\0' || len >= sizeof(line) - 1) {
+                invalid = true;
+            } else {
+                line[len++] = (char)ch;
+            }
+        }
+        if (ferror(fp)) {
+            cfg->master_count = 0;
+            return;
+        }
+        line[len] = '\0';
+        if (!invalid) {
+            char *entry = line + strspn(line, " \t\r");
+            char *comment = strchr(entry, '#');
+            if (comment) *comment = '\0';
+            size_t n = strlen(entry);
+            while (n > 0 && strchr(" \t\r", entry[n - 1]))
+                entry[--n] = '\0';
+
+            /* The master entry stores the complete endpoint in 128 bytes. */
+            if (n > 0 && n < 128 && valid_master_endpoint(entry)) {
+                memcpy(cfg->masters[cfg->master_count], entry, n + 1);
+                cfg->master_count++;
+            }
+        }
+        if (ch == EOF) break;
+    }
+}
+
 /* -------------------------------------------------------------------------
  * Public API
  * ---------------------------------------------------------------------- */
@@ -473,6 +542,35 @@ bool obc_config_load_str(const char *src, obc_server_cfg_t *cfg)
 
     process_toml(root, cfg);
     toml_free(root);
+    return true;
+}
+
+bool obc_config_select_masters(obc_server_cfg_t *cfg,
+                               const char *const *cli, int cli_count,
+                               bool disabled, FILE *fallback)
+{
+    if (!cfg) return false;
+    if (disabled) {
+        cfg->master_count = 0;
+        return false;
+    }
+
+    if (cli_count > 0) {
+        cfg->master_count = 0;
+        if (!cli) return false;
+        for (int i = 0; i < cli_count && i < OBC_CFG_MASTERS_MAX; i++) {
+            if (!cli[i] || strlen(cli[i]) >= sizeof(cfg->masters[0]))
+                continue;
+            str_copy(cfg->masters[cfg->master_count],
+                     sizeof(cfg->masters[0]), cli[i]);
+            cfg->master_count++;
+        }
+        /* Explicit CLI overrides must never fall through to public defaults. */
+        return cfg->master_count > 0;
+    }
+
+    if (cfg->master_count == 0 && fallback)
+        read_master_entries(fallback, cfg);
     return true;
 }
 

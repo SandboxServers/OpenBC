@@ -723,7 +723,11 @@ TEST(bop_cloak_attack_cycle)
     /* 6. Now can fire (alpha strike) */
     ASSERT(bc_combat_can_fire_phaser(&bop, bop_cls, 0));
 
-    /* Shields were preserved and can now recharge */
+    /* Shields retain their HP until delayed recovery completes. */
+    ASSERT(!bc_cloak_shields_active(&bop));
+    ASSERT(bop.shield_hp[0] == initial_shield);
+    bc_cloak_tick(&bop, 1.0f, 0.9f);
+    ASSERT(bc_cloak_shields_active(&bop));
     bc_combat_shield_tick(&bop, bop_cls, 1.0f, 1.0f);
     ASSERT(bop.shield_hp[0] > 0.0f); /* shields active */
 }
