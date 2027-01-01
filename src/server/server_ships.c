@@ -42,6 +42,8 @@ static bc_gunnery_t g_guns;
 static f32 g_wait;          /* until it looks again */
 static bool g_end_said;     /* of the starbase's loss */
 static bool g_base_dead_told;       /* this starbase's death, to the telemetry */
+/* Copies of map ships that games built themselves, not yet told, by seat. */
+static struct { u32 count; int ship; } g_twice[BC_MAX_PLAYERS];
 
 /* The map's ships, each in the slot after the one before, from the starbase's on. */
 static struct {
@@ -458,6 +460,22 @@ static bool copy_of(const char *name, const char *said, int len)
     return true;
 }
 
+/* Counted, and told once a second: a sender can repeat it as fast as it likes. */
+static void tell_built_twice(void)
+{
+    static u32 told_at;
+    const u32 now = bc_ms_now();
+    if (now - told_at < 1000u) return;
+    told_at = now;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (!g_twice[i].count) continue;
+        const bc_map_ship_t *def = map_ship(g_twice[i].ship);
+        TEL("mapship.built_twice", i, TEL_OTHER(g_twice[i].ship), TEL_N("count", g_twice[i].count),
+            TEL_DATA("name", def ? def->name : ""));
+        g_twice[i].count = 0;
+    }
+}
+
 bool bc_server_ships_built_twice(int from, const u8 *payload, int len)
 {
     /* [02][seat][class:4][number:4][species][33 bytes][speed:f][name][region], as in
@@ -478,7 +496,8 @@ bool bc_server_ships_built_twice(int from, const u8 *payload, int len)
         const int n = id == g_peers.peers[s].ship.object_id
             ? 0 : bc_build_destroy_obj(msg, sizeof(msg), id);
         if (n > 0) bc_queue_reliable(from, msg, n);
-        TEL("mapship.built_twice", from, TEL_OTHER(s), TEL_DATA("name", def->name));
+        g_twice[from].count++;
+        g_twice[from].ship = s;
         LOG_DEBUG("game", "slot=%d built %s itself, told to drop it", from, def->name);
         return true;
     }
@@ -493,6 +512,7 @@ bool bc_server_ship_scores(int slot)
 
 void bc_server_ships_tick(f32 dt)
 {
+    tell_built_twice();
     map_ships_tick(dt);
     bc_scripts_tick();
     bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];

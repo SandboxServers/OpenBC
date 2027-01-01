@@ -111,7 +111,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `mapship.made` | server | the starbase, or a map's or script's ship, comes into the game | name, species, team, object number, where, hull |
 | `mapship.dead` | server | one of them is destroyed | how long it burns, whether the round ends with it |
 | `mapship.removed` | server | one of them is taken away | whether it was still alive |
-| `mapship.built_twice` | server | a player's game built its own copy of one and is told to drop it | name, which ship |
+| `mapship.built_twice` | server | a player's game built its own copy of one and is told to drop it | how many since the last such row (at most one a second for a seat), the last one's ship and name |
 | `server.start` | server | the server began | its settings |
 | `server.stop` | server | the server ends | |
 | `shots.named` | server | a player's game passes the `--named-shots-after` mark | shots it has had without a name |
