@@ -259,6 +259,7 @@ FN(add_completed_event)
 FN(nothing_to_do) { IDLE; return py_none(); }
 FN(object_id) { IDLE; return py_int(py_host_id(self)); }
 
+#define MOST_WARP_SECONDS 60.0f
 /* WarpSequence_Create(ship, set's module, seconds, placement) */
 FN(new_warp)
 {
@@ -269,7 +270,10 @@ FN(new_warp)
     if (a) {
         a->ship = s->id;
         snprintf(a->database, sizeof(a->database), "%s", n > 1 ? py_text(arg[1]) : "");
-        a->delay_warp = n > 2 ? (f32)py_number(arg[2], 5.0) : 5.0f;
+        /* it goes to the players' games: a real number of seconds, and no ship stays in warp for ever */
+        const double seconds = n > 2 ? py_number(arg[2], 5.0) : 5.0;
+        a->delay_warp = !(seconds >= 0.0) ? 5.0f : seconds > MOST_WARP_SECONDS ? MOST_WARP_SECONDS
+                                                                              : (f32)seconds;
         snprintf(a->line, sizeof(a->line), "%s", n > 3 && arg[3].kind == PY_STR ? py_text(arg[3]) : "");
     }
     return handle_of(vm, a);
