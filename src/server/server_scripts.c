@@ -64,6 +64,14 @@ bool bc_scripts_open(const char *game, const char *list, bool any, char *why, si
     LOG_INFO("init", "Scripts: %d files checked, %d of them known (%s)",
              script_files_count(g_files), script_files_count(g_files) - unknown,
              mod[0] ? mod : "no known mod");
+    int not_said = 0;
+    for (int i = 0; i < g_registry.ship_count; i++) {
+        const bc_ship_class_t *cls = &g_registry.ships[i];
+        not_said += cls->aiming_not_said && (cls->pulse_weapons || cls->torpedo_tubes);
+    }
+    if (not_said)
+        LOG_WARN("init", "The data of %d ships is older and doesn't say whether their cannons and torpedoes "
+                 "have to be aimed: flown by a script they aim both. Make the data again to have it said", not_said);
     if (unknown > 0) {
         LOG_WARN("init", "Scripts not on the list of known ones, taken all the same as "
                  "--allow-unknown-scripts asks: %d", unknown);
