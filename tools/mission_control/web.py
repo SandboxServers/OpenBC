@@ -65,6 +65,9 @@ SHOWN = {'now', 'heard', 'starting', 'sources', 'host', 'sessions', 'flights', '
          'games', 'decisions', 'findings', 'main', 'builds', 'telemetry', 'battles', 'sending', 'alarms'}
 
 
+# The kinds of events that are told without a sign-in.
+OPEN_EVENTS = ('code', 'progress')
+
 # Shown at home to anybody too, and never sent out.
 AT_HOME = {'standing'}
 
@@ -262,10 +265,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             hours = max(1, min(24 * 60, int(query.get('hours', ['24'])[0] or 24)))
             return self.say(200, app.board.history.series(names, hours) if names else {})
         if url.path == '/api/events':
-            events = app.board.history.events(300)
-            if not signed:
-                events = [e for e in events if e['kind'] in ('code', 'progress')]
-            return self.say(200, events)
+            return self.say(200, app.board.history.events(300, kinds=None if signed else OPEN_EVENTS))
         if url.path == '/fleet' and signed and app.config.farm:
             try:
                 with open(os.path.join(app.config.farm, 'fleet.html'), 'rb') as f:

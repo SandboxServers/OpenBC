@@ -612,6 +612,14 @@ class Folders(unittest.TestCase):
         h.note(snap(1800.0, alarms=alarm, pulls=one))
         self.assertEqual(h.events()[0]['text'], 'late')
 
+    def test_a_busy_days_reports_do_not_crowd_out_the_rest(self):
+        h = history.History(self.config)
+        with h.lock, h.open() as db:
+            db.executemany('insert into event(at,kind,key,text) values(?,?,?,?)',
+                           [(1.0, 'code', 'pr:1', 'PR #1 merged'), *((2.0 + n, 'report', f'r{n}', 'a report') for n in range(400))])
+        self.assertEqual({e['kind'] for e in h.events(300)}, {'report'})
+        self.assertEqual([e['text'] for e in h.events(300, kinds=web.OPEN_EVENTS)], ['PR #1 merged'])
+
     def test_the_passcode_file_is_the_owners_alone(self):
         path = os.path.join(self.dir, 'code.txt')
         self.write(self.dir, 'code.txt', 'an older and longer passcode than the next one')
@@ -2709,7 +2717,7 @@ class Public(unittest.TestCase):
         self.assertNotIn('harbour', json.dumps(got))
 
         board = types.SimpleNamespace(snapshot=lambda: dict(self.SNAP, flights={'recent': [{'name': 'x1-harbour'}, {'name': 'x2-duel'}]}),
-                                      history=types.SimpleNamespace(events=lambda n: [{'kind': 'code', 'text': 'Harbour merged'}]),
+                                      history=types.SimpleNamespace(events=lambda n, kinds=None: [{'kind': 'code', 'text': 'Harbour merged'}]),
                                       evidence=types.SimpleNamespace(data=None))
         sender, state = public.Sender(board, {'command': [], 'hold': ['harbour']}), {}
         frames = list(sender.frames(state))
@@ -2725,7 +2733,7 @@ class Public(unittest.TestCase):
         rows = {'cells': [['A-1', 'M1', 'Open', 'dock at the harbour', 3], ['A-2', 'M1', 'Open', 'duel', 0]], 'say': {'A-1': 'harbour'}}
         check = {'id': 'A-1', 'build': 'b harbour', 'runs': [{'variant': 'harbour'}, {'variant': 'duel'}]}
         want = {'cells': [['A-1', 'M1', 'Open', 'not shown here', 3], ['A-2', 'M1', 'Open', 'duel', 0]], 'say': {'A-1': 'not shown here'}}
-        board = types.SimpleNamespace(snapshot=lambda: self.SNAP, history=types.SimpleNamespace(events=lambda n: []),
+        board = types.SimpleNamespace(snapshot=lambda: self.SNAP, history=types.SimpleNamespace(events=lambda n, kinds=None: []),
                                       evidence=types.SimpleNamespace(data={'rows': {'A-1': {}}}, outline=lambda: rows, check=lambda k: check))
         frames = list(public.Sender(board, {'command': [], 'hold': ['harbour']}).frames({}))
         self.assertEqual(frames[2]['body']['outline'], want)
@@ -2826,7 +2834,7 @@ class Public(unittest.TestCase):
 
     def test_the_board_sends_the_tables_once_and_the_state_each_time(self):
         class Board:
-            history = type('H', (), {'events': staticmethod(lambda n: [])})
+            history = type('H', (), {'events': staticmethod(lambda n, kinds=None: [])})
             evidence = type('E', (), {'data': {'rows': {'A-1': {}}}, 'outline': staticmethod(lambda: {'goal': 'g'}), 'check': staticmethod(lambda k: {'id': k})})
             snapshot = staticmethod(lambda: Public.SNAP)
         sender, state = public.Sender(Board, {'command': []}), {}
