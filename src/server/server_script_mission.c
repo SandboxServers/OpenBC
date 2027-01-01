@@ -638,7 +638,15 @@ FN(delete_timer)
     return py_none();
 }
 FN(get_mission) { IDLE; return py_host_obj(vm, &MISSION, 0, 0); }
-FN(get_ship) { IDLE; return bc_script_a_ship(vm, bc_script_ship_named(text(arg, n, 0))); }
+/* MissionLib.GetShip(name, set, any): without a place to look in it is the player's own, and a
+ * host without a player finds nothing. AI Deathmatch counts on it: else each new ship gives all
+ * of them new orders, from a list of enemies that is not filled yet. */
+FN(get_ship)
+{
+    IDLE;
+    const bool somewhere = (n > 1 && py_true(vm, arg[1])) || (n > 2 && py_true(vm, arg[2]));
+    return somewhere ? bc_script_a_ship(vm, bc_script_ship_named(text(arg, n, 0))) : py_none();
+}
 
 /* --- App --- */
 
@@ -1318,7 +1326,8 @@ bool bc_script_mission_said(int slot, const u8 *payload, int len)
 {
     if (!g_m.begun || !g_m.picks || len < 1) return false;
     const u8 what = payload[0];
-    /* The server knows these better. And who says a ship is lost must not be the end of it. */
+    /* The server knows these better. And who says a ship is lost is not the end of it: a host
+     * without a player looks for that ship in vain, too. */
     if (what == SAYS_SIDE || what == SAYS_CONDITION || what == SAYS_LOST) return true;
     if (what != SAYS_SCRIPT && what != SAYS_ALERT && what != SAYS_TRACTOR && what != SAYS_TARGET) return false;
     const bc_script_ship_t *own = bc_script_ship_in(slot);
