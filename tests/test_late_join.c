@@ -278,6 +278,38 @@ TEST(shots_reach_a_ship_for_the_first_seconds_of_its_warp)
     ASSERT(!bc_torpedo_meet(2, 0, from, to, &met, &point, NULL));
 }
 
+/* The original's tractor beam takes the nearest ship on its line in the set
+ * (TractorBeamProjector::FindHitObject), and a warping ship is still there for those
+ * seconds: it stands in another's beam. */
+TEST(a_warping_ship_stands_in_a_tractor_beam_for_its_first_seconds)
+{
+    one_ship();
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    int species = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, species);
+    for (int slot = 1; slot <= 3; slot++) {
+        bc_peer_t *p = &g_peers.peers[slot];
+        p->class_index = species;
+        bc_ship_init(&p->ship, cls, species, 0x3fffffff + (slot - 1) * 0x40000, (u8)slot, 0);
+        p->state = PEER_IN_GAME;
+        p->has_ship = true;
+    }
+    bc_ship_state_t *holder = &g_peers.peers[1].ship, *held = &g_peers.peers[3].ship;
+    bc_ship_place(&g_peers.peers[2].ship, 0.0f, 20.0f, 0.0f);   /* the warper, between */
+    bc_ship_place(held, 0.0f, 40.0f, 0.0f);
+    holder->tractor_target_id = held->object_id;
+
+    bc_ship_warp(&g_peers.peers[2].ship, 1, 5.0f);
+    held->speed = 5.0f;
+    held->vel = (bc_vec3_t){ 5.0f, 0.0f, 0.0f };
+    bc_tractor_hold_step(1, 0.1f);
+    ASSERT(held->speed == 5.0f);
+    bc_ship_warp_tick(&g_peers.peers[2].ship, BC_WARP_SET_AFTER + 0.1f);
+    bc_tractor_hold_step(1, 0.1f);
+    ASSERT(held->speed < 5.0f);
+    one_ship();
+}
+
 /* A warp as a stock client sends it: its own ship, the region's script, where to arrive
  * and the warp time. Until it is there the ship meets nothing; then it is in the other
  * place, where the planet of the place it left is not. */
@@ -6062,6 +6094,7 @@ TEST_MAIN_BEGIN()
     RUN(docking_forgets_a_contact_in_either_slot_order);
     RUN(a_warp_takes_the_ship_to_another_place);
     RUN(shots_reach_a_ship_for_the_first_seconds_of_its_warp);
+    RUN(a_warping_ship_stands_in_a_tractor_beam_for_its_first_seconds);
     RUN(a_ship_is_not_destroyed_while_it_arrives_from_warp);
     RUN(with_every_map_a_body_takes_no_ship_still_flying_in);
     RUN(without_every_map_only_the_originals_two_seconds_hold);

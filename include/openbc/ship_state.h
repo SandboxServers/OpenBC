@@ -185,7 +185,7 @@ typedef struct {
 /* Whether two things at these places can meet: see, hit, bump or hurt each other. A
  * ship on the way to another place meets nothing. */
 static inline bool bc_places_meet(u8 a, u8 b) { return a == b && a != BC_PLACE_WARPING; }
-/* Where torpedoes and pulse shots find a ship, and where its own are fired. The original's
+/* Where torpedoes, pulse shots and another's tractor beam find a ship, and where its own are fired. The original's
  * host moves a warping ship to the warp set 3.5 s after the warp begins (WarpSequence.py,
  * for a ship that is not the host's own), so until then shots still reach it. Beams do
  * not: they are stopped at once, see stop_beams_of_warp(). */
