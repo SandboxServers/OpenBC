@@ -1,9 +1,10 @@
 # Orion Delta compatibility by era
 
 **Experimental, and less tried than [Remastered](remastered.md).** Orion Delta rc4.1 over BC Remastered 1.2.3 joined an
-experimental OpenBC build and got a ship. That is about as far as the evidence goes.
+experimental OpenBC build, played whole Deathmatch rounds and fired each of the mod's special weapons, alike on our
+server and the original's. Team modes, waves, most maps and most ships are not tried.
 
-The run records, dated 29 December 2026, are in the lab, not in the repository.
+The run records, dated 29 to 31 December 2026, are in the lab, not in the repository.
 
 ## Evidence
 
@@ -11,9 +12,15 @@ The run records, dated 29 December 2026, are in the lab, not in the repository.
 |---|---|---|
 | Join, ship choice, flying | 1 run | original |
 | Join and get a ship with data made from the mod | seen in single runs | ours, experimental build |
-| Scripted deaths scene | one run: the first attack did not destroy its target on ours, and did on the original | both, experimental |
+| A whole Deathmatch round and the next, one matchup of the TNG era | three pairs: every step alike. A ramming in the middle goes either way on both servers | both, with `--scripts` |
+| Breen torpedo | three pairs at a Galaxy: shields within 0.4 points, the reactor is back after the same time. Three at a Klingon ship: no effect on either server | both, with `--scripts` |
+| Borg cube's torpedo, Krenim phased plasma | three pairs each: shields within 0.5 points, hull alike | both, with `--scripts` |
+| Film era: Hellbore, FMPA | three pairs each: shields within 0.5 points | both, with `--scripts` |
+| Film era: Tholian web | three pairs: what it weakens is back after 25 seconds on both | both, with `--scripts` |
+| Film era: PlasmaEP | two pairs: the engines are back after 20 seconds on both | both, with `--scripts` |
 
-The failed kill was flown before a later fix to mod beam weapons and has not been repeated.
+Each weapon was fired by one kind of ship at one or two others, one salvo at a time. Two ships hit within those seconds
+are not tried: by reading, the mod's own script then mixes them up, on any server.
 
 ## Era-specific questions
 
