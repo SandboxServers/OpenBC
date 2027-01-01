@@ -43,6 +43,7 @@ import native_server                                        # noqa: E402
 from mods import STOCK_MARKS, known, modded                  # noqa: E402,F401
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
+import stock_crash
 import stock_hang
 import stock_lab                                            # noqa: E402
 import world_check                                            # noqa: E402
@@ -1013,6 +1014,10 @@ def run(a):
         watch(5)
         # A bot has no game to look into: it is no side.
         sides = {"alpha": alpha, **({"beta": beta} if beta and a.other == "client" else {})}
+        if setup.get("crash_stack"):     # a fault's stack, which the game's report lacks
+            for name, game in sides.items():
+                if game.role != "dedi" and getattr(game, "process", None):
+                    stock_crash.watch(game.process.pid, "stbc.exe", a.out, name)
         for name, game in sides.items() if setup.get("still") else ():
             threading.Thread(target=look_when_still, args=(name, game, a.out, scene_over),
                              daemon=True).start()
