@@ -1727,12 +1727,84 @@ TEST(no_lan_and_the_lan_port_as_game_port_are_refused)
     ASSERT(refuses("--no-lan -p 6500", "takes it"));
 }
 
+TEST(join19_another_version_is_told_ours_at_round_zero)
+{
+    static got_t got;
+    static bc_client_dir_scan_t scan;
+    static bc_manifest_t saved;
+    const bool loaded = g_manifest_loaded, skipped = g_no_checksum;
+    const bc_session_stats_t stats = g_stats;
+    const u8 expected[] = { 0x23, 2, 0, '6', '0' };
+    guest_t a = NO_GUEST;
+    bc_checksum_request_t req;
+    u8 answer[64], packet[80];
+    int seat, i, n;
+
+    ASSERT(open_server(1));
+    /* Move the old manifest aside before load frees the destination. */
+    saved = g_manifest;
+    memset(&g_manifest, 0, sizeof(g_manifest));
+    CHECK(bc_manifest_load(&g_manifest, SD_MANIFEST));
+    g_manifest_loaded = true;
+    g_no_checksum = false;
+    CHECK(open_guest(&a));
+    ask_in(&a, 19);
+    hear(&a, &got);
+    seat = seat_of_key(19);
+    CHECK(seat > 0 && g_peers.peers[seat].state == PEER_CHECKSUMMING);
+    a.dir = (u8)number_given(&got);
+    CHECK(a.dir >= BC_DIR_CLIENT);
+    i = find_type(&got, BC_TRANSPORT_RELIABLE);
+    CHECK(i >= 0 && bc_client_parse_checksum_request(got.m[i].body, got.m[i].len, &req));
+    CHECK(req.round == 0 && g_peers.peers[seat].checksum_round == 0);
+
+    /* Same App.pyc, different client version. */
+    CHECK(bc_client_scan_directory(SD_GAME_DIR, req.directory, req.filter, req.recursive, &scan));
+    const bc_manifest_dir_t *dir = &g_manifest.dirs[0];
+    CHECK(scan.file_count == 1 && dir->file_count == 1 && scan.dir_hash == dir->dir_name_hash);
+    CHECK(scan.files[0].name_hash == dir->files[0].name_hash);
+    CHECK(scan.files[0].content_hash == dir->files[0].content_hash);
+    CHECK(string_hash("61") != g_manifest.version_hash);
+    n = bc_client_build_checksum_resp(answer, sizeof(answer), req.round, string_hash("61"),
+                                      scan.dir_hash, scan.files, scan.file_count);
+    CHECK(n > 0);
+    n = bc_client_build_reliable(packet, sizeof(packet), (u8)(a.dir - BC_DIR_CLIENT),
+                                 answer, n, 0);
+    CHECK(n > 2 && packet[0] == a.dir);
+    say(&a, packet + 2, n - 2, packet[1]);  /* say supplies direction and count */
+    take_packets();
+    hear(&a, &got);
+
+    i = find_type(&got, BC_TRANSPORT_RELIABLE);
+    CHECK(i >= 0 && (got.m[i].flags & 0x80));
+    CHECK(got.m[i].len == (int)sizeof(expected));
+    CHECK(memcmp(got.m[i].body, expected, sizeof(expected)) == 0);
+    for (int j = 0; j < got.count; j++)
+        CHECK(j == i || got.m[j].type == BC_TRANSPORT_ACK);
+    CHECK(g_stats.boots_checksum == stats.boots_checksum + 1);
+    CHECK(people() == 1 && g_peers.peers[seat].state == PEER_REFUSED);
+    CHECK(g_peers.peers[seat].checksum_round == 0);
+
+    say_goodbye(&a, a.dir);
+    take_packets();
+    CHECK(people() == 0 && g_peers.peers[seat].state == PEER_EMPTY);
+done:
+    bc_socket_close(&a.sock);
+    close_server();
+    bc_manifest_free(&g_manifest);
+    g_manifest = saved;
+    g_manifest_loaded = loaded;
+    g_no_checksum = skipped;
+    g_stats = stats;
+}
+
 TEST_MAIN_BEGIN()
     RUN(wrong_password_is_told_nothing_but_to_go);
     RUN(banned_by_either_address);
     RUN(a_seat_just_left_is_passed_over);
     RUN(full_server_says_so);
     RUN(refused_player_can_try_again);
+    RUN(join19_another_version_is_told_ours_at_round_zero);
     RUN(between_rounds_a_player_waits);
     RUN(between_rounds_refused_after_45_seconds);
     RUN(who_waits_is_not_told_to_the_browser);
