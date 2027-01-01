@@ -1,4 +1,4 @@
-# NET-01: Compare connect, clock sync, first reliable messages, combined traffic and idle heartbeat
+# NET-01: How the servers pack messages into datagrams was measured on both; the rest of the check has not been.
 
 [All checks](../README.md) > [Transport and endurance](../categories/transport-and-endurance.md) > NET-01
 
