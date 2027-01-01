@@ -702,6 +702,8 @@ static void check_limit_after_kill(void)
     }
 }
 
+void bc_check_score_limit(void) { check_limit_after_kill(); }
+
 static i32 g_base_deaths;      /* how often the starbase has died this round */
 
 /* Entries the kill message takes. The original writes it into 256 bytes, which is what
@@ -3001,6 +3003,7 @@ static void make_name_unique(int slot)
     bc_peer_t *peer = &g_peers.peers[slot];
     char asked[sizeof(peer->name)], number[8];
     snprintf(asked, sizeof(asked), "%s", peer->name);
+    snprintf(peer->asked_name, sizeof(peer->asked_name), "%s", asked);
     for (int n = 1; name_taken(slot, peer->name); n++) {
         /* A name at its longest keeps all its letters and takes one digit more. */
         int digits = snprintf(number, sizeof(number), "%d", n % 1000);

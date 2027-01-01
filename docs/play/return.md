@@ -24,7 +24,8 @@ Join again the usual way. A connection from the same address within 2 seconds of
 The original server gives a returning player a score of zero. OpenBC keeps it on purpose
 ([JOIN-22](../validation/pages/checks/JOIN-22.md)).
 
-If another player in the game has your name, the server adds a number to yours, and your old score isn't found.
+If another player in the game has your name, the server adds a number to yours, and your old score isn't found. The one
+exception is your own old seat, below.
 
 ## Change ships or sides
 
@@ -37,6 +38,16 @@ side ([MODE-02](../validation/pages/checks/MODE-02.md)). Changing sides with mor
 ## Lost connection
 
 If the server hears nothing from your game for 45 seconds, it removes you. Join again; the rules above apply.
+
+You can also come back before that. What you get depends on when and from where:
+
+| You come back | What happens |
+|---|---|
+| From the same address, 15 seconds or more after your game went silent | Your old seat is freed. You keep your name and score. |
+| From the same address, sooner | Your old seat still stands, so you get your name with a number and no score yet. When the old seat is removed, its points, kills and deaths are added to yours. You keep the number. |
+| From another address | You get your name with a number. The old score isn't added. Once the old seat is gone, whoever joins under your old name gets it. |
+
+On a full server you're let back only in the first case. In the others you're told it's full until the old seat is gone.
 
 ## Related
 
