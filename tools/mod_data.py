@@ -206,13 +206,14 @@ def mode_data(files, mission, teams, ships, tell):
     layout = mission_script.start_message(files, tree)
     makes_ships = bool(mission_script.makers_of_ships(tree))
     if layout not in (mission_script.ORIGINAL, mission_script.SPECTATORS) and not (
-            layout == mission_script.SYSTEMS and makes_ships):    # its own script writes it
+            makes_ships and layout in (mission_script.SYSTEMS, mission_script.DEFENDERS)):
+        # with ships the computer flies, its own script writes the message
         return left_out("it starts with a message the server does not know yet")
     mode["teams"] = teams
     if layout == mission_script.SPECTATORS:
         mode["spectators"] = True
     try:
-        base = mission_script.starbase(files, tree)
+        base = mission_script.starbase(files, tree, ("Multiplayer", "Episode", mission))
         if base:
             number = next((n for n, row in ships.items() if row[0].lower() == base.lower()), None)
             if number is None:
