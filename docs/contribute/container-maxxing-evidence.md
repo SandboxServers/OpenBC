@@ -1,6 +1,7 @@
 # Evidence from the Codex Cloud trials
 
-The [maintainer proposal](container-maxxing.md) draws on three exploratory waves and one controlled replay.
+The [maintainer proposal](container-maxxing.md) draws on three exploratory waves and three historical replays.
+The [two further replays](#two-further-replays) tested independent changes and shared code.
 The six branch heads below preserve the original experiments, including their limitations. None is a candidate
 for a direct merge. Compare each with its own starting commit.
 
@@ -16,11 +17,12 @@ for a direct merge. Compare each with its own starting commit.
 ## Weekly usage
 
 The OpenAI Pro Lite meter showed 0% of the weekly allowance used before Wave 0 and 9% after the blind review.
-All readings came from the same weekly window. The controlled replay and its blind review fall within that
-total, with a rise of 3 percentage points from 6% to 9%.
+The original replay and blind review accounted for the interval from 6% to 9%. The two follow-up batches
+ran together during a separate observation from 10% to 17%, a rise of **7 percentage points**. The gap
+between observations is unassigned.
 
 The meter covers the whole account, including the coordinator. It displays whole percentages and can lag.
-Two of the nine points appeared between batches. The CLI reported zero token counts even for completed tasks,
+Two of the original nine points appeared between batches. The CLI reported zero token counts even for completed tasks,
 so we cannot isolate the containers' share or compare usage by model.
 
 ## Wave 0 and Wave 1
@@ -143,4 +145,109 @@ The runs used Codex CLI 0.180.0 and macOS arm64 for local verification. Windows,
 comparisons remain unverified. The judge used the same model as C and the reviewers in A and B. A second judge
 or a different issue mix could change the ranking.
 
-*Applies to the listed revisions only. The measurements were taken on 1 January 2027 UTC, 31 December 2026 Central.*
+## Two further replays
+
+We rotated the order from A, B, C in the original replay to B, C, A for independent fixes and C, A, B
+for shared code. That's 15 scoped historical tasks across three batches, each attempted three ways. The
+follow-ups used the [same workflows](#controlled-replay) and added a review after integration. Each
+workflow ran once in each batch. Tasks covered specific parts of issues, sometimes already partly implemented.
+
+Before dispatch we fixed five ordinary checks and five additional checks per batch, one of each per issue.
+Workers didn't see either set. Both starting revisions passed their existing suites and failed all ten new
+checks. We counted a local pass when a fresh export built, passed the suites and passed the ordinary checks.
+Every first pass also passed all five extra checks.
+
+A fresh Astra High reviewer saw the complete diff or conflicting edits and the local results. A separate
+Astra session could correct the submission, with up to two rounds of corrections and rechecks. Approval
+required all ten checks and an explicit approval from the combined reviewer. Separately, a fresh Astra
+reviewer ranked each batch's initial submissions in random order without names, timing or test results.
+That review scored individual requirements even when the proposed edits conflicted.
+
+### Independent fixes
+
+At [acbf78a4](https://github.com/SandboxServers/OpenBC/tree/acbf78a4bacd43cc7b3affd6628487023a7df8e2)
+the tasks covered reactor initialisation (#91), species encoding (#94), ship requests (#100), keepalive
+refresh (#101) and the player departure parser (#102). Two tasks touched different functions in one file.
+The intended edits and tests were otherwise separate. A control based on `37448f39`, with a parser
+adapter and stricter request checks, passed all ten checks.
+
+| Workflow | Drafts and individual reviews | First local pass | Automated approval | Issues fully met in initial blind review |
+|---|---:|---:|---:|---:|
+| A · Parallel | 3m 05s | 4m 18s | 5m 55s | 5 of 5 |
+| B · Serial | 13m 59s | 18m 24s | 20m 06s | 3 of 5 |
+| C · One session | 6m 01s | 8m 19s | 9m 45s | 4 of 5 |
+
+The individual reviewers kept all ten Sol drafts. A misplaced comment terminator in B prevented compilation.
+One correction fixed that and handling of an oversized first keepalive. All final versions passed 20 suites
+and ten checks with the same 11 warnings as the starting revision. After approval, a new check showed that
+C discarded the oversized payload for echo but still accepted a 30-character name from it. A and B rejected both.
+
+B took 1,206.444 seconds to automated approval and A took 355.394 seconds, a ratio of **3.39**. Their draft
+and individual review turns summed to 839 and 842 seconds respectively. Overlap accounts for most of the
+drafting gain. C waited 61 seconds for local tests. Even subtracting that wait leaves about 8m 44s to approval.
+
+### Shared code
+
+At [7384da70](https://github.com/SandboxServers/OpenBC/tree/7384da70b4f6550b501db610a595959467e6fb3e)
+all five tasks touched the dispatcher. They covered respawn ownership (#57), the joining player's roster
+entry (#59), collision explosions (#60), collision repair notifications (#61) and the join limit (#62).
+A control at `4d20c462` passed nine checks and missed repairs already queued. `acbf78a4` passed all ten.
+
+| Workflow | Drafts and individual reviews | First local pass | Local pass after one correction | Issues fully met in initial blind review |
+|---|---:|---:|---:|---:|
+| A · Parallel | 5m 52s | 12m 56s | 12m 56s | 3 of 5 |
+| B · Serial | 19m 29s | 27m 05s | 27m 05s | 4 of 5 |
+| C · One session | 11m 00s | 12m 09s | 19m 49s | 4 of 5 |
+
+C was the only first submission that assembled. The blind reviewer ranked C, B, A. A and B hit the same
+three overlapping edits in `tests/test_self_destruct.c`. In a separate copy of B we combined duplicate edits.
+One test still called a helper another task had renamed. No manual repairs counted toward the timed results.
+
+After one correction each, all passed 16 suites and ten checks. A, B and C had 8, 9 and 6 compiler warnings
+respectively, against 9 on the base. **Our instructions for #59 conflicted.** We required a test in
+`tests/test_join_flow.c`, absent from the pin, and prohibited new files. All three added coverage to the
+registered `tests/test_battle.c` suite. The filename was the sole blocker in all three reviews at that point.
+
+In the second round, A and C explained the conflict and offered no edits. The harness expected edits and
+stopped both runs with a parsing error. B expanded two-player coverage and passed again at 31m 30s.
+At 33m 48s the reviewer flagged the filename, missing score retries and a possible loss of retries during
+a large collision. We verified the score issue. The specific collision burst remains unverified.
+None received approval under the original rules.
+
+Three fresh reviewers then assessed the first corrections with the existing suite allowed. Only C received
+approval in this supplemental comparison. The reviewer of A treated acknowledgement rollover as a blocker.
+The reviewer of C considered it optional. The reviewer of B caught the eighth player's missing retry.
+We kept those decisions and the following additional checks separate from the timed scores.
+
+| Follow-up check | A · Parallel | B · Serial | C · One session |
+|---|---|---|---|
+| Notifications for six damaged parent subsystems on two ships | 6 of 6 | 6 of 6 | 0 of 6 initially, 6 after correction |
+| Player scores retained for retry on an eight-player join | 8 of 8 | 7 of 8 after both corrections | 7 of 8 initially, 8 after correction |
+| Unmatched acknowledgements in 42 isolated round trips | 10 | 10 | 10 |
+
+The original server queued all eight scores during the handshake. We acknowledged that phase before entering
+play. Moving the scores after the roster produced 17 messages in free-for-all and 19 in team mode. With a
+16-entry queue, the joining player's score went out once without retry coverage in both modes. A and C raised
+capacity to 160 and 192 respectively in their first corrections. We inspected the queue without simulating
+packet loss on a game client.
+
+For sequence numbers 224 through 265, the starting revision and every runnable submission failed to match
+acknowledgements from 256 onward. The wire carries the low byte and the queue compares the full sequence.
+A larger burst can reach that boundary sooner. This check didn't demonstrate a disconnect.
+
+### Check the follow-up timings
+
+The [73 turn records](container-maxxing-replay-times.csv) include drafts, reviews, corrections and comparisons.
+For each batch and arm, subtract the earliest `start_utc` from the first passing `local_check_end_utc` or the
+first approving **combined review**'s `end_utc`. Each combined review row records the preceding local result.
+Attempt 0 is the original submission. Correction rows refer to the attempt being corrected. Supplemental reviews
+and blind comparisons are outside the scoring rules.
+
+The two batches overlapped. The first dispatch to last verdict took **51m 56s**. Drafting windows ran in
+sequence within each batch, but verification and review could overlap the next workflow. Native suites shared
+a lock to avoid UDP conflicts. Timings include startup and lock waits. Preparation and later probes are excluded.
+All nine saved patches matched the files tested. All eight runnable versions reproduced their frozen check
+results. The follow-up patches and raw logs remain local. The six published branches cover the earlier work.
+
+*Applies only to the historical revisions listed. All trials used macOS arm64 for verification. No Linux,
+Windows, original game client or human approval measurements are included.*
