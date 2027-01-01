@@ -8,7 +8,7 @@ import statistics
 import threading
 import time
 
-from . import outcomes, procs
+from . import asked, outcomes, procs
 
 WORKER = re.compile(r'\bfarm\.py"?\s+(?:work|local)\b')
 JOB = re.compile(r'^(\w+):(\w+):(stock|ours)(?::(\w+))?$')
@@ -461,10 +461,12 @@ class Flights:
         how, day = self.outcomes.look([(r['end'], r['of'], r['bad']) for r in recent], now)
         for r in recent:
             r['outcome'] = next((how[d] for d in reversed(r.pop('of')) if how.get(d)), None)
+        said = [(r['outcome']['asked'], r['outcome']['ours'], r['modded']) for r in recent if (r['outcome'] or {}).get('asked') and now - r['end'] < 86400]
+        day['asked'], day['not_met'] = len(said), sum(bool(a['unmet']) for a, *_ in said)
         recent.sort(key=lambda r: -r['end'])
         newest = recent[:60]        # and of the rest of the day what did not end well
         newest += [r for r in recent[60:] if r['outcome'] and r['outcome']['kind'] != 'clean' and not r['bad']][:60]
-        return {'slots': slots, 'queues': queues, 'loose': loose, 'recent': newest, 'day_outcomes': day, 'day_jobs': endings(status.get('jobs', []), now),
+        return {'slots': slots, 'queues': queues, 'loose': loose, 'recent': newest, 'day_outcomes': day, 'asked': asked.table(said)[:40], 'day_jobs': endings(status.get('jobs', []), now),
                 'per_hour': rates([(r['end'], r['bad']) for r in recent], now), 'hour_kinds': hour,
                 'hour_modded': sum(r['modded'] and not r['bad'] and 0 <= now - r['end'] < 3600 for r in recent), 'on_record': len(recent)}
 

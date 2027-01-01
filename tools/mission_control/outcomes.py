@@ -14,6 +14,8 @@ import os
 import re
 import time
 
+from . import asked
+
 KINDS = ('crash', 'hang', 'missed', 'broke', 'clean')   # broke: the flight failed and none of the others says why
 SILENT = 15                                             # seconds, as the lab's own limit at the end of a flight
 DAY = 86400
@@ -80,9 +82,10 @@ def of(folder):
                 log = f.read().decode('utf-8', 'replace')
         except OSError:
             pass
-    got = told(run, read(os.path.join(folder, 'steps.json')), os.path.exists(os.path.join(folder, 'hang.txt')), log)
+    steps = read(os.path.join(folder, 'steps.json'))
+    got = told(run, steps, os.path.exists(os.path.join(folder, 'hang.txt')), log)
     ours = run.get('server') == 'ours'
-    return dict(got, trusted=run.get('machine trusted'), machine=run.get('machine') or '', ours=ours,
+    return dict(got, asked=asked.of(run, steps), trusted=run.get('machine trusted'), machine=run.get('machine') or '', ours=ours,
                 build=(str(run.get('openbc_build') or '').split() or [''])[0] if ours else '')
 
 
