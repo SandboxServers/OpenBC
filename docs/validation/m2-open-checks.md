@@ -94,7 +94,7 @@ after that; the flights of 1 January before it are judged by the rules above.
 
 Written on 1 January before it was flown. The host leaves one ship with half its hull and
 two hurt systems, the ship flies full ahead, the other player leaves and comes back while
-it flies, and then it stops. Three flights on each server.
+it flies, and then it stops. Three flights on each server. Version 2 (1 January) waits 20 s between the leave and the rejoin, not 5: the lab's client repeats its connect key, and the original did not answer it after 5 s. The readings below are unchanged.
 
 | Reading, the late joiner's screen against the owner's at the same moment | Ours passes if |
 |---|---|

@@ -23333,6 +23333,94 @@
      }
     ],
     "tolerance_from": "docs/validation/m2-open-checks.md, set before flying."
+   },
+   {
+    "version": 2,
+    "about": "SPAWN-02: the host leaves Alpha with half its hull and hurt systems, Alpha flies full ahead, Beta leaves and comes back while it flies, Alpha stops. Read: the joiner's copy against the owner's, place and velocity too. Version 2 waits 20 s after the leave: after 5 s the original did not answer the same connect key again.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "Alpha": {
+      "ship": 7,
+      "at": "0 0 0",
+      "team": 0,
+      "apart": 10
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 -15 0",
+      "team": 0,
+      "apart": 10
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha",
+     "Beta"
+    ],
+    "tolerance": {
+     "hull": 8.0,
+     "shield": 8.0
+    },
+    "steps": [
+     {
+      "do": "host condition Alpha 9000 Hull",
+      "watch": 5,
+      "answer": "done",
+      "look": "hurt gear",
+      "events": []
+     },
+     {
+      "do": "host condition Alpha 3500 Sensor_Array",
+      "watch": 5,
+      "answer": "done",
+      "look": "hurt gear",
+      "events": []
+     },
+     {
+      "do": "host condition Alpha 1800 Port_Impulse",
+      "watch": 5,
+      "answer": "done",
+      "look": "hurt gear",
+      "events": []
+     },
+     {
+      "do": "fly 100",
+      "watch": 12,
+      "answer": "done",
+      "look": "hurt gear moves",
+      "events": []
+     },
+     {
+      "do": "leave Beta",
+      "watch": 20,
+      "answer": "left",
+      "look": "hurt gear",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 15,
+      "answer": "joined",
+      "look": "hurt gear players moves",
+      "events": []
+     },
+     {
+      "do": "do hold",
+      "watch": 10,
+      "answer": "ordered",
+      "look": "hurt gear moves",
+      "events": []
+     },
+     {
+      "do": "fly 0",
+      "watch": 20,
+      "answer": "done",
+      "look": "hurt gear moves",
+      "events": []
+     }
+    ],
+    "tolerance_from": "docs/validation/m2-open-checks.md, set before flying."
    }
   ]
 }
