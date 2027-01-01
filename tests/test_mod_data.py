@@ -36,6 +36,7 @@ Hull.SetPosition(0.0, 3.0, 4.0)
 Kind = App.ShipProperty_Create("Kind")
 Kind.SetStationary({int(hull == 900)})
 Kind.SetSpecies({species})
+Kind.SetAIString("Charge")
 App.g_kModelPropertyManager.RegisterLocalTemplate(Hull)
 Marker = App.PositionOrientationProperty_Create("Marker")
 SmallGuns = App.WeaponSystemProperty_Create("Small Guns")
@@ -305,6 +306,7 @@ def test_a_list_written_out():
     # What the game's scripts ask a ship for: a number, or its name in the mod's own list.
     assert heron["species"] == 305 and "stationary" not in heron
     assert tower["species"] == 419 and tower["stationary"] is True
+    assert heron["attack_script"] == "Charge"
     # Slot 1 has a projectile that is not there.
     assert heron["torpedo_types"] == [1, 0] and heron["torpedo_store"] == [30, 5]
     assert heron["pulses_single"] and not heron["phasers_single"]
@@ -318,6 +320,21 @@ def test_a_list_written_out():
         assert text in report, (text, report)
     assert found["gamemodes/mission2.json"]["teams"] is True
     assert found["gamemodes/mission1.json"]["teams"] is False
+
+
+def test_a_projectile_the_list_spells_wrong():
+    """The ship names the real script, and that one names its number."""
+    files = {name: text for name, text in WRITTEN.items() if not name.endswith("/Dart.py")}
+    files["Tactical/Projectiles/Dartt.py"] = projectile("5.0", "DART")
+    report, found = made(files)
+    assert found["manifest.json"]["projectiles"] == ["pebble", "dartt"], found["manifest.json"]
+    dart = found["projectiles/dartt.json"]
+    assert (dart["net_type_id"], dart["damage"]) == (2, 5.0)
+    assert "Dartt says it has this number" in report, report
+    # Two that say so: neither is taken.
+    report, found = made({**files, "Tactical/Projectiles/Darts.py": projectile("7.0", "DART")})
+    assert found["manifest.json"]["projectiles"] == ["pebble"]
+    assert "there is no script Tactical.Projectiles.Dart" in report, report
 
 
 def test_a_lifetime_counts_only_where_it_is_given():
@@ -407,6 +424,38 @@ def test_a_start_message_with_several_maps():
     modes = {n: found[f"gamemodes/mission{n}.json"] for n in range(3, 10)}
     assert modes[3]["by_script"] is True and "unsupported" not in modes[3], modes[3]
     assert all("unsupported" in modes[n] for n in range(4, 10)), modes
+
+
+def test_a_start_message_that_says_which_ships_players_have():
+    """Its own script writes this one too, with a longer number for the last limit."""
+    where = "Multiplayer/Episode/Mission%d/Mission%d.py"
+    first = "\tkStream.WriteChar(chr(53))\n"
+    last = ("\t\tkStream.WriteChar(chr(255))\n\telse:\n"
+            "\t\tkStream.WriteChar(chr(Shared.g_iFragLimit))\n")
+    longer = last.replace("WriteChar(chr(255))", "WriteInt(int(255))").replace(
+        "WriteChar(chr(Shared.g_iFragLimit))", "WriteInt(int(Shared.g_iFragLimit))")
+    assert START.count(first) == START.count(last) == 1 and longer.count("WriteInt") == 2
+
+    def script(who="g_iDefenders", limit=longer, waves=WAVES):
+        return START.replace(first, first + f"\tkStream.WriteInt({who})\n").replace(
+            last, limit) % ("", "", waves)
+    _, found = made({**WRITTEN, **{where % (n, n): s for n, s in {
+        3: script(), 4: script(waves=""), 5: script("g_iAttackers"),
+        6: script(limit=last)}.items()}})
+    modes = {n: found[f"gamemodes/mission{n}.json"] for n in range(3, 7)}
+    assert modes[3]["by_script"] is True and "unsupported" not in modes[3], modes[3]
+    assert all("unsupported" in modes[n] for n in (4, 5, 6)), modes
+
+
+def test_a_starbase_chosen_in_the_missions_own_folder():
+    """A script beside the mission is found before one of that name further up."""
+    where = "Multiplayer/Episode/Mission%d/%s.py"
+    script = START % ("", "", BASE % "sWhich")
+    _, found = made({**WRITTEN, "Choices.py": 'sWhich = "H"\n',
+                     where % (3, "Mission3"): script, where % (3, "Choices"): 'sWhich = "T"\n',
+                     where % (4, "Mission4"): script})
+    assert found["gamemodes/mission3.json"]["starbase"] == 4, found["gamemodes/mission3.json"]
+    assert found["gamemodes/mission4.json"]["starbase"] == 1, found["gamemodes/mission4.json"]
 
 
 def test_timings_come_from_the_scripts():

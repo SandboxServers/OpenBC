@@ -82,7 +82,7 @@ The ones players may not fly are Mission5's starbase and the stations and outpos
 | Keys | What they describe |
 |---|---|
 | `name`, `species_id`, `faction`, `data_checksum` | Which ship it is. |
-| `species`, `stationary` | What a modded game's own scripts ask a ship for: its species number (another one than `species_id`) and whether it stands still, as a station does. Only [`--scripts`](../modding/toml-reference.md) needs them. |
+| `species`, `stationary`, `attack_script` | What a modded game's own scripts ask a ship for: its species number (another one than `species_id`), whether it stands still, as a station does, and the script it attacks with when the computer flies it. Only [`--scripts`](../modding/toml-reference.md) needs them. |
 | `flyable` | `false` means only the server flies it. Without the key, players may. |
 | `in_menu` | `false` means the game's or the mod's ship menu doesn't list it: computer captains never take it. Nor do they take a ship without weapons or one that can't move. |
 | `hull_hp`, `radius`, `mass`, `rotational_inertia` | Hull strength and body. |

@@ -54,7 +54,11 @@ class Place:
                 self.put(path, data)
 
     def put(self, path, data):
-        write(os.path.join(self.game, "scripts", *path.split("/")), data)
+        where = os.path.join(self.game, "scripts", *path.split("/"))
+        if path.endswith("/"):
+            os.makedirs(where)
+        else:
+            write(where, data)
 
     def run(self, *words):
         """(what it returns or says as it gives up, what it prints)"""
@@ -268,7 +272,7 @@ def test_the_head_of_a_mission_is_listed_without_what_its_functions_want():
     files = {"Weapons.pyc": script(), "Ships.pyc": script(), "Deep.pyc": script(), "MissionLib.pyc": script(),
              "Modes/__init__.pyc": script(), "Modes/One/__init__.pyc": script(), "Modes/One/One.pyc": head,
              "Modes/One/OneMenus.pyc": script(), "Modes/Two/__init__.pyc": script(), "Modes/Two/Two.pyc": script(),
-             "Classes/New/Large/a.pyc": script(), "Classes/Old/b.pyc": script()}
+             "Classes/New/Large/a.pyc": script(), "Classes/Old/b.pyc": script(), "Classes/None/": b""}
     with tempfile.TemporaryDirectory() as folder:
         place = Place(folder, files)
         assert place.run("--add", "Pebbles 1.0", "--archive", place.zip, "--game", place.game, "--start", "Weapons",
@@ -278,7 +282,7 @@ def test_the_head_of_a_mission_is_listed_without_what_its_functions_want():
                                          "Weapons.pyc"], place.paths()
         with open(place.list, encoding="utf-8") as listed:
             named = [line.rstrip("\n").split("\t")[2] for line in listed if line.startswith("folder\t")]
-        assert named == ["classes/new", "classes/new/large", "classes/old"], named
+        assert named == ["classes/new", "classes/new/large", "classes/none", "classes/old"], named
 
 
 def test_what_the_server_gives_a_mission_is_the_same_here_and_there():
@@ -293,6 +297,20 @@ def test_what_the_server_gives_a_mission_is_the_same_here_and_there():
     assert tuple(re.findall(r'"([\w.]+)"', named)) == known_scripts.ORDERS
     needed = re.search(r"NEEDED\[\] = \{(.*?)\};", text, re.S)[1]
     assert tuple(re.findall(r'"([\w.]+)"', needed)) == known_scripts.NEEDED
+
+
+def test_what_a_ships_own_file_names_to_attack_with_is_followed():
+    """A script below AI that --start names is looked through for the orders it names in texts."""
+    files = {**FILES, "AI/__init__.pyc": script(), "AI/Compound/__init__.pyc": script(),
+             "AI/Compound/Throw.pyc": naming("Circle"), "AI/PlainAI/__init__.pyc": script(),
+             "AI/PlainAI/Circle.pyc": script(), "AI/PlainAI/Unnamed.pyc": script(),
+             "Weapons/Slow.pyc": naming("Unnamed")}
+    with tempfile.TemporaryDirectory() as folder:
+        place = Place(folder, files)
+        assert place.run("--add", "Pebbles 1.0", "--archive", place.zip, "--game", place.game,
+                         "--start", "Weapons", "--start", "AI.Compound.Throw")[0] == 0
+        assert "AI/PlainAI/Circle.pyc" in place.paths() and "Weapons/Slow.pyc" in place.paths()
+        assert "AI/PlainAI/Unnamed.pyc" not in place.paths(), place.paths()
 
 
 def main():
