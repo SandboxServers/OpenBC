@@ -1,5 +1,6 @@
 #include "openbc/net.h"
 #include "openbc/log.h"
+#include "openbc/telemetry.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -44,6 +45,14 @@ bool bc_socket_open(bc_socket_t *sock, u16 port)
     return bc_socket_open_at(sock, 0, port);
 }
 
+/* Asked or refused: err is the system's own number. Always false. */
+static bool not_opened(u16 port, const char *at, int err)
+{
+    TEL("socket.open", -1, TEL_N("port", port), TEL_N("ok", 0), TEL_S("at", at),
+        TEL_N("err", err));
+    return false;
+}
+
 static bool open_udp(bc_socket_t *sock, u32 ip, u16 port, bool alone)
 {
     struct sockaddr_in addr;
@@ -55,8 +64,9 @@ static bool open_udp(bc_socket_t *sock, u32 ip, u16 port, bool alone)
 #ifdef _WIN32
     SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s == INVALID_SOCKET) {
-        LOG_ERROR("net", "socket() failed: %d", WSAGetLastError());
-        return false;
+        const int err = WSAGetLastError();
+        LOG_ERROR("net", "socket() failed: %d", err);
+        return not_opened(port, "socket", err);
     }
 
     const BOOL exclusive = TRUE;
@@ -65,17 +75,19 @@ static bool open_udp(bc_socket_t *sock, u32 ip, u16 port, bool alone)
         LOG_WARN("net", "The port cannot be kept to this server alone: %d", WSAGetLastError());
 
     if (bind(s, (struct sockaddr *)&addr, sizeof(addr)) == SOCKET_ERROR) {
-        LOG_ERROR("net", "bind() failed on port %u: %d", port, WSAGetLastError());
+        const int err = WSAGetLastError();
+        LOG_ERROR("net", "bind() failed on port %u: %d", port, err);
         closesocket(s);
-        return false;
+        return not_opened(port, "bind", err);
     }
 
     /* Set non-blocking */
     u_long mode = 1;
     if (ioctlsocket(s, FIONBIO, &mode) == SOCKET_ERROR) {
-        LOG_ERROR("net", "ioctlsocket() failed: %d", WSAGetLastError());
+        const int err = WSAGetLastError();
+        LOG_ERROR("net", "ioctlsocket() failed: %d", err);
         closesocket(s);
-        return false;
+        return not_opened(port, "nonblocking", err);
     }
 
     /* Windows otherwise answers a later read with "connection reset" for each packet
@@ -91,26 +103,30 @@ static bool open_udp(bc_socket_t *sock, u32 ip, u16 port, bool alone)
     (void)alone;                /* a port held on one address is refused without asking */
     int s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s == -1) {
-        LOG_ERROR("net", "socket() failed: %d", errno);
-        return false;
+        const int err = errno;
+        LOG_ERROR("net", "socket() failed: %d", err);
+        return not_opened(port, "socket", err);
     }
 
     if (bind(s, (struct sockaddr *)&addr, sizeof(addr)) == -1) {
-        LOG_ERROR("net", "bind() failed on port %u: %d", port, errno);
+        const int err = errno;
+        LOG_ERROR("net", "bind() failed on port %u: %d", port, err);
         close(s);
-        return false;
+        return not_opened(port, "bind", err);
     }
 
     /* Set non-blocking */
     int flags = fcntl(s, F_GETFL, 0);
     if (fcntl(s, F_SETFL, flags | O_NONBLOCK) == -1) {
-        LOG_ERROR("net", "fcntl(O_NONBLOCK) failed: %d", errno);
+        const int err = errno;
+        LOG_ERROR("net", "fcntl(O_NONBLOCK) failed: %d", err);
         close(s);
-        return false;
+        return not_opened(port, "nonblocking", err);
     }
 
     sock->fd = s;
 #endif
+    TEL("socket.open", -1, TEL_N("port", port), TEL_N("ok", 1), TEL_N("alone", alone));
     return true;
 }
 
@@ -153,6 +169,8 @@ int bc_socket_send(bc_socket_t *sock, const bc_addr_t *to,
                       (struct sockaddr *)&addr, sizeof(addr));
     if (sent == SOCKET_ERROR) {
         int err = WSAGetLastError();
+        TEL("net.error", -1, TEL_S("op", "send"), TEL_N("err", err), TEL_N("len", len),
+            TEL_N("full", err == WSAEWOULDBLOCK));
         if (err == WSAEWOULDBLOCK) return 0;
         LOG_ERROR("net", "sendto() failed: err=%d, fd=%d, to=%u.%u.%u.%u:%u, len=%d",
                   err, sock->fd,
@@ -165,9 +183,12 @@ int bc_socket_send(bc_socket_t *sock, const bc_addr_t *to,
     int sent = (int)sendto(sock->fd, (const void *)data, (size_t)len, 0,
                            (struct sockaddr *)&addr, sizeof(addr));
     if (sent == -1) {
-        if (errno == EWOULDBLOCK) return 0;
+        const int err = errno;
+        TEL("net.error", -1, TEL_S("op", "send"), TEL_N("err", err), TEL_N("len", len),
+            TEL_N("full", err == EWOULDBLOCK));
+        if (err == EWOULDBLOCK) return 0;
         LOG_ERROR("net", "sendto() failed: err=%d, fd=%d, to=%u.%u.%u.%u:%u, len=%d",
-                  errno, sock->fd,
+                  err, sock->fd,
                   to->ip & 0xFF, (to->ip >> 8) & 0xFF,
                   (to->ip >> 16) & 0xFF, (to->ip >> 24) & 0xFF,
                   ntohs(to->port), len);
@@ -193,8 +214,8 @@ int bc_socket_send(bc_socket_t *sock, const bc_addr_t *to,
  * datagrams can no longer make this do more reads than the pass allows. Returns the real
  * datagram's length (>0), or 0 when the socket is empty (would-block), a read failed, or
  * the budget ran out on empty datagrams -- *budget is left at what remains. */
-int bc_socket_recv_counted(bc_socket_t *sock, bc_addr_t *from,
-                           u8 *buf, int buf_size, int *budget)
+static int recv_real(bc_socket_t *sock, bc_addr_t *from, u8 *buf, int buf_size,
+                     int *budget, int *skipped)
 {
     struct sockaddr_in addr;
 
@@ -206,6 +227,7 @@ int bc_socket_recv_counted(bc_socket_t *sock, bc_addr_t *from,
         if (received == SOCKET_ERROR) {
             int err = WSAGetLastError();
             if (err == WSAEWOULDBLOCK || err == WSAECONNRESET) return 0;
+            TEL("net.error", -1, TEL_S("op", "recv"), TEL_N("err", err));
             return -1;
         }
 #else
@@ -214,14 +236,22 @@ int bc_socket_recv_counted(bc_socket_t *sock, bc_addr_t *from,
                                      (struct sockaddr *)&addr, &addr_len);
         if (received == -1) {
             if (errno == EWOULDBLOCK || errno == ECONNRESET) return 0;
+            const int err = errno;
+            TEL("net.error", -1, TEL_S("op", "recv"), TEL_N("err", err));
             return -1;
         }
 #endif
         (*budget)--;                    /* a datagram was consumed, empty or not */
-        if (received == 0) continue;    /* empty datagram: dropped, read the next */
+        if (received == 0) {            /* empty datagram: dropped, read the next */
+            (*skipped)++;
+            continue;
+        }
 
         /* Without a source address or port there is nobody to answer: as an empty one. */
-        if (addr.sin_addr.s_addr == 0 || addr.sin_port == 0) continue;
+        if (addr.sin_addr.s_addr == 0 || addr.sin_port == 0) {
+            (*skipped)++;
+            continue;
+        }
 
         if (from) {
             from->ip = addr.sin_addr.s_addr;
@@ -230,6 +260,15 @@ int bc_socket_recv_counted(bc_socket_t *sock, bc_addr_t *from,
         return received;
     }
     return 0;   /* budget spent on empty datagrams; yield, the socket is still hot */
+}
+
+int bc_socket_recv_counted(bc_socket_t *sock, bc_addr_t *from,
+                           u8 *buf, int buf_size, int *budget)
+{
+    int skipped = 0;            /* empty, or from nowhere */
+    const int got = recv_real(sock, from, buf, buf_size, budget, &skipped);
+    if (skipped) TEL("net.skipped", -1, TEL_N("datagrams", skipped));
+    return got;
 }
 
 /* The plain receive: skip empty datagrams and return the next real one, with a budget of

@@ -1,5 +1,6 @@
 #include "openbc/access.h"
 #include "openbc/log.h"
+#include "openbc/telemetry.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -89,6 +90,8 @@ static char *next_line(FILE *f, char *line, int size)
 
 static void unread(const char *path)
 {
+    if (!g_unread && (g_ban_count > 0 || strcmp(path, BC_BANLIST_DEFAULT) != 0))
+        TEL("ban.unread", -1, TEL_N("entries", g_ban_count));
     if (g_ban_count > 0 && !g_unread)
         LOG_WARN("net", "Ban list: cannot read %s, the %d entries of before stay", path,
                  g_ban_count);
@@ -147,7 +150,10 @@ bool bc_ban_refresh(const char *path, bool may_look_up)
             for (int i = 0; i < had && !old; i++)
                 if (strcmp(before[i].name, ban->name) == 0) old = &before[i];
             if (look || (may_look_up && (!old || (again && !old->known)))) {
+                const u32 asked = bc_ms_now();
                 ban->known = g_look_up(ban->name, ban->part);
+                TEL("ban.lookup", -1, TEL_WHO("name", ban->name), TEL_N("ok", ban->known),
+                    TEL_N("ms", bc_ms_now() - asked));
                 if (!ban->known) g_missed_at = bc_ms_now();
                 if (!ban->known && old && old->known) {
                     LOG_WARN("net", "Ban list: no address found for %s, the one of before "
@@ -178,6 +184,8 @@ bool bc_ban_refresh(const char *path, bool may_look_up)
     }
     free(before);
     g_unread = false;
+    TEL("ban.list", -1, TEL_N("entries", g_ban_count), TEL_N("was", had),
+        TEL_N("unresolved", pending), TEL_N("looked_up", look));
     if (pending) g_looked = 0;          /* look them up as soon as it may be done */
     else if (look) g_looked = mark;
     return true;
@@ -192,7 +200,12 @@ bool bc_ban_listed(u32 ip)
         if (!g_bans[b].known) continue;
         int i = 0;
         while (i < 4 && (g_bans[b].part[i] == 255 || g_bans[b].part[i] == who[i])) i++;
-        if (i == 4) return true;
+        if (i == 4) {
+            char text[16];
+            snprintf(text, sizeof(text), "%u.%u.%u.%u", who[0], who[1], who[2], who[3]);
+            TEL("ban.hit", -1, TEL_WHO("from", text), TEL_N("line", b));
+            return true;
+        }
     }
     return false;
 }

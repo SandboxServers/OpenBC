@@ -1022,6 +1022,12 @@ def test_player_name():
     old = b"Player Name-" + "Ace".encode("utf-16-le") + b"\r\n"
     assert name(head + old + b"x=1\r\n", "Beta") == head + ours + b"x=1\r\n"
     assert name(b"[General Options]\r\n", "Beta").endswith(head + ours)
+    box = stock_controls.stock_lab.with_password
+    empty = head + b"Password-\0\0\r\nx=1\r\n"
+    full = head + b"Password-" + "ab".encode("utf-16-le") + b"\r\nx=1\r\n"
+    assert box(empty, "ab") == full
+    assert box(full, "") == empty
+    assert box(head + b"x=1\r\n", "ab") == full
 
 
 def test_names():

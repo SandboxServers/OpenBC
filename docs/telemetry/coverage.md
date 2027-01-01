@@ -25,14 +25,14 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/log.c | told | (through its hook) every line to debug | |
 | src/server/main.c | told | start, stop, ticks and their parts, queries | respawn, track |
 | src/server/module_loader.c | todo | | loads and failures |
-| src/server/network/access.c | todo | | ban list reads, look-ups, hits |
-| src/server/network/gamespy.c | todo | | answers and their sizes |
-| src/server/network/inbox.c | todo | | held back, out of order, twice |
+| src/server/network/access.c | told | the list read, names looked up, hits |  |
+| src/server/network/gamespy.c | told | each datagram of an answer | which keys were asked |
+| src/server/network/inbox.c | told | messages twice, early, refused, passed over |  |
 | src/server/network/master.c | told | heartbeats | probes, answers, status checks |
-| src/server/network/net.c | todo | | send and receive errors, sockets |
-| src/server/network/peer.c | todo | | seats taken, rested, freed |
-| src/server/network/reliable.c | todo | | waits lengthened, queue limits |
-| src/server/network/transport.c | todo | | outbox full |
+| src/server/network/net.c | told | sockets opened, send and receive errors, datagrams passed over |  |
+| src/server/network/peer.c | told | seats taken, rested, freed |  |
+| src/server/network/reliable.c | told | messages refused, each longer wait, each given up |  |
+| src/server/network/transport.c | told | a packet that had no more room | parse failures by reason |
 | src/server/server_admin.c | told | each order: its word, whether it was done, its arguments hashed (never a password) | the announced shutdown's countdown |
 | src/server/server_captains.c | told | the captains' program started, ended, started again | |
 | src/server/server_dispatch.c | told | every game message handled and its time, hits, damage, kills, score, phasers, tractor, collisions, rounds, repairs | wrecks, object numbers, cloak orders, system switches, chat, friendly fire, firing orders |
