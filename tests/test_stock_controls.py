@@ -6,6 +6,7 @@ import io
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1748,7 +1749,8 @@ def main():
 # scenes with a ship the original game does not have
 OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground", "breenhit",
             "breendown", "boprearmod", "krenimhit", "krenimdown", "krenimlast", "wavedefense",
-            "wavebase", "captainsfight")
+            "wavebase", "captainsfight",
+            "aideathmatch")
 
 
 def checks(verdicts, by_scene):
@@ -1866,6 +1868,30 @@ def checks(verdicts, by_scene):
               INCONCLUSIVE if name in OF_A_MOD else MATCHED)
         if idle is not None:
             check(f"{name}: no step may come to nothing on both", idle, [])
+    # Both servers are told of the same ships nobody flies: ours by name, the original by number
+    with tempfile.TemporaryDirectory() as data:
+        for number, name in ((7, "Falke"), (9, "Habicht"), (12, "Turm")):
+            os.makedirs(os.path.join(data, "ships", name))
+            with open(os.path.join(data, "ships", name, "ship.json"), "w") as f:
+                json.dump({"name": name, "species_id": number}, f)
+        setup = {"computer_ships": [[9, 9], [7, 12]], "captain_ships": ["Falke"]}
+        check("our server's file names the ships", stock_controls.own_settings(setup, data),
+              '[server]\ncaptain_ships = ["Falke"]\n[game]\nteam1_ships = ["Habicht", "Habicht"]\n'
+              'team2_ships = ["Falke", "Turm"]\n')
+        check("the original's pilot has their numbers", stock_controls.computer_ships(setup),
+              {"team1ships": "9,9", "team2ships": "7,12"})
+        # The pilot reads only the words of its list; one left out is dropped without a word
+        with open(os.path.join(os.path.dirname(os.path.abspath(stock_controls.__file__)),
+                               "stock_pilot", "Local.py")) as f:
+            pilot = f.read()
+        listed = set(re.findall(r'"(\w+)"', pilot[pilot.index("WORDS = ("):].split(")")[0]))
+        asked = set(re.findall(r'\bOrder\("(\w+)"', pilot)) | set(stock_controls.computer_ships(setup))
+        check("the pilot reads every order it asks for", sorted(asked - listed), [])
+        with mock.patch.object(stock_controls.stock_hang, "report", side_effect=OSError("gone")):
+            check("a stopped game nobody can look into ends no flight",
+                  stock_controls.where_it_stands(mock.Mock(), data), None)
+        check("a scene without them says nothing",
+              (stock_controls.own_settings({}, data), stock_controls.computer_ships({})), ("", {}))
     # Calibrating, the second run is the original's as well (LAB-04, LAB-11)
     for server, want in (("stock", MATCHED), ("ours", NO_COMPARISON)):
         check(f"calibrating against a run of {server}",
