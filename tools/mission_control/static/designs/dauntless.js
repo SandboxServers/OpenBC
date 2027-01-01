@@ -183,7 +183,7 @@ function home() {
   const front = `<div class="lc-split"><div class="stack">${tactical()}</div><div class="stack">${closeness()}${me.public ? solid() : ''}${story()}</div></div>`;
   if (me.public) return wait + front + news();
   // At home the page is a tool first: what waits and what broke, then the lab, then what a visitor sees.
-  return `<div class="lc-ops"><div class="stack">${needPanel()}${solid()}${sincePanel()}${capPanel()}</div><div class="stack">${sessionPanel()}</div></div>${front}<div class="lc-ops"><div class="stack">${wrongPanel()}${pulsePanel()}</div><div class="stack">${codePanel()}${progressPanel()}${logPanel(8)}</div></div>`;
+  return `<div class="lc-ops"><div class="stack">${needPanel()}${solid()}${sincePanel()}${capPanel()}</div><div class="stack">${sessionPanel()}</div></div>${front}<div class="lc-ops"><div class="stack">${oldPanel()}${wrongPanel()}${pulsePanel()}</div><div class="stack">${codePanel()}${progressPanel()}${logPanel(8)}</div></div>`;
 }
 function battleList() {
   const all = battleRuns(), live = liveRuns(), old = all.filter(r => !live.includes(r));

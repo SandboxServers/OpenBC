@@ -75,6 +75,7 @@ class Board:
         )]
         if config.farm:
             self.sources.append(Source('campaign_build', 'the age of the campaign\u2019s build', 300, lambda: builds.campaign_build(config), 1500))
+            self.sources.append(Source('ages', 'the age of what is shown', 300, self.read_ages, 1500))
         self.battles = battle.Battles(config.telemetry) if config.telemetry else None
         self.seen = seen.Seen(config.telemetry) if config.telemetry else None
         if config.telemetry:
@@ -105,6 +106,11 @@ class Board:
         live = {name: s.get('build') for name, s in live.items() if flights.server_of({'live': s}) != 'original'}
         jobs = (flights.read_json(os.path.join(self.config.farm, 'status.json')) if self.config.farm else None) or {}
         return self.builds.look(sessions, self.flights.ends, jobs, live)
+
+    def read_ages(self):
+        if not self.by_name['farm'].data:           # what the long matches fly
+            raise NotYet()
+        return builds.ages(self.config, self.by_name['farm'].data)
 
     def read_unshipped(self):
         branches, listed = self.by_name['repo'].data, self.by_name['pulls'].data
