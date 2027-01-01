@@ -1571,6 +1571,7 @@ int main(int argc, char **argv)
         if (opened < g_bot_count &&
             (opened == 0 || g_bots[opened - 1].net.state >= BOT_IN_GAME)) {
             g_bots[opened].net.capture = capture_writer;
+            g_bots[opened].net.ack_for_ms = g_ack_for * 1000;
             if (!bot_client_open(&g_bots[opened].net, &host)) goto done;
             opened++;
         }
