@@ -117,6 +117,46 @@ class Alarms(unittest.TestCase):
         snap['farm']['machines'] += [dict(m, name='beta'), off]
         self.assertEqual(keys(snap), {'handsout'})
 
+    def test_campaigns_that_fly_an_old_build_are_told(self):
+        was = {'name': 'main-abcdef1', 'on': True, 'missing': 3, 'since': NOW - 13 * 3600}
+        self.raised('old-build', lambda s: s.update(campaign_build=was))
+        for change in ({'on': False}, {'missing': 0, 'since': 0}, {'missing': None}, {'since': NOW - 11 * 3600}):
+            self.assertEqual(keys(dict(quiet(), campaign_build=dict(was, **change))), set(), change)
+
+    def test_what_the_campaigns_build_lacks_is_counted_by_merges_that_change_the_server(self):
+        with tempfile.TemporaryDirectory() as d:
+            env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
+            def git(*args, at=1000):
+                return subprocess.run(['git', '-c', 'user.name=x', '-c', 'user.email=x@x', '-c', 'commit.gpgsign=false', *args], cwd=d, check=True, capture_output=True, text=True,
+                                      env=dict(env, GIT_COMMITTER_DATE=f'@{at} +0000', GIT_AUTHOR_DATE=f'@{at} +0000')).stdout.strip()
+            def change(path, at, branch=''):
+                if branch:
+                    git('checkout', '-q', '-b', branch)
+                os.makedirs(os.path.dirname(os.path.join(d, path)), exist_ok=True)
+                with open(os.path.join(d, path), 'a') as f:
+                    f.write('x\n')
+                git('add', '.')
+                git('commit', '-q', '-m', path, at=at)
+                if branch:
+                    git('checkout', '-q', 'main')
+                    git('merge', '-q', '--no-ff', '-m', branch, branch, at=at + 50)
+            git('init', '-q', '-b', 'main')
+            change('src/a.c', 1000)
+            first = git('rev-parse', 'HEAD')[:8]
+            change('docs/a.md', 2000, 'words')
+            change('src/a.c', 3000, 'one')
+            change('data/b.json', 4000, 'two')
+            git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+            c = type('C', (), {'repo': d, 'farm': d})
+            def told(name, on=True):
+                with open(os.path.join(d, 'campaign.json'), 'w') as f:
+                    json.dump({'build': {'name': name}, 'hosts': {'alpha': {'on': on}}}, f)
+                got = builds.campaign_build(c)
+                return got['on'], got['missing'], got['since']
+            self.assertEqual(told('main-' + first), (True, 2, 3050))
+            self.assertEqual(told('main-' + git('rev-parse', 'HEAD')[:8], False), (False, 0, 0))
+            self.assertEqual([told(n)[1] for n in ('trial-' + first, 'main-0000000', '')], [None] * 3)
+
     def test_the_schedulers_last_refusal_is_read_from_its_log(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertIsNone(machines.refusal(d))
