@@ -43,6 +43,7 @@ restart_after = 30          # Seconds from a round to the next, 0-86400 (0 = nev
 frag_limit = -1             # Points that end the round, in ten thousands, 1-254 (-1 = none)
 collision_damage = true     # Enable collision damage
 clear_wrecks = true         # See --keep-wrecks
+mend_first_switch = false   # See --mend-first-switch
 fresh_music = true          # See --no-fresh-music
 torpedo_fix = false         # See --torpedo-fix
 shot_record = ""            # See --shot-record

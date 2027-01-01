@@ -1751,8 +1751,49 @@ def FileErrors():
         g_iFileErrors = g_iFileErrors + 1
 
 
+# Kept, so that the game does not take the condition away again.
+g_lGone = []
+
+
+class GoneCode:
+    def SetStatus(self, iStatus):
+        self.iStatus = iStatus
+
+    def GetStatus(self):
+        return self.iStatus
+
+    def GetObjID(self):
+        return 0
+
+
+# A condition of the game's own, sent the notice that an object of its group left
+# a set, with no object in it: as when the object was deleted before the notice
+# arrived. It goes through the game's events, so that an error in the handler is
+# the game's to show. Logged first: a game that stops says nothing after it.
+def Gone(pShip):
+    import Conditions.ConditionInRange
+    pModule = Conditions.ConditionInRange
+    pCondition = pModule.ConditionInRange(GoneCode(), 400, pShip.GetName(), "OpenBC nobody")
+    g_lGone.append(pCondition)
+    pEvent = App.TGObjPtrEvent_Create()
+    pEvent.SetEventType(App.ET_OBJECT_GROUP_OBJECT_EXITED_SET)
+    pEvent.SetDestination(pCondition.pObjects)
+    Log("gone", "sending", pModule.__dict__.has_key("OpenBC_near"))
+    App.g_kEventManager.AddEvent(pEvent)
+    return "done"
+
+
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
+    if sWhat == "gone":                 # the distance check, told of a ship that is no more
+        if pShip is None or App.IsNull(pShip):
+            return "no ship"
+        return Gone(pShip)
+    if sWhat == "musicstate":           # whether the combat music hears an enemy near
+        import DynamicMusic
+        pMachine = DynamicMusic.pStateMachine
+        Log("musicstate", pMachine.sCurrentState, pMachine.pEnemiesInRange.GetStatus())
+        return "done"
     if sWhat == "tomenu":               # out of the server, to stay out
         import Multiplayer.MultiplayerMenus
         Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
@@ -1781,6 +1822,8 @@ def Act(pShip, sWhat, lArgs):
         pButton.SendActivationEvent()
         return "done"
     if sWhat == "dockstate":
+        if pShip is None or App.IsNull(pShip):
+            return "no ship"
         DockState(pShip)
         return "done"
     if sWhat == "latetick":             # the countdown's redraw, once the menus are gone
@@ -1819,6 +1862,31 @@ def Act(pShip, sWhat, lArgs):
         App.g_kEventManager.AddEvent(pEvent)
         Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
         g_iJoin = 100
+        return "done"
+    if sWhat == "atstarbase":         # put beside Starbase 12 and stopped
+        if pShip is None or App.IsNull(pShip):
+            return "no ship"
+        pStarbase = App.ShipClass_GetObject(pShip.GetContainingSet(), "Starbase 12")
+        if pStarbase is None:
+            return "no Starbase 12 here"
+        kAt = pStarbase.GetWorldLocation()
+        pShip.SetTranslateXYZ(kAt.x, kAt.y - 150.0, kAt.z)
+        pShip.SetSpeed(0.0, App.TGPoint3_GetModelForward(),
+                       App.PhysicsObjectClass.DIRECTION_MODEL_SPACE)
+        pShip.UpdateNodeOnly()
+        return "done"
+    if sWhat == "systems":            # each system's health, and whether the game has it working
+        if pShip is None or App.IsNull(pShip):
+            return "no ship"
+        pIterator = pShip.StartGetSubsystemMatch(App.CT_SHIP_SUBSYSTEM)
+        pSystem = pShip.GetNextSubsystemMatch(pIterator)
+        while pSystem is not None:
+            Log("system", pSystem.GetName(), Percent(pSystem), "disabled", pSystem.IsDisabled())
+            for i in range(pSystem.GetNumChildSubsystems()):
+                pChild = pSystem.GetChildSubsystem(i)
+                Log("system", pChild.GetName(), Percent(pChild), "disabled", pChild.IsDisabled())
+            pSystem = pShip.GetNextSubsystemMatch(pIterator)
+        pShip.EndGetSubsystemMatch(pIterator)
         return "done"
     if sWhat == "alive":              # answered only by a game that still runs
         return "done"
@@ -2028,9 +2096,13 @@ def Act(pShip, sWhat, lArgs):
             if pSet is not None and not App.IsNull(pSet):
                 pSet.SendActivationEvent()
                 Log("course set", sSet, "warp armed", pButton.IsEnabled())
-            # A system of one set (Starbase 12) has no list: its own entry set the course.
-            elif lArgs and pSystem.GetNumChildren() > 0:
-                return "no such set"
+            # A system of one set (Starbase 12) has no list: its own entry set the course,
+            # and the course button says to which set.
+            elif lArgs:
+                sTo = pButton.GetDestination()
+                Log("course to", sTo)
+                if pSystem.GetNumChildren() > 0 or not sTo or string.split(sTo, ".")[-1] != sSet:
+                    return "no such set"
         else:
             if not pButton.IsEnabled():
                 return "disabled"

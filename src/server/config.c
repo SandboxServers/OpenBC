@@ -225,6 +225,8 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
 
     value = toml_table_bool(game, "clear_wrecks");
     if (value.ok) cfg->clear_wrecks = value.u.b;
+    value = toml_table_bool(game, "mend_first_switch");
+    if (value.ok) cfg->mend_first_switch = value.u.b;
     value = toml_table_bool(game, "fresh_music");
     if (value.ok) cfg->fresh_music = value.u.b;
     value = toml_table_bool(game, "all_maps");
@@ -496,7 +498,7 @@ static const known_key_t KEYS[] = {
     { "game", "all_systems", KEY_BOOL }, { "game", "stations", KEY_BOOL },
     { "game", "time_limit", KEY_NUMBER }, { "game", "restart_after", KEY_NUMBER },
     { "game", "frag_limit", KEY_NUMBER }, { "game", "collision_damage", KEY_BOOL },
-    { "game", "clear_wrecks", KEY_BOOL }, { "game", "fresh_music", KEY_BOOL }, { "game", "torpedo_fix", KEY_BOOL }, { "game", "clock_fix", KEY_BOOL }, { "game", "shot_record", KEY_TEXT }, { "game", "shot_record_key_file", KEY_TEXT }, { "game", "friendly_fire", KEY_BOOL },
+    { "game", "clear_wrecks", KEY_BOOL }, { "game", "mend_first_switch", KEY_BOOL }, { "game", "fresh_music", KEY_BOOL }, { "game", "torpedo_fix", KEY_BOOL }, { "game", "clock_fix", KEY_BOOL }, { "game", "shot_record", KEY_TEXT }, { "game", "shot_record_key_file", KEY_TEXT }, { "game", "friendly_fire", KEY_BOOL },
     { "game", "friendly_fire_mode", KEY_TEXT },
     { "game", "friendly_fire_tolerance", KEY_DECIMAL },
     { "game", "friendly_fire_warning_points", KEY_DECIMAL },
@@ -745,6 +747,7 @@ void obc_config_defaults(obc_server_cfg_t *cfg)
     cfg->frag_limit       = -1;
     cfg->collision_damage = true;
     cfg->clear_wrecks     = true;
+    cfg->mend_first_switch = false;
     cfg->fresh_music      = true;
     cfg->all_maps         = false;
     cfg->all_systems      = false;

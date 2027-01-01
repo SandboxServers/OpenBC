@@ -350,6 +350,25 @@ class Folders(unittest.TestCase):
         self.write(self.config.farm, 'queue.json', json.dumps({'c1': dict(record, job=dict(record['job'], mod='bcr'))}))
         self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'], [])     # it says nothing about the stock game
 
+    def test_a_session_counts_for_the_server_that_really_ran(self):
+        """Every job of the campaign says 'ours'; the session draws its server itself."""
+        out = os.path.join(self.dir, 'ran')
+        os.makedirs(os.path.join(out, 's1'))
+        self.write(os.path.join(out, 's1'), 'session.json', json.dumps({'server': 'original', 'hours': 3, 'ended': 'the server ended with 3221225477'}))
+        record = {'job': {'runner': 'campaign', 'server': 'ours', 'build': 'b1'}, 'worker': 'alpha', 'state': 'failed', 'out': out, 'name': 's1', 'started': 1, 'ended': 9}
+        self.config.campaign_hosts = {'alpha': ['', '']}
+        for live in ({}, {'server': 'ours'}):               # the session's own record goes before what was told on the way
+            self.write(self.config.farm, 'queue.json', json.dumps({'c1': dict(record, live=live)}))
+            s = scoreboard.Scoreboard(self.config).look()['sessions'][0]
+            self.assertEqual((s['server'], s['asked'], s['server_end']), ('original', 'ours', 'ended'))
+        # Just handed out: it has told nothing, so it is neither the one nor the other.
+        self.write(self.config.farm, 'queue.json', json.dumps({'c2': dict(record, name='s2', state='leased', ended=None)}))
+        with unittest.mock.patch.object(scoreboard.Scoreboard, 'fetch', lambda *a: os.path.join(out, 'none')):
+            s = scoreboard.Scoreboard(self.config).look()['sessions'][0]
+        self.assertEqual((s['server'], s['asked'], s['count']), (None, 'ours', None))
+        self.assertEqual([flights.server_of(j) for j in ({'server': 'ours', 'live': {'server': 'original'}}, {'server': 'stock'}, {'server': 'ours', 'live': None}, {'server': 'ours', 'live': {'server': 'x'}})],
+                         ['original', 'stock', 'ours', 'ours'])
+
     def test_how_long_an_original_game_lasted(self):
         """From its own log: the wait for the next game is nobody's time, nor is that of one that never had a ship."""
         home = os.path.join(self.dir, 's')
@@ -513,6 +532,16 @@ class Folders(unittest.TestCase):
             self.assertRaises(RuntimeError, standing.Standing(config).evidence)
         words = ran.call_args[0][0]
         self.assertEqual(words[words.index('--shared') + 1], 'the-shared-folder')
+        self.assertEqual(words[0], sys.executable.replace('pythonw', 'python'))
+
+    def test_the_reckoning_runs_on_the_python_named_for_it(self):
+        self.assertEqual(config.Config({'evidence_python': 'p64'}).evidence_python, 'p64')
+        there = types.SimpleNamespace(state=os.path.join(self.dir, 'p64'), repo='', shared='', evidence_python='p64')
+        with unittest.mock.patch.object(standing, 'run', lambda cmd, repo: ''), \
+                unittest.mock.patch.object(standing.subprocess, 'run', return_value=types.SimpleNamespace(returncode=1, stderr='Traceback\nMemoryError')) as ran:
+            with self.assertRaisesRegex(RuntimeError, '^MemoryError$'):
+                standing.Standing(there).evidence()
+        self.assertEqual(ran.call_args[0][0][0], 'p64')
 
     def test_a_frozen_build_is_counted_and_main_beside_it(self):
         config = types.SimpleNamespace(state=os.path.join(self.dir, 'fr'), repo='', shared=os.path.join(self.dir, 'frozen'))
@@ -955,20 +984,26 @@ class Door(unittest.TestCase):
 
     def test_the_note_of_a_request_without_an_answer(self):
         """The test above failed now and then with one request unanswered, and nothing to say on which side."""
-        held, sides = threading.Event(), BothSides(self.server)
+        came, held, sides = threading.Event(), threading.Event(), BothSides(self.server)
         self.addCleanup(held.set)
         address = self.server.server_address
 
-        def ask(address, wait=.5):
+        def hold(*a, **k):
+            came.set()
+            held.wait(60)
+
+        def ask(address, wait=.5, until=None):
             sides.begin()
             try:
                 with sides.connect(address, timeout=wait) as c:
                     c.sendall(b'GET /api/me HTTP/1.0\r\nHost: localhost\r\n\r\n')
+                    if until:                                   # only then does the time for the answer run
+                        until.wait(30)
                     return f'answered: {c.recv(100)}'
             except OSError as e:
                 return sides.tell(e)
-        with unittest.mock.patch.object(web.Handler, 'send', lambda *a, **k: held.wait(20)):
-            self.assertRegex(ask(address), r'TimeoutError.* after 0\.\d s, .*in ask:.*the server: taken, now in .*do_GET')
+        with unittest.mock.patch.object(web.Handler, 'send', hold):
+            self.assertRegex(ask(address, until=came), r'TimeoutError.* after \d+\.\d s, .*in ask:.*the server: taken, now in .*do_GET')
         with socket.create_server(('127.0.0.1', 0)) as nobody:      # connected, and never taken
             self.assertRegex(ask(nobody.getsockname()), 'in ask:.*the server: never taken')
         with unittest.mock.patch('socket.socket.connect', side_effect=TimeoutError('no')):
@@ -1770,12 +1805,14 @@ class Build(unittest.TestCase):
         ends = {os.path.join(state, 'f'): (100.0, 30.0, False, False)}
         jobs = {'jobs': [{'build': 'next 8f663ba', 'server': 'ours', 'state': 'leased', 'machine': 'alpha'},
                          {'build': 'next 8f663ba', 'server': 'stock', 'state': 'leased', 'machine': 'gamma'},
-                         {'build': 'next 8f663ba', 'server': 'stock', 'state': 'done', 'machine': 'alpha', 'ended': 9}]}
+                         {'build': 'next 8f663ba', 'server': 'stock', 'state': 'done', 'machine': 'alpha', 'ended': 9},
+                         {'build': 'next 8f663ba', 'server': 'ours', 'runner': 'campaign', 'live': {'server': 'original'}, 'state': 'failed', 'machine': 'gamma', 'ended': 9},
+                         {'build': 'next 8f663ba', 'server': 'ours', 'runner': 'campaign', 'live': {'server': 'ours'}, 'state': 'failed', 'machine': 'delta', 'ended': 9}]}
         check = {'name': 's', 'checks': [{'at': time.time(), 'ok': True}]}
         got = b.look([check], ends, jobs, {'beta': 'camp-1'})
         self.assertEqual((got['machines'].get('gamma'), got['machines']['alpha']['last']), (None, ''))   # the original's
         one = next(u for u in got['used'] if u['build'] == 'next 8f663ba')
-        self.assertEqual((one['flying'], one['done'], one['recorded'], one['machines']), (1, 0, 1, ['alpha']))
+        self.assertEqual((one['flying'], one['done'], one['broke'], one['recorded'], one['machines']), (1, 0, 1, 1, ['alpha']))     # broke: the original's crash is not ours
         self.assertEqual(got['machines']['beta']['now'], ['camp-1'])
         self.assertEqual(len(builds.Builds(type('C', (), {'state': state, 'shared': state})).checks), 1)    # kept
 
@@ -2559,6 +2596,8 @@ class Designs(unittest.TestCase):
             S.standing.wrong = 'names no commit'; console.log(/names the frozen build names no commit/.test(standingPanel()));
             const t = {held: {date: 'd', commit: 'c'}}, cells = [['A', 'M1', 'Proven', '', '', '', '', 0, 'Final']];
             console.log(/panel above/.test(holdWords(t, cells, true)), /1 of the 1 closed/.test(holdWords(t, cells)));
+            S.standing.failed = 'RuntimeError: MemoryError'; S.standing.on.made = 1e9; S.standing.newest = {commit: 'm'}; buildShown = 'b';
+            console.log(plain(standingPanel()).match(/The last try.*?with main at m, /)[0], /5 of them still hold for main after change #8/.test(standingPanel()), standingPanel().match(/MemoryError/g).length);
             me.public = true; console.log(standingPanel() === '');""").splitlines()
         self.assertEqual(said, ['5 of 9 checks have been shown once. How many still hold is being worked out; that takes some minutes.', '5 shown once, on some build, not known still hold for this build',
                                 '5 of 9 checks have been shown once. 3 of them still hold for the frozen build. 2 need another look, because code they judge is different there. That doesn’t mean they’re broken.',
@@ -2566,7 +2605,8 @@ class Designs(unittest.TestCase):
                                 '5 of 9 checks have been shown once. 1 of them still holds for main’s newest version. 1 needs another look, because code it judges is different there. That doesn’t mean it’s broken. 1 no longer matches the original. For 1, the record names no build. 1 is not worked out yet.',
                                 '5 shown once, on some build, 1 still hold for this build', '5 of 9 checks have been shown once. 5 of them still hold for main after change #8.', 'true',
                                 '5 shown once, on some build, 3 still hold for this build', 'true true', 'Today: not known newly closed, not known renewed, not known reopened',
-                                'Today: 2 newly closed, 20 renewed, 1 reopened', 'true', 'true true', 'true'])
+                                'Today: 2 newly closed, 20 renewed, 1 reopened', 'true', 'true true',
+                                'The last try to work this out again failed (RuntimeError: MemoryError). The numbers here, for whichever build, rest on the last try that worked: with main at m,  true 1', 'true'])
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_this_pc_has_one_row_of_what_flies_here(self):
