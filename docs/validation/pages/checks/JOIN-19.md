@@ -1,4 +1,4 @@
-# JOIN-19: A changed game program file is refused alike. A different game version has not been tried.
+# JOIN-19: A changed game program file and a different game version are refused alike.
 
 [All checks](../README.md) > [Admission and identity](../categories/admission-and-identity.md) > JOIN-19
 
@@ -15,11 +15,15 @@
 
 ## Proof
 
-Another App.pyc: refused alike with the file's name, three pairs (fights-m1-files, app). Another game version: not tried
+Another App.pyc: refused alike with the file's name, three pairs (fights-m1-files, app). Another game version: refused alike, three pairs (fights-m0, VM1 to VM3, scene otherversion, 31 December): the same text (Your version of the game is different than the host's version: 60), the same two messages before it, no game, about 1.3 s after starting, and the player already in stays. The other version is made on the wire: the test link changes the version hash in the joiner's first checksum answer, so no second game version was run. The message bytes themselves were not compared.
+
+**Finding:** checked
 
 **Note:** Found by the source audit of 2026-12-27
 
 **Issue:** 220
+
+**Fixed or seen in:** fb9dea44
 
 ## Paired runs
 
