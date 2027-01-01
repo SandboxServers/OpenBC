@@ -1,4 +1,5 @@
 #include "bot_warp.h"
+#include "openbc/telemetry.h"
 
 #include <string.h>
 
@@ -57,6 +58,7 @@ int bot_build_warp(i32 ship, const char *region, bc_vec3_t out, u8 *buf, int siz
               bc_buf_write_bytes(&b, (const u8 *)region, (size_t)whole) &&
               bc_buf_write_f32(&b, out.x) && bc_buf_write_f32(&b, out.y) &&
               bc_buf_write_f32(&b, out.z) && bc_buf_write_f32(&b, BOT_WARP_SECONDS);
+    if (ok) TEL("bot.warp", -1, TEL_N("object", ship), TEL_DATA("region", region));
     return ok ? (int)b.pos : 0;
 }
 
