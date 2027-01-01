@@ -23296,7 +23296,7 @@
      {
       "do": "fly 100",
       "watch": 12,
-      "answer": "ordered",
+      "answer": "done",
       "look": "hurt gear moves",
       "events": []
      },
@@ -23324,7 +23324,7 @@
      {
       "do": "fly 0",
       "watch": 20,
-      "answer": "ordered",
+      "answer": "done",
       "look": "hurt gear moves",
       "events": []
      }
