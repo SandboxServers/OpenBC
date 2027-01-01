@@ -7,7 +7,7 @@
    "Alpha",
    "Beta"
   ],
-  "about": "A Sovereign flown at a fifth of full impulse into Multi2's Planet 4 (radius 110 at 777 500 128) from 300 away, outside its atmosphere: where and how it is lost on a slow approach (CONTACT-05).",
+  "about": "A Sovereign flown at a fifth of full impulse into Multi2's Planet 8 (radius 149 at 766 -507 344), starting 309 from its centre, outside its atmosphere: where and how it is lost on a slow approach (CONTACT-05). No other body is near the path.",
   "setup": {
    "mission": "Mission1",
    "map": 2,
@@ -32,14 +32,7 @@
     "events": []
    },
    {
-    "do": "beta place 777 -100 128",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "place 777 200 128",
+    "do": "place 766 -816 344",
     "watch": 3,
     "answer": "done",
     "look": "",
