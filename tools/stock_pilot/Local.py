@@ -699,6 +699,41 @@ def Collisions(pGame):
         for eType, sName in ((App.ET_OBJECT_COLLISION, ".Collided"),
                              (App.ET_HOST_OBJECT_COLLISION, ".Reported")):
             App.g_kEventManager.AddBroadcastPythonFuncHandler(eType, pGame, __name__ + sName)
+        Groups(pGame)
+
+
+# group: game time, how many names the enemies' and the friends' group have, and how often
+# the game's own ConditionInRange was told so far that a group changed
+g_iTold = 0
+g_pTold = None
+
+
+def Groups(pGame):
+    global g_pTold
+    import Conditions.ConditionInRange
+    pClass = Conditions.ConditionInRange.ConditionInRange
+    g_pTold = pClass.__dict__["GroupChanged"]
+    pClass.GroupChanged = Told
+    App.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_OBJECT_GROUP_CHANGED, pGame,
+                                                      __name__ + ".GroupIs")
+
+
+def Told(self, pEvent):
+    global g_iTold
+    g_iTold = g_iTold + 1
+    return g_pTold(self, pEvent)
+
+
+def GroupIs(pObject, pEvent):
+    try:
+        import MissionLib
+        pMission = MissionLib.GetMission()
+        Log("group", "%.2f" % App.g_kUtopiaModule.GetGameTime(),
+            len(pMission.GetEnemyGroup().GetNameTuple()),
+            len(pMission.GetFriendlyGroup().GetNameTuple()), g_iTold)
+    except:
+        Error()
+    pObject.CallNextHandler(pEvent)
 
 
 def Collided(pObject, pEvent):
