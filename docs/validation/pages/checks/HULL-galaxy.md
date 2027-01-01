@@ -1,4 +1,4 @@
-# HULL-galaxy: Flown on 1 January 2027: the ship scene still shows shield or part differences. To be flown again with a longer watch after each firing order.
+# HULL-galaxy: 1 January 2027, longer watch: the ship scene's main differences are gone. Not enough to close: arcs, part ids and special abilities still to be shown under a rule agreed first.
 
 [All checks](../README.md) > [Ship roster](../categories/ship-roster.md) > HULL-galaxy
 
@@ -23,5 +23,6 @@ Flown as scene roster1 2: every weapon group fired, shot on all six faces and th
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-w8-1-roster1-galaxy"></a>w8-1-roster1-galaxy<br><a id="run-w8-2-roster1-galaxy"></a>w8-2-roster1-galaxy<br><a id="run-w8-3-roster1-galaxy"></a>w8-3-roster1-galaxy | 2027-01-01 | 124a3331 roster1 longer watch | roster1 6 668da9ad | 81d884e1922c | 124a3331 3d65a9068905 | Inconclusive | Per ship over 3 pairs (tools/roster_table.py): no reading of all three of ours beyond the original's. The scene's own grade still finds small differences |
 | <a id="run-inv1-roster1-galaxy"></a>inv1-roster1-galaxy<br><a id="run-inv2-roster1-galaxy"></a>inv2-roster1-galaxy<br><a id="run-inv3-roster1-galaxy"></a>inv3-roster1-galaxy | 2027-01-01 | 124a3331 roster1 | roster1 5 7eb9c589 | 81d884e1922c | 124a3331 3d65a9068905 | Inconclusive | No confirmed difference while this ship was the target; the scene differs on others |
 | <a id="run-y1-roster1-galaxy"></a>y1-roster1-galaxy<br><a id="run-y2-roster1-galaxy"></a>y2-roster1-galaxy<br><a id="run-y3-roster1-galaxy"></a>y3-roster1-galaxy | 2026-12-28 | roster scene | roster1 4 2db717dd | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
