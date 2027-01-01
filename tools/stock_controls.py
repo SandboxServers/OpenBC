@@ -535,6 +535,33 @@ def switching(game, what, every, first):
                          f"{type(wrong[0]).__name__} {wrong[0]}") from wrong[0]
 
 
+def server_memory(process, file, every=60.0):
+    """Notes our server's memory in FILE, a line every EVERY seconds while it runs:
+    the time, what of it is in memory and what it has of the page file, in bytes."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Memory(ctypes.Structure):     # PROCESS_MEMORY_COUNTERS_EX
+        _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD)] + \
+                   [(x, ctypes.c_size_t) for x in "abcdefghi"]
+
+    ask = ctypes.WinDLL("kernel32").K32GetProcessMemoryInfo
+    ask.argtypes = (wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD)
+
+    def note():
+        with open(file, "w", encoding="ascii") as f:
+            while process.poll() is None:
+                memory = Memory(cb=ctypes.sizeof(Memory))
+                if ask(int(process._handle), ctypes.byref(memory), memory.cb):
+                    f.write(f"{time.time():.0f}\t{memory.b}\t{memory.g}\n")
+                    f.flush()
+                time.sleep(every)
+
+    thread = threading.Thread(target=note, daemon=True)
+    thread.start()
+    return thread
+
+
 def ship_names(numbers, data):
     """What the ship data in this folder calls the ships of these numbers."""
     names = {}
@@ -1007,6 +1034,8 @@ def run(a):
             if "warn_at" in setup:          # the warnings early, for pictures
                 env["OPENBC_LAB_WARN_AT"] = setup["warn_at"]
             process = start_server()
+            if setup.get("memory") and os.name == "nt":
+                server_memory(process, path("server_memory.tsv"))
             host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)
         else:
