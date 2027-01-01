@@ -75,10 +75,12 @@ def unmodded(rows, query):
         return rows(query.replace('openbc.unmodded_', 'openbc.'))
 
 
-def look(path, ask=telemetry.ask_store):
-    """Every flight the store knows, newest first, and what came in lately."""
+def look(path, ask=telemetry.ask_store, everybody=False):
+    """Every flight the store knows, newest first, and what came in lately. For everybody: of the lab's flights alone."""
+    of = telemetry.narrowed if everybody else str
+
     def read(rows):
-        now, runs = time.time(), rows(RUNS)
+        now, runs = time.time(), rows(of(RUNS))
         names = quoted(r['run'] for r in runs)
         told, ends = collections.defaultdict(dict), {}
         for r in rows(TOLD % ('(' + quoted(KINDS) + ')', names)):
@@ -109,11 +111,11 @@ def look(path, ask=telemetry.ask_store):
                         'lost': lost.get(r['run'], 0) if r['server'] == 'ours' else None,
                         'shots': n['shot.launch']})
         day = collections.defaultdict(lambda: collections.defaultdict(int))
-        for r in unmodded(rows, DAY):
+        for r in unmodded(rows, of(DAY)):
             day[r['server']][r['event']] += int(r['n'])
-        tick = unmodded(rows, TICKS)[0]
+        tick = unmodded(rows, of(TICKS))[0]
         ticks = float(tick['ticks'] or 0)
-        return {'runs': out, 'lost_day': int(unmodded(rows, LOST_DAY)[0]['n']), 'minutes': [[int(r['at']), int(r['n'])] for r in rows(PULSE)],
+        return {'runs': out, 'lost_day': int(unmodded(rows, of(LOST_DAY))[0]['n']), 'minutes': [[int(r['at']), int(r['n'])] for r in rows(of(PULSE))],
                 'day': {s: dict(e) for s, e in day.items()},
                 'ticks': {'n': int(ticks), 'mean_us': float(tick['took'] or 0) / ticks if ticks else None,
                           'worst_us': float(tick['worst'] or 0) if ticks else None, 'late': int(tick['late'] or 0)}}
@@ -406,13 +408,14 @@ def findings(d):
 class Battles:
     """Reads flights on demand. However many look, the store is asked once."""
 
-    def __init__(self, path, ask=telemetry.ask_store):
+    def __init__(self, path, ask=telemetry.ask_store, everybody=False):
+        self.everybody = everybody
         self.path, self.ask, self.lock, self.kept = path, ask, threading.Lock(), collections.OrderedDict()
         self.running, self.told = {}, (0, None)
 
     def look(self):
         """The list, and what stands out in the last battle that is over: read at most every five minutes."""
-        out = look(self.path, self.ask)
+        out = look(self.path, self.ask, self.everybody)
         last = next((r['run'] for r in out['runs'] if r['hits'] and not r['live'] and not r['modded']), None)
         at, report = self.told
         if last and (not report or report['run'] != last) and time.time() - at > 300:

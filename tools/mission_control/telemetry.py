@@ -6,9 +6,33 @@ configuration names. Nothing of that file may reach a log or the page, so what
 goes wrong is told without the address.
 """
 import json
+import re
 import time
 import urllib.error
 import urllib.request
+
+# Any server can be pointed at the store, with people on it. The page for everybody tells of the lab's own flights
+# only, known by how the lab names them: a try of the farm, or a scene flown by hand. Whatever has another name, or
+# is tagged as a service, is not shown, so that what nobody thought of stays out too.
+LAB = r'^[A-Za-z0-9._+-]+(/try[0-9]+|-(ours|stock|hosted)-(client|bot)(-[a-z]+[0-9]+)*)$'
+LAB_ONLY = f"match(run, '{LAB}') AND run NOT IN (SELECT run FROM openbc.producers WHERE mapContains(tags, 'service'))"
+
+
+def lab(run):
+    return bool(re.fullmatch(LAB[1:-1], run or '', re.ASCII))
+
+
+def narrowed(query):
+    """The same question about the lab's flights alone: the condition goes into its first WHERE."""
+    if ' WHERE ' not in query:
+        raise ValueError('a question without a place for the condition')
+    return query.replace(' WHERE ', f' WHERE {LAB_ONLY} AND ', 1)
+
+
+def for_lab(asked):
+    """The queries below for the page for everybody. The runs of a day are chosen in one place, which the others use."""
+    return asked.replace('FROM openbc.producers WHERE started', f'FROM openbc.producers WHERE {LAB_ONLY} AND started')
+
 
 QUERY = ('SELECT room_bytes, ours_bytes, stopped, over_cap, '
          '(SELECT cap_bytes FROM openbc.store_health ORDER BY ts DESC LIMIT 1) AS cap_bytes '
@@ -48,10 +72,10 @@ SENDERS = ('SELECT h.run AS run, h.source AS source, p.server AS server, p.machi
 GROWTH = 'SELECT ours_bytes, cap_bytes, bytes_per_day, bytes_per_flight_hour, days_of_room FROM openbc.growth FORMAT JSON'
 # The store counts the rows of the kept flights every few minutes; checked is when it last did.
 KEPT = ('SELECT count() AS kept, countIf(whole = 0) AS damaged, toUnixTimestamp(max(at)) AS checked FROM '
-        '(SELECT run, min(complete) AS whole, max(checked) AS at FROM openbc.kept_check GROUP BY run) FORMAT JSON')
+        "(SELECT run, min(complete) AS whole, max(checked) AS at FROM openbc.kept_check WHERE run != '' GROUP BY run) FORMAT JSON")
 # Only what a program told itself; what else is missing shows in LACKING alone.
 LOST = ('SELECT run, source, lost_rows AS lost, toUnixTimestamp(last_lost) AS last '
-        'FROM openbc.lost_by_session FORMAT JSON')
+        "FROM openbc.lost_by_session WHERE run != '' FORMAT JSON")
 # How many rows a program wrote to its file; older builds do not tell.
 FILED = ("SELECT run, source, sum(rows) AS filed FROM (SELECT run, source, proc, max(n['spooled_in_all']) AS rows FROM openbc.events "
          "WHERE event = 'telemetry.heartbeat' AND ts > now() - INTERVAL 2 DAY AND mapContains(n, 'spooled_in_all') GROUP BY run, source, proc) "
@@ -91,11 +115,11 @@ def may(rows, query):
         return []
 
 
-def kept_flights(rows):
+def kept_flights(rows, of=str):
     """How many flights are kept as evidence, and how many of them have lost rows, and when that was counted.
     Where the store cannot say, this alone is not known."""
     try:
-        row = rows(KEPT)[0]
+        row = rows(of(KEPT))[0]
         return {k: int(row[k]) for k in ('kept', 'damaged', 'checked')}
     except urllib.error.HTTPError:
         return {'kept': None, 'damaged': None, 'checked': None}
@@ -125,8 +149,10 @@ def losses(senders, told, filed=()):
     return sorted((x for x in out.values() if x['lost'] or x['away']), key=lambda x: -x['lost'] - x['away'])
 
 
-def health(path, ask=ask_store):
-    """Who sent in the last day and whether it arrived, by run."""
+def health(path, ask=ask_store, everybody=False):
+    """Who sent in the last day and whether it arrived, by run. For everybody: of the lab's flights alone."""
+    of_day, of = (for_lab, narrowed) if everybody else (str, str)
+
     def number(x):
         return float(x or 0)
 
@@ -139,7 +165,7 @@ def health(path, ask=ask_store):
 
     def read(rows):
         runs = {}
-        for p in map(with_state, rows(SENDERS)):
+        for p in map(with_state, rows(of_day(SENDERS))):
             runs.setdefault(p['run'], []).append(p)
         out = []
         for run, senders in runs.items():
@@ -147,10 +173,10 @@ def health(path, ask=ask_store):
             out.append({'run': run, 'senders': senders, 'last': max(p['last'] for p in senders),
                         'state': min((p['state'] for p in senders), key=ORDER.index),
                         'arrived': 1 - missing / told if told else None})
-        growth, tally = rows(GROWTH)[0], rows(TALLY)
-        return {'lost': losses(list(map(numbers, rows(LACKING))), may(rows, LOST), rows(FILED)),
+        growth, tally = rows(GROWTH)[0], rows(of_day(TALLY))
+        return {'lost': losses(list(map(numbers, rows(of_day(LACKING)))), may(rows, of(LOST)), rows(of(FILED))),
                 'runs': sorted(out, key=lambda r: -r['last']), 'tally': {ORDER[int(r['state'])]: int(r['runs']) for r in tally},
-                'newest': max((int(r['newest']) for r in tally), default=0) or None, 'watch': list(map(with_state, rows(WATCH))), **kept_flights(rows),
+                'newest': max((int(r['newest']) for r in tally), default=0) or None, 'watch': list(map(with_state, rows(of_day(WATCH)))), **kept_flights(rows, of),
                 'growth': {k: None if v is None else number(v) for k, v in growth.items()}}
     return reading(path, ask, read)
 
