@@ -772,7 +772,7 @@ static const char FLEETS[] =
     "\tstream.WriteChar(chr(App.MAX_MESSAGE_TYPES + 10))\n"
     "\tstream.WriteInt(WavesMenus.lastSystem)\n"
     "\tfor one in WavesMenus.g_iSystem: stream.WriteInt(one)\n"
-    "\tstream.WriteInt(0)\n"
+    "\tstream.WriteInt(Multiplayer.MissionMenusShared.g_SpecMode)\n"
     "\tstream.WriteInt(Multiplayer.MissionMenusShared.g_iFragLimit)\n"
     "\tmessage = App.TGMessage_Create()\n"
     "\tmessage.SetDataFromStream(stream)\n"
