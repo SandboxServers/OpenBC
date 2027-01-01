@@ -23,6 +23,7 @@
 #include "openbc/server_state.h"
 #include "openbc/telemetry.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -216,6 +217,13 @@ static bc_script_ship_t *tried_ship(const bc_ship_class_t *cls, const char *name
     return s;
 }
 
+/* The case of a script's name is nothing to the game. */
+static bool same_script(const char *a, const char *b)
+{
+    while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b)) a++, b++;
+    return !*a && !*b;
+}
+
 /* loadspacehelper.CreateShip(script, set, name, place, ...) */
 FN(create_ship)
 {
@@ -223,7 +231,7 @@ FN(create_ship)
     const char *kind = text(arg, n, 0), *name = text(arg, n, 2);
     if (n > 1 && bc_script_story_elsewhere(arg[1])) return py_none();    /* a story's other region */
     int idx = 0;
-    while (idx < g_registry.ship_count && strcmp(g_registry.ships[idx].name, kind)) idx++;
+    while (idx < g_registry.ship_count && !same_script(g_registry.ships[idx].name, kind)) idx++;
     if (idx == g_registry.ship_count) return py_raise(vm, "ImportError", "No module named ships.%.60s", kind);
     if (!g_m.begun) return bc_script_a_ship(vm, tried_ship(&g_registry.ships[idx], name));
     /* A name is in a set once: the game makes no second one. No player's, who could stop a wave so. */
