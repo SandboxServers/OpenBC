@@ -1,0 +1,85 @@
+[
+ {
+  "version": 1,
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "about": "A Sovereign flown at a fifth of full impulse into Multi2's Planet 8 (radius 149 at 766 -507 344) from 309 off its centre, outside its atmosphere: where and how it is lost on a slow approach (CONTACT-05). It appears at the start point: moved there afterwards, it hits whatever lies on the line between.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 2,
+   "Alpha": {
+    "ship": 5,
+    "at": "766 -816 344",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "-100 0 0",
+    "team": 0
+   },
+   "limits": {}
+  },
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fly 20",
+    "watch": 30,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "allstop",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alive",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]

@@ -37,6 +37,8 @@ bool bc_script_mission_tell(int slot, int system, int player_limit, int time_lim
 /* A new game is only seconds old: a player's wish for another is not heard yet, since each
  * is a lot of work. */
 bool bc_script_mission_rests(void);
+/* This round has ships nobody flies that the host picked (team1_ships, team2_ships). */
+bool bc_script_mission_has_picked(void);
 
 /* A story that has ended stays ended: no next round comes of itself. */
 bool bc_script_mission_is_story(void);

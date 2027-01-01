@@ -268,7 +268,8 @@ static void usage(const char *prog)
         "  --telemetry <to>   Tell everything the server does to file:<path> or\n"
         "                     http://<host>:<port> of a ClickHouse (default: off).\n"
         "                     Password: OPENBC_TELEMETRY_PASSWORD or server.toml\n"
-        "  --telemetry-user <name>    Whom to tell it as\n"
+        "  --telemetry-user <name>    Whom to tell it as\n");
+    fprintf(stderr,
         "  --telemetry-run, --telemetry-machine <text>   This session and this machine\n"
         "  --telemetry-scene, --telemetry-build <text>   What is flown, and which build\n"
         "  --telemetry-personal  Tell names, addresses and message bytes as they are\n"

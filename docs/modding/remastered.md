@@ -27,6 +27,10 @@ team2_ships = ["Warbird", "BirdOfPrey"]
 **Set a time limit.** Only the clock ends a round of this mode. The mod shows a kill limit too, but nothing in it ever
 looks at it. That is so on the original server as well, and we leave it as the mod has it.
 
+**Keep the rounds short, about eight minutes.** A computer ship that is lost comes back with the next round only. In
+trials with four a side and one player, the battle was over three to five minutes after it began. Whoever comes to an
+empty server gets a new round with all ships: they fight on while nobody is there.
+
 **Tell your players to play it full screen.** When a round ends, the mod's own menu script fails in every player's game,
 with the original server as with ours. A full-screen game goes on into the next round. A game in a window stops for good,
 with an error console open, and its player has to close it and join again. We tried each once on our server with that
