@@ -2186,6 +2186,25 @@ TEST(unaimed_weapons_wait_for_no_angle)
     }
 }
 
+/* Nobody on and nothing to do for any script: what the server asks for itself every tick is
+ * given back all the same, for as long as it runs. */
+TEST(a_quiet_mission_takes_no_more_memory)
+{
+    ASSERT(hunter());
+    time_goes(5.0f);
+    size_t most = 0;
+    for (int i = 0; i < 2000; i++) bc_script_mission_tick();    /* the clock stands still */
+    const size_t before = py_memory(g_m.vm);
+    for (int i = 0; i < 60000; i++) {
+        bc_script_mission_tick();
+        if (py_memory(g_m.vm) > most) most = py_memory(g_m.vm);
+    }
+    printf("(%u KB, at most %u) ", (unsigned)(before / 1024), (unsigned)(most / 1024));
+    ASSERT(most < before + 2u * 1024 * 1024);
+    time_goes(5.0f);                                /* and the ships still have their orders */
+    ASSERT(waits(1, BC_OP_TORPEDO_FIRE, NULL) + waits(1, BC_OP_PULSE_FIRE, NULL) > 0);
+}
+
 /* Its shots count as a player's do: past the mark, a game they don't concern gets them by name. */
 TEST(a_ships_shots_are_counted)
 {
@@ -2873,6 +2892,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_fires_as_its_order_says);
     RUN(cannons_fire_in_steps);
     RUN(unaimed_weapons_wait_for_no_angle);
+    RUN(a_quiet_mission_takes_no_more_memory);
     RUN(a_ships_shots_are_counted);
     RUN(a_ship_fires_at_the_target_it_picks);
     RUN(a_target_dropped_while_it_fires_stays_dropped);
