@@ -77,11 +77,12 @@ def brief(changes, subjects):
 
 
 class Judge:
-    def __init__(self, git, records, target, recorded, builds=None, state=None, renewals=()):
+    def __init__(self, git, records, target, recorded, builds=None, state=None, renewals=(),
+                 changes=None):
         self.git, self.records, self.target = git, records, git.commit(target)
         if not self.target:
             raise ValueError(f'no such commit: {target}')
-        self.changes = history.Changes(git, state)
+        self.changes = changes or history.Changes(git, state)
         self.recorded, self.flown = recorded, list(renewals)
         self.builds = builds or history.Builds(git, [r['openbc_build'] for r in records.runs] + recorded.all_labels())
 
