@@ -1658,3 +1658,49 @@ Dozens of pages about how the server works were read again beside the code, and 
 One of our tools got hungry. It works out which of our answers still hold, and last night it ate more than ten gigabytes of memory doing that. Now it takes about a third of one.
 
 > We're still not done with the other 248.
+
+## pr 411 412 | merged | 2027-01-01T12:26Z | I'm right here
+= After a round restart, our server shows your ship where it is. The original sends it drifting off on other people's screens.
+
+The round starts over. You get a new ship, you sit still, you have a look around. On the original, everybody else sees you leave.
+
+You haven't moved. Your own game knows that. But on the other player's screen, and on the host's, your ship flies off by itself. We flew it six times on the original, and it happened every single time. In six flights on ours, it never did.
+
+We found it because our comparison said that our server had put a ship in the wrong place. It hadn't. The ship was where its captain was sitting. It was the original that was wrong, and our tools now know that this can happen.
+
+> We're keeping it our way. We watched for 28 seconds, so we can't say how long the original goes on like that, or whether you could hit a ship that isn't there.
+
+## pr 413 414 | merged | 2027-01-01T12:47Z | Hold your fire
+= Our server no longer passes on orders to fire at or from a ship in warp. Our test pilots did that, and it took their games down.
+
+Two games fell over in the same second, in the middle of a long match, in the middle of a warp. And not only once.
+
+It was us. When you go to warp, your controls are off until you arrive. Our test pilots never got that memo. They had an order to attack, so they went on attacking, in a place where the game isn't made for it.
+
+They now keep their hands off the trigger until they're out. And our server asks for calm as well: it passes on no order to fire from a ship in warp, or at one. In 20 flights without that, four lost a game. In 20 flights with it, none did.
+
+> Could it happen to you? We made 101 trips through the tunnel in the ways a person could try it: fire button held, let go, autopilot, the officer told to attack. No phaser came on and no game went down. We found no way for a player to do it.
+
+## pr 408 416 417 418 | merged | 2027-01-01T13:52Z | Everything's fine, he said
+= You won't see these in the game. Our test lab now tells us when a flight only looks as if it went well.
+
+Seventeen flights came home and reported that all was well. In each of them, a game had frozen halfway through and never said another word.
+
+The lab had only asked whether its own program got to the end. It did. So now this page looks at what really happened: the game froze, something crashed, or the flight never got around to what it was for. In another seven of the same sixty flights, the ship it was all about never turned up.
+
+We also flew fifteen ships and thirteen kinds of projectile again, beside the original. The torpedoes fly, turn and hurt as they should. Some of the ships' shields and parts still come out differently, so none of those questions is answered yet.
+
+> You can see it for yourself under Tests. It isn't flattering.
+
+## pr 406 409 410 415 419 | merged | 2027-01-01T13:54Z | The other mod's waves
+= For people who play the Orion Delta mod: its AI Deathmatch and Wave Defense run on our server. Experimental, and the host has to turn the mod's scripts on.
+
+BC Remastered's waves were done. Orion Delta has its own, in three eras, with its own ideas of how a computer ship should behave. Sixteen of those ships keep a server busy: between them they wait for some four thousand things to happen. We had room for a few less, so most of their orders simply never came.
+
+There's room now. We sent test pilots through the waves of all three eras, four flights on each server. On ours, all four saw twenty waves, the boss and the next round. On the original, one got through the twenty. The other three stood still for good in wave 16 or 17. As last time, we ended the waves by order, so this says nothing about how hard they are.
+
+Then we looked at how the computer ships shoot, and found three things that were ours. Their cannons fired in bundles, where the original lets one bolt go every third of a second. And a Borg Cube could fire its beams in about a quarter more directions than it should. A Cube doesn't need the help.
+
+Then again, it was also too polite. Its launchers don't have to be aimed, but ours waited for a good angle anyway, and fired about a third less than the original's. Now it doesn't wait.
+
+> All three have been flown since. The bolts come one after the other, and the beams are mostly right. The Cube may now fire a little too often; three flights are too few to say. And in a fight of three ships, ours still does more damage than the original. The guns weren't all of it, and we haven't found the rest.
