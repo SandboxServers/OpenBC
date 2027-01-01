@@ -1727,12 +1727,90 @@ TEST(no_lan_and_the_lan_port_as_game_port_are_refused)
     ASSERT(refuses("--no-lan -p 6500", "takes it"));
 }
 
+TEST(round_zero_version_disagreement_keeps_the_seat_until_goodbye)
+{
+    /* Round-zero fixture answer with only the version hash's low bit flipped. */
+    static const u8 answer[] = {
+        0x21, 0x00, 0x42, 0xE2, 0x0C, 0x7E,
+        0x2F, 0xCB, 0xAF, 0x4D, 0x01, 0x00,
+        0x77, 0xB6, 0x3E, 0x37, 0x59, 0x51, 0x55, 0x09, 0x00
+    };
+    static const u8 refusal[] = { 0x23, 0x02, 0x00, '6', '0' };
+    static got_t got;
+    guest_t guest = NO_GUEST;
+    u8 packet[64];
+    const bool saved_no_checksum = g_no_checksum;
+
+    ASSERT(!g_manifest_loaded);
+    ASSERT(open_server(1));
+    CHECK(bc_manifest_load(&g_manifest, SD_MANIFEST));
+    g_manifest_loaded = true;
+    g_no_checksum = false;
+
+    CHECK(open_guest(&guest));
+    ask_in(&guest, 19);
+    const int seat = seat_of_key(19);
+    CHECK(seat > 0);
+    guest.dir = (u8)bc_player_id_of(&g_player_ids, seat);
+    name_in(&guest, "VersionGuest");
+    hear(&guest, &got);
+
+    bool asked_round_zero = false;
+    for (int i = 0; i < got.count; i++) {
+        if (got.m[i].type == BC_TRANSPORT_RELIABLE && got.m[i].len >= 2 &&
+            got.m[i].body[0] == BC_OP_CHECKSUM_REQ && got.m[i].body[1] == 0)
+            asked_round_zero = true;
+    }
+    CHECK(asked_round_zero);
+    CHECK(g_peers.peers[seat].state == PEER_CHECKSUMMING);
+    CHECK(g_peers.peers[seat].checksum_round == 0);
+
+    const int len = bc_transport_build_reliable(
+        packet, sizeof(packet), answer, sizeof(answer), 0);
+    CHECK(len > 2);
+    say(&guest, packet + 2, len - 2, 1);
+    take_packets();
+    hear(&guest, &got);
+
+    int refusals = 0;
+    for (int i = 0; i < got.count; i++) {
+        if (got.m[i].type != BC_TRANSPORT_RELIABLE || got.m[i].len < 1)
+            continue;
+        CHECK(got.m[i].body[0] != BC_OP_CHECKSUM_REQ);
+        CHECK(got.m[i].body[0] != BC_OP_SYS_CHECKSUM_FAIL);
+        CHECK(got.m[i].body[0] != BC_OP_SETTINGS);
+        CHECK(got.m[i].body[0] != BC_OP_GAME_INIT);
+        if (got.m[i].body[0] == refusal[0]) {
+            CHECK(got.m[i].flags & 0x80);
+            CHECK(got.m[i].len == (int)sizeof(refusal));
+            CHECK(memcmp(got.m[i].body, refusal, sizeof(refusal)) == 0);
+            refusals++;
+        }
+    }
+    CHECK(refusals == 1);
+    CHECK(people() == 1 && seat_of_key(19) == seat);
+    CHECK(g_peers.peers[seat].state == PEER_REFUSED);
+    CHECK(g_peers.peers[seat].checksum_round == 0);
+
+    say_goodbye(&guest, guest.dir);
+    take_packets();
+    CHECK(g_peers.peers[seat].state == PEER_EMPTY && people() == 0);
+
+done:
+    bc_socket_close(&guest.sock);
+    close_server();
+    bc_manifest_free(&g_manifest);
+    g_manifest_loaded = false;
+    g_no_checksum = saved_no_checksum;
+}
+
 TEST_MAIN_BEGIN()
     RUN(wrong_password_is_told_nothing_but_to_go);
     RUN(banned_by_either_address);
     RUN(a_seat_just_left_is_passed_over);
     RUN(full_server_says_so);
     RUN(refused_player_can_try_again);
+    RUN(round_zero_version_disagreement_keeps_the_seat_until_goodbye);
     RUN(between_rounds_a_player_waits);
     RUN(between_rounds_refused_after_45_seconds);
     RUN(who_waits_is_not_told_to_the_browser);
