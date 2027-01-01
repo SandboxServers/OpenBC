@@ -53,6 +53,7 @@ static struct {
     i32 lead;                       /* the player whose ship is "the player" */
     int mission_text;               /* the mission's own text file: one more than its number */
     u32 left_out;                   /* a bit for each of LEFT_OUT that has been said */
+    char region[24];                /* the players': where their ship is made; else the map's */
     /* What still holds, for who joins later: by name, as it could be saved. */
     char goals[MANY_GOALS][64], watched[64];
 } g_s;
@@ -554,6 +555,8 @@ void bc_script_story_hold(py_vm *vm)
 static const py_type REGION;
 static const py_type PLACE;
 
+static const char *players_region(void) { return g_s.region[0] ? g_s.region : g_world.name; }
+
 static py_val a_region(py_vm *vm, const char *name)
 {
     int i = 0;
@@ -568,7 +571,12 @@ FN(region_name) { IDLE; return py_str(vm, g_regions[py_host_id(self) % MANY_REGI
 static py_val region_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "GetName", region_name } };
-    return FIND(LIST);
+    const py_val own = FIND(LIST);
+    py_val v;
+    if (own.kind || strcmp(g_regions[py_host_id(self) % MANY_REGIONS], players_region()))
+        return own;
+    /* The players' own, though not named as the map is: it has all the set has. */
+    return py_get(vm, bc_script_the_set(vm), name, &v) ? v : nothing();
 }
 static const py_type REGION = { "SetClass", region_attr };
 
@@ -580,7 +588,25 @@ FN(setup_region)
     return a_region(vm, dot ? dot + 1 : module);
 }
 
-bool bc_script_story_elsewhere(py_val set) { return py_host_type(set) == &REGION; }
+bool bc_script_story_elsewhere(py_val set)
+{
+    return py_host_type(set) == &REGION &&
+           strcmp(g_regions[py_host_id(set) % MANY_REGIONS], players_region());
+}
+
+const char *bc_script_story_region_of(py_val set)
+{
+    return py_host_type(set) == &REGION ? g_regions[py_host_id(set) % MANY_REGIONS] : g_world.name;
+}
+
+/* MissionLib.CreatePlayerShip(class, set, name, place): the players have their own ships;
+ * what it says is which region they play in. */
+FN(create_player_ship)
+{
+    if (n > 1 && py_host_type(arg[1]) == &REGION)
+        snprintf(g_s.region, sizeof(g_s.region), "%s", g_regions[py_host_id(arg[1]) % MANY_REGIONS]);
+    return get_player(vm, self, arg, n);
+}
 
 FN(new_place)
 {
@@ -676,7 +702,7 @@ py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
     static const entry LIST[] = {
         { "QueueActionToPlay", queue_action }, { "GetPlayer", get_player }, { "AddGoal", add_goal }, { "RemoveGoal", remove_goal },
         { "SetupSpaceSet", setup_region }, { "SetupBridgeSet", setup_bridge_set },
-        { "SetupCharacter", setup_character }, { "CreatePlayerShip", get_player },
+        { "SetupCharacter", setup_character }, { "CreatePlayerShip", create_player_ship },
     };
     py_val self = py_none();
     if (!g_s.on) return nothing();

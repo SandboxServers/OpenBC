@@ -232,7 +232,7 @@ FN(create_ship)
     if (!s) return py_raise(vm, "RuntimeError", "there is no room for another ship");
     if (name[0]) snprintf(s->name, sizeof(s->name), "%s", name);
     bc_vec3_t pos, fwd, up;
-    if (n > 3 && bc_script_story_place(g_world.name, text(arg, n, 3), &pos, &fwd, &up)) {
+    if (n > 3 && bc_script_story_place(bc_script_story_region_of(arg[1]), text(arg, n, 3), &pos, &fwd, &up)) {
         bc_server_ships_put(slot, pos);
         g_peers.peers[slot].ship.fwd = fwd;
         g_peers.peers[slot].ship.up = up;

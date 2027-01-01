@@ -47,7 +47,11 @@ static const char CAMPAIGN[] =
     "\tif App.CharacterClass_GetObject(None, 'Somebody') == None: raise ValueError\n"
     "\tApp.g_kUtopiaModule.SetMaxFriendlyFire(100)\n"
     "\there = MissionLib.SetupSpaceSet('Systems.Made.Here')\n"
-    "\tif MissionLib.CreatePlayerShip('Galaxy', here, 'player', 'x') == None: raise ValueError\n"
+    "\tyard = MissionLib.SetupSpaceSet('Systems.Made.Yard')\n"
+    "\tif MissionLib.CreatePlayerShip('Galaxy', yard, 'player', 'x') == None: raise ValueError\n"
+    "\tif yard.GetName() != 'Yard': raise ValueError\n"
+    "\tApp.Waypoint_Create('Dock', 'Yard', None).SetTranslateXYZ(5, 6, 7)\n"
+    "\tloadspacehelper.CreateShip('Galor', yard, 'Docked', 'Dock')\n"
     "\taway = MissionLib.SetupSpaceSet('Systems.Far.Away')\n"
     "\tat = App.Waypoint_Create('GuardStart', 'Here', None)\n"
     "\tat.SetTranslateXYZ(150.0, 250.0, 20.0)\n"
@@ -380,6 +384,10 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     ASSERT(g_peers.peers[guard].ship.pos.x > 149.0f && g_peers.peers[guard].ship.pos.x < 151.0f);
     ASSERT(g_peers.peers[guard].ship.pos.y > 249.0f && g_peers.peers[guard].ship.pos.y < 251.0f);
     ASSERT_EQ_INT(0, slot_of("Elsewhere"));             /* not where the players are */
+    /* Their region is the one their ship is made in, whatever the map is called. */
+    const int docked = slot_of("Docked");
+    ASSERT(docked);
+    ASSERT(g_peers.peers[docked].ship.pos.z > 6.0f && g_peers.peers[docked].ship.pos.z < 8.0f);
     /* Who joins is told the map as with no script, and nothing of the story stops at it. */
     forget();
     ASSERT(bc_script_mission_tell(2, 1, 8, -1, 0));
