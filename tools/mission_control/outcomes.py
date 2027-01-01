@@ -11,6 +11,7 @@ an order without an answer, and a game that was silent for long. What else a sce
 knows ("never lost" may be just what it wanted), so nothing of that is told here."""
 import json
 import os
+import re
 import time
 
 KINDS = ('crash', 'hang', 'missed', 'broke', 'clean')   # broke: the flight failed and none of the others says why
@@ -27,14 +28,27 @@ def read(path):
         return None
 
 
-def told(run, steps, looked_into):
-    """-> {kind, who, step, seconds, why}. run: its run.json, steps: its steps.json, looked_into: whether hang.txt is there."""
+def refused(log):
+    """What our server said when it did not start, or '' where its log says nothing of that. log: the end of it."""
+    last = (log.strip().splitlines() or [''])[-1]
+    m = re.search(r'not starting: (.+?)(?: ====)?$|\[ERROR\] \[init\] (.+)$', last)
+    if m and 'scripts of that game' in (m[1] or m[2]):     # what follows names files of a mod, which are its makers'
+        return 'it can’t use the scripts of that game'
+    # a file by its name alone: everybody may read this, and where it lies is nobody's business
+    return re.sub(r'(?:[A-Za-z]:|(?<![\w.])\.{0,2})[\\/](?:[^\s\\/:]+[\\/])*', '', m[1] or m[2])[:160] if m else ''
+
+
+def told(run, steps, looked_into, log=''):
+    """-> {kind, who, step, seconds, why}. run: its run.json, steps: its steps.json, looked_into: whether hang.txt is
+    there, log: the end of our server's log."""
     halts = {n: ms / 1000 for n, ms in (run.get('halt ms') or {}).items() if isinstance(ms, (int, float))}
     steps = [s for s in steps if isinstance(s, dict)] if isinstance(steps, list) else []
     first = lambda answer: next(((i, s) for i, s in enumerate(steps, 1) if s.get('answer') == answer), (None, {}))
 
     def out(kind, why='', who='', step=None, seconds=None):
         return {'kind': kind, 'who': who, 'step': step, 'seconds': seconds and round(seconds), 'why': why}
+    if run.get('server stopped') and run.get('server') == 'ours' and refused(log):      # by itself too, but no crash
+        return out('broke', f'our server didn’t start: {refused(log)}', 'server')
     if run.get('server stopped'):
         return out('crash', 'the server ended by itself', 'server')
     if run.get('games crashed'):
@@ -58,7 +72,15 @@ def of(folder):
     run = read(os.path.join(folder, 'run.json'))
     if not isinstance(run, dict):
         return None
-    got = told(run, read(os.path.join(folder, 'steps.json')), os.path.exists(os.path.join(folder, 'hang.txt')))
+    log = ''
+    if run.get('server stopped'):
+        try:
+            with open(os.path.join(folder, 'server.log'), 'rb') as f:
+                f.seek(max(0, os.path.getsize(f.name) - 2000))
+                log = f.read().decode('utf-8', 'replace')
+        except OSError:
+            pass
+    got = told(run, read(os.path.join(folder, 'steps.json')), os.path.exists(os.path.join(folder, 'hang.txt')), log)
     ours = run.get('server') == 'ours'
     return dict(got, trusted=run.get('machine trusted'), machine=run.get('machine') or '', ours=ours,
                 build=(str(run.get('openbc_build') or '').split() or [''])[0] if ours else '')
