@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ProcessPoolExecutor
 from unittest import mock
@@ -1751,7 +1752,7 @@ OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground
             "breendown", "boprearmod", "krenimhit", "krenimdown", "krenimlast", "wavedefense",
             "wavebase", "captainsfight",
             "aideathmatch", "aideathmatchfleet",
-            "aideathmatchscreen", "aideathmatchwindow", "wavewhole")
+            "aideathmatchscreen", "aideathmatchwindow", "wavewhole", "wavetwice")
 
 
 def checks(verdicts, by_scene):
@@ -1891,6 +1892,18 @@ def checks(verdicts, by_scene):
         with mock.patch.object(stock_controls.stock_hang, "report", side_effect=OSError("gone")):
             check("a stopped game nobody can look into ends no flight",
                   stock_controls.where_it_stands(mock.Mock(), data), None)
+        game = mock.Mock(folder=data)
+        with open(os.path.join(data, "pilot.cfg"), "w") as f:
+            f.write("")
+        os.utime(os.path.join(data, "pilot.cfg"), (1, 1))
+        with mock.patch.object(stock_controls, "where_it_stands") as look:
+            stock_controls.look_when_still("alpha", game, data, threading.Event(), 0.0)
+            check("a game that stands still is looked into, but not for ever",
+                  look.call_count, stock_controls.LOOKS)
+            over = threading.Event()
+            over.set()
+            stock_controls.look_when_still("alpha", game, data, over, 0.0)
+            check("and not after the scene", look.call_count, stock_controls.LOOKS)
         # 7 starts 8 starts 9; 10 is the same program in another copy's folder
         family = [(8, 7, "play.exe"), (9, 8, "Game.exe"), (10, 1, "game.exe"), (7, 1, "python.exe")]
         check("a game is found by who started it",
