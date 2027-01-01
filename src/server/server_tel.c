@@ -372,9 +372,26 @@ static void tell_ship(int slot, const bc_ship_state_t *s, const bc_ship_class_t 
     if (n > 1) bc_tel_emit("ship.systems", slot, f, n);
 }
 
+/* What every seat's inbox has counted, once a second. */
+static void tell_inboxes(void)
+{
+    static u32 told_at;
+    const u32 now = bc_ms_now();
+    if (now - told_at < 1000u) return;
+    told_at = now;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (g_peers.peers[i].state == PEER_EMPTY) continue;
+        bc_tel_cause(0, bc_stel_conn(i));
+        bc_inbox_tell(&g_peers.peers[i].inbox, i);
+    }
+    bc_tel_cause(0, 0);
+}
+
 void bc_stel_ships(void)
 {
-    if (!bc_tel_on || !g_registry_loaded) return;
+    if (!bc_tel_on) return;
+    tell_inboxes();
+    if (!g_registry_loaded) return;
     for (int i = 1; i < bc_ship_slots(); i++) {
         const bc_peer_t *p = &g_peers.peers[i];
         if (!p->has_ship && p->ship.dying_time <= 0.0f) continue;

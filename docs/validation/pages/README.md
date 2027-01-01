@@ -40,10 +40,10 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Cloaking and visibility](categories/cloaking-and-visibility.md) |  | 1 | 1 |  |  | 6 |  | 8 |
 | [Shared weapon controls](categories/shared-weapon-controls.md) |  |  | 1 |  |  | 3 | 1 | 5 |
 | [Phasers and bank behavior](categories/phasers-and-bank-behavior.md) |  | 1 | 1 |  |  | 6 | 1 | 9 |
-| [Torpedoes, pulse weapons and tracking](categories/torpedoes-pulse-weapons-and-tracking.md) |  |  |  |  |  | 3 | 7 | 10 |
+| [Torpedoes, pulse weapons and tracking](categories/torpedoes-pulse-weapons-and-tracking.md) |  |  |  |  |  | 5 | 5 | 10 |
 | [Tractor beams](categories/tractor-beams.md) |  | 2 |  |  |  | 7 |  | 9 |
 | [Hit resolution and destructive geometry](categories/hit-resolution-and-destructive-geometry.md) |  |  |  | 1 |  | 3 | 4 | 8 |
-| [Ramming and environments](categories/ramming-and-environments.md) |  |  |  |  |  | 4 | 7 | 11 |
+| [Ramming and environments](categories/ramming-and-environments.md) |  |  |  |  |  | 5 | 6 | 11 |
 | [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 3 |  |  | 14 |  | 17 |
 | [Transport and endurance](categories/transport-and-endurance.md) |  |  |  |  |  | 4 | 10 | 14 |
 | [Dedicated policies and deployment](categories/dedicated-policies-and-deployment.md) |  |  |  |  |  | 2 | 5 | 7 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 15 |  |  | 13 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 20 |  |  | 19 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 29 | 65 | 3 | 1 | 195 | 54 | 347 |
+| **All** |  | 29 | 65 | 3 | 1 | 198 | 51 | 347 |

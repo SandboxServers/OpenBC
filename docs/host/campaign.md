@@ -28,6 +28,11 @@ A mission goes on without these. The server's log names each one when it happens
 | the viewscreen | A caller is heard and not seen. |
 | a ship's explosion, as the mission sets it | The explosion hurts those near it as any other does. |
 | which targets the mission wants its ships to prefer | Enemy and allied ships may go after another target than in the original. |
+| sensors | The mission does not react to a ship being identified or coming into range. |
+| knowing that a captain fired | The mission does not react to you opening fire, only to what is hit. |
+| the bridge menus' orders to the crew | You cannot hail anybody or ask your officers. |
+| the starbase's limited stock of torpedoes | It does not run out. |
+| saving the game | A mission that stops, or a server that does, begins it again from its start. |
 
 What a mission's plot needs is not left out. A mission that makes a ship safe from harm stops there, because the server cannot yet. For testing, `--story-try` goes on all the same; the ship can then be destroyed.
 

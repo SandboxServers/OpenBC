@@ -15,7 +15,7 @@
 
 ## Proof
 
-Original and ours, three pairs (t2 to t4): a connect with another key from a player's address and port drops that player even when it is then refused for its password; with the same key both keep the player (t1, and every lab client gives the same key). The original knows players by address alone, ours by address and port, so only the original would also drop for another port: read from its source, not measured. Not done: distinct addresses, two behind one address. The lab's games say one key because they start with -Client; a game joining through the menus says a new one each time (JOIN-12)
+Original and ours, three pairs (t2 to t4): a connect with another key from a player's address and port drops that player even when it is then refused for its password; with the same key both keep the player (t1, and every lab client gives the same key). The original knows players by address alone, ours by address and port, so only the original would also drop for another port: read from its source, not measured. Not done: distinct addresses, two behind one address. The lab's games say one key because they start with -Client; a game joining through the menus says a new one each time (JOIN-12) 31 December, flight forensics, main 7d944151, drawn, scene oneaddress (oa1 to oa3): DIFFERENT, the same in all three: the original leaves a second game from one address at 'Connecting...', ours lets it in as a new player. For the owner to decide.
 
 **Finding:** checked
 
