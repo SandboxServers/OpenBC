@@ -150,8 +150,10 @@ gives them, else "nobody named yet".
 
 The Code page names the branches that change the same function, before anybody merges them,
 and the front page lists those in work under "watch" (`clashes.py`). It reads the commits of
-the last three days that are neither in main nor in the newest `work/pr-N`, and tries each
-merge without writing to the repository. "git would merge this without asking" is the case to
+the last three days that are neither in main nor in the newest `work/pr-N`. A pair is in
+work when both branches are open in a folder and have changed within a day; the newest hundred of those are merged on
+trial, without writing to the repository. What a commit changes, and how a trial went, is kept in the state folder, so only
+what is new costs anything. "git would merge this without asking" is the case to
 look at: nothing stops it, and the two changes may not fit together.
 
 A change both branches have word for word is no clash, nor is white space or a line end. A
