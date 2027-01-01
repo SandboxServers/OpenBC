@@ -19,6 +19,8 @@ void bc_updates_new_ship(int slot);
 /* The player of this seat is leaving while their ship burns: the others go on being
  * told of it until it has burned out. Call while the seat still holds it. */
 void bc_updates_keep_wreck(int slot);
+/* Kept wreck `w`, below BC_MAX_PLAYERS, for a shot to meet; NULL when that place is free. */
+bc_ship_state_t *bc_updates_left_wreck(int w, int *class_index);
 
 /* Those ships go on burning and drifting. Call each tick, before bc_updates_tick(). */
 void bc_updates_wrecks_tick(f32 dt);
