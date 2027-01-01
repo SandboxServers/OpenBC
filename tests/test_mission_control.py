@@ -77,6 +77,11 @@ class Alarms(unittest.TestCase):
     def test_machine_lost(self):
         self.raised('lost:alpha', lambda s: s['farm']['machines'][0].update(heard=NOW - 600))
 
+    def test_drawn_seats_are_told_only_where_they_are_known(self):
+        seats = lambda info, free, on=1: machines.drawn_seats(info, free, on)['of']
+        self.assertEqual([seats({'slots': 0}, 3), seats({'slots': 8}, 3), seats({'slots': 8, 'drawn': 2}, 3), seats({'slots': 8, 'drawn': 0}, 3), seats({}, 3), seats({'slots': 0}, None)],
+                         [4, None, 2, 1, None, None])
+
     def test_all_machines_silent_at_once_is_one_alarm_of_the_scheduler(self):
         snap = quiet()
         m = snap['farm']['machines'][0]
@@ -2388,7 +2393,7 @@ class Designs(unittest.TestCase):
         script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const staleFarm = ', 'const staleLine = ', 'const silentFarm = ', 'const kindLines = ',
                                                                                             'const det = ', 'const plural = ', 'const modTag = ', 'const ON_WAY = ', 'const homeOf = ')]
         script += [text[text.index('const homeLines = '):].split('\n};\n')[0] + '\n};']
-        script += [text[text.index(start):].split('\n}\n')[0] + '\n}' for start in ('function dur(', 'function cells(', 'function seatsOf(', 'function stuckLines(', 'function capPanel(')]
+        script += [text[text.index(start):].split('\n}\n')[0] + '\n}' for start in ('function dur(', 'function cells(', 'function seatsOf(', 'function seatsMore(', 'function seatCells(', 'function drawnHint(', 'function stuckLines(', 'function capPanel(')]
         script.append("""
             const now = () => 1000, spark = () => '', btn = () => '', panel = (a, b, c, body) => body;
             const job = (state, kind, more) => ({name: 'x', state, kind, machine: 'this-pc', ...more});
@@ -2403,14 +2408,23 @@ class Designs(unittest.TestCase):
             show(null, []);
             const gone = {machine: 'alpha', scene: 'ram', elapsed: 60};
             show([{...far, home: 1}], [job('run', 'headless', gone), job('late', 'headless', gone), job('home', 'headless', {...gone, stage: 'sending', part: .256, here: 30, stuck: false})]);
-            console.log(capPanel().replace(/<[^>]+>/g, '|').replace(/\\s+/g, ' ').replace(/[| ]*[|][| ]*/g, '|'));""")
+            const words = () => console.log(capPanel().replace(/<[^>]+>/g, '|').replace(/\\s+/g, ' ').replace(/[| ]*[|][| ]*/g, '|'));
+            words();
+            S.farm.machines = [{...far, slots: 0, flying: 1, drawn: {on: 1, of: 4}, paused: 'x'}, {...far, name: 'beta', flying: 3, drawn: {on: 1, of: null}}, {...far, name: 'gamma', drawn: {on: 0, of: null}}];
+            S.flights.queues = [{jobs: [job('wait', 'drawn'), job('wait', 'headless')]}]; words();
+            S.flights.queues = [{jobs: []}]; words();""")
         said = in_node(*script)
-        *said, words = said.strip().split('\n')
+        *said, words, seats, none = said.strip().split('\n')
         self.assertEqual([x.strip() for x in said],
                          ['here 2/10', 'here 1/10 1 of them drawn, 1 next', 'here 1/19 1 of them drawn; alpha 2/10', 'alpha 2/10', 'here 0/19',
                           'alpha 1/10 1 ended, recording on its way, 1 should be over'])       # neither holds a seat as flying
         self.assertIn('|1|flying|2|ended or overdue, recording not here|', words)
         self.assertIn('its recording is being sent, 25 % there', words)
+        self.assertIn('|alpha|1/4 drawn|', seats)               # no 0/0 for the seats it does not have
+        self.assertIn('|beta|2/10|1/? drawn|', seats)
+        self.assertIn('|gamma|2/10|', seats)
+        self.assertIn('|3 drawn seats stand free (alpha, paused) while 1 drawn flight waits.|', seats)
+        self.assertNotIn('stand free', none)
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_fights_that_cannot_start_are_told_by_cause(self):
