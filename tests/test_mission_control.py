@@ -89,6 +89,34 @@ class Alarms(unittest.TestCase):
         snap['farm']['machines'][1]['heard'] = NOW - 5
         self.assertEqual(keys(snap), {'lost:alpha'})
 
+    def test_a_machine_that_is_off_on_purpose_is_no_alarm(self):
+        snap = quiet()
+        m = snap['farm']['machines'][0]
+        held = {'why': 'lent out', 'since': NOW - 9000}
+        m.update(heard=NOW - 9000, flying=0, by_hand=held, campaign={'on': True, 'live': None, 'last': None})
+        self.assertEqual(keys(snap), set())
+        m.update(flying=1)                                      # something of ours still flies there: its silence is a fault
+        self.assertEqual(keys(snap), {'lost:alpha'})
+        m.update(flying=0, by_hand=dict(held, only='one'))      # lent for one piece of work: it should be heard ...
+        self.assertEqual(keys(snap), {'lost:alpha'})
+        m.update(heard=NOW - 5)                                 # ... but owes no campaign
+        self.assertEqual(keys(snap), set())
+        m.update(by_hand=None)
+        self.assertEqual(keys(snap), {'campaign:alpha'})
+        # Work that only this machine could take is told.
+        m.update(heard=NOW - 9000, by_hand=held)
+        snap['farm']['stuck'] = [{'why': w, 'jobs': n, 'owner': 'x'} for w, n in
+                                 (('only alpha, beta could take it: not heard from, or paused', 3), ('only alpha-2 could take it: paused', 4), ('waits: alpha', 5))]
+        self.assertEqual([(a['kind'], a['key'], a['title'][:26]) for a in alarms.look(snap, NOW)], [('watch', 'paused:alpha', '3 waiting flights could go')])
+
+    def test_all_the_others_silent_is_the_scheduler_though_one_is_off(self):
+        snap = quiet()
+        m = snap['farm']['machines'][0]
+        m['heard'] = NOW - 200
+        off = dict(m, name='gamma', heard=NOW - 9000, flying=0, by_hand={'why': '', 'since': 1}, campaign={'on': False, 'live': None, 'last': None})
+        snap['farm']['machines'] += [dict(m, name='beta'), off]
+        self.assertEqual(keys(snap), {'handsout'})
+
     def test_the_schedulers_last_refusal_is_read_from_its_log(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertIsNone(machines.refusal(d))
@@ -631,7 +659,8 @@ class Folders(unittest.TestCase):
         own = {'name': 'beta', 'by_hand': None, 'waits': SECRET, 'paused': SECRET}
         got = web.public({'farm': {'machines': [m, own]}, 'alarms': []})
         self.assertNotIn(SECRET, json.dumps(got))
-        self.assertEqual([x['waits'] for x in got['farm']['machines']], ['paused by hand', 'takes no new work'])
+        self.assertEqual([x['waits'] for x in got['farm']['machines']], ['off on purpose', 'takes no new work'])
+        self.assertEqual(got['farm']['machines'][0]['by_hand'], {'since': 5, 'why': '', 'only': False})
 
     def test_a_stopped_scheduler_is_told_nothing(self):
         self.farm['written'] = time.time() - 900
@@ -2385,7 +2414,7 @@ class Designs(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_this_pc_has_one_row_of_what_flies_here(self):
         text = flights.read_text(os.path.join(web.STATIC, 'app.js'))
-        script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const staleFarm = ', 'const staleLine = ', 'const silentFarm = ', 'const kindLines = ',
+        script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const staleFarm = ', 'const staleLine = ', 'const isOff = ', 'const heldWord = ', 'const silentFarm = ', 'const kindLines = ',
                                                                                             'const det = ', 'const plural = ', 'const modTag = ', 'const ON_WAY = ', 'const homeOf = ')]
         script += [text[text.index('const homeLines = '):].split('\n};\n')[0] + '\n};']
         script += [text[text.index(start):].split('\n}\n')[0] + '\n}' for start in ('function dur(', 'function cells(', 'function seatsOf(', 'function stuckLines(', 'function capPanel(')]
@@ -2403,14 +2432,21 @@ class Designs(unittest.TestCase):
             show(null, []);
             const gone = {machine: 'alpha', scene: 'ram', elapsed: 60};
             show([{...far, home: 1}], [job('run', 'headless', gone), job('late', 'headless', gone), job('home', 'headless', {...gone, stage: 'sending', part: .256, here: 30, stuck: false})]);
-            console.log(capPanel().replace(/<[^>]+>/g, '|').replace(/\\s+/g, ' ').replace(/[| ]*[|][| ]*/g, '|'));""")
+            const words = () => console.log(capPanel().replace(/<[^>]+>/g, '|').replace(/\\s+/g, ' ').replace(/[| ]*[|][| ]*/g, '|'));
+            words();
+            const held = {since: 1, why: 'x'};
+            S.farm.machines = [{...far, name: 'beta', flying: 0, heard: 1, by_hand: held}, {...far, name: 'gamma', flying: 1, by_hand: held}, {...far, name: 'delta', by_hand: {...held, only: 'one'}}]; words();""")
         said = in_node(*script)
-        *said, words = said.strip().split('\n')
+        *said, words, away = said.strip().split('\n')
         self.assertEqual([x.strip() for x in said],
                          ['here 2/10', 'here 1/10 1 of them drawn, 1 next', 'here 1/19 1 of them drawn; alpha 2/10', 'alpha 2/10', 'here 0/19',
                           'alpha 1/10 1 ended, recording on its way, 1 should be over'])       # neither holds a seat as flying
         self.assertIn('|1|flying|2|ended or overdue, recording not here|', words)
         self.assertIn('its recording is being sent, 25 % there', words)
+        self.assertIn('|Off on purpose: beta.|', away)
+        self.assertIn('|‖ takes nothing new, finishes what flies|', away)
+        self.assertIn('|‖ lent for one piece of work|', away)
+        self.assertNotIn('not heard from', away)
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_fights_that_cannot_start_are_told_by_cause(self):
