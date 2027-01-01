@@ -790,8 +790,8 @@ static const py_type EMPTY = { "module", nothing_attr };
 
 /* In the game the mission's script is loaded before anybody fires, and a mod may choose there
  * which ships it has, for its weapons to look up later. Only its head matters, and that may end
- * where it wants what the hits have no use for. */
-static void load_mission(void)
+ * where it wants what the hits have no use for, or at a file nobody has looked at. */
+static void load_mission(const py_host *host)
 {
     static const char *const LEFT_OUT[] = {
         "loadspacehelper", "MissionLib", "Tactical", "Tactical.Interface", "Tactical.Interface.ShieldPercentages",
@@ -799,8 +799,13 @@ static void load_mission(void)
     py_val in;
     for (size_t i = 0; i < sizeof(LEFT_OUT) / sizeof(LEFT_OUT[0]); i++)
         py_keep(g_run.vm, LEFT_OUT[i], py_module(g_run.vm, LEFT_OUT[i], &EMPTY));
-    if (!py_import(g_run.vm, g_map_name, &in))
-        LOG_DEBUG("init", "The hits have of %s what comes before: %s", g_map_name, py_error(g_run.vm));
+    if (host->pass_over) host->pass_over(host->ctx, true);
+    if (!py_import(g_run.vm, g_map_name, &in)) {
+        const char *e = py_error(g_run.vm);     /* without the script at all there is nothing to miss */
+        bc_log(strstr(e, "No module named") ? LOG_DEBUG : LOG_INFO, "init",
+               "The hits have of %s what comes before: %s", g_map_name, e);
+    }
+    if (host->pass_over) host->pass_over(host->ctx, false);
 }
 
 bool bc_script_game_start(const py_host *host, char *why, size_t room)
@@ -818,7 +823,7 @@ bool bc_script_game_start(const py_host *host, char *why, size_t room)
         return false;
     }
     py_keep(g_run.vm, "App", py_module(g_run.vm, "App", &APP_TYPE));
-    load_mission();
+    load_mission(host);
     if (!py_import(g_run.vm, "Effects", &effects)) {
         snprintf(why, room, "The script Effects does not run here: %.300s", py_error(g_run.vm));
         bc_script_game_stop();

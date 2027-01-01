@@ -55,6 +55,7 @@ struct script_files {
     bool link;                                  /* what was asked for last lies behind one */
     char *why, late[500];                       /* late: what is said after the start's check */
     size_t room;
+    bool passing;                               /* an unknown file is as good as not there */
     bool wrong;                                 /* late says why it must not start */
 };
 
@@ -496,6 +497,13 @@ static const one *asked_for(script_files *f, const char *path)
     one *o = &f->file[had];
     o->known = f->best >= 0 && in_mod(f, f->best, o) == 1;
     if (o->known) return o;
+    if (f->passing && !f->any) {                /* whoever asks later hears of it */
+        f->bytes -= o->len;
+        free(o->text);
+        o->text = NULL;
+        f->count = had;
+        return NULL;
+    }
     f->unknown++;
     if (left_over(f, o)) wrong(f, PLAY_ONCE, path);
     wrong(f, "The script %s is %s (the others are those of %s). " PUT_BACK "run files nobody has looked at",
@@ -517,6 +525,7 @@ static char *give(void *ctx, const char *path, size_t *len, u32 *when)
         snprintf(made, sizeof(made), "%.*sc", NAME_ROOM - 1, path);
         const one *c = held(f, made);
         if (!c) c = asked_for(f, made);
+        if (!c && f->passing && !f->any) return NULL;
         if (!c) wrong(f, PLAY_ONCE, path);
         if (c && c->known && o->known) return NULL;
     }
@@ -602,14 +611,15 @@ static char *names_in(void *ctx, const char *path)
         qsort(all.name, (size_t)all.count, sizeof(char *), by_name);
         if (!all.count) { free(all.name); return NULL; }
         char *text = !all.full ? malloc(all.bytes + 1) : NULL, *to = text;
-        const bool known = known_names(f, folder, &all);
-        if (!known) wrong(f, "The folder scripts/%s has other files in it than the mod. " PUT_BACK
+        const bool known = known_names(f, folder, &all), passed = !known && f->passing && !f->any;
+        if (!known && !passed) wrong(f, "The folder scripts/%s has other files in it than the mod. " PUT_BACK
                              "take what is there", folder);
         for (int i = 0; i < all.count; i++) {
             if (text) to += snprintf(to, all.bytes + 1 - (size_t)(to - text), "%s\n", all.name[i]);
             free(all.name[i]);
         }
         free(all.name);
+        if (passed) { free(text); return NULL; }
         if (!text) return NULL;
         memcpy(f->seen[at].path, folder, sizeof(folder));
         f->seen[at].names = text;
@@ -660,8 +670,15 @@ const char *script_files_fix(script_files *f)
     return f->wrong ? f->late : NULL;
 }
 
+static void pass_over(void *ctx, bool on)
+{
+    script_files *f = ctx;
+    f->passing = on;
+}
+
 void script_files_host(script_files *f, py_host *host)
 {
+    host->pass_over = pass_over;
     host->read = give;
     host->list = names_in;
     host->there = is_there;

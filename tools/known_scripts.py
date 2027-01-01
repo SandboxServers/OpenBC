@@ -4,6 +4,7 @@
     known_scripts.py LIST --add "BC Remastered 1.2.3" --archive MOD.zip --game INSTALL
                      [--start Effects --start Tactical.Projectiles]
                      [--mission Multiplayer.Episode.Mission6.Mission6]
+                     [--head Multiplayer.Episode] [--below Custom/Classes]
     known_scripts.py LIST --check INSTALL
 
 A server started with --scripts runs only files that are on this list (docs/modding). It
@@ -12,6 +13,9 @@ folder named, and whatever they import, from the archive as it was downloaded. A
 that makes up the names it imports, from what lies in a folder, wants that folder named too.
 --mission is one whose rules the server runs from its script: it, its menus and what the
 server calls beside them, without what the server gives a mission itself.
+--head is a mission, or a folder of them, of which the server loads only what stands outside
+any function, before the scripts of the hits: a mod may choose its ships there.
+--below names a folder whose folders a script looks into by a name it makes up.
 The scripts its ships fly and fight by are named in texts, so those are looked for as well.
 Of every folder of scripts that one of them names, the list has a checksum of the names in it
 (in capitals' order, small, a line each; no compiled file that has its source beside it).
@@ -68,8 +72,9 @@ def code_of(data):
     return reader.object()
 
 
-def imports(code, package):
-    """The modules a piece of code can import by name, as the server looks for them."""
+def imports(code, package, inside=True):
+    """The modules a piece of code can import by name, as the server looks for them; those in
+    its functions too, or only as it is loaded."""
     raw, at, last, found = code.code, 0, "", set()
     while at < len(raw):
         if raw[at] in (IMPORT_NAME, IMPORT_FROM):
@@ -80,7 +85,7 @@ def imports(code, package):
                 whole = f"{last}.{name}"
             found |= {whole, f"{package}.{whole}" if package else whole}
         at += 3 if raw[at] >= WITH_ARGUMENT else 1
-    for part in code.consts:
+    for part in code.consts if inside else ():
         if isinstance(part, pyc15.Code):
             found |= imports(part, package)
     return found
@@ -160,16 +165,17 @@ def used(game, path, wanted):
     return data if same else None
 
 
-def reached(files, game, start, given=(), orders=False):
+def reached(files, game, start, given=(), orders=False, inside=True):
     """{path: (bytes, where from)} of the scripts named and all they import, the folders
     they name, and the sources the game has not used yet: of those named, and of the rest.
-    With orders also those that a function names in a text, for the ships of a mission."""
+    With orders also those that a function names in a text, for the ships of a mission;
+    without inside not what a function imports."""
     found, todo, seen, unused, named = {}, [], set(), [], set()
     game = Files(os.path.join(game, "scripts"))
     for name in start:                              # a folder: its sources as well
-        inside = {p.rpartition(".")[0] for p in files
+        within = {p.rpartition(".")[0] for p in files
                   if p.startswith(name.lower().replace(".", "/") + "/")}
-        todo += [p.replace("/", ".") for p in sorted(inside)] or [name]
+        todo += [p.replace("/", ".") for p in sorted(within)] or [name]
     wanted, late = {name.lower() for name in todo}, []
     while todo:
         name = todo.pop()
@@ -198,7 +204,7 @@ def reached(files, game, start, given=(), orders=False):
                 found[compiled] = (made, where)
                 package = compiled.rpartition("/")[0].replace("/", ".")
                 code = code_of(made)
-                todo += imports(code, package)
+                todo += imports(code, package, inside)
                 if orders:
                     todo += named_orders(code)
                 named |= folders(code)
@@ -241,6 +247,15 @@ def add(a):
         named |= more[1]
         unused += [p for p in more[2] if p not in unused]
         late += [p for p in more[3] if p not in late]
+    for head in a.head or []:
+        within = head.lower().replace(".", "/") + "/"
+        heads = [p.rpartition(".")[0].replace("/", ".") for p in sorted(files) if p.startswith(within)
+                 and re.fullmatch(r"(\w+)/\1\.pyc?", p[len(within):])] or [head]
+        more = reached(files, a.game, heads, GIVEN, inside=False)
+        found.update(more[0])
+        named |= more[1]
+        unused += [p for p in more[2] if p not in unused]
+        late += [p for p in more[3] if p not in late]
     if unused:
         sys.exit("The game has not used these in " + a.game + " yet, so what it makes of them "
                  "is not known:\n  " + "\n  ".join(sorted(unused)))
@@ -259,6 +274,9 @@ def add(a):
         ("" if where == "archive" else f"\nfrom\t{where}")
         for p, (data, where) in sorted(found.items())]
     inside = folders_in(a.archive)
+    for below in a.below or []:
+        under = below.lower().strip("/") + "/"
+        named |= {n for n in inside if n.startswith(under)}
     mods[a.add] += [f"folder\t{names_digest(inside[n])}\t{n}" for n in sorted(named) if n in inside]
     write_list(a.list, mods)
     print(f"{a.add}: {len(found)} files, {sum(w != 'archive' for _, w in found.values())} of them "
@@ -317,6 +335,8 @@ def main():
     parser.add_argument("--game", metavar="INSTALL")
     parser.add_argument("--start", action="append", metavar="MODULE")
     parser.add_argument("--mission", action="append", metavar="MODULE")
+    parser.add_argument("--head", action="append", metavar="MODULE")
+    parser.add_argument("--below", action="append", metavar="FOLDER")
     a = parser.parse_args()
     if a.check:
         return check(a)
