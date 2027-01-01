@@ -37,6 +37,7 @@ frag_limit        = -1             # Points that end the round, in ten thousands
 collision_damage  = true           # Enable collision damage
 clear_wrecks      = true           # Take a destroyed ship off the map
 mend_first_switch = false          # See --mend-first-switch
+# warp_beam_guard  = true           # Pass on no orders to fire from or at a warping ship
 fresh_music       = true           # Keep players' games from freezing in a busy fight
 torpedo_fix       = false          # Offer players a fix for the crash in long battles
 # shot_record     = ""             # A folder several servers share, so that a game's
