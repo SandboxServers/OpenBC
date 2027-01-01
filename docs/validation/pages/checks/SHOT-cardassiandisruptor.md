@@ -1,9 +1,9 @@
-# SHOT-cardassiandisruptor: No ship a player can pick carries this weapon, so it was not fired.
+# SHOT-cardassiandisruptor: Only Cardassian bases carry this weapon, and no multiplayer game of the original puts one there.
 
 [All checks](../README.md) > [Projectile inventory](../categories/projectile-inventory.md) > SHOT-cardassiandisruptor
 
-> [!WARNING]
-> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
+> [!NOTE]
+> **Prefinal**: this check is out of reach in dedicated multiplayer, and the result still holds. It is ready for the next release, which makes it final.
 
 **How it is known:** Recorded notes, no paired runs.
 
@@ -15,6 +15,6 @@
 
 ## Proof
 
-No hardpoint of a ship a player can choose names it: not fired. The Cardassian outpost, starbase and station name the disruptor, the Kessok mine the positron torpedo 2; an audit closes this
+Out of reach in dedicated multiplayer. Audit 31 December of the stock game's scripts: only ships/Hardpoints/cardoutpost.py, cardstarbase.py and cardstation.py name Tactical.Projectiles.CardassianDisruptor. No multiplayer mission or map creates an outpost, the Cardassian starbase or station, or a Kessok mine: the only ship a mission script creates is FedStarbase (Multiplayer/Episode/Mission5/Mission5.py:1447); Mission1-3 and 5 create the player's ship from the menu; no file under Systems/Multi*, Albirea or Poseidon names one. A player's ship comes only from the menu, species 1 to 15 (MissionMenusShared.py:1060, MAX_FLYABLE_SHIPS=16; g_iSpecies is set only by those buttons and Mission3's reset to 0).
 
 **Test or tool:** data/vanilla-1.1/projectiles/cardassiandisruptor.json

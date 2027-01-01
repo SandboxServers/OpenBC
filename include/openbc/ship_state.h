@@ -220,7 +220,7 @@ void bc_ship_set_hull_hp(bc_ship_state_t *ship,
                          f32 hp);
 
 /* Definition of the system in a subsystem_hp[] slot, pods and nacelles too; NULL for
- * a weapon group, which has none. */
+ * a weapon group, which has none unless a mod made it one that can be hit. */
 const bc_subsystem_def_t *bc_ship_own_part(const bc_ship_class_t *cls, int hp_index);
 
 /* Definition behind a subsystem_hp[] slot, and its full health in *max. A weapon

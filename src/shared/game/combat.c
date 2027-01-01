@@ -113,7 +113,8 @@ static void charge_banks(bc_ship_state_t *ship, const bc_ship_class_t *cls,
         /* The group has to work; the bank itself only charges more slowly. */
         f32 group = ss->parent_idx >= 0
                   ? condition(ship, cls, ss->parent_idx) : 1.0f;
-        if (group > ss->disabled_pct && !ship->phaser_firing[bank_idx]) {
+        const bc_subsystem_def_t *own = bc_ship_own_part(cls, ss->parent_idx);
+        if (group > (own ? own->disabled_pct : ss->disabled_pct) && !ship->phaser_firing[bank_idx]) {
             f32 rate = ss->recharge_rate * condition(ship, cls, i) *
                        power_level * bc_ship_power_to(ship, cls, i);
             if (phaser) rate *= phaser_factor;
@@ -663,7 +664,8 @@ int bc_combat_shield_facing(const bc_ship_state_t *target,
 }
 
 /* Is the system in an HP slot within damage_radius of an impact? Systems that
- * cannot be targeted are never hit, and a weapon group ("Phasers") is one of them.
+ * cannot be targeted are never hit, and in the stock game a weapon group ("Phasers")
+ * is one of them. A mod's can have a place of its own and be hit there.
  * search_radius scales the system's own size. */
 static bool in_reach(const bc_ship_class_t *cls, int slot, bc_vec3_t impact,
                      f32 damage_radius, f32 search_radius)
@@ -729,10 +731,11 @@ void bc_combat_check_lost(bc_ship_state_t *target, const bc_ship_class_t *cls)
     if (!lost) return;
 
     target->alive = false;
-    for (int i = cls->subsystem_count; i < BC_MAX_SUBSYSTEMS; i++) {
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        int slot = cls->ser_list.entries[i].hp_index;     /* past the systems: a weapon group */
         f32 max;
-        if (!bc_ship_own_part(cls, i) && bc_ship_part(cls, i, &max))
-            target->subsystem_hp[i] = 0.0f;
+        if (slot >= cls->subsystem_count && bc_ship_part(cls, slot, &max))
+            target->subsystem_hp[slot] = 0.0f;
     }
 }
 

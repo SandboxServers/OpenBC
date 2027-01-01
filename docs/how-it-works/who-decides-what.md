@@ -52,7 +52,7 @@ The server drops messages that a stock game wouldn't send, among them:
 - settings and other messages that only the host may send
 - collision reports between ships that are far apart
 
-It also limits how fast torpedoes and pulse shots can do damage.
+It also limits how fast torpedoes and pulse shots can do damage, and puts out a player who keeps flooding it with shots.
 
 ## What the server takes on trust
 

@@ -1607,7 +1607,8 @@ static bool connect_from(const bc_addr_t *from, u32 key, bool captain, u32 said,
         player_record_t *rec = &g_stats.players[g_stats.player_count++];
         memset(rec, 0, sizeof(*rec));
         snprintf(rec->name, sizeof(rec->name), "slot %d", slot);
-        rec->connect_time = bc_ms_now();
+        /* The seat's own: the name and the leaving find the record by it. */
+        rec->connect_time = g_peers.peers[slot].connect_time;
     }
 
     /* Tell the modules before the checksum exchange starts.  Players hear

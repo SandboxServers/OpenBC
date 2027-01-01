@@ -8,6 +8,7 @@ without one is treated as a ball.
 | Data | What it is for | If it is missing |
 |---|---|---|
 | `hull.json` | where shots meet the hull, and ship-to-ship contact | the ship is a ball |
+| `hull.model` | the exact place where a shot meets the hull | shots meet the cells of `hull.json`, up to about a cell off; on BC Remastered's ships one hull hit in twenty then hurt other systems |
 | `radius` | size of the ball and of the ship in general | the server guesses from how far the systems reach. `tools/mod_data.py` works it out from the ship's models as the game does: exact for the 16 stock ships measured and for 96 of 99 of BC Remastered's. The other three are asteroids that share one name, and the game gives all of them the size of whichever it loads first |
 | system positions | which system a hit hurts | from the ship's scripts |
 

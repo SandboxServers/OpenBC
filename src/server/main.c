@@ -1157,6 +1157,12 @@ int main(int argc, char **argv)
             g_registry_loaded = true;
             LOG_INFO("init", "Ship registry loaded: %d ships, %d projectiles from %s",
                      g_registry.ship_count, g_registry.projectile_count, data_path);
+            int models = 0;
+            for (int i = 0; i < g_registry.ship_count; i++)
+                models += g_registry.ships[i].hull.model != NULL;
+            if (models)
+                LOG_INFO("init", "Shots meet the model itself of %d of the %d ships",
+                         models, g_registry.ship_count);
             for (int i = 0; i < g_registry.ship_count; i++)
                 if (!g_registry.ships[i].hull.known && !g_registry.ships[i].server_only)
                     LOG_INFO("init", "The shape of the ship %s is not in the data: shots hit a "
@@ -1235,6 +1241,13 @@ int main(int argc, char **argv)
     if (bc_mode()->by_script && !scripts_path) {
         LOG_ERROR("init", "Cannot play %s: its rules are run from the mod's own script. Start "
                   "with --scripts and the folder of the modded game", g_map_name);
+        bc_log_shutdown();
+        return 1;
+    }
+
+    if (!bc_captains_ships(&g_registry, g_server_cfg.captain_ships, bc_mode()->teams,
+                           bc_mode()->side0_faction, why, sizeof(why))) {
+        LOG_ERROR("init", "Cannot start: [server].%s", why);
         bc_log_shutdown();
         return 1;
     }

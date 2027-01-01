@@ -42,6 +42,13 @@ static void refuse_maps(obc_server_cfg_t *cfg)
     cfg->refused = true;
 }
 
+static void refuse_ships(obc_server_cfg_t *cfg, const char *key)
+{
+    fprintf(stderr, "config: %s: %s takes a list of ships' names like "
+            "[\"Galaxy\", \"Warbird\"]\n", g_reading, key);
+    cfg->refused = true;
+}
+
 /* The rotation: [game].maps and [game].map_order. */
 static void take_maps(obc_server_cfg_t *cfg, const toml_table_t *game)
 {
@@ -62,6 +69,27 @@ static void take_maps(obc_server_cfg_t *cfg, const toml_table_t *game)
                          used ? "," : "", (int)map.u.i);
         if (n < 0 || used + (size_t)n >= sizeof(cfg->maps)) {
             refuse_maps(cfg);
+            return;
+        }
+        used += (size_t)n;
+    }
+}
+
+/* Names of ships, kept as "Galaxy,Warbird". Whether the game has them is seen once its
+ * data is read. */
+static void take_ships(obc_server_cfg_t *cfg, toml_array_t *ships, const char *key,
+                       char *out, size_t room)
+{
+    size_t used = 0;
+    if (!ships) return;
+    out[0] = '\0';
+    for (int i = 0; i < toml_array_len(ships); i++) {
+        toml_value_t ship = toml_array_string(ships, i);
+        const int n = !ship.ok || !ship.u.s[0] || strchr(ship.u.s, ',') ? -1
+                    : snprintf(out + used, room - used, "%s%s", used ? "," : "", ship.u.s);
+        if (ship.ok) free(ship.u.s);
+        if (n < 0 || used + (size_t)n >= room) {
+            refuse_ships(cfg, key);
             return;
         }
         used += (size_t)n;
@@ -123,6 +151,8 @@ static void process_server_section(toml_table_t *root, obc_server_cfg_t *cfg)
              &cfg->max_players);
     take_int(cfg, server, "server", "captains", 0, OBC_SEATS_MAX - 1, false,
              &cfg->captains);
+    take_ships(cfg, toml_table_array(server, "captain_ships"), "[server].captain_ships",
+               cfg->captain_ships, sizeof(cfg->captain_ships));
 
     toml_value_t value;
     value = toml_table_string(server, "name");
@@ -460,7 +490,7 @@ typedef enum { KEY_NUMBER, KEY_TEXT, KEY_BOOL, KEY_DECIMAL, KEY_LIST, KEY_TABLE 
 typedef struct { const char *section, *name; key_type_t type; } known_key_t;
 static const known_key_t KEYS[] = {
     { "server", "port", KEY_NUMBER }, { "server", "max_players", KEY_NUMBER },
-    { "server", "captains", KEY_NUMBER },
+    { "server", "captains", KEY_NUMBER }, { "server", "captain_ships", KEY_LIST },
     { "server", "name", KEY_TEXT }, { "server", "password", KEY_TEXT },
     { "server", "log_level", KEY_TEXT }, { "server", "log_file", KEY_TEXT },
     { "game", "map", KEY_TEXT }, { "game", "system", KEY_NUMBER },

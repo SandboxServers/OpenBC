@@ -14,6 +14,7 @@
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
 #include "openbc/ship_power.h"
+#include "openbc/tractor.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -459,7 +460,7 @@ TEST(stock_systems_are_on_or_in_their_hulls)
 
 /* === Weapon groups, pods and nacelles === */
 
-TEST(weapon_groups_are_never_hit)
+TEST(weapon_groups_are_never_hit)            /* those of stock ships */
 {
     for (int s = 0; s < g_reg.ship_count; s++) {
         const bc_ship_class_t *cls = &g_reg.ships[s];
@@ -477,6 +478,104 @@ TEST(weapon_groups_are_never_hit)
             ASSERT(fabsf(lost - (bc_ship_own_part(cls, i) ? 10.0f : 0.0f)) < 0.01f);
         }
     }
+}
+
+/* A made-up ship with a group of beams and a tow; `place` is what the data says of where
+ * the groups are. */
+static const bc_ship_class_t *ship_with_groups(const char *place)
+{
+    static bc_game_registry_t reg;
+    const char *path = "test_hit_places_groups.json";
+    FILE *f = fopen(path, "w");
+    if (!f) return NULL;
+    fprintf(f, "{\"ships\":[{\"name\":\"Heron\",\"species_id\":1,\"hull_hp\":9000,\"max_repair_points\":10,"
+            "\"num_repair_teams\":2,\"damage_radius_multiplier\":1,\"subsystems\":["
+            "{\"name\":\"Hull\",\"type\":\"hull\",\"max_condition\":9000,\"is_critical\":true},"
+            "{\"name\":\"Beam\",\"type\":\"phaser\",\"max_condition\":100,\"position\":[0,9,0],"
+            "\"radius\":0.1,\"is_targetable\":true,\"disabled_pct\":0.75,\"max_charge\":5,"
+            "\"recharge_rate\":1},"
+            "{\"name\":\"Tow Beam\",\"type\":\"tractor_beam\",\"max_condition\":100,"
+            "\"position\":[0,-9,0],\"radius\":0.1,\"is_targetable\":true,\"disabled_pct\":0.75}],"
+            "\"serialization_list\":[{\"format\":\"base\",\"name\":\"Hull\",\"max_condition\":9000},"
+            "{\"format\":\"powered\",\"name\":\"Beams\",\"max_condition\":200%s,"
+            "\"children\":[{\"name\":\"Beam\",\"max_condition\":100}]},"
+            "{\"format\":\"powered\",\"name\":\"Tow\",\"max_condition\":200%s,"
+            "\"children\":[{\"name\":\"Tow Beam\",\"max_condition\":100}]}]}]}", place, place);
+    fclose(f);
+    bool loaded = bc_registry_load(&reg, path);
+    remove(path);
+    return loaded ? &reg.ships[0] : NULL;
+}
+
+/* In some mods a weapon group has a place and can be hit there, as the original does it. */
+TEST(a_mods_weapon_group_is_hit_at_its_place)
+{
+    static bc_ship_state_t ship;
+    const bc_vec3_t middle = { 0, 0, 0 };
+    enum { BEAMS = 3, TOW = 4 };
+
+    /* Without a place nothing hits it, and it is whatever its first weapon is. */
+    const bc_ship_class_t *cls = ship_with_groups("");
+    ASSERT(cls != NULL);
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+    bc_combat_apply_damage_local(&ship, cls, 60.0f, 0.2f, middle, false, 1.0f);
+    ASSERT(bc_ship_own_part(cls, BEAMS) == NULL && bc_ship_own_part(cls, TOW) == NULL);
+    ASSERT(ship.subsystem_hp[BEAMS] == 200.0f && ship.subsystem_hp[TOW] == 200.0f);
+    ship.subsystem_hp[TOW] = 140.0f;            /* 70 %, and its beam works from 75 % */
+    ASSERT(!bc_tractor_works(&ship, cls));
+
+    /* Nor one that cannot be targeted, or that has no size. */
+    static const char *const NOT_HIT[] = {
+        ",\"position\":[0,0,0],\"radius\":0.25,\"disabled_pct\":0.5,\"is_targetable\":false",
+        ",\"position\":[0,0,0],\"radius\":0,\"disabled_pct\":0.5,\"is_targetable\":true" };
+    for (int i = 0; i < 2; i++) {
+        cls = ship_with_groups(NOT_HIT[i]);
+        ASSERT(cls != NULL);
+        bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+        bc_combat_apply_damage_local(&ship, cls, 60.0f, 0.2f, middle, false, 1.0f);
+        ASSERT(ship.subsystem_hp[BEAMS] == 200.0f && ship.subsystem_hp[TOW] == 200.0f);
+    }
+
+    cls = ship_with_groups(",\"position\":[0,0,0],\"radius\":0.25,\"disabled_pct\":0.5,"
+                           "\"is_targetable\":true,\"repair_complexity\":2");
+    ASSERT(cls != NULL);
+    const bc_subsystem_def_t *group = bc_ship_own_part(cls, TOW);
+    ASSERT(group && strcmp(group->name, "Tow") == 0 && strcmp(group->type, "tractor_beam") == 0);
+    ASSERT(strcmp(bc_ship_own_part(cls, BEAMS)->type, "phaser") == 0);
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+    ship.phaser_charge[0] = 0.0f;
+
+    /* Each takes the whole hit; the weapons, far off, take none. It works to its own half. */
+    bc_combat_apply_damage_local(&ship, cls, 60.0f, 0.2f, middle, false, 1.0f);
+    ASSERT(ship.subsystem_hp[BEAMS] == 140.0f && ship.subsystem_hp[TOW] == 140.0f);
+    ASSERT(ship.subsystem_hp[1] == 100.0f && ship.subsystem_hp[2] == 100.0f);
+    ASSERT(bc_tractor_works(&ship, cls) && !bc_ship_part_disabled(&ship, cls, BEAMS));
+    bc_combat_charge_tick(&ship, cls, 1.0f, 1.0f);
+    const f32 charge = ship.phaser_charge[0];
+    ASSERT(charge > 0.0f);
+
+    /* Below its half it is out, and its weapons with it, though nothing hit them. */
+    bc_combat_apply_damage_local(&ship, cls, 60.0f, 0.2f, middle, false, 1.0f);
+    ASSERT(ship.subsystem_hp[TOW] == 80.0f && bc_ship_part_disabled(&ship, cls, BEAMS));
+    ASSERT(!bc_tractor_works(&ship, cls));
+    ASSERT(bc_combat_weapon_disabled(&ship, cls, 1) && !bc_combat_can_fire_phaser(&ship, cls, 0));
+    bc_combat_charge_tick(&ship, cls, 1.0f, 1.0f);
+    ASSERT(ship.phaser_charge[0] == charge);
+
+    /* Players are told of it, and it is repaired at the pace of its own complexity. */
+    u8 health[64];
+    ASSERT(bc_ship_build_spawn_health(&ship, cls, health, sizeof(health)) > 0);
+    ASSERT(bc_repair_add(&ship, TOW));
+    ship.repair_queue[0] = TOW;
+    ship.repair_count = 1;
+    const f32 before = ship.subsystem_hp[TOW];
+    bc_repair_tick(&ship, cls, 1.0f, NULL, 0, NULL);
+    ASSERT(ship.subsystem_hp[TOW] > before);
+
+    /* It goes with the ship, like any weapon group. */
+    bc_combat_apply_damage_local(&ship, cls, 1e6f, 0.1f, (bc_vec3_t){ 5, 0, 0 }, false, 1.0f);
+    ASSERT(!ship.alive && ship.subsystem_hp[BEAMS] == 0.0f && ship.subsystem_hp[TOW] == 0.0f);
+    ASSERT(ship.subsystem_hp[1] == 100.0f);
 }
 
 TEST(pods_and_nacelles_are_hit_at_their_place)
@@ -901,6 +1000,7 @@ TEST_MAIN_BEGIN()
     RUN(a_system_outside_the_hull_is_hurt_on_it);
     RUN(stock_systems_are_on_or_in_their_hulls);
     RUN(weapon_groups_are_never_hit);
+    RUN(a_mods_weapon_group_is_hit_at_its_place);
     RUN(pods_and_nacelles_are_hit_at_their_place);
     RUN(a_hurt_nacelle_is_repaired_and_told);
     RUN(a_sovereign_loses_what_it_lost_on_a_stock_server);
