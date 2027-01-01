@@ -116,7 +116,7 @@ after that; the flights of 1 January before it are judged by the rules above.
 
 Written on 1 January before it was flown. The host leaves one ship with half its hull and
 two hurt systems, the ship flies full ahead, the other player leaves and comes back while
-it flies, and then it stops. Three flights on each server.
+it flies, and then it stops. Three flights on each server. Version 2 (1 January) waits 20 s between the leave and the rejoin, not 5: the lab's client repeats its connect key, and the original did not answer it after 5 s. The readings below are unchanged.
 
 | Reading, the late joiner's screen against the owner's at the same moment | Ours passes if |
 |---|---|
@@ -124,3 +124,28 @@ it flies, and then it stops. Three flights on each server.
 | Place, while under way and after stopping | no further apart than in the original's three runs, margin 1 unit |
 | Velocity and facing | no further apart than in the original's runs, margin 0.3 units/s and 2 degrees |
 | Hull, shields, every system's health | within 2 points, or no further apart than in the original's runs |
+
+## A run that did its steps but has a reading that cannot be taken
+
+Written on 1 January, for flights made after it. Such a run is never replaced, and its
+other readings count. The reading it cannot give is judged on the other runs where at
+least three of the original's give it, and the result names the run; otherwise one more
+pair is flown and every run so far stays.
+
+## SPAWN-02, scene `m2moving`: the place reading at set times
+
+Written on 1 January, after three pairs had been flown and seen, before the pairs it
+judges. It replaces the one "Place, while under way" line of the table above; every other
+line, and "after stopping", stands. Flights before it stay judged by the table as it was.
+
+The joiner's copy appears far ahead of the ship and closes the gap at over 100 units a
+second, then the reading of the largest gap is the first row, and that depends on the
+tenth of a second at which the row was written. So the place is read at set times. Rows
+are one a second; the time is counted from the joiner's first row with the ship, and the
+owner's place is taken at the moment of that row.
+
+| Reading | Ours passes if |
+|---|---|
+| Gap at 2, 4, 8 and 10 s | each at most the original's largest at that time, margin 1 unit |
+| Gap at the first row | at most the original's largest at the first row, margin 25 units (a quarter second of the closing) |
+

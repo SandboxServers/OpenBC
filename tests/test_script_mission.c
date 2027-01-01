@@ -3,8 +3,12 @@
 #include "test_util.h"
 #include "script_compiler.h"
 #include "openbc/server_handshake.h"
+#include "openbc/ship_power.h"
 #include "openbc/torpedo_tracker.h"
+#include "openbc/viewer_update.h"
 #include "openbc/world.h"
+#include "openbc/movement.h"
+#include <math.h>
 
 /* The server takes compiled scripts only; these come as they are written. */
 static py_vm *new_with_compiler(const py_host *host)
@@ -392,6 +396,12 @@ static const char FLY[] =
     "\thunts.append(AI.Preprocessors.FireScript(s, 'Pilot 1'))\n"
     "\ts.SetAI(before(s, hunts[0], stands))\n"
     "def Spares(): hunts[0].SetTarget('Nobody')\n"
+    "def Cloak(): return App.ShipClass_GetObject(App.SetClass_GetNull(), 'Hunter').GetCloakingSubsystem()\n"
+    "def Hides(): Cloak().StartCloaking()\n"
+    "def Shows(): Cloak().StopCloaking()\n"
+    "def Hidden():\n"
+    "\tc = Cloak()\n"
+    "\tlog.append('%d%d%d%d' % (c.IsTryingToCloak(), c.IsCloaking(), c.IsCloaked(), c.IsDecloaking()))\n"
     "def Crowd():\n"                 /* as the orders of two dozen ships have */
     "\tkept = []\n"
     "\tfor i in range(2000): kept.append(App.ConditionScript_Create('Conditions.ConditionTimer', 'Never'))\n"
@@ -1030,6 +1040,26 @@ TEST(its_starbase_stands_where_the_script_puts_it)
     ASSERT(p->ship.pos.x > 30.0f + radius && p->ship.pos.x <= 40.0f + radius && p->ship.pos.y == 0.0f);
     ASSERT_EQ_INT(1, waits(1, BC_OP_OBJ_CREATE, NULL));
     ASSERT(!strcmp(says("seen"), "Depot"));
+}
+
+/* A place for a ship must be a real number within the world's bounds. One that is not a
+ * number, or lies beyond the limit, is refused and the ship stays where it was; a real one
+ * inside the limit still takes. */
+TEST(a_place_that_is_no_number_or_too_far_is_refused)
+{
+    ASSERT(round_begins(WAVES));
+    bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
+    ASSERT(p->has_ship);
+    const bc_vec3_t was = p->ship.pos;
+
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ NAN, was.y, was.z });
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ was.x, INFINITY, was.z });
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ was.x, was.y, BC_POS_LIMIT });
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ 2.0e9f, 0.0f, 0.0f });
+    ASSERT(p->ship.pos.x == was.x && p->ship.pos.y == was.y && p->ship.pos.z == was.z);
+
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ was.x + 25.0f, was.y, was.z });
+    ASSERT(p->ship.pos.x == was.x + 25.0f && p->ship.pos.y == was.y && p->ship.pos.z == was.z);
 }
 
 TEST(its_waves_come_when_it_says)
@@ -2060,6 +2090,54 @@ static bc_ship_state_t *hunter(void)
     forget();
     return s ? &g_peers.peers[s->slot].ship : NULL;
 }
+/* A ship's cloak, and what a player is told of it. */
+static void cloak_goes(bc_peer_t *p, f32 seconds)
+{
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    for (f32 t = 0.0f; t < seconds; t += 0.1f) {
+        bc_ship_power_own_tick(&p->ship, cls, 0.1f);
+        bc_cloak_run((int)(p - g_peers.peers), cls, 0.1f);
+    }
+}
+static bool told_cloaked(const bc_peer_t *p)
+{
+    u8 msg[512];
+    bc_viewer_record_t rec = { 0 };
+    bc_state_update_t su;
+    const int len = bc_viewer_build_update(&rec, &p->ship, bc_registry_get_ship(&g_registry, p->class_index),
+                                           false, 1.0f, msg, sizeof(msg));
+    return len > 0 && bc_parse_state_update(msg, len, &su) && su.has_cloak && su.cloaked;
+}
+TEST(players_are_told_that_a_ship_cloaks)
+{
+    ASSERT(hunter());
+    bc_peer_t *p = &g_peers.peers[bc_script_ship_named("Hunter")->slot];
+    ASSERT(!told_cloaked(p));
+    ASSERT(runs("Fly", "Hides") && told_cloaked(p));
+    cloak_goes(p, 1.0f);
+    ASSERT(runs("Fly", "Hidden"));
+    LOGS("1100");
+    cloak_goes(p, 10.0f);                                   /* and it stays so, with power */
+    ASSERT(runs("Fly", "Hidden") && told_cloaked(p) && !bc_cloak_shields_active(&p->ship));
+    LOGS("1010");
+    ASSERT(runs("Fly", "Shows") && runs("Fly", "Hidden") && !told_cloaked(p));
+    LOGS("0001");
+    cloak_goes(p, 10.0f);
+    ASSERT(runs("Fly", "Hidden") && bc_cloak_shields_active(&p->ship));
+    LOGS("0000");
+    /* Short of power it comes out by itself. */
+    ASSERT(runs("Fly", "Hides"));
+    cloak_goes(p, 10.0f);
+    ASSERT(p->ship.cloak_state == BC_CLOAK_CLOAKED);
+    for (int i = 0; i < 20 && told_cloaked(p); i++) {
+        p->ship.main_battery = p->ship.backup_battery = 0.0f;
+        p->ship.main_conduit_remaining = p->ship.backup_conduit_remaining = 0.0f;
+        cloak_goes(p, 0.1f);
+    }
+    ASSERT(runs("Fly", "Hidden") && !told_cloaked(p));
+    LOGS("0001");
+}
+
 /* What the first pilot was told of a ship's weapons: the station fires, too. */
 static int says_of(const bc_ship_state_t *ship, u8 opcode, const u8 **last)
 {
@@ -2731,6 +2809,40 @@ TEST(the_first_to_come_finds_all_picked_ships)
 
 /* Every other game goes on as it was: one without such a script, as all of the game's own modes
  * and a mod's Deathmatch are, and one whose script brings its own ships. */
+/* A ship that a script gave a side is sent with it, as the original does: who plays when it
+ * comes is told, and who joins later; in the next round too. One without has no such number. */
+TEST(players_are_told_which_side_a_ship_is_on)
+{
+    static const char *const NAME[] = { "Galaxy 0", "Warbird 1", "Warbird 2" };
+    ASSERT(fleets_meet("Galaxy", "Warbird,Warbird"));
+    for (int round = 0; round < 2; round++) {
+        for (int viewer = 1; viewer <= 2; viewer++) {
+            ASSERT_EQ_INT(3, waits(viewer, BC_OP_OBJ_CREATE_TEAM, NULL));
+            ASSERT_EQ_INT(0, waits(viewer, BC_OP_OBJ_CREATE, NULL));
+        }
+        for (int k = 0; k < 3; k++) {
+            const u8 *m = NULL;
+            bc_server_ships_put(FIRST + k, (bc_vec3_t){ 10.0f, 20.0f, 30.0f });     /* moved, it keeps its side */
+            forget();
+            ASSERT(bc_send_ship_as_it_is(1, FIRST + k));
+            ASSERT_EQ_INT(1, waits(1, BC_OP_OBJ_CREATE_TEAM, &m));
+            ASSERT_EQ_INT(k ? 0xFE : 0xFF, m[2]);
+            ASSERT_EQ_INT(g_peers.peers[FIRST + k].ship.object_id, long_at(m + 7));
+            ASSERT(m[47] == strlen(NAME[k]) && !memcmp(m + 48, NAME[k], m[47]));
+        }
+        bc_script_mission_renew();
+        bc_server_ships_leave(false);
+        forget();
+        bc_server_ships_start();
+    }
+    /* A ship in the same place of a round without sides */
+    ASSERT(round_begins(WAVES));
+    forget();
+    time_goes(6.0f);
+    ASSERT_EQ_INT(2, waits(1, BC_OP_OBJ_CREATE, NULL));
+    ASSERT_EQ_INT(0, waits(1, BC_OP_OBJ_CREATE_TEAM, NULL));
+}
+
 TEST(other_rounds_wait_as_they_did)
 {
     bc_script_mission_stop();
@@ -2874,6 +2986,7 @@ TEST_MAIN_BEGIN()
     snprintf(LISTENS, sizeof(LISTENS), "%s%s", EAR, EAR_CALLS);
     RUN(trying_it_out_makes_nothing);
     RUN(its_starbase_stands_where_the_script_puts_it);
+    RUN(a_place_that_is_no_number_or_too_far_is_refused);
     RUN(its_waves_come_when_it_says);
     RUN(wrecks_go_one_a_tick);
     RUN(who_joins_is_told_what_the_script_says);
@@ -2923,6 +3036,7 @@ TEST_MAIN_BEGIN()
     RUN(an_order_is_built_of_its_blocks);
     RUN(a_ship_picks_its_target);
     RUN(shields_are_as_good_as_their_weakest_side);
+    RUN(players_are_told_that_a_ship_cloaks);
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
     RUN(a_ship_shares_out_its_power);
     RUN(a_ship_fires_as_its_order_says);
@@ -2949,6 +3063,7 @@ TEST_MAIN_BEGIN()
     RUN(the_ships_a_host_picks_come_each_round);
     RUN(the_ships_a_host_adds_come_each_round);
     RUN(the_first_to_come_finds_all_picked_ships);
+    RUN(players_are_told_which_side_a_ship_is_on);
     RUN(other_rounds_wait_as_they_did);
     RUN(what_a_host_picks_is_looked_at_first);
     RUN(a_side_counts_as_who_did_it);

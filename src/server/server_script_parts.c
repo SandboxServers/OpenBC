@@ -349,8 +349,24 @@ FN(cloak_is) { WITH_PART; return py_int(p.state->cloak_state == BC_CLOAK_CLOAKED
 FN(cloak_starts) { WITH_PART; return py_int(p.state->cloak_state == BC_CLOAK_CLOAKING); }
 FN(cloak_ends) { WITH_PART; return py_int(p.state->cloak_state == BC_CLOAK_DECLOAKING); }
 FN(cloak_wanted) { WITH_PART; return py_int(p.state->cloak_requested || p.state->cloak_pending); }
-FN(cloak_start) { WITH_PART; if (p.ship->slot >= BC_BASE_SLOT) bc_cloak_ask(p.state, p.cls); return py_none(); }
-FN(cloak_stop) { WITH_PART; if (p.ship->slot >= BC_BASE_SLOT) bc_cloak_stop(p.state); return py_none(); }
+/* The device goes on, which the ship's state tells everybody, and cloaks as soon as it can:
+ * a disabled one once it is repaired. */
+FN(cloak_start)
+{
+    WITH_PART;
+    if (p.ship->slot < BC_BASE_SLOT) return py_none();
+    p.state->cloak_requested = true;
+    if (!bc_cloak_ask(p.state, p.cls) && bc_cloak_disabled(p.state, p.cls)) p.state->cloak_waiting = true;
+    return py_none();
+}
+FN(cloak_stop)
+{
+    WITH_PART;
+    if (p.ship->slot < BC_BASE_SLOT) return py_none();
+    bc_cloak_cancel(p.state);
+    p.state->cloak_requested = false;
+    return py_none();
+}
 
 /* Nothing warps in a game of ours: the engines stand. */
 FN(warp_state) { IDLE; return py_int(0); }
