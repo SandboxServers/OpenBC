@@ -300,7 +300,14 @@ void bc_announce_damage(int slot, int hp_index)
 
 /* Announce every system that lost health since hp_before, the hull too. The hull comes last.
  * Of a ship that was lost only the destroyed ones are: the original announced none of the
- * systems that were merely damaged. */
+ * systems that were merely damaged.
+ *
+ * The case that rule was made on is not written down (commit c483f140, from recordings).
+ * It is not the whole truth: after a torpedo volley kills a ship the original also
+ * announces systems the same hit only damaged (warp core, sensors, warp engines), as
+ * its damage reaches them before the hull. Seen only in the repair queue of the ship
+ * while it explodes, and left so (1 January 2027). Before touching this, compare both
+ * kinds of death: by a volley, and by a collision with a ship it appears on. */
 static void generate_damage_events(int target_slot, const f32 *hp_before,
                                    const bc_ship_class_t *cls)
 {
@@ -2996,6 +3003,17 @@ void bc_cloak_switches_shields(bc_ship_state_t *ship, const bc_ship_class_t *cls
     if (bc_shields_switched_on(ship, cls) == on) return;
     i32 id = system_of_type(ship, cls, "shield");
     if (bc_ship_switch_system(ship, cls, id, on) >= 0) announce_switch(id, on);
+}
+
+/* Cloaks and decloaks, one tick of it. A ship of the server's has no owner to say that it
+ * came out of its cloak for want of power. */
+void bc_cloak_run(int slot, const bc_ship_class_t *cls, f32 dt)
+{
+    bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    int shields = bc_cloak_step(ship, cls, bc_powered_efficiency(ship, cls, "cloak"), dt);
+    if (shields) bc_cloak_switches_shields(ship, cls, shields > 0);
+    if (slot >= BC_BASE_SLOT && ship->cloak_state == BC_CLOAK_DECLOAKING && !ship->cloak_waiting)
+        ship->cloak_requested = false;
 }
 
 /* Follow the owner's cloak bit. Stock clients report cloaking only this way. */
