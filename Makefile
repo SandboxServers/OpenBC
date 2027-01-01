@@ -59,7 +59,7 @@ CHECKSUM_SRC := src/shared/checksum/string_hash.c src/shared/checksum/file_hash.
 PROTOCOL_SRC := src/shared/protocol/cipher.c src/shared/protocol/buffer.c src/shared/protocol/opcodes.c src/shared/protocol/handshake.c src/shared/protocol/game_events.c src/shared/protocol/game_builders.c src/shared/protocol/client_transport.c src/shared/protocol/client_fix.c
 SERVER_NET_SRC := src/server/network/net.c src/server/network/peer.c src/server/network/transport.c src/server/network/gamespy.c src/server/network/reliable.c src/server/network/inbox.c src/server/network/master.c src/server/network/access.c
 JSON_SRC     := src/shared/json/json_parse.c src/shared/text/nearest.c
-GAME_SRC     := src/shared/game/ship_data.c src/shared/game/ship_state.c src/shared/game/ship_power.c src/shared/game/movement.c src/shared/game/helm.c src/shared/game/combat.c src/shared/game/hull.c src/shared/game/collision.c src/shared/game/tractor.c src/shared/game/torpedo_tracker.c src/shared/game/track.c src/shared/game/world.c src/shared/game/viewer_update.c src/shared/game/script_order.c
+GAME_SRC     := src/shared/game/ship_data.c src/shared/game/ship_state.c src/shared/game/ship_power.c src/shared/game/movement.c src/shared/game/helm.c src/shared/game/combat.c src/shared/game/hull.c src/shared/game/hull_model.c src/shared/game/collision.c src/shared/game/tractor.c src/shared/game/torpedo_tracker.c src/shared/game/track.c src/shared/game/world.c src/shared/game/viewer_update.c src/shared/game/script_order.c
 MANIFEST_SRC := tools/manifest.c
 TOML_SRC     := src/toml/toml.c
 CONFIG_SRC   := src/server/config.c
@@ -72,7 +72,7 @@ SCRIPT_SRC   := $(wildcard src/server/script/*.c)
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
-                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_captains.c src/server/server_scripts.c src/server/server_admin.c src/server/server_rcon.c src/server/server_random.c src/server/server_rotation.c src/server/shot_record.c src/server/server_script_game.c src/server/server_script_mission.c src/server/server_script_math.c src/server/server_script_ship.c src/server/server_script_helm.c src/server/server_script_orders.c src/server/server_script_native.c src/server/server_script_guns.c src/server/server_script_events.c src/server/server_script_parts.c \
+                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_captains.c src/server/server_scripts.c src/server/server_admin.c src/server/server_rcon.c src/server/server_random.c src/server/server_rotation.c src/server/server_dock.c src/server/shot_record.c src/server/server_script_game.c src/server/server_script_mission.c src/server/server_script_math.c src/server/server_script_ship.c src/server/server_script_helm.c src/server/server_script_orders.c src/server/server_script_native.c src/server/server_script_guns.c src/server/server_script_events.c src/server/server_script_parts.c src/server/server_script_story.c \
                 $(MODULE_LOADER_SRC) $(SCRIPT_SRC)
 
 BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c src/bot/bot_orders.c src/bot/bot_warp.c
@@ -271,6 +271,7 @@ test-package: server bot
 # Every Python test, and the records in docs/validation. Needs no build.
 test-lab:
 	$(PYTHON) -B tools/test_lab.py
+	$(PYTHON) -B tools/test_shot_types.py
 
 # test_module_loader needs module_loader.o + server_state.o (provides globals)
 # in addition to LIB_OBJ. It also needs DL_LIBS for dlopen/dlclose.
@@ -355,6 +356,21 @@ $(BUILD)/tests/test_script_game$(EXE): tests/test_script_game.c tests/script_com
 $(BUILD)/tests/test_script_mission$(EXE): tests/test_script_mission.c tests/script_compiler.c tests/script_compiler.h src/server/server_script_mission.c $(LIB_OBJ) $(filter-out %/main.o %/server_script_mission.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h %/server_script_mission.c,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
+# Compiled scripts for missions of one's own: the tool, and its test which takes it in.
+$(BUILD)/compile_script$(EXE): tools/compile_script.c tests/script_compiler.c tests/script_compiler.h $(SCRIPT_OBJ) $(LIB_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc -Itests $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
+$(BUILD)/tests/test_compile_script$(EXE): tests/test_compile_script.c tools/compile_script.c tests/script_compiler.c tests/script_compiler.h $(SCRIPT_OBJ) $(LIB_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc -Itests $(LDFLAGS) -o $@ $(filter-out %.h tools/compile_script.c,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
+# The sequences of a story mission, with a clock and a sender of the test's own.
+$(BUILD)/tests/test_script_story$(EXE): tests/test_script_story.c tests/script_compiler.c tests/script_compiler.h $(BUILD)/src/server/server_script_story.o $(SCRIPT_OBJ) $(LIB_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc -Itests $(LDFLAGS) -o $@ $(sort $(filter-out %.h,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
 
 # The script runner stands by itself, and so do the orders of computer ships.
 $(BUILD)/tests/test_script_math$(EXE): tests/test_script_math.c tests/script_compiler.c tests/script_compiler.h $(BUILD)/src/server/server_script_math.o $(SCRIPT_OBJ) $(LIB_OBJ)

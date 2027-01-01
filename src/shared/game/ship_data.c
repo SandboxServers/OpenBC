@@ -2,6 +2,7 @@
 #include "openbc/json_parse.h"
 #include "openbc/movement.h"
 #include "openbc/hull.h"
+#include "openbc/hull_model.h"
 #include "openbc/combat.h"
 #include <errno.h>
 #include <errno.h>
@@ -387,17 +388,21 @@ static u8 parse_part(const bc_ship_class_t *ship, const json_value_t *obj,
     return (u8)part;
 }
 
-/* A pod or nacelle. Without a place in the data, as in older mods, nothing hits it. */
-static void load_engine(bc_ship_class_t *ship, const json_value_t *obj, int slot)
+/* A pod or nacelle, or a weapon group that can be hit. Without a place in the data, as
+ * in older mods and for the groups of all stock ships, nothing hits it. Returns it if it
+ * has one. */
+static bc_subsystem_def_t *load_placed(bc_ship_class_t *ship, const json_value_t *obj, int slot)
 {
     bc_vec3_t at;
-    if (!load_vec3(json_get(obj, "position"), &at)) return;
+    if (!load_vec3(json_get(obj, "position"), &at)) return NULL;
     if (ship->engine_count >= BC_MAX_ENGINE_PARTS) {
-        over("pods and nacelles", ship->name, ship->engine_count + 1, BC_MAX_ENGINE_PARTS);
-        return;
+        over("pods, nacelles and weapon groups", ship->name, ship->engine_count + 1,
+             BC_MAX_ENGINE_PARTS);
+        return NULL;
     }
     load_subsystem(&ship->engines[ship->engine_count], obj);
-    ship->engine_slot[ship->engine_count++] = slot;
+    ship->engine_slot[ship->engine_count] = slot;
+    return &ship->engines[ship->engine_count++];
 }
 
 /* Load the serialization list: one entry per top-level system, in JSON order,
@@ -557,7 +562,7 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
                     }
                     cidx = next_hp_slot;
                     cmax = (f32)json_number(json_get(child_obj, "max_condition"));
-                    load_engine(ship, child_obj, cidx);
+                    load_placed(ship, child_obj, cidx);
                     next_hp_slot++;
                 }
                 e->child_hp_index[e->child_count] = cidx;
@@ -565,6 +570,16 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
                 e->child_part[e->child_count] = parse_part(ship, child_obj, part_used);
                 e->child_count++;
             }
+        }
+
+        /* A mod's weapon group can be hit itself. It is of its weapons' kind. */
+        bc_subsystem_def_t *group = parent_hp >= ship->subsystem_count
+                                  ? load_placed(ship, entry_obj, parent_hp) : NULL;
+        if (group) {
+            int first = e->child_count > 0 ? e->child_hp_index[0] : -1;
+            snprintf(group->type, sizeof(group->type), "%s",
+                     first >= 0 && first < ship->subsystem_count
+                     ? ship->subsystems[first].type : e->weapons);
         }
     }
 
@@ -765,9 +780,38 @@ static void *make_room(size_t n, size_t size, int limit, const char *what)
 
 void bc_registry_free(bc_game_registry_t *reg)
 {
+    for (int i = 0; i < reg->ship_count; i++) bc_hull_model_free(reg->ships[i].hull.model);
     free(reg->ships);
     free(reg->projectiles);
     memset(reg, 0, sizeof(*reg));
+}
+
+/* A modded ship's hull.model, if it has one. One that is no good stops the load. */
+static struct bc_hull_model *load_hull_model(const char *path, const bc_hull_shape_t *h,
+                                             size_t *left)
+{
+    enum { MOST = 16 + 12 * (int)(BC_HULL_MODEL_POINTS + BC_HULL_MODEL_TRIANGLES) };
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        if (errno != ENOENT) unread(path, strerror(errno));
+        return NULL;
+    }
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    const char *why = "empty, or larger than any hull model";
+    struct bc_hull_model *model = NULL;
+    u8 *data = size > 0 && size <= MOST ? malloc((size_t)size) : NULL;
+    if (data) {
+        size_t got = fread(data, 1, (size_t)size, f);
+        why = "reading it failed";
+        if (got == (size_t)size)
+            model = bc_hull_model_read(data, got, h->low, h->high, left, &why);
+        free(data);
+    } else if (size > 0 && size <= MOST) why = "no memory to read it into";
+    fclose(f);
+    if (!model) unread(path, why);
+    return model;
 }
 
 /* What a mod's scripts change for all ships alike. Without it, or without one of them,
@@ -965,6 +1009,7 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
     reg->modded = version && strcmp(version, "modded") == 0;  /* as tools/mod_data.py says */
 
     /* --- Ships --- */
+    size_t models_left = BC_HULL_MODELS_BYTES;
     json_value_t *ships_arr = json_get(manifest, "ships");
     if (ships_arr && ships_arr->type == JSON_ARRAY) {
         size_t n = json_array_len(ships_arr);
@@ -1046,6 +1091,12 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
                 ship->backup_conduit_capacity =
                     (f32)json_number(json_get(pow_obj, "backup_conduit_capacity"));
                 json_free(pow_obj);
+            }
+
+            /* Last, as only a ship that counts gives its model back. */
+            if (reg->modded && ship->hull.known) {
+                snprintf(path, sizeof(path), "%s/ships/%s/hull.model", dir, folder);
+                ship->hull.model = load_hull_model(path, &ship->hull, &models_left);
             }
 
             reg->ship_count++;

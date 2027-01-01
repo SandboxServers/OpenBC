@@ -25,6 +25,9 @@ Ship figures and hull shapes in [`data/`](../../data) are the exception to "noth
 taken from the game's scripts by [`tools/scrape_bc.py`](../../tools/scrape_bc.py) or measured on the running game. Add
 numbers the server needs, not scripts, models, sounds or prose.
 
+Data that a tool makes from a game's or a mod's own files, such as hull shapes read from models, stays on your PC. Don't
+push it, not even on a side branch.
+
 ## Say where it comes from
 
 Name the source of every protocol or game rule: a packet capture, a measurement on the original, a game script, a

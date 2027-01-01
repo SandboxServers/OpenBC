@@ -58,6 +58,7 @@ typedef struct {
     uint16_t port;
     int      max_players;
     int      captains;        /* computer captains the server runs, 0 = none */
+    char     captain_ships[2048];   /* the only ones they fly, "Galaxy,Warbird"; empty = all */
     char     name[64];        /* Capped at GameSpy hostname field size */
     char     password[512];   /* "" = anybody may join; longer than a game can send */
     char     log_level[16];   /* quiet|error|warn|info|debug|trace */
@@ -68,6 +69,7 @@ typedef struct {
     int  system;              /* Star system index 1-9 */
     bool system_set;          /* it was given, not left as it comes */
     char maps[192];           /* A new map each round, "1,4,9"; empty = off */
+    char team_ships[2][512];  /* Ships nobody flies on each side, "Galaxy,Warbird"; empty = the usual ones */
     bool maps_shuffled;       /* shuffled rather than in the list's order */
     bool all_maps;            /* see --all-maps */
     bool all_systems;         /* see --all-systems */
@@ -77,6 +79,7 @@ typedef struct {
     int  frag_limit;          /* Tens of thousands of points; -1 = no limit */
     bool collision_damage;
     bool clear_wrecks;          /* see --keep-wrecks */
+    bool mend_first_switch;     /* see --mend-first-switch */
     bool fresh_music;           /* see --no-fresh-music */
     bool torpedo_fix;           /* see --torpedo-fix */
     char shot_record[200];      /* see --shot-record */

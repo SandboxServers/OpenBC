@@ -7,6 +7,7 @@
 port        = 22101                # UDP listen port
 max_players = 9                    # Seats, one of them the server's own (1-17; the original's menu stops at 9)
 captains = 0                       # Computer captains beside the players; together at most 16
+# captain_ships = ["Galaxy", "Warbird"]  # The only ships they fly (default: all that fly and shoot)
 name        = "OpenBC Server"      # Server name shown in GameSpy browser
 password    = ""                   # Ask players for this password ("" = none)
 log_level   = "info"               # quiet|error|warn|info|debug|trace
@@ -35,6 +36,7 @@ restart_after     = 30             # Seconds from a round to the next (0 = never
 frag_limit        = -1             # Points that end the round, in ten thousands (-1 = no limit)
 collision_damage  = true           # Enable collision damage
 clear_wrecks      = true           # Take a destroyed ship off the map
+mend_first_switch = false          # See --mend-first-switch
 fresh_music       = true           # Keep players' games from freezing in a busy fight
 torpedo_fix       = false          # Offer players a fix for the crash in long battles
 # shot_record     = ""             # A folder several servers share, so that a game's
@@ -49,6 +51,8 @@ clock_fix         = false          # ... and one for the round clock running eve
 # difficulty   = 1
 # respawn_time = 10
 # mode_file    = ""
+# team1_ships  = ["Galaxy", "Sovereign"]     # Ships nobody flies on each side, for a mod's mission
+# team2_ships  = ["Warbird", "BirdOfPrey"]   # that has them (BC Remastered's AI Deathmatch)
 
 [data]
 registry  = ""                     # Ship data directory; empty = auto-detect from data/

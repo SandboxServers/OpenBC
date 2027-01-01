@@ -22,6 +22,7 @@ addresses and names belong in it, never in the code. Everything has a default.
 | `trees` | the folder of the worktrees | beside this checkout |
 | `shared` | the sessions' shared folder | `TREES/OBC-wt-lab/build-win/shared` |
 | `farm` | the scheduler's folder | none: no machines shown |
+| `evidence_python` | the Python for the reckoning of which closed checks still hold; it needs more memory than a 32-bit one can have | the one the board runs on |
 | `farm_tools` | the `tools/farm` that starts and stops campaign sessions | none: that action is refused |
 | `state` | passcode, sign-ins, history, action log | `~/.openbc/mission-control` |
 | `port` | | 8791 |
@@ -146,12 +147,34 @@ is taken from the validation tables' history, the findings and the page's own lo
 `repeats`. A cause's `stream` (who has it) and `state` (one short sentence) are shown where that list
 gives them, else "nobody named yet".
 
+## Which flights everybody may see
+
+Any server can be pointed at the telemetry store, with people on it. The public page tells of the lab's own flights
+only: their names end as the farm or the scene tools write them (`telemetry.LAB`), and no program of theirs is tagged `service`.
+Whatever else sends, whatever its name, is left out: of the list, of the single flights' pages, of every total and of the alarms. So
+give such a server the tag `service=<name>`, and no flight's name. The words under `public.hold` hold on top of that. At home everything is shown.
+
+## Pull requests: who waits for whom
+
+A pull request says what it waits for in a line of its text: "Waits for: #293", "Waits for: ten pairs of flights". The Code page
+and the front page show that line, below it what GitHub knows (draft, builds, conflicts, remarks not answered, a base other
+than main), and which others it holds up; those that hold up most come first. One without a change for six hours is told
+under "watch". The line may name people, so the public page says only which pull requests it names.
+
+## Off on purpose
+
+A machine paused by hand, with nothing of ours flying on it, is off on purpose: its silence is no alarm, and the pages say so in
+one quiet line. Should queued flights have nowhere else to go, that is told under "watch". One lent for one piece of work must be
+heard from, but owes no campaign session. The reason somebody wrote is shown after a sign-in only.
+
 ## Two branches, one function
 
 The Code page names the branches that change the same function, before anybody merges them,
 and the front page lists those in work under "watch" (`clashes.py`). It reads the commits of
-the last three days that are neither in main nor in the newest `work/pr-N`, and tries each
-merge without writing to the repository. "git would merge this without asking" is the case to
+the last three days that are neither in main nor in the newest `work/pr-N`. A pair is in
+work when both branches are open in a folder and have changed within a day; the newest hundred of those are merged on
+trial, without writing to the repository. What a commit changes, and how a trial went, is kept in the state folder, so only
+what is new costs anything. "git would merge this without asking" is the case to
 look at: nothing stops it, and the two changes may not fit together.
 
 A change both branches have word for word is no clash, nor is white space or a line end. A

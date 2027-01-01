@@ -1,7 +1,7 @@
 # Compatibility
 
-You can join an OpenBC server with an unchanged Bridge Commander 1.1; mods are experimental and nothing about them is
-promised.
+You can join an OpenBC server with an unchanged Bridge Commander 1.1; BC Remastered Deathmatch can be
+played, and other mods are experimental.
 
 This page is about the server on the main branch, read at commit `3d4c0b7f` on 2026-12-29. There are no releases, so
 another commit may behave differently. For the server's platforms and builds, see the
@@ -58,9 +58,8 @@ These are separate things, and they don't stand at the same point.
 
 ## Mods
 
-Mods are experimental. A host can make the server's data and file list from a modded game
-([which modded games can I host?](../modding/README.md)), and we have no record in the repository of a modded game on
-the main branch. Read from the code, this is what the standard setup does:
+BC Remastered 1.2.3 Deathmatch can be played; other mods and modes are experimental
+([which modded games can I host?](../modding/README.md)). Read from the code, this is what the standard setup does:
 
 | Your change | Result |
 |---|---|
@@ -72,8 +71,9 @@ the main branch. Read from the code, this is what the standard setup does:
 | Your ship has a system the server's copy of that ship doesn't | The server refuses the ship. You stay connected, but nobody else sees you. |
 | A mod sends messages of its own | The server doesn't pass on messages it doesn't know. |
 
-A host can give the server its own manifest and ship data. That setup is experimental too, and game rules added by a
-mod don't run on the server: special weapons do their plain damage, and no computer ships appear. A host who turns the file check off lets any files in, which doesn't make a mod work.
+A host can give the server its own manifest and ship data. Rules a mod adds on the host run only as far as
+[`--scripts` runs them](../modding/effects.md). A host who turns the file check off lets any files in, which doesn't make
+a mod work.
 
 ## How this is checked
 

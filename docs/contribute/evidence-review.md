@@ -35,7 +35,8 @@ as a match.
 *"A ship can fire a torpedo every 0.3 seconds."*
 
 - **Code:** `do_game_message` in [server_dispatch.c](../../src/server/server_dispatch.c) stops counting damage when one
-  ship's torpedoes come faster than one each 0.3 s on average, with up to eight at once. The shot is still passed on to
+  ship's torpedoes come faster than one each 0.3 s on average, or faster than its tubes load, with up to eight at once
+  or all its tubes hold. The shot is still passed on to
   the other players.
 - **Original:** no such limit is known (DIFF-11, still open).
 - **Test:** we found none that expects the figure.

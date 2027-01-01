@@ -8,6 +8,7 @@
 #include "openbc/client_fix.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/server_dock.h"
 #include "openbc/server_mode.h"
 #include "openbc/server_scripts.h"
 #include "server_script_mission.h"
@@ -803,7 +804,7 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
         i32 by = killer_gone ? killer_gone
                : killer_slot > 0 ? bc_player_id_of(&g_player_ids, killer_slot) : 0;
         if (!bc_is_valid_player_id(by)) by = 0;
-        bc_script_mission_lost(by, victim_slot, g_peers.peers[victim_slot].ship.dying_time);
+        bc_script_mission_lost(by, killer_gone ? 0 : killer_slot, victim_slot, g_peers.peers[victim_slot].ship.dying_time);
         bc_note_kill(bc_ms_now());
         TEL("kill", by && !killer_gone ? killer_slot : -1, TEL_OTHER(victim_slot),
             TEL_N("team0_score", g_team_scores[0]), TEL_N("team1_score", g_team_scores[1]),
@@ -2771,6 +2772,9 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
         bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index);
     if (!cls) return "ignored: unknown ship";
 
+    if (bc_dock_inside(target_slot) || (source_slot >= 0 && bc_dock_inside(source_slot)))
+        return "ignored: at the dock";
+
     /* Nothing rams across places, or on the way between them. */
     if (!bc_same_place(ship, source_slot >= 0 ? &g_peers.peers[source_slot].ship : ship))
         return "ignored: in another place";
@@ -3305,6 +3309,74 @@ static bool numbers_known(const bc_ship_class_t *cls)
     return cls->ser_list.count > 0;
 }
 
+/* The original never gives "tell the others when I am switched" a first value for
+ * shields, tractor beams, tubes, pulse weapons, sensors or cloak (PoweredSubsystem's
+ * constructor): a new ship's game may keep its first switch to itself. Any 0x0A about a
+ * system sets it, and switches nothing that already is as it says. So with
+ * --mend-first-switch a new ship's owner is told back the state its own ship message
+ * gave each system. Not the cloak: "off" arriving after its owner began to cloak would
+ * decloak it on that one screen, and everybody learns of a cloak from the ship's
+ * updates anyway. */
+#define MEND_ECHO_MS 10000u
+static struct { u32 ship, at_ms; } g_mended[BC_MAX_PLAYERS];
+
+static bool tell_switch(int peer_slot, i32 system_id, bool on)
+{
+    u8 msg[32];
+    int n = bc_build_system_switch(msg, sizeof(msg), system_id, on);
+    return n > 0 && bc_queue_reliable(peer_slot, msg, n);
+}
+
+static void mend_first_switch(int peer_slot, const u8 *state, int len)
+{
+    const bc_peer_t *peer = &g_peers.peers[peer_slot];
+    const bc_ship_class_t *cls;
+    i8 on[BC_SS_MAX_ENTRIES];
+    int told = 0, off = 0;
+
+    g_mended[peer_slot].ship = 0;
+    if (!g_mend_first_switch || peer->captain || !peer->has_ship) return;
+    cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    /* With numbers that are a guess, another system could be switched */
+    if (!cls || !numbers_known(cls) || !bc_ship_spawn_switches(cls, state, len, on)) return;
+    for (int i = 0; i < cls->ser_list.count && i < BC_SS_MAX_ENTRIES; i++) {
+        i32 id = peer->ship.subsys_obj_id[cls->ser_list.entries[i].hp_index];
+        if (strcmp(cls->subsystems[cls->ser_list.entries[i].hp_index].type, "cloak") == 0)
+            continue;
+        if (on[i] < 0 || !id || !tell_switch(peer_slot, id, on[i] != 0)) continue;
+        told++;
+        off += !on[i];
+    }
+    g_mended[peer_slot].ship = (u32)peer->ship.object_id;
+    g_mended[peer_slot].at_ms = bc_ms_now();
+    LOG_DEBUG("game", "slot=%d told its new ship's %d switches, %d of them off", peer_slot,
+              told, off);
+}
+
+/* A switch the owner made while ours were on their way may have been undone by them on
+ * the owner's screen. Told back, it stands again; where nothing undid it, this changes
+ * nothing. */
+static void echo_early_switch(int peer_slot, const u8 *payload, int len)
+{
+    const bc_peer_t *peer = &g_peers.peers[peer_slot];
+    const bc_ship_class_t *cls;
+    i32 id;
+    bool on;
+    if (!g_mended[peer_slot].ship || !peer->has_ship ||
+        g_mended[peer_slot].ship != (u32)peer->ship.object_id ||
+        bc_ms_now() - g_mended[peer_slot].at_ms > MEND_ECHO_MS ||
+        !bc_parse_system_switch(payload, len, &id, &on)) return;
+    cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    if (!cls) return;
+    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++)
+        if (id && peer->ship.subsys_obj_id[i] == id) {
+            if (i < cls->subsystem_count && strcmp(cls->subsystems[i].type, "cloak") == 0)
+                return;                              /* never told, so not undone */
+            tell_switch(peer_slot, id, on);
+            return;
+        }
+}
+
 static void note_numbers(const bc_peer_t *peer, numbered_ship_t *out)
 {
     const bc_ship_class_t *cls;
@@ -3542,6 +3614,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
     /* --- Weapon/combat events: relay to all others (reliable) --- */
     case BC_OP_START_FIRING:
+        bc_dock_shot(peer_slot);
         bc_relay_to_others(peer_slot, payload, payload_len, true);
         note_start_firing(peer_slot, payload, payload_len);
         break;
@@ -3554,6 +3627,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     case BC_OP_SUBSYS_STATUS:
         bc_relay_to_others(peer_slot, payload, payload_len, true);
         note_system_switch(peer_slot, payload, payload_len);
+        echo_early_switch(peer_slot, payload, payload_len);
         break;
 
     case BC_OP_STOP_FIRING_AT:
@@ -3646,6 +3720,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
     case BC_OP_TORPEDO_FIRE: {
         if (fire_flood_drops(peer_slot)) break;
+        bc_dock_shot(peer_slot);
         bc_torpedo_event_t ev;
         if (!bc_parse_torpedo_fire(payload, payload_len, &ev)) {
             LOG_WARN("combat", "slot=%d malformed TorpedoFire", peer_slot);
@@ -3711,6 +3786,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
     case BC_OP_PULSE_FIRE: {
         if (fire_flood_drops(peer_slot)) break;
+        bc_dock_shot(peer_slot);
         bc_pulse_event_t ev;
         if (!bc_parse_pulse_fire(payload, payload_len, &ev)) {
             LOG_WARN("combat", "slot=%d malformed PulseFire", peer_slot);
@@ -3937,6 +4013,14 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             u8 verify[8];
             int n = bc_build_verify_object(verify, sizeof(verify), peer->object_id);
             if (n > 0) bc_send_to_all(verify, n, true);
+        }
+        if (opcode == BC_OP_OBJ_CREATE_TEAM && have_ship_blob && appearing &&
+            payload_len >= 3 + 44 + 2) {
+            /* The two names, and then the systems, as above */
+            int at = 3 + 44;
+            at += 1 + payload[at];
+            at += 1 + payload[at];
+            mend_first_switch(peer_slot, payload + at, payload_len - at);
         }
         break;
     }
@@ -4174,6 +4258,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         break;
 
     default:
+        if (bc_script_mission_said(peer_slot, payload, payload_len)) break;
         g_stats.opcodes_rejected[opcode]++;
         LOG_WARN("game", "slot=%d opcode=0x%02X (%s) len=%d (unhandled)",
                  peer_slot, opcode, name ? name : "?", payload_len);

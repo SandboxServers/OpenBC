@@ -21,13 +21,15 @@ import threading
 import time
 import urllib.parse
 
-from . import battle, seen, telemetry, web
+from . import alarms, battle, seen, telemetry, web
 
 KINDS = ('hold', 'state', 'evidence')
 MOST = 40_000_000               # bytes of one frame
-ADDRESS = re.compile(r'(?<![\d.])(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254)(?:\.\d{1,3}){2,3}(?![\d.])')
+ADDRESS = re.compile(r'(?<![\d.])(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254)(?:\.\d{1,3}){2,3}(?![\d.])'
+                     r'|(?<![\d.])(?!127\.0\.0\.1(?!\d))(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])')         # and any other whole one
 MAIL = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+')
 SIGN_IN = 'sign in to read it'
+FROM_STORE = ('battles', 'sending', 'telemetry')        # parts this server reads itself
 
 
 def clean(value):
@@ -81,6 +83,16 @@ def without(value, words):
 def outside(snap, events, games=False):
     """What everybody may see: what is shown at home without a sign-in, but for the systems the
     machines run and the numbers of processes and sessions."""
+    # The store is read beside the page for everybody, by rules of its own, and nothing of it is sent from here. An alarm
+    # about who sends names flights: it is told again, of the lab's alone. How many flights are kept is counted over all
+    # of them at home, so no alarm tells it here; the page has its own count.
+    sending = snap.get('sending')
+    snap = {k: v for k, v in snap.items() if k not in FROM_STORE}
+    told = [a for a in snap.get('alarms', []) if not a['key'].startswith('sending:')]
+    if sending:
+        mine = {k: [x for x in sending.get(k, []) if telemetry.lab(x['run'])] for k in ('watch', 'lost')}
+        told += alarms.of_sending({'sending': mine}, snap['now'])
+    snap['alarms'] = sorted(told, key=lambda a: alarms.ORDER[a['kind']])
     out = web.public(snap)
     for m in (out.get('farm') or {}).get('machines', []):
         m['system'] = ''
@@ -89,14 +101,19 @@ def outside(snap, events, games=False):
     if not games:                                           # shown to everybody only once that is switched on
         out.pop('games', None)
         out['sources'] = {k: v for k, v in (out.get('sources') or {}).items() if k != 'games'}
-    out['sources'] = {k: v for k, v in (out.get('sources') or {}).items() if k not in web.AT_HOME}
+    out['sources'] = {k: v for k, v in (out.get('sources') or {}).items() if k not in web.AT_HOME and k not in FROM_STORE}
     for s in out.get('sessions') or []:
         s['id'] = s.get('stream') or s.get('short')
     for p in (out.get('flights') or {}).get('loose', []):
         p['pid'] = 0
     out['alarms'] = [a for a in out['alarms'] if a['kind'] != 'you']        # who reads it there is not who is waited for
-    out['events'] = [e for e in events if e['kind'] in ('code', 'progress')]
-    return clean(web.scrub(out))
+    out['events'] = [e for e in events if e['kind'] in web.OPEN_EVENTS]
+    held = [m.get('by_hand') for m in (out.get('farm') or {}).get('machines', [])]      # without its reason already: see web.public
+    out = web.scrub(out)
+    for m, by_hand in zip((out.get('farm') or {}).get('machines', []), held):
+        if by_hand:
+            m['by_hand'] = by_hand
+    return clean(out)
 
 
 def drill(evidence):
@@ -120,7 +137,7 @@ class Sender(threading.Thread):
         if state.get('hold') != self.hold:                  # first, so that nothing is shown before it is known
             state['hold'] = self.hold
             yield {'kind': 'hold', 'body': {'words': self.hold}}
-        yield {'kind': 'state', 'body': without(outside(self.board.snapshot(), self.board.history.events(300), self.games), self.hold)}
+        yield {'kind': 'state', 'body': without(outside(self.board.snapshot(), self.board.history.events(300, kinds=web.OPEN_EVENTS), self.games), self.hold)}
         if state.get('evidence') is not self.board.evidence.data and self.board.evidence.data:
             state['evidence'] = self.board.evidence.data
             yield {'kind': 'evidence', 'body': without(drill(self.board.evidence), self.hold)}
@@ -186,7 +203,7 @@ class Everybody:
 
     def __init__(self, folder, store=None, hosts=(), ask=telemetry.ask_store):
         self.folder, self.hosts, self.lock, self.files, self.made = folder, set(hosts), threading.Lock(), {}, collections.OrderedDict()
-        self.battles = battle.Battles(store, ask) if store else None
+        self.battles = battle.Battles(store, ask, everybody=True) if store else None
         self.seen = seen.Seen(store, ask) if store else None
         self.store, self.ask, self.own, self.pause = store, ask, {}, 1.0
         self.any, self.costly, self.room = Rate(120, 6), Rate(30, 1), threading.Lock()
@@ -211,7 +228,7 @@ class Everybody:
         """Reads the store for the list of battles, as long as the server runs."""
         parts = {'battles': (10, 'the flights in the telemetry', self.battles.look),
                  'telemetry': (60, 'the telemetry store', lambda: telemetry.look(self.store, self.ask)),
-                 'sending': (60, 'what the flights send', lambda: telemetry.health(self.store, self.ask))}
+                 'sending': (60, 'what the flights send', lambda: telemetry.health(self.store, self.ask, everybody=True))}
         while True:
             for key, (every, label, read) in parts.items():
                 at, got, _ = self.own.get(key, (0, None, None))
@@ -255,7 +272,7 @@ class Everybody:
     def listed(self, run):
         """Only flights of the list can be opened, so nobody makes the store search for others."""
         words = self.held()
-        if words is None:
+        if words is None or not telemetry.lab(run):
             return False
         listed = ((self.own.get('battles') or (0, None))[1] or {}).get('runs', [])
         return any(r['run'] == run for r in without([r for r in listed if r['run'] == run], words))

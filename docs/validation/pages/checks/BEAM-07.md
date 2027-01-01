@@ -21,7 +21,7 @@ Before 6e85cbf every beam hit had a radius of 0.25 and the Sovereign's aft tubes
 
 **Finding:** fixed
 
-**Note:** Found by the source audit of 2026-12-27
+**Note:** Found by the source audit of 2026-12-27 Issue #219 is closed into this check (31 December): what remains of it is the Sovereign's Aft Tractor 1 under a Sovereign's beams from the side, 0.400 from our hit point where it reaches 0.4.
 
 **Issue:** 219
 

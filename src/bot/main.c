@@ -115,6 +115,7 @@ static int                g_spacing = 20;       /* between bots without a place 
 static int                g_team = -1;
 static bool               g_teams;          /* a team mission: each picks its side */
 static const char        *g_side0 = "";     /* side 0 flies this faction's ships only */
+static int                g_ack_for = 0;        /* seconds; 0 = always */
 static int                g_contacts = 1;       /* points in a collision report */
 static int                g_respawn_sec = 10;
 static volatile sig_atomic_t g_stop = 0;
@@ -259,6 +260,7 @@ static const rc_ship_t *pick_target(const bot_t *b)
             if (bot_same_word(s->name, b->target)) return s;
             continue;
         }
+        if (bot_client_holds(&b->net, s->id)) continue;
         /* s->team is the create message's byte, the player's number. */
         if (s->team == b->follow_id) return s;
         const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, s->species);
@@ -365,6 +367,21 @@ static void on_message(void *ctx, const u8 *payload, int len)
         const rc_ship_t *me = own_ship(b);
         if (!me || me->exploding) bc_tel_cause_get(&b->died_trace, &b->died_conn);
     }
+}
+
+/* How a mod's ship tells its health: its systems are in the mod's own order. */
+static const char *mod_layout(u8 species)
+{
+    static char layout[2 * BC_SS_MAX_ENTRIES + 1];
+    return bot_health_layout(bc_registry_find_ship(&g_reg, species), layout, sizeof(layout))
+         ? layout : NULL;
+}
+
+/* What a bot knows before a game tells it anything. */
+static void world_anew(bot_t *b)
+{
+    memset(&b->world, 0, sizeof(b->world));
+    if (g_reg.modded) b->world.layout = mod_layout;
 }
 
 /* --- Tracking --- */
@@ -509,7 +526,8 @@ static bool in_bounds(bc_vec3_t at)
            fabsf(at.z) < BC_POS_LIMIT;
 }
 
-/* A free spot near one of the people in a place. */
+/* A free spot near one of the people in a place: clear of the planets and rocks, of the
+ * ships there and of a station's hull. */
 static bool spot_near(bot_t *b, const bc_ship_class_t *cls, int place, bc_vec3_t *spot)
 {
     const rc_ship_t *there[RC_MAX_SHIPS];
@@ -520,6 +538,12 @@ static bool spot_near(bot_t *b, const bc_ship_class_t *cls, int place, bc_vec3_t
     if (!count) return false;
     const rc_ship_t *who = there[bot_mind_roll(&b->mind, count)];
     const f32 *at = strcmp(who->region, "warp") == 0 ? who->arrives : who->pos;
+    const u32 now = bc_ms_now();
+    bot_obstacle_t ships[RC_MAX_SHIPS];
+    int n = 0;
+    for (int i = 0; i < RC_MAX_SHIPS; i++)
+        if (b->world.ships[i].present && place_of(&b->world.ships[i], false) == place)
+            ships[n++] = as_obstacle(b, &b->world.ships[i], now);
     for (int i = 0; i < 100; i++) {
         const bc_vec3_t way = {
             (f32)(bot_mind_roll(&b->mind, 201) - 100), (f32)(bot_mind_roll(&b->mind, 201) - 100),
@@ -527,7 +551,8 @@ static bool spot_near(bot_t *b, const bc_ship_class_t *cls, int place, bc_vec3_t
         const f32 away = (f32)(NEAR_LEAST + bot_mind_roll(&b->mind, NEAR_MOST - NEAR_LEAST));
         *spot = bc_vec3_add((bc_vec3_t){ at[0], at[1], at[2] },
                             bc_vec3_scale(bc_vec3_normalize(way), away));
-        if (in_bounds(*spot) && bc_world_is_free(&g_map, (u8)place, *spot, cls->radius))
+        if (in_bounds(*spot) && bc_world_is_free(&g_map, (u8)place, *spot, cls->radius) &&
+            bot_start_free(*spot, bot_hull_reach(cls), ships, n))
             return true;
     }
     return false;
@@ -591,12 +616,25 @@ static void turn_as_a_player(bot_t *b)
     bc_ship_place(st, st->pos.x, st->pos.y, st->pos.z);      /* told as turned */
 }
 
+static bool g_named_only;               /* --deck with --ship: those ships and no others */
+static bool g_named[BC_MAX_SHIPS];
+
+/* What is dealt to one side; the count. */
+static int deck_ships(int side, int *all)
+{
+    const int n = bot_menu_ships(&g_reg, g_side0, side, all);
+    int kept = 0;
+    for (int i = 0; i < n; i++)
+        if (!g_named_only || g_named[all[i]]) all[kept++] = all[i];
+    return kept;
+}
+
 /* The next ship of the captain's deck, not one another of this program's is flying. */
 static void deal(bot_t *b)
 {
     int all[BC_MAX_SHIPS];
     bool taken[BC_MAX_SHIPS] = { false };
-    const int n = bot_menu_ships(&g_reg, g_side0, b->team, all);
+    const int n = deck_ships(b->team, all);
     if (n == 0) return;
     if (b->deck_side != b->team) b->dealt = 0;     /* other ships: a new deck */
     b->deck_side = b->team;
@@ -807,6 +845,7 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         for (int f = 0; f < 6; f++) sum += (f32)s->shields[f];
         c->shields = s->shields_seen ? sum / (6.0f * 255.0f) : 1.0f;
         c->enemy = bot_is_enemy(&b->world, s, at.cls, b->team);
+        c->held = bot_client_holds(&b->net, s->id);
     }
     health_table(me, b->ship.cls, &hull);
     self.hull = hull >= 0.0f ? hull / 100.0f : -1.0f;
@@ -1114,12 +1153,13 @@ static bool rejoin(bot_t *b, const bc_addr_t *host, u32 now)
     b->net.capture = was.capture;
     b->net.on_message = was.on_message;
     b->net.ctx = was.ctx;
-    memset(&b->world, 0, sizeof(b->world));
+    world_anew(b);
     b->flying = b->spawn_due = b->round_over = false;
     b->spawns = 0;
     b->ids = 0;                       /* the server says where to go on */
     b->closed_ms = 0;
     b->shown_state = BOT_CONNECTING;
+    b->net.ack_for_ms = g_ack_for * 1000;
     return bot_client_open(&b->net, host);
 }
 
@@ -1213,6 +1253,8 @@ static void usage(void)
         "  --weapons LIST       all (phasers and torpedoes), full (pulses too),\n"
         "                       phasers, torpedoes or none (default all)\n"
         "  --power LIST         Where the power sliders stand, 1-125 percent\n"
+        "  --no-acks-after S    Acknowledge nothing after S seconds, and go on sending:\n"
+        "                       a test of the server\n"
         "  --contacts N         Points in a collision report, 1 or 2 (default 1)\n"
         "  --pos X,Y,Z          Where the first bot appears (default 30,0,0), or a\n"
         "                       place for each, separated by /. All face +Y.\n"
@@ -1228,7 +1270,8 @@ static void usage(void)
         "                       other place about every SEC seconds\n"
         "  --finish             With --mind: stay on a target until it is down, unless\n"
         "                       it hides or stays far off, or another is nearly down\n"
-        "  --deck               Each takes all the ships in turn, one a life\n"
+        "  --deck               Each takes all the ships in turn, one a life; with\n"
+        "                       --ship only those named there\n"
         "  --first-side-faction <f>  Side 0 takes this faction's ships only, side 1 the others\n"
         "  --captain            As a server runs its captains: comes back after\n"
         "                       falling out, with the server's secret\n"
@@ -1298,7 +1341,7 @@ static const char *const OPTIONS[] = {
     "--orders", "--telemetry", "--telemetry-user", "--telemetry-run",
     "--telemetry-machine", "--telemetry-scene", "--telemetry-build", "--telemetry-tag",
     "--name", "--ship", "--track", "--capture", "--data", "--answers", "--game-dir", "--fix",
-    "--behavior", "--target", "--weapons", "--power", "--contacts", "--count", "--team",
+    "--behavior", "--target", "--weapons", "--power", "--contacts", "--no-acks-after", "--count", "--team",
     "--spacing", "--teams", "--first-side-faction", "--respawn", "--from", "--mind", "--warps", "--rate", "--duration", "--pos",
 };
 #define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
@@ -1307,6 +1350,7 @@ int main(int argc, char **argv)
 {
     bool named = false;                 /* --name was given */
     const char *join = NULL, *from = NULL, *name = "Bot", *ship_list = "galaxy";
+    bool ships_named = false;
     const char *track = NULL, *capture = NULL, *game_dir = NULL, *log_file = NULL;
     const char *answers = "manifests/vanilla-1.1-answers.txt";
     bot_fix_t fix = BOT_FIX_HAVE;
@@ -1368,7 +1412,7 @@ int main(int argc, char **argv)
         }
         else if (strcmp(opt, "--name") == 0) { name = val; named = true; }
         else if (strcmp(opt, "--first-side-faction") == 0) g_side0 = val;
-        else if (strcmp(opt, "--ship") == 0) ship_list = val;
+        else if (strcmp(opt, "--ship") == 0) { ship_list = val; ships_named = true; }
         else if (strcmp(opt, "--track") == 0) track = val;
         else if (strcmp(opt, "--capture") == 0) capture = val;
         else if (strcmp(opt, "--data") == 0) g_data = val;
@@ -1382,6 +1426,7 @@ int main(int argc, char **argv)
         else if (strcmp(opt, "--target") == 0) targets = val;
         else if (strcmp(opt, "--weapons") == 0) weapons = val;
         else if (strcmp(opt, "--power") == 0) powers = val;
+        else if (strcmp(opt, "--no-acks-after") == 0) ok = parse_int(val, 1, 3600, &g_ack_for);
         else if (strcmp(opt, "--contacts") == 0) ok = parse_int(val, 1, 2, &g_contacts);
         else if (strcmp(opt, "--count") == 0) ok = parse_int(val, 1, MAX_BOTS, &g_bot_count);
         else if (strcmp(opt, "--team") == 0) ok = parse_int(val, 0, 1, &g_team);
@@ -1428,12 +1473,26 @@ int main(int argc, char **argv)
         fprintf(stderr, "openbc-bot: cannot load ship data from %s\n", g_data);
         return 1;
     }
+    g_named_only = g_deck && ships_named;
+    for (const char *p = ship_list; g_named_only && p; ) {
+        char ship[32];
+        pick_name(p, 0, ship, sizeof(ship));
+        const int found = find_ship(ship);
+        if (found < 0) {
+            fprintf(stderr, "openbc-bot: unknown ship \"%s\" in --ship\n", ship);
+            return 2;
+        }
+        g_named[found] = true;
+        p = strchr(p, ',');
+        if (p) p++;
+    }
     for (int side = 0; g_deck && side < 2; side++) {
         int all[BC_MAX_SHIPS];
         const int wanted = g_teams ? side : g_team;
-        if (bot_menu_ships(&g_reg, g_side0, wanted, all) == 0) {
+        if (deck_ships(wanted, all) == 0) {
             fprintf(stderr, "openbc-bot: no ship to deal for side %d: nothing in %s is of "
-                    "the faction \"%s\", or everything is\n", wanted, g_data, g_side0);
+                    "the faction \"%s\", or everything is%s\n", wanted, g_data, g_side0,
+                    g_named_only ? ", among those of --ship" : "");
             return 1;
         }
     }
@@ -1472,6 +1531,7 @@ int main(int argc, char **argv)
         b->net.game_dir = game_dir ? dir : NULL;
         b->net.on_message = on_message;
         b->net.ctx = b;
+        world_anew(b);
         char word[32];
         pick_name(behaviors, i, word, sizeof(word));
         if (!bot_parse_behavior(word, &b->ship.behavior)) {
@@ -1566,6 +1626,7 @@ int main(int argc, char **argv)
         if (opened < g_bot_count &&
             (opened == 0 || g_bots[opened - 1].net.state >= BOT_IN_GAME)) {
             g_bots[opened].net.capture = capture_writer;
+            g_bots[opened].net.ack_for_ms = g_ack_for * 1000;
             if (!bot_client_open(&g_bots[opened].net, &host)) goto done;
             opened++;
         }

@@ -4,14 +4,14 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Ship roster |  |  |  |  |  | 16 |  | 16 |
+| Ship roster |  | 1 |  |  |  | 15 |  | 16 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
+| [HULL-cardfreighter](../checks/HULL-cardfreighter.md) | Prefinal | Recorded notes, no paired runs | No player of the original can get this ship: its menu stops one short of it. Forced in by our test pilot, our server took it, the original's menu script failed. |
 | [HULL-akira](../checks/HULL-akira.md) | In progress | Measured in paired games, not complete | Its hull, shields and systems take damage and repair like the original in repeated flights. Some finer points are not yet compared. |
 | [HULL-ambassador](../checks/HULL-ambassador.md) | In progress | Measured in paired games, not complete | Its hull, shields and systems take damage and repair like the original in repeated flights. Some finer points are not yet compared. |
 | [HULL-birdofprey](../checks/HULL-birdofprey.md) | In progress | Measured in paired games, not complete | Its hull, shields and systems take damage and repair like the original in repeated flights. Some finer points are not yet compared. |
-| [HULL-cardfreighter](../checks/HULL-cardfreighter.md) | In progress | Recorded notes, no paired runs | The original does not offer this ship in its menu. Forced in once, our server accepted it. |
 | [HULL-cardhybrid](../checks/HULL-cardhybrid.md) | In progress | Measured in paired games, not complete | Its hull, shields and systems take damage and repair like the original in repeated flights. Some finer points are not yet compared. |
 | [HULL-galaxy](../checks/HULL-galaxy.md) | In progress | Measured in paired games, not complete | Its hull, shields and systems take damage and repair like the original in repeated flights. Some finer points are not yet compared. |
 | [HULL-galor](../checks/HULL-galor.md) | In progress | Measured in paired games, not complete | Its hull, shields and systems take damage and repair like the original in repeated flights. Some finer points are not yet compared. |

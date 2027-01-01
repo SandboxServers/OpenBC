@@ -29,7 +29,7 @@ _BLOCK = b"NiBinaryVoxelData"
 
 
 class NoVoxels:
-    """A model with no voxel file: the game finds nothing inside it."""
+    """A model whose voxels the game does not load: it finds nothing inside it."""
 
     def inside(self, _point):
         return False

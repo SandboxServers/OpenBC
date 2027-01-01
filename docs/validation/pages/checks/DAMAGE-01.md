@@ -19,6 +19,8 @@ Hull falls as on the original. In the match, 29 s into the second attack, the wa
 
 **Finding:** seen
 
+**Note:** Issue #214 (shots from behind miss the core) is closed (31 December): the deaths scene matched in three pairs on d751882 (a1 to a3). What remains is the late first kill after a ram, held here.
+
 **Test or tool:** tests/test_combat_damage.c
 
 **Issue:** 214

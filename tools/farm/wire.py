@@ -38,7 +38,9 @@ BOTS = re.compile(r"bots (\d{1,6}) ([1-8]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
 # stock_host.py, stock_join.py). Nothing else is run.
 CHECK = re.compile(r"seats (race|halfway|twice|middle)( after (1[01][0-9]|120|[1-9]?[0-9]))?"
                    r"|roster( waiting| names( [A-Za-z0-9]{1,20}){3})?"
-                   r"|host (states|altered|defaults|ports)|join [1235]( again( after (1[01][0-9]|120|[1-9]?[0-9]))?)?")
+                   r"|host (states|altered|defaults|ports)|join [1235]( again( after (1[01][0-9]|120|[1-9]?[0-9]))?)?"
+                   r"|door( quiet (1[01][0-9]|120|[1-9]?[0-9]))?"
+                   r"|files (app|ship|hardpoint|missing|extra|multiplayer( (OK|Cancel))?)")
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
 SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK", "pilot-trace": "OPENBC_PILOT_TRACE",
@@ -249,6 +251,13 @@ def locked(path, wait=30.0):
         yield
     finally:
         os.remove(lock)
+
+
+def scene_versions(tools, name):
+    """A scene's versions in a job's tools: in scenes.json, or in a file of its own."""
+    docs = os.path.join(tools, "docs", "validation")
+    return ((read_json(os.path.join(docs, "scenes.json")) or {}).get(name)
+            or read_json(os.path.join(docs, "scenes", name + ".json")) or [])
 
 
 def read_json(path, default=None):
@@ -528,6 +537,11 @@ def check_words(mark):
         if words[2:3] == ["after"]:     # seconds at the menu before going back in
             again += ["--again-wait", words[3]]
         return "stock_join.py", ["--mission", words[0], "--minimize", *again]
+    if tool == "door":
+        return "stock_door.py", ["--quiet", words[1]] if words else []
+    if tool == "files":
+        answer = ["--answer", words[1]] if words[1:] else []
+        return "stock_files.py", ["--change", words[0], *answer]
     after = ["--after", words[2]] if words[1:2] == ["after"] else []
     return f"stock_{tool}.py", ["--scene", words[0], *after]
 

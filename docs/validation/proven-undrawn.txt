@@ -36,3 +36,5 @@ helm
 hull
 starbasecloak
 between
+repairslow
+powerhalf

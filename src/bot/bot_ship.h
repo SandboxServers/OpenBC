@@ -195,6 +195,10 @@ bool bot_start_free(bc_vec3_t place, f32 reach, const bot_obstacle_t *others, in
 bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
                           int count);
 
+/* How a ship of this class tells its health, as rc_layout() of world_view.h has it for the
+ * stock ships: a letter for each system and how many parts it has. False if it does not fit. */
+bool bot_health_layout(const bc_ship_class_t *cls, char *out, size_t size);
+
 /* 0x15 message reporting that this ship was hit. A stock client reports only
  * its own ship and gives the other one as 0, even when it rammed a player.
  * points is 1, or 2 for a hull that touches in two places. */

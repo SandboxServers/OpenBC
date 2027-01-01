@@ -101,7 +101,8 @@ def under(root, *patterns):
 def tools_files(root):
     """The runner and what it reads, from this worktree."""
     return under(root, "tools/*.py", "tools/stock_pilot/Local.py",
-                 "docs/validation/scenes.json", "docs/validation/speed-limits.json",
+                 "docs/validation/scenes.json", "docs/validation/scenes/*.json",
+                 "docs/validation/speed-limits.json",
                  "manifests/vanilla-1.1-answers.txt", "manifests/vanilla-1.1.json",
                  "manifests/known-scripts.txt",     # a server is started from here
                  "data/vanilla-1.1/**")
@@ -130,32 +131,45 @@ def built_when(exe):
     return os.path.getmtime(exe)
 
 
-def stale_server(folder, root=ROOT):
+def stale_server(folder, root=ROOT, build=""):
     """Is the server in this folder the one of the commit its commit.txt names? Raises
-    ValueError where it is not, and gives what is to be said where that cannot be told."""
+    ValueError where it is not, and gives what is to be said where that cannot be told.
+    Without a commit.txt a program that names its commit is held against build, the
+    job's label, where that label is a commit and nothing else."""
     sources = ("--", "src", "include", "Makefile")
 
     def git(*words):
         return subprocess.run(["git", "-C", root, *words], capture_output=True, text=True)
 
+    names = ["openbc-server.exe"]
+    if os.path.exists(os.path.join(folder, "data", "server.native")):
+        names.append("openbc-server")       # the Linux one flies then, see native_server
+
+    def says(name):
+        with open(os.path.join(folder, name), "rb") as f:
+            return re.search(rb"([0-9a-f]{7,40}) 20\d\d-\d\d-\d\d(\+?)", f.read())
+
     try:
         with open(os.path.join(folder, "commit.txt"), encoding="utf-8") as f:
             commit = f.read().split()[0]
     except (OSError, IndexError):
+        if re.fullmatch(r"[0-9a-f]{7,40}", build or ""):
+            for name in names:
+                stamp = says(name)
+                built = stamp and stamp.group(1).decode()
+                if built and git("diff", "--quiet", built, build, *sources).returncode == 1:
+                    raise ValueError(f"{os.path.join(folder, name)} was built from {built}, "
+                                     f"not from the build {build} the job names: a stale build")
         return "no commit.txt: nothing says what this server was built from"
     # when the sources last changed on this line of the history: a merge counts from
     # when it was made, and a commit that leaves them alone does not count
     changed = git("log", "-1", "--first-parent", "--format=%ct", commit, *sources)
     if changed.returncode or not changed.stdout.strip():
         return f"commit.txt names {commit}, which {root} does not know"
-    names = ["openbc-server.exe"]
-    if os.path.exists(os.path.join(folder, "data", "server.native")):
-        names.append("openbc-server")       # the Linux one flies then, see native_server
     warnings = []
     for name in names:
         exe = os.path.join(folder, name)
-        with open(exe, "rb") as f:
-            stamp = re.search(rb"([0-9a-f]{7,40}) 20\d\d-\d\d-\d\d(\+?)", f.read())
+        stamp = says(name)
         if stamp:       # it says itself
             built, changed_files = stamp.group(1).decode(), stamp.group(2)
             differ = git("diff", "--quiet", built, commit, *sources).returncode
@@ -696,7 +710,7 @@ def register(state, args):
     if not game:
         raise ValueError("no game copy yet: farm.py game --from a lab")
     programs = programs_files(args.bin)
-    warning = stale_server(args.bin)
+    warning = stale_server(args.bin, build=getattr(args, "build", ""))
     if warning:
         print(f"WARNING: {warning}", file=sys.stderr)
     # the file list too: a server that tells starts in a folder of its programs alone

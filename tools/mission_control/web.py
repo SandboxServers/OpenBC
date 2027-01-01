@@ -65,6 +65,9 @@ SHOWN = {'now', 'heard', 'starting', 'sources', 'host', 'sessions', 'flights', '
          'games', 'decisions', 'findings', 'main', 'builds', 'telemetry', 'battles', 'sending', 'alarms'}
 
 
+# The kinds of events that are told without a sign-in.
+OPEN_EVENTS = ('code', 'progress')
+
 # Shown at home to anybody too, and never sent out.
 AT_HOME = {'standing'}
 
@@ -76,6 +79,8 @@ def public(snap):
         keep = ('id', 'name', 'short', 'stream', 'alive', 'status', 'status_since', 'started', 'last', 'agents',
                 'model', 'tokens', 'tokens_hour', 'activity')
         out['sessions'] = [{k: s[k] for k in keep if k in s} for s in out['sessions']]
+    if out.get('pulls'):                            # what one says it waits for may name people: only that it says so goes out
+        out['pulls'] = dict(out['pulls'], pulls=[dict(p, says=bool(p.get('says'))) for p in out['pulls']['pulls']])
     if out.get('findings') is not None:
         out['findings'] = []
     if out.get('games'):
@@ -107,9 +112,9 @@ def public(snap):
     out = scrub(out)
     for m, full in zip((out.get('farm') or {}).get('machines', []), (snap.get('farm') or {}).get('machines', [])):
         if full.get('by_hand'):
-            m['by_hand'] = {'since': full['by_hand'].get('since', 0), 'why': ''}
+            m['by_hand'] = {'since': full['by_hand'].get('since', 0), 'why': '', 'only': bool(full['by_hand'].get('only'))}
         if full.get('by_hand') or full.get('paused'):   # the scheduler repeats the reason here
-            m['waits'] = 'paused by hand' if full.get('by_hand') else 'takes no new work'
+            m['waits'] = 'off on purpose' if full.get('by_hand') else 'takes no new work'
             m['paused'] = full.get('paused') and 'takes no new work'
     return out
 
@@ -260,10 +265,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             hours = max(1, min(24 * 60, int(query.get('hours', ['24'])[0] or 24)))
             return self.say(200, app.board.history.series(names, hours) if names else {})
         if url.path == '/api/events':
-            events = app.board.history.events(300)
-            if not signed:
-                events = [e for e in events if e['kind'] in ('code', 'progress')]
-            return self.say(200, events)
+            return self.say(200, app.board.history.events(300, kinds=None if signed else OPEN_EVENTS))
         if url.path == '/fleet' and signed and app.config.farm:
             try:
                 with open(os.path.join(app.config.farm, 'fleet.html'), 'rb') as f:

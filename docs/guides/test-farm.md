@@ -267,7 +267,9 @@ at start and every `check_hours` while nothing flies; one that changed is fetche
 disk without hard links is refused. Recordings are removed once the scheduler has them; a
 worker takes no more jobs while more than `max_results_gb` wait.
 
-**A drawn machine whose original server runs too fast.** `"server_pictures": 60` in
+**A drawn machine whose original server runs too fast.** Such a machine is given drawn
+runs of the original only when their tools can hold the server; what else is filed for it
+waits, and `farm.py` says why. `"server_pictures": 60` in
 `worker.json` has the original's server alone draw into nothing at 60 pictures a second in
 the machine's drawn flights (the worker reads it when it starts). On one laptop the server
 ran at 1,200 to 3,500 and shields often read high; held to 60 they did not. A flight's
@@ -345,7 +347,9 @@ few seconds, so that a request seen before cannot be played to it again. The wor
 three submissions and drops older ones.
 
 A flight that did not fly (exit 1) or counts neither way at speed (exit 3) is flown again,
-up to three tries, each kept in its own folder (`-again1`, `-again2`). Without `--lists`
+up to three tries, each kept in its own folder (`-again1`, `-again2`). A try that fails
+after an hour or more is not flown again. No flight is given out, and no recording taken,
+while a drive that records go to has under 25 GB free. Without `--lists`
 any scene and a speed up to 4 may be submitted, for proving one.
 
 A job whose pilot (`tools/stock_pilot/Local.py`) is not the one the references were flown

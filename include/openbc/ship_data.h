@@ -120,6 +120,7 @@ typedef struct {
 #define BC_HULL_MAX_CELLS (96 * 160 * 192)
 #define BC_SOLID_MAX_CELLS (1 << 18)
 #define BC_HULL_MAX_POINTS (1 << 17)
+struct bc_hull_model;
 typedef struct {
     bool      known;
     bc_vec3_t low, high;
@@ -141,6 +142,9 @@ typedef struct {
     int       solid_cells[3];
     f32       solid_cube;           /* the side of one */
     u8        solid[BC_SOLID_MAX_CELLS / 8];
+    /* The hull as its model has it, which shots meet instead of the grid (hull_model.h).
+     * Only a modded ship's; NULL if there is none. The registry gives it back. */
+    struct bc_hull_model *model;
 } bc_hull_shape_t;
 
 typedef struct {
@@ -186,8 +190,8 @@ typedef struct {
     int     subsystem_count;
     bc_subsystem_def_t subsystems[BC_MAX_SUBSYSTEMS];
 
-    /* Impulse pods and warp nacelles, which are only in the list below. Their
-     * health is kept in slots past the subsystems. */
+    /* Impulse pods, warp nacelles and a mod's weapon groups that can be hit, which are
+     * only in the list below. Their health is kept in slots past the subsystems. */
     int     engine_count;
     int     engine_slot[BC_MAX_ENGINE_PARTS];
     bc_subsystem_def_t engines[BC_MAX_ENGINE_PARTS];
@@ -263,6 +267,12 @@ const bc_ship_class_t *bc_registry_find_ship(const bc_game_registry_t *reg, u16 
 
 /* Lookup by species_id, returning index. Returns -1 if not found. */
 int bc_registry_find_ship_index(const bc_game_registry_t *reg, u16 species_id);
+
+/* Whether it can fly and fight. A mod's menu has freighters, escape pods and stations too. */
+static inline bool bc_ship_fights(const bc_ship_class_t *s)
+{
+    return s->max_speed > 0.0f && (s->torpedo_tubes || s->phaser_banks || s->pulse_weapons);
+}
 
 /* Lookup projectile by net_type_id. Returns NULL if not found. */
 const bc_projectile_def_t *bc_registry_find_projectile(const bc_game_registry_t *reg, const char *script);

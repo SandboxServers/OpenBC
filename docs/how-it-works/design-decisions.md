@@ -43,6 +43,7 @@ why, but no condition for undoing a choice.
 | Each player is told to the others under a made-up address. | The address the player's game reports is passed on. | Players don't learn each other's addresses. | DIFF-18, 2026-12-29 |
 | A returning player keeps their score. | It starts at zero. | The original's scripts say it was meant to be kept. | DIFF-01, 2026-12-27 |
 | A wreck can be removed early when it would spoil the next ship; `--keep-wrecks` turns this off. | The wreck stays. | A defect of the original can hide or throw the new ship. | DIFF-13, 2026-12-28 |
+| With `--mend-first-switch`, a new ship's owner is told once how its systems are switched. Off unless asked. | Nothing is told: a new ship's game may keep its first switch of the shields or the tractor beam to itself. | A defect of the original; off by default so that comparisons with it stay fair. | A-54, 2026-12-31 |
 
 The next round also starts by itself after 30 seconds; `--restart-after 0` turns this off. The server's code says why:
 stock games have no button for it. That list has no entry for this one, so no decision record is linked here.

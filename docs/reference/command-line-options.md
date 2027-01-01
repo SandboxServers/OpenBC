@@ -53,7 +53,7 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--maps-shuffled` | off | Takes the maps of `--maps` in shuffled order, each once before any again. |
 | `--all-maps` | off | All nine stock maps at once, for players to warp between by Set Course. They start, and start again after each loss, on the map of `--system`. Not with `--maps`, and the server needs the maps' data. With a time limit the players' own clock shows the time left. Not in the original. |
 | `--all-systems` | off | `--all-maps`, and 21 single-player systems (75 places). The server's file, which loads them in a player's game, is a condition: a player who refuses it or whose game does not keep it is disconnected. Needs `--torpedo-fix`, which sends it, and the maps' data. Not in the original. |
-| `--stations` | off | With `--all-systems`: the Starbase 12 and Vesuvi systems, with their three stations as the server's ships (they fire when shot at). The file, which loads the two systems, keeps the Dock button off and takes away the game's own copies of Vesuvi's stations, is a condition. Not in the original. |
+| `--stations` | off | With `--all-systems`: the Starbase 12 and Vesuvi systems, with their three stations as the server's ships (they fire when shot at). The file, which loads the two systems, lets you [dock at Starbase 12](../play/long-battles-file.md#docking-at-starbase-12) and takes away the game's own copies of Vesuvi's stations, is a condition. Not in the original. |
 | `--no-all-maps` | on | Only the one map. It's there to overrule `all_maps = true` in the settings file. |
 | `--frag-limit <n>` | none | Ends the round at `<n>` times 10,000 points, 1 to 254, or -1 for none. With `--kill-limit` it's `<n>` kills. Defenders vs Attackers [always counts kills](game-modes-and-scoring.md#when-a-round-ends). |
 | `--score-limit` | on | Makes `--frag-limit` count points, as the stock game does. |
@@ -63,6 +63,7 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--friendly-fire` | no effect | Does nothing. Teammates can always be hurt, as in the original. |
 | `--no-friendly-fire` | no effect | Does nothing. |
 | `--keep-wrecks` | off | Leaves a destroyed ship's wreck on other players' screens, as the original does. The next ship from that seat can then look wrong to others, and a stock game looking on can crash. |
+| `--mend-first-switch` | off | Tells a new ship's owner once how its systems are switched, so that its first switch of the shields or the tractor beam, say, is not kept from the others, a defect of the original. The cloak is left out: the others learn of it from the ship's updates. |
 | `--no-fresh-music` | off | Doesn't have stock games start their combat music afresh at each new ship. As with the original server, a player who keeps a ship while a dozen others come then [freezes](../play/unusual-behaviour.md#the-game-that-stands-still). |
 | `--fresh-music` | on | Does have them start it afresh. It's there to overrule `fresh_music = false` in the settings file. |
 | `--named-shots-after <n>` | never | Sends some of the other ships' shots in a silent form, so that [a long battle crashes a player's game much later](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). `<n>`, 0 to 1000000, is where it starts to silence shots that would be heard; those aimed at the player or fired from within 60 units (about 10 km) are always heard, and the player is told once that the rest are silent. With `--torpedo-fix` it is 2000 unless given, applies only to players without the file, and `off` turns it off. |
@@ -173,6 +174,7 @@ that isn't an option, or a bad value, stops the program.
 | `--weapons <list>` | `all` | `all` (phasers and torpedoes), `full` (pulse weapons too), `phasers`, `torpedoes` or `none`. |
 | `--power <list>` | `0` | Power slider setting, 1 to 125 percent. 0 leaves the sliders alone. |
 | `--contacts <n>` | `1` | Contact points in a collision report, 1 or 2. |
+| `--no-acks-after <s>` | never | Acknowledge nothing from `<s>` seconds on, and go on sending: a test of the server. |
 | `--pos <x,y,z>` | `30,0,0` | Where the first bot appears. Separate places for more bots with `/`. |
 | `--spacing <n>` | `20` | Distance between bots that have no place of their own. |
 | `--respawn <sec>` | `10` | Shortest time from being destroyed to coming back, 1 to 3600. |
@@ -180,7 +182,7 @@ that isn't an option, or a bad value, stops the program.
 | `--warps <sec>` | off | A `--mind` bot on a server with every map also warps to any other place about this often, 1 to 3600. For tests. |
 | `--rate <x>` | `1` | How often a `--mind` bot does something optional, 0 to 100. |
 | `--finish` | off | A `--mind` bot usually stays on a target until it's down. |
-| `--deck` | off | Each bot flies the ships in turn, one for each life. |
+| `--deck` | off | Each bot flies the ships in turn, one for each life. With `--ship`, only the ships named there. |
 | `--first-side-faction <faction>` | none | With `--teams` and `--deck`: the first side takes only this faction's ships, the second only the others. The server passes it to its captains from the [mission file](ship-data.md#mission-files). |
 | `--orders <path>` | off | One bot does only what the file says, one `<number> <words>` line each. Not with `--mind` or `--count` above 1. The words are in [bot_orders.h](../../src/bot/bot_orders.h). |
 | `--data <path>` | `data/vanilla-1.1` | Ship data folder. |

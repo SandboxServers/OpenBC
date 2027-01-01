@@ -161,6 +161,13 @@ def kind_of(draw, speed):
     return '' if draw is None else 'drawn' if draw else 'headless'
 
 
+def server_of(job):
+    """The server that really ran. A campaign's job always asks for 'ours', and the session itself then draws which it
+    starts; what it reports is what ran."""
+    said = (job.get('live') or {}).get('server')
+    return said if said in ('ours', 'original') else job.get('server')
+
+
 def ended_jobs(jobs):
     """The scheduler's fights that have ended. One called off was not flown, and a campaign session is no fight."""
     return [j for j in jobs if j.get('ended') and j.get('runner') != 'campaign' and j.get('note') != 'cancelled']
@@ -262,10 +269,13 @@ class Flights:
     def scenes(self):
         if time.time() - self.about_at > 120:
             d = {}
-            for f in glob.glob(os.path.join(self.config.trees, 'OBC-wt-*/docs/validation/scenes.json')):
+            lab = os.path.join(self.config.trees, 'OBC-wt-*/docs/validation/')
+            own = [(os.path.basename(f)[:-len('.json')], f) for f in glob.glob(lab + 'scenes/*.json')]
+            for name, f in [(None, f) for f in glob.glob(lab + 'scenes.json')] + own:
                 if modded(f):
                     continue
-                for k, v in (read_json(f) or {}).items():
+                said = read_json(f) or {}
+                for k, v in ({name: said} if name else said).items():
                     v = v[-1] if isinstance(v, list) else v
                     if isinstance(v, dict):
                         d[k] = re.split(r'(?<=[.:]) ', v.get('about', ''))[0].rstrip(':')

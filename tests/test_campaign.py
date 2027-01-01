@@ -4,6 +4,7 @@ import argparse
 import collections
 import contextlib
 import io
+import base64
 import json
 import os
 import sys
@@ -431,6 +432,23 @@ def a_battery_is_run_empty_under_the_cloak():
             and count.n["emptied"] == 1)
 
 
+def a_report_that_cannot_be_copied_still_gives_the_seat_back():
+    given = []
+    watcher = long_run.Watcher.__new__(long_run.Watcher)
+    watcher.game = argparse.Namespace(__exit__=lambda *_: None)
+    watcher.slot = (argparse.Namespace(give=given.append), 3)
+
+    def refused():
+        raise PermissionError("the report is locked")
+
+    watcher.keep_report = refused
+    try:
+        watcher.leave()
+    except PermissionError:
+        pass
+    return given == [3] and watcher.slot is None
+
+
 def a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one():
     a = argparse.Namespace(siege=True, seed=1, finish=False)
     attacker = long_run.captain_flying(a, 0, 1)
@@ -445,17 +463,29 @@ SHIPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data",
                      "vanilla-1.1", "ships")
 
 
+def filled_cells(packed):
+    """The filled cells of a layer of hull.json: see packed() in tools/nif.py."""
+    cell, run, shift, filled = 0, 0, 0, False
+    for byte in base64.b64decode(packed + "=" * (-len(packed) % 4)):
+        run |= (byte & 127) << shift
+        shift += 7
+        if byte < 128:
+            if filled:
+                yield from range(cell, cell + run)
+            cell, run, shift, filled = cell + run, 0, 0, not filled
+
+
 def station_reach():
     """How far the corner of a filled cell of the starbase's hull is from its origin."""
     import math
     with open(os.path.join(SHIPS, "fedstarbase", "hull.json"), encoding="utf-8") as f:
         hull = json.load(f)
-    low, cells, bits = hull["low"], hull["cells"], bytes.fromhex("".join(hull["filled"]))
+    low, cells = hull["low"], hull["cells"]
     size = [(hull["high"][i] - low[i]) / cells[i] for i in range(3)]
     far = 0.0
-    for cell in range(cells[0] * cells[1] * cells[2]):
-        if bits[cell // 8] >> (cell % 8) & 1:
-            at = (cell % cells[0], cell // cells[0] % cells[1], cell // cells[0] // cells[1])
+    for z, packed in enumerate(hull["runs"]):
+        for cell in filled_cells(packed):
+            at = (cell % cells[0], cell // cells[0], z)
             far = max(far, math.hypot(*(max(abs(low[i] + at[i] * size[i]),
                                             abs(low[i] + (at[i] + 1) * size[i]))
                                         for i in range(3))))
@@ -724,6 +754,8 @@ def main():
              a_break_in_the_wait_for_a_held_watcher_still_closes()),
             ("a siege fires all it has, and no limit is -1",
              a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one()),
+            ("a report that cannot be copied still gives the seat back",
+             a_report_that_cannot_be_copied_still_gives_the_seat_back()),
             ("a seat that never got in", a_seat_that_never_got_in_is_seen()),
             ("a cut score line is read from its tables", a_cut_score_line_is_read_from_its_tables()),
             ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs()),

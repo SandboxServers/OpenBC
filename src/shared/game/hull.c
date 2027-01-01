@@ -1,5 +1,6 @@
 #include "openbc/log.h"
 #include "openbc/hull.h"
+#include "openbc/hull_model.h"
 #include "openbc/movement.h"
 #include <math.h>
 #include <stdio.h>
@@ -261,7 +262,11 @@ bc_hull_hit_t bc_hull_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_
 {
     bc_vec3_t way = bc_vec3_sub(to, from);
     f32 t;
-    bc_hull_hit_t hit = trace(&cls->hull, from, way, false, &t);
+    bc_hull_hit_t hit;
+    if (cls->hull.model)
+        hit = bc_hull_model_meets(cls->hull.model, from, way, &t) ? BC_HULL_HIT : BC_HULL_MISS;
+    else
+        hit = trace(&cls->hull, from, way, false, &t);
     if (hit == BC_HULL_MISS) return BC_HULL_MISS;
     *point = bc_vec3_add(from, bc_vec3_scale(way, t));
     return hit;
@@ -542,19 +547,40 @@ f32 bc_hull_nearest(const bc_hull_pose_t *ship, bc_vec3_t from, bc_vec3_t *point
     bc_vec3_t local = seen_from(ship, bc_vec3_sub(from, ship->pos));
     bc_vec3_t near = { 0.0f, 0.0f, 0.0f };
     f32 best = -1.0f;
-    int count = h->cells[0] * h->cells[1] * h->cells[2];
-    for (int cell = 0; cell < count; cell++) {
-        if (h->filled[cell / 8] == 0) {
-            cell |= 7;
-            continue;
+    int nearest = 0;
+    bc_vec3_t size = cell_size(h);
+    /* A station's grid has millions of cells, so layers and rows that are no nearer than
+     * what was found are left out: layers from the point's own outward, so that a near
+     * one is found early. Of two equally near the first in the grid's order is taken. */
+    f32 aside = fmaxf(0.0f, fmaxf(h->low.x - local.x, local.x - h->high.x));
+    int start = (int)fminf(fmaxf((local.z - h->low.z) / size.z, 0.0f), (f32)(h->cells[2] - 1));
+    for (int away = 0; away < h->cells[2]; away++) {
+        for (int side = 0; side < (away ? 2 : 1); side++) {
+            int z = side ? start + away : start - away;
+            if (z < 0 || z >= h->cells[2]) continue;
+            f32 dz = h->low.z + ((f32)z + 0.5f) * size.z - local.z;
+            if (best >= 0.0f && dz * dz > best) continue;
+            for (int y = 0; y < h->cells[1]; y++) {
+                f32 dy = h->low.y + ((f32)y + 0.5f) * size.y - local.y;
+                if (best >= 0.0f && aside * aside + dy * dy + dz * dz > best) continue;
+                int cell = (z * h->cells[1] + y) * h->cells[0], end = cell + h->cells[0];
+                for (; cell < end; cell++) {
+                    if (h->filled[cell / 8] == 0) {
+                        cell |= 7;
+                        continue;
+                    }
+                    if (!filled(h, cell)) continue;
+                    bc_vec3_t p = filled_middle(h, cell);
+                    bc_vec3_t d = bc_vec3_sub(p, local);
+                    f32 off = bc_vec3_dot(d, d);
+                    if (best >= 0.0f && (off > best || (off == best && cell > nearest)))
+                        continue;
+                    best = off;
+                    nearest = cell;
+                    near = p;
+                }
+            }
         }
-        if (!filled(h, cell)) continue;
-        bc_vec3_t p = filled_middle(h, cell);
-        bc_vec3_t d = bc_vec3_sub(p, local);
-        f32 off = bc_vec3_dot(d, d);
-        if (best >= 0.0f && off >= best) continue;
-        best = off;
-        near = p;
     }
     bc_vec3_t at = bc_vec3_scale(bc_vec3_cross(ship->fwd, ship->up), near.x);
     at = bc_vec3_add(at, bc_vec3_scale(ship->fwd, near.y));

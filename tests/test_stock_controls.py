@@ -209,6 +209,107 @@ def test_events_some_originals_show():
     assert grade([whole, whole], whole)[1]
 
 
+def test_no_reading_under_fire_or_of_another_life():
+    """A ship's condition counts when nobody fires at it and it is the same life."""
+    def screen(hull, phasers="1/0", ident="1", dead="0"):
+        def ship(h, gear, i, d):
+            return {"at": [0.0, 0.0, 0.0], "hull": h, "shields": "100", "dead": d,
+                    "gear": gear, "id": i, "systems": []}
+        return {"state": "flying", "silent": 0.0, "messages": [], "players": "2:Alpha",
+                "scores": "2:0 2:0 2:0 ",
+                "ships": {"Alpha": ship(hull, "phasers=1/0", ident, dead),
+                          "Beta": ship("100", f"phasers={phasers} target=Alpha", "9", "0")}}
+
+    def grade(*steps):
+        """steps: (original, ours) screens of each step; three runs of the original."""
+        rules = [{"do": "wait", "look": "hurt", "events": []} for _ in steps]
+        runs = [[{"beta": a} for a, _ in steps] for _ in range(3)]
+        runs.append([{"beta": b} for _, b in steps])
+        return list(stock_controls.grade(rules, {}, runs, [["Alpha", "Beta"]] * len(steps),
+                                         ["a", "b", "c", "d"], {},
+                                         stock_controls.collections.Counter()))
+
+    # read while the phasers fire: not counted, and the reading after them is
+    first, last = grade((screen("80", "1/1"), screen("70", "1/1")),
+                        (screen("60"), screen("60")))
+    assert not first[1][0] and not last[1][0] and not last[3][1]
+    first, last = grade((screen("80", "1/1"), screen("70", "1/1")),
+                        (screen("60"), screen("50")))
+    assert last[1][0]
+    # never read with the fire off: no match can come of it
+    (only,) = grade((screen("80", "1/1"), screen("70", "1/1")))
+    assert only[3][1]
+    # another life on ours than on every original is not compared, and is said
+    first, last = grade((screen("60"), screen("60")),
+                        (screen("60"), screen("100", ident="2")))
+    assert not last[1][0] and any("not the same life" in x for x in last[1][1])
+    # a row cleared as stale is no other ship: the reading after it still counts
+    gone = screen("60", ident=None)
+    gone["ships"]["Alpha"].update(hull=None, shields=None, dead=None, gear=None)
+    *_, last = grade((screen("60"), screen("60")), (screen("60"), gone),
+                     (screen("60"), screen("40")))
+    assert last[1][0]
+    # read quietly, then under fire: it was read
+    *_, last = grade((screen("60"), screen("60")), (screen("60", "1/1"), screen("60", "1/1")))
+    assert not last[3][1]
+
+
+def test_another_fight_is_of_one_life_of_runs_that_show_it():
+    def screen(hull, ident="1", dead="0"):
+        return {"state": "flying", "silent": 0.0, "messages": [], "players": "2:Alpha",
+                "scores": "2:0 2:0 2:0 ",
+                "ships": {"Alpha": {"at": [0.0, 0.0, 0.0], "hull": hull, "shields": "100",
+                                    "dead": dead, "gear": "x=1", "id": ident, "systems": []}}}
+
+    def grade(*steps):
+        """steps: (the originals' screens, ours) at each step."""
+        rules = [{"do": "wait", "look": "hurt", "events": []} for _ in steps]
+        runs = [[{"alpha": originals[n]} for originals, _ in steps]
+                for n in range(len(steps[0][0]))]
+        runs.append([{"alpha": ours} for _, ours in steps])
+        return list(stock_controls.grade(rules, {}, runs, [["Alpha"]] * len(steps),
+                                         [str(i) for i in range(len(runs))], {},
+                                         stock_controls.collections.Counter()))
+
+    # the paired original shows a dead ship: it says nothing about another fight
+    (only,) = grade(([screen("100", dead="1"), screen("40"), screen("40")], screen("60")))
+    assert only[1][0] and not any("another fight" in x for x in only[3][1])
+    # left out for another fight, then a new ship in every game: that one is compared
+    first, last = grade(
+        ([screen("100"), screen("60"), screen("60")], screen("60")),
+        ([screen("40", "2")] * 3, screen("20", "7")))
+    assert any("another fight" in x for x in first[3][1])
+    assert last[1][0]
+
+
+def test_hurt_on_one_side_only_is_another_fight():
+    """Where the original both does and does not hurt a part, a pair that did not do the
+    same says nothing; where it never does what ours did, that is a difference."""
+    def screen(part):
+        return {"state": "flying", "silent": 0.0, "messages": [], "players": "2:Alpha",
+                "scores": "2:0 2:0 2:0 ",
+                "ships": {"Alpha": {"at": [0.0, 0.0, 0.0], "hull": "*", "shields": "100",
+                                    "dead": "0", "gear": "x=1", "id": "1",
+                                    "systems": [part]}}}
+
+    def grade(originals, ours):
+        rules = [{"do": "wait", "look": "hurt", "events": []}]
+        runs = [[{"alpha": screen(x)}] for x in originals + [ours]]
+        (_, numbers, _, evidence), = stock_controls.grade(
+            rules, {}, runs, [["Alpha"]], [str(i) for i in range(len(runs))], {},
+            stock_controls.collections.Counter())
+        return numbers[0], evidence[1]
+
+    wrong, missing = grade([100.0, 40.0, 40.0], 40.0)
+    assert not wrong and "another fight" in missing[0]
+    wrong, missing = grade([40.0, 100.0, 100.0], 100.0)
+    assert not wrong and missing
+    wrong, missing = grade([100.0, 100.0, 100.0], 40.0)
+    assert wrong and not missing
+    wrong, missing = grade([40.0, 40.0, 40.0], 60.0)
+    assert wrong and not missing
+
+
 def test_who_is_turned_away():
     rule = {"do": "return Beta", "answer": "got in"}
     assert stock_controls.turned_away(rule, {"answer": "not let in"})
@@ -287,6 +388,16 @@ def test_a_server_that_does_not_go_is_killed():
     stock_controls.end(program, 0.5)
     program.stdout.close()
     assert program.how == "killed" and program.poll() is not None, program.how
+
+
+def test_our_server_is_told_on_its_console():
+    """Where no Ctrl+Break reaches it: its own shutdown command, typed into it."""
+    heard = "import sys; sys.exit(0 if sys.stdin.readline() == 'shutdown 0\\n' else 1)"
+    program = subprocess.Popen([sys.executable, "-c", heard], stdin=subprocess.PIPE)
+    program.console = True
+    stock_controls.end(program, 10)
+    assert program.how == "asked" and program.returncode == 0, (program.how,
+                                                                program.returncode)
 
 
 def test_captains_behind_a_launcher():
@@ -928,9 +1039,12 @@ def play(name):
                  "at": [0.0, 0.0, 0.0], "id": 1, "dead": "0"} for n in NUMBERS}
     score = {n: {"kills": 0, "deaths": 0, "points": 0} for n in NUMBERS}
     state, bots = "flying", []
+    removed = set()         # out of every list, its own game still on a screen
     for rule in scene["steps"]:
         heard = {n: [] for n in NUMBERS}
         words = rule["do"].split()
+        if words[0] == "stall" and f"{words[1]} gone" in rule["events"]:
+            removed.add(words[1])
         if words[0] in ("join", "return") and words[1] in NUMBERS:  # others: no screen graded
             there.append(words[1])
         elif words[0] == "leave" and words[1] not in NUMBERS:
@@ -968,13 +1082,18 @@ def play(name):
                     ships[who]["gear"]["power"][int(key[6:-1])] = value
                 else:
                     ships[who]["gear"][key] = value
+        if words[-3:] == ["fire", "primary", "0"]:   # a game then shows its phasers off
+            who = words[0].capitalize() if len(words) == 4 else "Alpha"
+            if "phasers" in ships.get(who, {"gear": {}})["gear"]:
+                ships[who]["gear"]["phasers"] = "1/0"
         step = {"what": rule["do"], "answer": rule["answer"], "alpha": None, "beta": None}
         for n in there:
             step[n.lower()] = {
                 "silent": 0.5, "state": state, "errors": [],
                 "map": stock_controls.map_name(scene["setup"]["map"]),
                 "messages": copy.deepcopy(heard[n]),
-                "players": ",".join(["1:Unknown"] + [f"{numbers[x]}:{x}" for x in there]
+                "players": ",".join(["1:Unknown"] + [f"{numbers[x]}:{x}" for x in there
+                                                     if x not in removed]
                                     + [f"{4 + i}:{x}" for i, x in enumerate(sorted(bots))]),
                 "scores": " ".join(",".join(f"{numbers[x]}:{score[x][k]}" for x in there)
                                    for k in ("kills", "deaths", "points")),
@@ -1527,7 +1646,9 @@ def scene_by_itself(name):
     with mock.patch.object(stock_controls.world_check, "against_originals", return_value=[]):
         return name, whole, [
             r["do"] for i, r in enumerate(steps)
-            if undone(run, i)[i]["alpha"] != run[i]["alpha"]
+            # a cease fire the scene claims nothing of: play() alone turns the phasers off
+            if not (r["do"].endswith("fire primary 0") and not r["events"])
+            and undone(run, i)[i]["alpha"] != run[i]["alpha"]
             and compare(name, undone(run, i), undone(run, i), world=lambda _: None,
                         starbase=middle) == MATCHED]
 
@@ -1627,7 +1748,7 @@ def main():
 # scenes with a ship the original game does not have
 OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground", "breenhit",
             "breendown", "boprearmod", "krenimhit", "krenimdown", "krenimlast", "wavedefense",
-            "wavebase")
+            "wavebase", "captainsfight")
 
 
 def checks(verdicts, by_scene):
@@ -1648,11 +1769,15 @@ def checks(verdicts, by_scene):
     test_past_returns()
     test_ghost_place()
     test_server_rounds()
+    test_no_reading_under_fire_or_of_another_life()
+    test_hurt_on_one_side_only_is_another_fight()
+    test_another_fight_is_of_one_life_of_runs_that_show_it()
     test_who_is_turned_away()
     test_a_refusal_is_a_run_that_can_be_graded()
     test_runs_are_compared_by_who_all_of_them_had()
     test_captains_behind_a_launcher()
     test_our_server_goes_when_asked()
+    test_our_server_is_told_on_its_console()
     test_a_server_that_waits_is_asked_again()
     test_a_server_that_does_not_go_is_killed()
     test_no_list_of_processes_is_no_freeze()
@@ -1702,6 +1827,12 @@ def checks(verdicts, by_scene):
     ten = {"machine info": {"system": "Windows-10-x"}}
     check("and leaves Windows 10 silent at alert 0",
           stock_controls.silent_at_alert_0({**ten, **named(0)}), True)
+    said = []
+    compare("shields", SHIELDS, SHIELDS,
+            about=lambda i: {**record()(i), **({"mend_first_switch": True} if i == 1 else {})},
+            said=said)
+    check("a run with a defect of the original mended is no pair against it",
+          "--mend-first-switch" in said[-1], True)
     said = []
     compare("shields", SHIELDS, SHIELDS, about=full(locale="x"), said=said)
     check("what may differ is named", "not the same locale" in said[-1], True)

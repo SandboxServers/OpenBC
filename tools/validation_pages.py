@@ -453,7 +453,7 @@ def release_rows(name, commit, date, checks, runs, closures, held):
 
 # everything a verdict rests on: a release refuses uncommitted changes to any of it
 RESTS_ON = ['src', 'include', 'data', 'manifests', 'tools', 'tests', 'Makefile'] + \
-    [f'docs/validation/{n}' for n in ('checks.csv', 'runs.csv', 'closures.csv', 'scenes.json', 'proven-undrawn.txt')]
+    [f'docs/validation/{n}' for n in ('checks.csv', 'runs.csv', 'closures.csv', 'scenes.json', 'scenes', 'proven-undrawn.txt')]
 
 
 def sound():

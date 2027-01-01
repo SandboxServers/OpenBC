@@ -632,7 +632,7 @@ static const bot_contact_t *better_prey(const bot_mind_t *m, const bot_ship_t *s
 {
     for (int i = 0; i < count; i++) {
         const bot_contact_t *c = &others[i];
-        if (c == now || !c->enemy || !c->ship.cls || !shows(m, s, c) ||
+        if (c == now || !c->enemy || c->held || !c->ship.cls || !shows(m, s, c) ||
             bc_vec3_dist(s->st.pos, c->ship.pos) > FINISH_NEAR) continue;
         if (m->far_sec > FINISH_FAR_SEC &&      /* and is out of reach still */
             bc_vec3_dist(s->st.pos, now->ship.pos) > FINISH_REACH) return c;
@@ -672,7 +672,7 @@ static const bot_contact_t *pick(bot_mind_t *m, const bot_ship_t *s,
     f32 best = 0.0f;
     for (int i = 0; i < count; i++) {
         const bot_contact_t *c = &others[i];
-        if (!c->enemy || !c->ship.cls || !shows(m, s, c)) continue;
+        if (!c->enemy || c->held || !c->ship.cls || !shows(m, s, c)) continue;
         if (c->ship.object_id == m->target_id) {
             if (m->finishes) better = better_prey(m, s, c, others, count);
             if (m->finishes ? !better : m->look_sec > 0.0f) return c;
@@ -750,18 +750,12 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
     return target;
 }
 
-/* Can fly and fight. A mod's menu has freighters, escape pods and stations too. */
-static bool for_a_captain(const bc_ship_class_t *s)
-{
-    return s->max_speed > 0.0f && (s->torpedo_tubes || s->phaser_banks || s->pulse_weapons);
-}
-
 int bot_menu_ships(const bc_game_registry_t *reg, const char *side0, int side, int *all)
 {
     int n = 0;
     for (int i = 0; i < reg->ship_count; i++) {
         const bc_ship_class_t *s = &reg->ships[i];
-        if (s->server_only || s->off_menu || !for_a_captain(s)) continue;
+        if (s->server_only || s->off_menu || !bc_ship_fights(s)) continue;
         if (side >= 0 && side0 && side0[0] &&
             (strcmp(s->faction, side0) == 0) != (side == 0)) continue;
         all[n++] = i;

@@ -35,6 +35,15 @@ def refusal(folder):
     return None
 
 
+def drawn_seats(info, free, on):
+    """(how many drawn fights fly, how many could at once) of a machine. A worker that does not say how many it has
+    tells one number of free seats for both kinds: that is the drawn ones' only where it has no others. Else None."""
+    told = info.get('drawn')
+    if isinstance(told, int):
+        return {'on': on, 'of': max(on, told)}
+    return {'on': on, 'of': on + free if info.get('slots') == 0 and isinstance(free, int) else None}
+
+
 def farm(config):
     """The scheduler's status.json: machines and campaign sessions. None without a scheduler."""
     if not config.farm:
@@ -63,6 +72,7 @@ def farm(config):
             'by_hand': m.get('paused by hand'), 'waits': m.get('waits', ''), 'system': info.get('system', ''),
             'uptime_h': info.get('uptime h'),
             'flying': sum(j['state'] == 'leased' and not landed(j) and j.get('runner') != 'campaign' for j in mine) - len(waiting), 'next': len(waiting),
+            'drawn': drawn_seats(info, m.get('free'), sum(bool(draws.get(j['id'])) for j in mine if j['state'] == 'leased' and not landed(j) and j.get('runner') != 'campaign')),
             'home': sum(landed(j) for j in mine),
             'done_hour': sum(j['state'] == 'done' for j in hour), 'failed_hour': sum(j['state'] == 'failed' for j in hour),
             'done_day': sum(j['state'] == 'done' for j in day), 'failed_day': sum(j['state'] == 'failed' for j in day),

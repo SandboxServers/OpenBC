@@ -1,6 +1,7 @@
 #include "server_console.h"
 
 #include "openbc/log.h"
+#include "openbc/telemetry.h"
 #include "server_admin.h"
 
 #include <stdio.h>
@@ -129,7 +130,9 @@ static void answer(void *ctx, const char *line)
 
 bool bc_console_do(const char *line)
 {
-    return bc_admin_do(line, answer, NULL);
+    const bool done = bc_admin_do(line, answer, NULL);
+    TEL("console.line", -1, TEL_N("done", done));   /* what it was: admin.command */
+    return done;
 }
 
 void bc_console_tick(void)

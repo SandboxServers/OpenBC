@@ -1,9 +1,9 @@
-# END-09: Kept on purpose, awaiting the owner: the original stays locked after an empty server until restarted; ours stays open.
+# END-09: The original stays locked after an empty server until restarted; ours stays open on purpose.
 
 [All checks](../README.md) > [Death, scoring and next round](../categories/death-scoring-and-next-round.md) > END-09
 
 > [!WARNING]
-> **To renew, not final.** This check differs on purpose, but we can't confirm it on the current build.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
 **How it is known:** Recorded notes, no paired runs.
 

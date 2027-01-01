@@ -742,6 +742,14 @@ void bc_script_orders_give(i32 ship, py_val order)
     g_o->given[g_o->given_count++].order = order.kind == PY_NONE ? 0 : py_host_id(order);
 }
 
+py_val bc_script_orders_it_has(py_vm *vm, i32 ship)
+{
+    if (!g_o) return py_none();
+    for (int i = g_o->given_count; i-- > 0;)
+        if (g_o->given[i].ship == ship) return an_order(vm, g_o->given[i].order);
+    return an_order(vm, bc_orders_of(g_o->orders, ship));
+}
+
 /* A condition nobody else has goes with who waited for it. */
 static void forget_creators(void)
 {

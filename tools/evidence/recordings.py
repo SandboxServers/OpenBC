@@ -25,9 +25,11 @@ def flown(folder):
     does not say."""
     try:
         with open(os.path.join(folder, 'server.log'), encoding='utf-8', errors='replace') as f:
-            text = f.read()
-        found = {m.lower() for m in SHIP.findall(text)}
-        if found and 'Starbase at' in text:     # the server's own ship, logged otherwise
+            found, starbase = set(), False     # by the line: a long run's log is gigabytes
+            for line in f:
+                found.update(m.lower() for m in SHIP.findall(line))
+                starbase = starbase or 'Starbase at' in line
+        if found and starbase:                  # the server's own ship, logged otherwise
             found.add('fedstarbase')
         return sorted(found) or None
     except OSError:

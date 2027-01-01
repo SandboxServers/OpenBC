@@ -17,6 +17,7 @@ acting together were added when it came into the repo.
 | [repeat.md](repeat.md) | How to repeat the matched checks that no scene covers |
 | [audits.md](audits.md) | The four source audits, and when they and a closed check open again |
 | [stock-scatter.md](stock-scatter.md) | How much the original varies against itself |
+| [m2-open-checks.md](m2-open-checks.md) | The scenes and limits of M2's last four open checks, set before flying |
 | [source-index.csv](source-index.csv) | 1,598 functions of the reference, to find behaviour that no check covers |
 | [stock-menus.md](stock-menus.md) | Every option of the original's menus, and ours |
 | [original-defects.md](original-defects.md) | Defects of the original that touch online play, and what we do |
@@ -95,6 +96,10 @@ reaches the right players and that it does the same there are three claims; say 
 A recording from before the scripts' digest was kept (`records` 2 and less) is still graded,
 and the verdict says that nothing shows the scripts were the same. It cannot be spread with
 (`--scatter`) a newer one.
+
+A scene that lowers shields by the alert level, or that tows, flies on Windows 11, or makes
+the switch twice: on Windows 10 the original often keeps a ship's first switch to itself
+([original-defects.md](original-defects.md)).
 
 ## Rules of the original
 
@@ -182,7 +187,10 @@ In order of weight:
   does it. It keeps a check at `In progress`.
 - Run the original against itself first: its own scatter sets the tolerance.
   `stock_controls.py --compare ORIGINAL OURS --scatter ORIGINAL2 ORIGINAL3` does that.
-  What each scene does, must bring about and may differ by is in [scenes.json](scenes.json).
+  What each scene does, must bring about and may differ by is in [scenes.json](scenes.json),
+  and for newer scenes in a file each, `scenes/<name>.json`, holding the list of its versions.
+  A new scene gets such a file, so that two branches do not collide; `check` reports a name
+  that is in both.
   `make test-lab` tests the tools themselves.
 - The event has to have happened. Two runs in which nothing was hit, nobody died or the
   round never ended prove nothing, however alike they are.
@@ -202,6 +210,24 @@ What `stock_controls.py --compare` holds a pair to, and what it says:
   where a step of a scene names its points as falling in groups (the original scores one
   and the same kill in one of two ways, END-13), being like a run of any group will do
   once every group was seen in two runs of the original. The last line counts them.
+- A ship's hull, shields and systems count at a step only when no game reads somebody
+  firing phasers at it: under fire the value says when it was read. A shooter that names no
+  target counts as firing at every other ship. They are held only against runs of the
+  original that show the same life of the ship, dead or alive alike. A ship that was never
+  read with nobody firing at it makes the run `INCONCLUSIVE`. Pulse weapons are not in what
+  a screen tells of a ship, so their fire is not seen by this. Scenes that order pulse
+  fire and read a ship's condition, where a difference may still be the moment of reading:
+  `boprear`, `controls`, `decloaks`, `evening`, `ffa3`, `holdthrough`, `hull`, `mates`,
+  `nolock`, `rammed`, `roster3`, `shots2`, `shots3`, `sovrear`, `stopone`, `teams`,
+  `teamshits`, `volley`, `wholeround` (and `sides`, if its Bird of Prey fires).
+- A part or a hull hurt in ours and not in the original it pairs with, or the other way
+  round, is another fight and makes the pair `INCONCLUSIVE` for that ship, but only where
+  another run of the original went ours' way. How often each side goes which way is not
+  answered by pairs: that takes a count over many runs.
+- Where a scene's result hangs on whether a game sent a message, ours is held only against
+  originals that did the same. If the original it is paired with did not, the comparison
+  says so: that verdict is ours against the other originals and is not recorded as the
+  pair's.
 - `DIFFERENT`: besides events and numbers, a ship that is not where the original had it
   (3 units at rest, about 7 under way). Two screens agreeing with each other is not enough.
 - The last line says `assisted` when the pilot had the original's host step over errors
@@ -302,3 +328,10 @@ A first draft from what we know so far. The checks named should confirm it.
   without a network.
 - An issue is for something somebody has to do: a confirmed difference, or a decision.
   Its number goes in the `issue` column. Checks that are only open do not get one.
+
+## Keeping the flights behind a result
+
+The telemetry store thins old flights. When a check is closed, list its flights and have them
+marked to keep, each with its telemetry file on disk:
+
+    python tools/flights_behind.py <recording folders> --queue <farm queue.json> --case ID --out list.csv

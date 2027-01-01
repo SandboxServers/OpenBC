@@ -81,6 +81,7 @@ typedef struct {
     char reason[96];                  /* why it is BOT_CLOSED */
     u8   slot;                        /* player slot given by the host */
     i32  first_id;                    /* a server's captain: its ships' from here up */
+    i32  held[16];                    /* and ships to hold fire at, 0 = unused */
     int  system_index;                /* star system, 1-9 */
     f32  host_time;                   /* game time in the settings message */
     u32  host_time_ms;                /* bc_ms_now() when that arrived */
@@ -93,6 +94,8 @@ typedef struct {
     u8          wire_slot;            /* direction byte once connected */
     u32         opened_ms, connect_ms, sent_ms, heard_ms;
     u32         connect_key;          /* tells this connection from the last one */
+    int         ack_for_ms;           /* from then after opening it acknowledges
+                                       * nothing any more; 0 = it always does */
     u16         game_counter, low_counter;
     bot_pending_t pending[BOT_MAX_PENDING];
     bc_inbox_t  inbox;                /* reliable messages coming in */
@@ -106,6 +109,9 @@ bool bot_resolve(const char *host_port, bc_addr_t *out);
 
 /* Read lines of "<round> <message>", both in hex; # starts a comment. */
 bool bot_answers_load(bot_answers_t *out, const char *path);
+
+/* Whether our server has told this captain to leave that ship alone: it is docking. */
+bool bot_client_holds(const bot_client_t *c, i32 object_id);
 
 bool bot_client_open(bot_client_t *c, const bc_addr_t *host);
 void bot_client_update(bot_client_t *c, u32 now);

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""The scenes of the lab, docs/validation/scenes.json: what is done, what has to happen,
-and how it is graded.
+"""The scenes of the lab: what is done, what has to happen, and how it is graded.
+
+A new scene gets a file of its own, docs/validation/scenes/NAME.json, holding the list of
+its versions, so that two branches that add a scene do not collide. The scenes from before
+are in docs/validation/scenes.json and stay there. A name is in one of the two, never both.
 
 Each scene is a list of its versions, the newest last. A version that has been run is not
 changed any more: add another one. "SCENE VERSION MARK" names one, and the mark, made from
@@ -21,14 +24,37 @@ Tolerances are points of a percentage for hull and shields, and points of the sc
 A step may name measured numbers as "groups" (so far "points"): the original's fall in
 groups there, and being like a run of any group will do once each was seen twice.
 """
+import glob
 import hashlib
 import json
 import os
 
-FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "validation",
-                    "scenes.json")
-with open(FILE, encoding="utf-8") as f:
-    SCENES = json.load(f)
+DOCS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "validation")
+
+
+def files(docs=DOCS):
+    """Every file the scenes are in: scenes.json first, then those with a file of their own."""
+    return [os.path.join(docs, "scenes.json"), *sorted(glob.glob(os.path.join(docs, "scenes", "*.json")))]
+
+
+def read(docs=DOCS):
+    """The scenes by name, and the names that are both in scenes.json and in a file of
+    their own (scenes.json's is taken; validation.py reports them)."""
+    shared, *own = files(docs)
+    with open(shared, encoding="utf-8") as f:
+        scenes = json.load(f)
+    twice = []
+    for path in own:
+        name = os.path.splitext(os.path.basename(path))[0]
+        if name in scenes:
+            twice.append(name)
+            continue
+        with open(path, encoding="utf-8") as f:
+            scenes[name] = json.load(f)
+    return scenes, twice
+
+
+SCENES, TWICE = read()
 
 
 def name_of(scene, version):
@@ -79,4 +105,4 @@ def find(name):
     for version in SCENES.get(name.partition(" ")[0], []):
         if name_of(name.partition(" ")[0], version) == name:
             return version
-    raise ValueError(f"no scene {name!r} in scenes.json, or it was changed since")
+    raise ValueError(f"no scene {name!r} among the scenes, or it was changed since")

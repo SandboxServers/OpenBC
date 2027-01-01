@@ -1,0 +1,4 @@
+# The whole code base writes float literals with a lower-case suffix (0.1f), so the
+# check that asks for 0.1F is off. https://github.com/SandboxServers/OpenBC/issues/181
+Checks: "-readability-uppercase-literal-suffix"
+InheritParentConfig: true

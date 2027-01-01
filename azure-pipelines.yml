@@ -1,4 +1,6 @@
 trigger:
+  # Merges in quick succession share a build, so that pull requests get their turn.
+  batch: true
   branches:
     include:
       - main

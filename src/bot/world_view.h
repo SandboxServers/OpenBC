@@ -25,8 +25,8 @@
 
 #define RC_MAX_SHIPS   24      /* 16 players and a starbase, with room */
 #define RC_MAX_PLAYERS 128      /* the numbers go up to 126 before one is used again */
-#define RC_MAX_ENTRIES 16
-#define RC_MAX_CHILDREN 8
+#define RC_MAX_ENTRIES 32      /* a stock ship has 13 at most, with 8 in one; mods have more */
+#define RC_MAX_CHILDREN 64
 
 #define RC_CLOAK_UNKNOWN (-1)
 
@@ -64,6 +64,9 @@ typedef struct {
 
 typedef struct {
     rc_ship_t ships[RC_MAX_SHIPS];
+    /* How the ships of a mod tell their health, as rc_layout() has it for the stock
+     * ships, which are used where this is not set. */
+    const char *(*layout)(u8 species);
     u8        team_of[256];       /* by player number: team + 1, 0 = not told */
     bool      player[RC_MAX_PLAYERS];  /* indexed by wire peer id */
     int       malformed;               /* messages that did not decode */
@@ -298,13 +301,14 @@ RC_FN void rc_state_update(rc_world_t *w, rc_rd_t *r)
     }
     if (dirty & 0x40) s.cloak_bit = rc_bit(r);      /* comes before the health */
     if (dirty & 0x20) {
-        const char *layout = rc_layout(s.species);
+        const char *layout = w->layout ? w->layout(s.species) : rc_layout(s.species);
         int entries = layout ? (int)strlen(layout) / 2 : 0;
         int e = rc_u8(r);
-        if (e >= entries || r->pos >= r->len) r->bad = true;
+        if (entries > RC_MAX_ENTRIES || e >= entries || r->pos >= r->len) r->bad = true;
         for (int n = 0; !r->bad && r->pos < r->len; n++) {
             char format = layout[2 * e];
             int children = layout[2 * e + 1] - '0';
+            if (children > RC_MAX_CHILDREN) { r->bad = true; break; }
             for (int c = 0; c <= children; c++) s.entry_cond[e][c] = rc_u8(r);
             if (format == 'R')
                 for (int b = 0; b < 2; b++) s.batteries[b] = rc_u8(r);
@@ -398,7 +402,12 @@ RC_FN void rc_arrival(rc_world_t *w, rc_rd_t *r)
         char ch = (char)rc_u8(r);
         if (i < sizeof(region) - 1) region[i] = ch;
     }
-    if (!r->bad && s) memcpy(s->region, region, sizeof(region));
+    if (r->bad || !s) return;
+    /* 0x1F tells no position, and from another place no updates come: where the warp
+     * said it comes out is where it is, until one does. */
+    if (strcmp(s->region, "warp") == 0 && s->bound[0] && strcmp(s->bound, region) == 0)
+        for (int i = 0; i < 3; i++) s->pos[i] = s->base[i] = s->arrives[i];
+    memcpy(s->region, region, sizeof(region));
 }
 
 /* Whether a ship is in another place than the one with this name, where the viewer is.

@@ -6,7 +6,7 @@ import re
 import subprocess
 import time
 
-from .flights import landed, read_json, read_text
+from .flights import landed, read_json, read_text, server_of
 from .repo import run
 
 KEPT = 14 * 86400
@@ -90,6 +90,24 @@ def main_branch(config, count=6):
     return {'commits': out, 'at': time.time()}
 
 
+def campaign_build(config):
+    """What main's server has gained since the build the campaigns fly was made: {name, on: whether any machine is to
+    fly it, missing: merges that changed the server, since: when the first of them came in}. `missing` is None where
+    the build's name tells no commit of main."""
+    said = read_json(os.path.join(config.farm, 'campaign.json'), {}) or {}
+    name = str((said.get('build') or {}).get('name') or '')
+    out = {'name': name, 'on': any(h.get('on') for h in (said.get('hosts') or {}).values()), 'missing': None, 'since': 0}
+    commit = re.fullmatch(r'main-([0-9a-f]{7,40})', name)
+    if commit:
+        try:
+            # Of main's own line only: each is one merge, and counts where it changed what the server is made of.
+            at = run(['git', 'log', '--first-parent', '--format=%ct', f'{commit[1]}..origin/main', '--', 'src', 'data'], config.repo).split()
+            out.update(missing=len(at), since=min(map(int, at), default=0))
+        except subprocess.CalledProcessError:
+            pass                                    # no such commit here
+    return out
+
+
 class Builds:
     """Put together from the other sources; the checks seen are kept, sessions end."""
 
@@ -148,7 +166,7 @@ class Builds:
         for j in (farm or {}).get('jobs', []):
             name = label(j.get('build'))
             # The original server's flights carry the label too, but do not fly our build.
-            if not name or j.get('server') != 'ours':
+            if not name or server_of(j) != 'ours':
                 continue
             state = {'leased': 'flying', 'queued': 'waiting', 'done': 'done', 'failed': 'broke'}.get(j.get('state'))
             if landed(j):

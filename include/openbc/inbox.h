@@ -22,6 +22,10 @@
 #define BC_INBOX_MAX_PARTS 32     /* a large mod's list of files takes many */
 #define BC_INBOX_RESERVED  32     /* of those, only for the message due next */
 #define BC_INBOX_WHOLE     16384  /* longest message put together from parts */
+/* For who takes files from the server, a player's own file for players being longer.
+ * The original counts parts in one byte and sizes its buffer to fit. */
+#define BC_INBOX_FILE_PARTS 80
+#define BC_INBOX_FILE_WHOLE 32768
 
 /* Or a long message due next never fits beside what waits behind it, for good. */
 _Static_assert(BC_INBOX_RESERVED >= BC_INBOX_MAX_PARTS, "all parts of one message fit");
@@ -44,7 +48,8 @@ typedef struct {
     u16              unused;      /* first of those given back; +1, 0 = none */
     u16              first[BC_INBOX_HELD];    /* by seq: the entries; +1, 0 = none */
     bc_inbox_entry_t held[BC_INBOX_HELD];
-    u8               whole[BC_INBOX_WHOLE];
+    bool             takes_files; /* the longer limits; a server's inbox never */
+    u8               whole[BC_INBOX_FILE_WHOLE];
 } bc_inbox_t;
 
 /* Take in a message with the reliable flag. False: there is no room for it now, do

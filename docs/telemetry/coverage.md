@@ -33,19 +33,20 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/network/peer.c | todo | | seats taken, rested, freed |
 | src/server/network/reliable.c | todo | | waits lengthened, queue limits |
 | src/server/network/transport.c | todo | | outbox full |
-| src/server/server_admin.c | todo | | what the owner ordered, and whether it was done |
+| src/server/server_admin.c | told | each order: its word, whether it was done, its arguments hashed (never a password) | the announced shutdown's countdown |
 | src/server/server_captains.c | told | the captains' program started, ended, started again | |
 | src/server/server_dispatch.c | told | every game message handled and its time, hits, damage, kills, score, phasers, tractor, collisions, rounds, repairs | wrecks, object numbers, cloak orders, system switches, chat, friendly fire, firing orders |
+| src/server/server_dock.c | todo | | a ship repaired at the dock, or refused (its repair events are told by server_dispatch) |
 | src/server/server_door.c | told | refusal of a caller asked their name | other refusals, goodbyes, waiting |
 | src/server/server_gunnery.c | todo | | the server's own ships' fire |
 | src/server/server_handshake.c | told | connect, leave, refusal, checksum | each checksum round's result, settings, late join state |
-| src/server/server_console.c | todo | | what the owner typed, and whether it was done |
+| src/server/server_console.c | told | each line typed, and whether it was done | lines dropped by a full queue |
 | src/server/server_lab.c | todo | | the lab's orders, and whether each was done |
 | src/server/server_mode.c | none | what the mission is; the round's own events name it | |
 | src/server/server_random.c | none | random bytes for secrets, which are never told | |
 | src/server/shot_record.c | none | what a game has counted, kept by a hash of the address, which is never told; its folder's troubles go to the log | |
-| src/server/server_rcon.c | todo | | who connected, wrong secrets, orders |
-| src/server/server_rotation.c | todo | | which map came next |
+| src/server/server_rcon.c | told | each order from afar, each refusal and its wait | connections that never say anything |
+| src/server/server_rotation.c | told | each map taken into play, and those left out | the draw and what was queued |
 | src/server/server_scripts.c | told | which scripts were checked | |
 | src/server/server_script_game.c | told | each call of one, and what it changed on a ship | |
 | src/server/server_script_mission.c | told | each call of a mission's script | which ships it called for |
@@ -56,6 +57,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_script_native.c | none | whom such a ship attacks and how it keeps clear | |
 | src/server/server_script_guns.c | none | when the weapons of such a ship fire; each shot is told as a player's is | |
 | src/server/server_script_orders.c | none | the orders a mission's script gives them | |
+| src/server/server_script_story.c | none | a story mission's sequences, what the players are told, the lead captain | |
 | src/server/server_script_ship.c | none | the ships and groups a mission's script asks about | |
 | src/server/script/orders.c | none | whose turn it is among a computer ship's orders; who calls it tells | |
 | src/server/script/pyeval.c | none | runs a script; who calls it tells | |
@@ -79,6 +81,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/game/collision.c | todo | | contacts found and passed over |
 | src/shared/game/combat.c | told | cloak states, shield absorption | charges, cooldowns, systems reached by a hit |
 | src/shared/game/hull.c | todo | | where a shot met the hull, or missed it |
+| src/shared/game/hull_model.c | none | geometry; its caller tells the hit | |
 | src/shared/game/movement.c | todo | | the follow copy's turns |
 | src/shared/game/helm.c | todo | | a computer ship's turns and speed; nothing calls it yet |
 | src/shared/game/script_order.c | none | the order the scores are sent in; the messages are told where they are sent | |

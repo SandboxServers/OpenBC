@@ -292,6 +292,8 @@ TEST(every_text_ever_sent_is_listed)
         all[len] = '\0';
         ASSERT(strstr((const char *)all, "def Terminate(pMission"));
         ASSERT(strstr((const char *)all, "def UpdateTimeLeftDisplay("));
+        /* nor does the distance check, told of a ship that is gone */
+        ASSERT(strstr((const char *)all, "ConditionInRange.ExitedSet = OpenBC_ExitedSet"));
     }
     ASSERT_EQ(bc_client_fix_earlier(V2_HASH), BC_FIX_TORPEDO);  /* what players have */
     ASSERT_EQ(bc_client_fix_earlier(0x12345678u), 0);

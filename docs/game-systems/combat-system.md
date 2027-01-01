@@ -185,7 +185,7 @@ What gets through the shields hurts the hull and every working system whose ball
 
 - **Radius of the hit**: `damage_radius_factor`, of the phaser bank for a beam (0.08 to 0.25, in `subsystems.json`; 0.25 if it names none), of the projectile for torpedoes and pulses. That of a projectile shrinks with the damage it has left.
 - **Damage point**: the system's position if that lies within the hull. If not, the first point of the hull on the way from there to the middle of the ship, and 0.05 further. Torpedoes and pulses leave the ship from this point too. The server works it out from the measured `hull.json`; where that is too coarse to tell, it uses the position.
-- **Never hit**: systems that cannot be targeted. In all stock ships these include the weapon groups ("Phasers", "Torpedoes", "Tractors") and the engine groups. The impulse pods and warp nacelles are hit, at the place and size in `serialization.json`.
+- **Never hit**: systems that cannot be targeted. In all stock ships these include the weapon groups ("Phasers", "Torpedoes", "Tractors") and the engine groups. The impulse pods and warp nacelles are hit, at the place and size in `serialization.json`. In some mods a weapon group can be targeted: it then has a place and a size there too, is hit like any system, and takes its weapons out when it is disabled.
 
 ### Subsystem Disabled Threshold
 

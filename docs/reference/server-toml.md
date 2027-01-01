@@ -26,6 +26,7 @@
 | `port` | `22101` | 1 to 65535 | UDP port the server listens on. | `-p` |
 | `max_players` | `9` | 1 to 17 | Seats, one of them the server's own. The original's menu stops at 9. | `--max` |
 | `captains` | `0` | 0 to 16 | Computer captains the server runs itself. Players and captains together are at most 16. | `--captains` |
+| `captain_ships` | `[]` | list of ships' names | The only ships the computer captains fly, a new one each life. Names as in the ship data, `["Galaxy", "Warbird"]`. Empty means every ship on the players' menu that can fly and shoot, and with a mod that can include ships nobody can beat. The server doesn't start if a name isn't in the data, if the ship can't fly and shoot or isn't on the menu, or if one side of a team mission would have no ship. | none |
 | `name` | `"OpenBC Server"` | text | Name shown in server browsers. | `-n` |
 | `password` | `""` | text | Password players must give. Empty means none. | `--password` |
 | `log_level` | `"info"` | `quiet`, `error`, `warn`, `info`, `debug`, `trace` | How much is logged. | `--log-level`, `-q`, `-v`, `-vv` |
@@ -47,6 +48,7 @@
 | `frag_limit` | `-1` | 1 to 254, or -1 | Ends the round at this many times 10,000 points. -1 means none. | `--frag-limit` |
 | `collision_damage` | `true` | `true`, `false` | Ships take damage when they collide. | `--no-collision` |
 | `clear_wrecks` | `true` | `true`, `false` | `false` does what `--keep-wrecks` does. | `--keep-wrecks` |
+| `mend_first_switch` | `false` | `true`, `false` | `true` does what `--mend-first-switch` does. | `--mend-first-switch` |
 | `fresh_music` | `true` | `true`, `false` | Keeps stock games from [freezing in a long fight](../play/unusual-behaviour.md#the-game-that-stands-still). `false` does what `--no-fresh-music` does. | `--fresh-music`, `--no-fresh-music` |
 | `torpedo_fix` | `false` | `true`, `false` | Offers stock clients a script against [the crash in long battles](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle), as `--torpedo-fix` does. |
 | `shot_record` | `""` | a folder | Several servers on one machine share what each player's game has counted through it, as `--shot-record` does. Use a local disk only, never a network folder. | `--shot-record` |
@@ -59,6 +61,8 @@
 | `difficulty` | `1` | 0 to 2 | Not used yet. | none |
 | `respawn_time` | `10` | 0 to 3600 | Not used yet. | none |
 | `mode_file` | `""` | path | Not used yet. | none |
+| `team1_ships` | `[]` | list of ships' names | The ships nobody flies on the first side, up to 16, in a mod's mission whose host picks them: BC Remastered's AI Deathmatch (`Multiplayer.Episode.Mission4.Mission4`). Names as in the mod's data, `["Galaxy", "Warbird"]`; the same name twice makes two. Empty means Galaxy and Sovereign, as far as the mod has them. A name the data doesn't have stops the start. Every round begins with these ships. In that mode only `time_limit` ends a round: the mod has a `frag_limit` there, too, but nothing in it ever looks at it. | none |
+| `team2_ships` | `[]` | list of ships' names | The same for the second side. Empty means Warbird and BirdOfPrey. | none |
 
 ## `[data]`
 

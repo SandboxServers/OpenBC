@@ -91,7 +91,18 @@ static bool byte_up_to(bc_buffer_t *b, u8 most)
     return bc_buf_read_u8(b, &v) && v <= most;
 }
 
-bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, int len)
+/* A system's power byte: percent, not above 0 while it is off. Exactly 0 does not
+ * say: a system that is on and given no power reads the same. */
+static bool switch_byte(bc_buffer_t *b, i8 *on)
+{
+    u8 v;
+    if (!bc_buf_read_u8(b, &v)) return false;
+    if (on && v) *on = (i8)v > 0;
+    return true;
+}
+
+static bool walk_spawn_state(const bc_ship_class_t *cls, const u8 *state, int len,
+                             i8 *switches)
 {
     bc_buffer_t b;
     bool ok = len >= 0, bit;
@@ -102,14 +113,15 @@ bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, i
         const bc_ss_entry_t *e = &cls->ser_list.entries[i];
         const char *type = entry_type(cls, e);
 
+        i8 *on = switches && i < BC_SS_MAX_ENTRIES ? &switches[i] : NULL;
         for (int c = 0; c <= e->child_count; c++) ok = ok && byte_up_to(&b, 0xFF);
         if (e->format == BC_SS_FORMAT_POWER)
             ok = ok && byte_up_to(&b, 0xFF) && byte_up_to(&b, 0xFF);
         else if (e->format == BC_SS_FORMAT_POWERED)
-            ok = ok && byte_up_to(&b, 0xFF);
+            ok = ok && switch_byte(&b, on);
 
         if (strcmp(type, "shield") == 0) {
-            if (e->format != BC_SS_FORMAT_POWERED) ok = ok && byte_up_to(&b, 0xFF);
+            if (e->format != BC_SS_FORMAT_POWERED) ok = ok && switch_byte(&b, on);
             for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++)
                 ok = ok && byte_up_to(&b, 0xFF);
         } else if (strcmp(type, "torpedo_tube") == 0) {
@@ -127,6 +139,18 @@ bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, i
         }
     }
     return ok && b.pos == (size_t)len;
+}
+
+bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, int len)
+{
+    return walk_spawn_state(cls, state, len, NULL);
+}
+
+bool bc_ship_spawn_switches(const bc_ship_class_t *cls, const u8 *state, int len,
+                            i8 switches[BC_SS_MAX_ENTRIES])
+{
+    memset(switches, -1, BC_SS_MAX_ENTRIES);
+    return walk_spawn_state(cls, state, len, switches);
 }
 
 bool bc_ship_write_health(bc_buffer_t *fb, const bc_ship_state_t *ship,
@@ -449,9 +473,8 @@ static bool slot_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cl
 static bool entry_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                            const bc_ss_entry_t *e)
 {
-    if (e->hp_index >= 0 && e->hp_index < cls->subsystem_count &&
-        part_disabled(ship, cls, e->hp_index)) return true;
-    /* A weapon group has no condition of its own, only its weapons'. */
+    if (slot_disabled(ship, cls, e->hp_index)) return true;
+    /* A weapon group that cannot be hit has no condition of its own, only its weapons'. */
     for (int c = 0; c < e->child_count; c++) {
         if (!slot_disabled(ship, cls, e->child_hp_index[c])) return false;
     }

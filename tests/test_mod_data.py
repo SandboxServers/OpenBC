@@ -3,6 +3,7 @@
 import glob
 import json
 import os
+import struct
 import sys
 import tempfile
 import time
@@ -11,6 +12,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
 import mod_data                                                 # noqa: E402
+import nif                                                      # noqa: E402
 import script_reader                                            # noqa: E402
 from test_nif import GOOD as A_BOX, SIDES, mesh, node, shape    # noqa: E402
 from test_nif import model as nif_model                         # noqa: E402
@@ -374,6 +376,28 @@ def test_a_start_message_is_known_by_what_it_says():
         assert told(script.replace(old, new, 1)) not in (where.ORIGINAL, where.SPECTATORS), new
 
 
+def test_a_start_message_with_several_maps():
+    """Its own script writes it, so it is known only where the script is run."""
+    one = "\tkStream.WriteChar(chr(Shared.g_iSystem))\n"
+    maps = ("\tkStream.WriteInt(Menus.lastSystem)\n\tfor it in Menus.g_iSystem:\n"
+            "\t\tkStream.WriteInt(it)\n\tkStream.WriteInt(0)\n")
+    where = "Multiplayer/Episode/Mission%d/Mission%d.py"
+    assert START.count(one) == 1
+
+    def script(text, waves=WAVES):
+        return START.replace(one, "") % ("", text, waves)
+    _, found = made({**WRITTEN, **{where % (n, n): s for n, s in {
+        3: script(maps), 4: script(maps, ""),
+        5: script(maps.replace("WriteInt(it)", "WriteInt(it + 1)")),
+        6: script(maps.replace("WriteInt(it)", "WriteInt(that)")),
+        7: script(maps.replace("WriteInt(0)", "WriteInt(1)")),
+        8: script(maps.replace("lastSystem", "firstSystem")),
+        9: script(maps.replace("\t\tkStream", "\t\tif it:\n\t\t\tkStream"))}.items()}})
+    modes = {n: found[f"gamemodes/mission{n}.json"] for n in range(3, 10)}
+    assert modes[3]["by_script"] is True and "unsupported" not in modes[3], modes[3]
+    assert all("unsupported" in modes[n] for n in range(4, 10)), modes
+
+
 def test_timings_come_from_the_scripts():
     cloak = "import App\nfTime = 2.0\nApp.CloakingSubsystem_SetCloakTime(%s)\n"
     _, found = made({**WRITTEN, "Custom/Autoload/Cloak Time.py": cloak % "fTime",
@@ -407,6 +431,29 @@ def test_systems_get_their_own_settings_and_numbers():
     # Tubes has none, and the game tells of it as of any other.
     assert [e.get("weapons") for e in order if e["name"] in ("Guns", "Tubes")] == [
         None, "torpedo_tube"]
+
+
+def test_a_group_that_can_be_hit_keeps_its_place():
+    """Some mods let a group of weapons be targeted, and the game then hurts it as any
+    system. One without a size is never touched, and one that is no target neither."""
+    place = "{0}.SetPosition(0.0, -0.25, 0.5)\n{0}.SetTargetable({1})\n{0}.SetRadius({2})\n"
+    files = dict(WRITTEN)
+    name = next(n for n in files if n.lower().endswith("heronhp.py"))
+    files[name] = files[name].replace(
+        "Veil = App.", place.format("Tow", 1, 0.25) + "Tow.SetDisabledPercentage(0.5)\n"
+        + place.format("Guns", 1, 0.0) + place.format("SmallGuns", 0, 0.25)
+        + place.format("Tubes", 1, 0.125) + "Veil = App.", 1)
+    _, found = made(files)
+    order = {e["name"]: e for e in found["ships/heron/serialization.json"]}
+    assert {n: e["radius"] for n, e in order.items() if "position" in e} == {
+        "Tow": 0.25, "Tubes": 0.125}, order
+    tow = order["Tow"]
+    assert (tow["position"], tow["disabled_pct"], tow["is_targetable"]) == (
+        [0.0, -0.25, 0.5], 0.5, True) and "repair_complexity" in tow
+    # It stays out of the systems: the server counts those and their weapons by number.
+    assert "Tow" not in {s["name"] for s in found["ships/heron/subsystems.json"]}
+    _, plain = made(WRITTEN)
+    assert not any("position" in e for e in plain["ships/heron/serialization.json"])
 
 
 def test_what_a_system_draws_and_from_where():
@@ -521,9 +568,45 @@ def test_a_ship_has_the_hull_of_its_model():
         assert "from their models: 1 of 2" in report and why in report, (file, report)
 
 
-def test_a_system_outside_the_hull_is_hurt_on_it():
+def test_a_ship_has_the_triangles_of_its_model():
     ship = model("Heron").replace('"HardpointFile"',
                                   '"FilenameHigh": "data/Heron.nif", "HardpointFile"')
+    with tempfile.TemporaryDirectory() as folder:
+        game, out = os.path.join(folder, "game"), os.path.join(folder, "out")
+        write(game, {**WRITTEN, "ships/Heron.py": ship, "../data/Heron.nif": A_BOX})
+        report = mod_data.make(game, out)
+        with open(os.path.join(out, "ships", "heron", "hull.model"), "rb") as f:
+            made_of = f.read()
+        assert not os.path.exists(os.path.join(out, "ships", "tower", "hull.model"))
+        assert "less exact" not in report, report
+    assert made_of[:8] == b"OBCHULL1"
+    points, triangles = struct.unpack_from("<2I", made_of, 8)
+    assert (points, triangles) == (8, 12), (points, triangles)      # a box, each corner once
+    assert len(made_of) == 16 + 12 * (points + triangles)
+    corners = set(struct.iter_unpack("<3f", made_of[16:16 + 12 * points]))
+    assert corners == {(x, y, z) for x in (-1, 1) for y in (-2, 2) for z in (-0.5, 0.5)}
+    assert max(max(t) for t in struct.iter_unpack("<3I", made_of[16 + 12 * points:])) == 7
+
+
+def test_a_model_the_server_has_no_room_for_is_said():
+    ship = model("Heron").replace('"HardpointFile"',
+                                  '"FilenameHigh": "data/Heron.nif", "HardpointFile"')
+    room, nif.MOST_IN_MODEL = nif.MOST_IN_MODEL, 11
+    try:
+        report, found = made({**WRITTEN, "ships/Heron.py": ship, "../data/Heron.nif": A_BOX})
+    finally:
+        nif.MOST_IN_MODEL = room
+    assert "Heron: its model has more in it than the server takes" in report, report
+    assert "ships/heron/hull.json" in found
+
+
+LEVEL = '\ndef LoadModel():\n\tpLODModel.AddLOD(pStats["FilenameHigh"], 10, 200.0, %s, 200, 900)\n'
+
+
+def test_a_system_outside_the_hull_is_hurt_on_it():
+    ship = model("Heron").replace('"HardpointFile"',
+                                  '"FilenameHigh": "data/Heron.nif", "HardpointFile"'
+                                  ) + LEVEL % "15.0, 15.0"
     # every side of the box faces outwards, as the sides of a ship do
     closed = [s if i in (0, 1, 6, 7, 8, 9) else s[::-1] for i, s in enumerate(SIDES)]
     box = nif_model(node(1, 2), shape(2, 3), mesh(3, sides=closed))
@@ -536,6 +619,29 @@ def test_a_system_outside_the_hull_is_hurt_on_it():
     hull = next(p for p in found["ships/heron/subsystems.json"] if p["name"] == "Hull")
     x, y, z = hull["damage_point"]          # the hull is at (0, 3, 4), over the box
     assert x == 0 and y < hull["position"][1] and z < 0.5, hull["damage_point"]
+    # With either size at 0 the game does not even open the voxel file: nothing is inside.
+    for sizes in ("15.0, 0.0", "0.0, 2.0"):
+        script = ship.replace("15.0, 15.0", sizes)
+        report, found = made({**game, "ships/Heron.py": script,
+                              "../data/Heron_vox.nif": b"no voxels"})
+        assert "Heron 1" in report and "Heron_vox" not in report, report
+        again = next(p for p in found["ships/heron/subsystems.json"] if p["name"] == "Hull")
+        assert again["damage_point"] == hull["damage_point"]
+
+
+def test_the_level_that_says_what_is_inside():
+    """The first one with both sizes; a line that is only a remark counts for nothing."""
+    line = '\tpLOD.AddLOD(pStats["%s"], 10, 9.0, %s, 200)\n'
+    with tempfile.TemporaryDirectory() as folder:
+        for text, level in ((line % ("FilenameHigh", "15.0, 15.0"), "FilenameHigh"),
+                            (line % ("FilenameHigh", "15.0, 0.0"), None),
+                            (line % ("FilenameHigh", "0.0, 0") + line % ("FilenameMed", "7, 7.5"),
+                             "FilenameMed"),
+                            ("#" + line % ("FilenameHigh", "15.0, 15.0"), None),
+                            (line % ("FilenameHigh", "1.2.3, 4"), None), ("", None)):
+            write(folder, {"ships/Heron.py": text})
+            assert mod_data.knows_inside(
+                os.path.join(folder, "scripts"), "Heron") == level, text
 
 
 def test_shapes_of_older_models_are_named():

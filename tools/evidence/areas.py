@@ -42,6 +42,7 @@ FILES = {
     'src/server/server_script_native.c': [NOTHING],     # whom they attack, what they steer clear of
     'src/server/server_script_guns.c': [NOTHING],       # their weapons
     'src/server/server_script_orders.c': [NOTHING],     # their orders
+    'src/server/server_script_story.c': [NOTHING],      # a story's sequences: no multiplayer of the original's
     'src/server/server_script_ship.c': [NOTHING],       # their ships and groups
     'src/server/server_captains.c': [NOTHING],  # only with --captains; what they do is the bot's
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
@@ -55,6 +56,7 @@ FILES = {
     'src/shared/protocol/client_transport.c': [NOTHING],
     'src/server/config.c': ['settings'],
     'src/server/main.c': [SHARED],
+    'src/server/server_dock.c': ['repair'],
     'src/server/server_door.c': ['join'],
     'src/server/server_gunnery.c': ['weapons', 'ai'],
     'src/server/server_handshake.c': ['join'],
@@ -68,6 +70,7 @@ FILES = {
     'src/shared/checksum/*': ['join'],
     'src/shared/game/collision.c': ['collision'],
     'src/shared/game/hull.c': ['hits', 'collision'],
+    'src/shared/game/hull_model.c': ['hits'],
     'src/shared/game/movement.c': ['movement'],
     'src/shared/game/helm.c': ['movement'],
     'src/shared/game/ship_data.c': ['shipdata'],
@@ -120,11 +123,12 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'bc_server_ships_tell_all', 'ai ships updates'),
     (r'bc_ships_bounce|resting|push|take', 'collision movement updates'),
     (r'numbers_known|note_numbers|is_weapon|names_no_weapon|system_numbers', 'messages weapons torpedo'),
+    (r'tell_switch|mend_first_switch|echo_early_switch', 'shields tractor repair'),
     (r'bc_combat_apply_shot', 'hits damage'),
     (r'shield_weapon', 'shields damage'),
     (r'bc_combat_release_past_shields|apply_phaser_hits|release_phasers', 'weapons damage'),
     (r'bc_torpedo_hit', 'torpedo weapons damage'),
-    (r'load_hull|load_runs|load_digits|load_points', 'hits collision shipdata'),
+    (r'load_hull|load_hull_model|load_runs|load_digits|load_points', 'hits collision shipdata'),
     (r'world_to_ship', 'weapons hits shields collision'),
     (r'find_reconnect_score_by_name|reserve_reconnect_score_slot|store_reconnect_score|bc_try_restore_reconnect_score|'
      r'name_taken|make_name_unique', 'join scoring'),

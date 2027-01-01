@@ -44,8 +44,13 @@ Speed `0x471B` decodes to 4.998: cf16 is lossy.
 ## What a client sends
 
 The server uses a client's update as input only and never passes its bytes on. It drops an update that names another
-object than the sender's current ship, or that holds a float that isn't finite. A client's whole position carries a
-checksum of its ship's figures; if the server knows the class's figure and it differs, the player is thrown out.
+object than the sender's current ship (or, while that burns, its wreck), that holds a float that isn't finite, or whose
+whole position is impossibly far out. A game whose positions keep being no numbers has lost its ship's place: the player
+is told in chat, and if that goes on, the ship is destroyed. A client's whole position carries a checksum of its ship's
+figures; if the server knows the class's figure and it differs, the player is thrown out.
+
+Just out of a warp, a game reports the position (0, 0, 0) for some seconds. The server flies its copy in from the
+arrival point of the [warp message](weapons.md#cloak-and-warp) until the game reports a believable whole position.
 
 Stock clients report cloaking through the `0x40` bit. When it changes, the server announces the switch with
 [`0x0A`](events.md#the-event-envelope) at once.
@@ -60,8 +65,11 @@ A player who has no ship, or wreck, is told nothing. Each viewer has their own r
 | Viewer | Gets |
 |---|---|
 | The ship's owner | System health only (`0x20`), with no power values |
-| Another player in the same star system | Position, direction, speed, cloak, system health |
-| A player in another star system | Nothing |
+| Another player in the same star system and the same part of the map | Position, direction, speed, cloak, system health |
+| A player in another star system or part of the map, or with either ship in warp | Nothing |
+
+A warp takes a ship to another part of the map. When two ships are in the same part again, each is told everything about
+the other afresh.
 
 Once a second a viewer gets every part again, with a whole position; in between only the parts that changed, plus the
 next few systems. There is no resending of a lost update. Updates are unreliable unless one is too long for

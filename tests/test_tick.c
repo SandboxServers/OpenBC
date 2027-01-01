@@ -1,4 +1,5 @@
 #include "test_util.h"
+#include "openbc/log.h"
 #include "openbc/tick.h"
 
 /* Ticks in ten seconds of a clock that moves step_us at a time. */
@@ -16,6 +17,21 @@ TEST(rate_does_not_depend_on_the_clock)
     ASSERT(ticks_in_ten_seconds(0, 1000) == 303);
     int coarse = ticks_in_ten_seconds(0, 15625);   /* Windows */
     ASSERT(coarse >= 301 && coarse <= 303);
+}
+
+/* The server's own clock. In 15.6 ms steps (GetTickCount) the ticks came 31 or
+ * 47 ms apart. Half, not all: a busy machine can hold the test up. */
+TEST(the_clock_moves_in_fine_steps)
+{
+    int fine = 0;
+    u32 last = bc_ms_now();
+    for (int i = 0; i < 100; i++) {
+        u32 now;
+        while ((now = bc_ms_now()) == last) { }
+        if (now - last <= 2) fine++;
+        last = now;
+    }
+    ASSERT(fine > 50);
 }
 
 TEST(rate_survives_the_clock_wrapping)
@@ -60,6 +76,7 @@ TEST(match_clock_restarts_only_when_empty_and_old)
 
 TEST_MAIN_BEGIN()
     RUN(rate_does_not_depend_on_the_clock);
+    RUN(the_clock_moves_in_fine_steps);
     RUN(rate_survives_the_clock_wrapping);
     RUN(no_burst_after_a_stall);
     RUN(match_clock_keeps_time_for_a_month);

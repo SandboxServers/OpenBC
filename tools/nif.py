@@ -35,6 +35,7 @@ MOST_POINTS = 3_000_000         # likewise, each part's own
 MOST = 1e12                     # of any number: a part may be drawn large and shrunk
 MOST_FAR = 10_000.0             # from the middle, of the game: a starbase has 250
 MOST_FILLED = 1 << 17           # cells the server has room for (BC_HULL_MAX_POINTS)
+MOST_IN_MODEL = 1 << 18         # points and triangles it has room for (hull_model.h)
 HEADER = b"NetImmerse File Format, Version 3.1\n"
 MOST_LINKS = 1_000_000          # from one block to another, in the whole file
 MOST_WORK = 10_000_000          # pieces of triangles looked at, to fill the cells
@@ -385,6 +386,19 @@ def _read(path):
         raise NotAModel("it is larger than any model")
     with open(path, "rb") as f:
         return f.read(MOST_BYTES + 1)
+
+
+def model_file(path):
+    """hull.model of the ship whose model this is: its triangles, as the server reads them
+    (include/openbc/hull_model.h). None if it has more than the server takes."""
+    numbers, corners = {}, []
+    for triangle in triangles_of(drawn(_read(path))):
+        corners.append([numbers.setdefault(struct.pack("<3f", *p), len(numbers))
+                        for p in triangle])
+    if not corners or max(len(numbers), len(corners)) > MOST_IN_MODEL:
+        return None
+    return b"".join((b"OBCHULL1", struct.pack("<2I", len(numbers), len(corners)), *numbers,
+                     *(struct.pack("<3I", *c) for c in corners)))
 
 
 def hull(path, cells=CELLS):

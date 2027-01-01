@@ -25,6 +25,12 @@
 #include "openbc/telemetry.h"
 #include <math.h>
 #include <stdlib.h>
+#ifdef _WIN32
+#   include <ws2tcpip.h>
+#   include <direct.h>
+#else
+#   include <sys/stat.h>
+#endif
 
 #ifndef TB_FIRST_PORT  /* set apart to run several copies at once */
 #define TB_FIRST_PORT 29980
@@ -419,6 +425,59 @@ TEST(a_bot_never_loses_its_own_place)
     ASSERT(isfinite(s.st.pos.x) && isfinite(s.st.pos.y) && isfinite(s.st.pos.z));
 }
 
+/* The layouts written from the wire notes, and those a mod's ships get from their data. */
+TEST(a_ships_data_says_how_it_tells_its_health)
+{
+    ASSERT(load_ships());
+    int same = 0;
+    for (int i = 0; i < g_reg.ship_count; i++) {
+        const bc_ship_class_t *cls = &g_reg.ships[i];
+        const char *noted = rc_layout((u8)cls->species_id);
+        char layout[2 * BC_SS_MAX_ENTRIES + 1];
+        if (!noted) continue;
+        ASSERT(bot_health_layout(cls, layout, sizeof(layout)));
+        if (strcmp(layout, noted) != 0) printf("%s: %s, noted %s\n", cls->name, layout, noted);
+        ASSERT(strcmp(layout, noted) == 0);
+        same++;
+        ASSERT(!bot_health_layout(cls, layout, strlen(noted)));     /* no room for its end */
+    }
+    ASSERT(same >= 15);
+    char none[8];
+    ASSERT(!bot_health_layout(NULL, none, sizeof(none)));
+}
+
+/* A hull, and a group with more parts than any stock ship has. */
+static const char *many_parts(u8 species) { (void)species; return "B0B@S0"; }    /* '0' + 16 */
+
+TEST(a_mods_ship_with_many_parts_is_read)
+{
+    static rc_world_t w;
+    static bot_ship_t s;
+    u8 spawn[256], msg[64] = { 0x1C, 0xFF, 0xFF, 0xFF, 0x3F, 0, 0, 0, 0, 0x20, 0 };
+    ASSERT(load_ships());
+    int idx = bc_registry_find_ship_index(&g_reg, 6);
+    memset(&w, 0, sizeof(w));
+    memset(&s, 0, sizeof(s));
+    w.layout = many_parts;
+    bot_ship_init(&s, bc_registry_get_ship(&g_reg, idx), idx, bc_make_ship_id(0), 0, 2,
+                  (bc_vec3_t){ 0.0f, 0.0f, 0.0f });
+    int len = bot_build_spawn(&s, "Bot", "Multi1", spawn, sizeof(spawn));
+    ASSERT(len > 0);
+    rc_on_message(&w, spawn, len);
+    int n = 11;
+    msg[n++] = 200;                                     /* the hull */
+    for (int i = 0; i < 17; i++) msg[n++] = (u8)(100 + i);     /* the group and its parts */
+    rc_on_message(&w, msg, n);
+    ASSERT_EQ_INT(0, w.malformed);
+    const rc_ship_t *seen = rc_find_ship(&w, bc_make_ship_id(0));
+    ASSERT(seen && seen->entry_seen[1] && !seen->entry_seen[2]);
+    ASSERT_EQ_INT(200, seen->entry_cond[0][0]);
+    ASSERT_EQ_INT(100, seen->entry_cond[1][0]);
+    ASSERT_EQ_INT(116, seen->entry_cond[1][16]);
+    rc_on_message(&w, msg, n - 1);                      /* one part short */
+    ASSERT_EQ_INT(1, w.malformed);
+}
+
 TEST(cloak_and_health_in_one_update)
 {
     static const u8 msg[] = {
@@ -549,6 +608,63 @@ TEST(captains_go_for_the_other_side_only)
     ASSERT(!bot_is_enemy(&w, &base, ship, 1));
     ASSERT(bot_is_enemy(&w, &silent, ship, -1));      /* no sides: anybody */
     ASSERT(bot_is_enemy(&w, &base, station, -1));
+}
+
+/* How many acknowledgements the bot sends for one reliable message from its host. */
+static int acks_for_one(bot_client_t *c, bc_socket_t *host, u16 number)
+{
+    bc_addr_t from;
+    u8 buf[2048];
+    while (bc_socket_recv(host, &from, buf, sizeof(buf)) > 0) c->sent_ms = bc_ms_now();
+    bc_outbox_t out;
+    bc_outbox_init(&out);
+    const u8 word[1] = { 0x7E };      /* nothing the bot knows */
+    bc_addr_t bot = { 0 };
+    bot.ip = htonl(INADDR_LOOPBACK);
+    struct sockaddr_in at;
+    socklen_t len = sizeof(at);
+    getsockname(c->sock.fd, (struct sockaddr *)&at, &len);
+    bot.port = at.sin_port;
+    bc_outbox_add_reliable(&out, word, 1, number);
+    bc_outbox_flush(&out, host, &bot);
+    int acks = 0;
+    for (int tries = 0; tries < 50; tries++) {
+        Sleep(2);
+        bot_client_update(c, bc_ms_now());
+        int got;
+        while ((got = bc_socket_recv(host, &from, buf, sizeof(buf))) > 0) {
+            bc_packet_t pkt;
+            alby_cipher_decrypt(buf, (size_t)got);
+            if (!bc_transport_parse(buf, got, &pkt)) continue;
+            for (int i = 0; i < pkt.msg_count; i++)
+                acks += pkt.msgs[i].type == BC_TRANSPORT_ACK;
+        }
+    }
+    return acks;
+}
+
+TEST(a_bot_told_to_stops_acknowledging)
+{
+    bc_socket_t host;
+    ASSERT(bc_net_init());
+    ASSERT(bc_socket_open_at(&host, htonl(INADDR_LOOPBACK), 0));
+    struct sockaddr_in at;
+    socklen_t len = sizeof(at);
+    getsockname(host.fd, (struct sockaddr *)&at, &len);
+    bc_addr_t to = { 0 };
+    to.ip = htonl(INADDR_LOOPBACK);
+    to.port = at.sin_port;
+    static bot_client_t c;
+    memset(&c, 0, sizeof(c));
+    c.from_ip = to.ip;
+    c.ack_for_ms = 60000;
+    ASSERT(bot_client_open(&c, &to));
+    c.state = BOT_JOINING;                  /* past the connecting */
+    ASSERT_EQ_INT(acks_for_one(&c, &host, 0), 1);
+    c.opened_ms -= 61000;                   /* a minute on */
+    ASSERT_EQ_INT(acks_for_one(&c, &host, 1), 0);
+    bc_socket_close(&c.sock);
+    bc_socket_close(&host);
 }
 
 /* A ship that warps to another place of the map is elsewhere from the moment its warp
@@ -2334,6 +2450,99 @@ TEST(joins_a_server_that_checks_for_the_original_files)
     ASSERT_EQ_INT(reached, BOT_IN_GAME);
 }
 
+static void folder(const char *path)
+{
+#ifdef _WIN32
+    _mkdir(path);
+#else
+    mkdir(path, 0755);
+#endif
+}
+
+/* The data of the plain game's Galaxy as a mod's might be: with one more system in front of
+ * all others, so that nothing a ship tells of its health is where a stock ship has it. */
+static bool copy_with(const char *from, const char *to, const char *front)
+{
+    FILE *in = fopen(from, "rb"), *out = in ? fopen(to, "wb") : NULL;
+    char part[4096];
+    size_t n = 0;
+    bool ok = in && out;
+    if (ok && front) ok = fgetc(in) == '[' && fputs(front, out) >= 0;
+    while (ok && (n = fread(part, 1, sizeof(part), in)) > 0) ok = fwrite(part, 1, n, out) == n;
+    if (in) fclose(in);
+    if (out) ok = fclose(out) == 0 && ok;
+    return ok;
+}
+
+static bool write_mods_data(const char *dir)
+{
+    static const char *const FILES[] = { "hull", "power", "serialization", "ship", "subsystems" };
+    static const char *const SUB[] = { "", "/ships", "/ships/galaxy", "/projectiles",
+                                       "/gamemodes" };
+    char from[160], to[160];
+    folder("build");
+    for (int i = 0; i < 5; i++) {
+        snprintf(to, sizeof(to), "%s%s", dir, SUB[i]);
+        folder(to);
+    }
+    for (int i = 0; i < 5; i++) {
+        snprintf(from, sizeof(from), "data/vanilla-1.1/ships/galaxy/%s.json", FILES[i]);
+        snprintf(to, sizeof(to), "%s/ships/galaxy/%s.json", dir, FILES[i]);
+        if (!copy_with(from, to, strcmp(FILES[i], "serialization") ? NULL :
+                       "[{\"format\":\"powered\",\"name\":\"Mod\",\"max_condition\":100,"
+                       "\"normal_power\":0,\"power_mode\":0},")) return false;
+    }
+    snprintf(to, sizeof(to), "%s/projectiles/photontorpedo.json", dir);
+    if (!copy_with("data/vanilla-1.1/projectiles/photontorpedo.json", to, NULL)) return false;
+    snprintf(to, sizeof(to), "%s/gamemodes/mission1.json", dir);
+    if (!copy_with("data/vanilla-1.1/gamemodes/deathmatch.json", to, NULL)) return false;
+    snprintf(to, sizeof(to), "%s/manifest.json", dir);
+    FILE *f = fopen(to, "w");
+    if (!f) return false;
+    fputs("{\"version\":\"modded\",\"ships\":[\"galaxy\"],"
+          "\"projectiles\":[\"photontorpedo\"]}", f);
+    return fclose(f) == 0;
+}
+
+/* Bots read a mod's ships by the mod's data from their first join on. They once did so only
+ * after they had joined a second time, and understood no ship's health until then. */
+TEST(bots_read_a_mods_ships_from_their_first_join)
+{
+    static bc_test_server_t srv;
+    char dir[64], log[64], command[512], line[512];
+    snprintf(dir, sizeof(dir), "build/bots_mod%s", test_part_tag());
+    snprintf(log, sizeof(log), "build/bots_mod%s.log", test_part_tag());
+    ASSERT(write_mods_data(dir));
+    remove(log);
+    ASSERT(bc_net_init());
+    g_test_server_args[0] = "--data";
+    g_test_server_args[1] = dir;
+    bool up = test_server_start(&srv, TB_PORT, TB_STOCK_MANIFEST);
+    g_test_server_args[0] = g_test_server_args[1] = NULL;
+    snprintf(command, sizeof(command),
+#ifdef _WIN32
+             "build\\openbc-bot.exe"
+#else
+             "build/openbc-bot"
+#endif
+             " --join 127.0.0.1:%d --count 2 --ship Galaxy --duration 12 --data %s"
+             " --answers " TB_ANSWERS " --log-file %s", TB_PORT, dir, log);
+    if (up) (void)!system(command);
+    test_server_stop(&srv);
+    bc_net_shutdown();
+    ASSERT(up);
+    FILE *f = fopen(log, "r");
+    ASSERT(f != NULL);
+    int in_game = 0, not_read = 0;
+    while (fgets(line, sizeof(line), f)) {
+        if (strstr(line, "in game")) in_game++;
+        if (strstr(line, "could not decode")) { not_read++; printf("\n    %s", line); }
+    }
+    fclose(f);
+    ASSERT(in_game >= 2);
+    ASSERT_EQ_INT(not_read, 0);
+}
+
 /* A server that asks about its own file for players: a bot that has it, one that takes it
  * and one that says no, as an original game answers. */
 TEST(bots_answer_about_the_hosts_file)
@@ -2352,9 +2561,14 @@ TEST(bots_answer_about_the_hosts_file)
 
     ASSERT(bc_net_init());
     ASSERT(bot_answers_load(&answers, TB_ANSWERS));
+    /* Every part switched on: the longest file there is */
     g_test_server_args[0] = "--torpedo-fix";
+    g_test_server_args[1] = "--all-systems";
+    g_test_server_args[2] = "--stations";
+    g_test_server_args[3] = "--clock-fix";
     bool up = test_server_start(&srv, TB_PORT, TB_STOCK_MANIFEST);
-    g_test_server_args[0] = NULL;
+    g_test_server_args[0] = g_test_server_args[1] = g_test_server_args[2] = NULL;
+    g_test_server_args[3] = NULL;
     ASSERT(up && at_server(&addr));
     for (int i = 0; i < 3; i++) {
         memset(&bot, 0, sizeof(bot));
@@ -2437,6 +2651,36 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
     c.ship.cloaked = true;
     ASSERT(!GOES_FOR(100.0f, 0.1f));
 #undef GOES_FOR
+}
+
+/* A ship that is docking is not gone for, and is again once it is out. */
+TEST(a_captain_leaves_a_docking_ship_alone)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bot_mind_t mind;
+    bot_mind_init(&mind, 1, 0.0f);
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    bot_contact_t c[2];
+    memset(c, 0, sizeof(c));
+    for (int i = 0; i < 2; i++) {
+        c[i].ship.object_id = bc_make_ship_id(i + 1);
+        c[i].ship.cls = s->cls;
+        c[i].ship.pos = (bc_vec3_t){ 0, 100.0f + 300.0f * (f32)i, 0 };
+        c[i].ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+        c[i].ship.up = (bc_vec3_t){ 0, 0, 1 };
+        c[i].hull = c[i].shields = 1.0f;
+        c[i].enemy = true;
+    }
+    said_t said = { 0, 0, 0 };
+    c[0].held = true;
+    const bot_contact_t *t = bot_mind_tick(&mind, s, &self, c, 2, 0.1f, hear, &said);
+    ASSERT(t && t->ship.object_id == c[1].ship.object_id);
+    c[1].held = true;
+    ASSERT(!bot_mind_tick(&mind, s, &self, c, 2, 0.1f, hear, &said));
+    c[0].held = false;                          /* out again */
+    t = bot_mind_tick(&mind, s, &self, c, 2, 0.1f, hear, &said);
+    ASSERT(t && t->ship.object_id == c[0].ship.object_id);
 }
 
 /* A captain who finishes a target leaves it only when it hides, keeps out of reach
@@ -3072,6 +3316,17 @@ TEST(a_captains_warp_reads_as_a_players)
         ASSERT(strcmp(w.ships[0].region, "warp") == 0);
         ASSERT(strcmp(w.ships[0].bound, SAME[i].region) == 0);
         ASSERT(w.ships[0].arrives[2] == 3.0f);
+
+        /* Out of warp, it is where the warp said: 0x1F tells no position, and a viewer
+         * in another place hears no updates of it. */
+        u8 out[9 + BC_MAP_NAME] = { 0x1F };
+        const u32 id = 0x4003FFFF, len = (u32)strlen(SAME[i].region) + 1u;
+        memcpy(out + 1, &id, 4);
+        memcpy(out + 5, &len, 4);
+        memcpy(out + 9, SAME[i].region, len);
+        w.ships[0].pos[0] = w.ships[0].pos[1] = w.ships[0].pos[2] = 500.0f;
+        rc_on_message(&w, out, 9 + (int)len);
+        ASSERT(w.ships[0].pos[0] == 1.0f && w.ships[0].pos[2] == 3.0f);
         rc_on_message(&w, msg, n - 8);              /* cut short: bound for nowhere */
         ASSERT(w.ships[0].bound[0] == '\0' && !w.malformed);
     }
@@ -3239,6 +3494,8 @@ TEST_MAIN_BEGIN()
     RUN(every_ship_spawns_as_from_a_stock_client);
     RUN(a_ship_under_way_is_read_at_its_speed);
     RUN(a_bot_never_loses_its_own_place);
+    RUN(a_ships_data_says_how_it_tells_its_health);
+    RUN(a_mods_ship_with_many_parts_is_read);
     RUN(cloak_and_health_in_one_update);
     RUN(another_ship_is_cloaked_only_once_its_cloak_has_run);
     RUN(a_bots_cloak_costs_it_power);
@@ -3249,6 +3506,7 @@ TEST_MAIN_BEGIN()
     RUN(captains_divide_evenly_among_themselves);
     RUN(captains_go_for_the_other_side_only);
     RUN(captains_see_who_is_in_their_place);
+    RUN(a_bot_told_to_stops_acknowledging);
     RUN(captains_have_names_and_answer_to_them);
     RUN(a_team_goes_with_its_player);
     RUN(players_and_ships_are_known_after_hours);
@@ -3287,9 +3545,11 @@ TEST_MAIN_BEGIN()
     RUN(joins_a_server_that_checks_for_the_original_files);
     RUN(a_new_ship_waits_for_a_player_who_is_not_ready);
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
+    RUN(bots_read_a_mods_ships_from_their_first_join);
     RUN(bots_answer_about_the_hosts_file);
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
+    RUN(a_captain_leaves_a_docking_ship_alone);
     RUN(a_captain_finishes_a_target_before_the_next);
     RUN(a_captain_fires_torpedoes_where_the_games_pilot_would);
     RUN(a_captain_flies_at_the_speed_it_drew);

@@ -14,6 +14,7 @@ if [ "${1:-}" = keep ]; then flock 9; else flock -n 9 || exit 0; fi
 NAME=${NAME:-openbc-clickhouse}
 CAP_BYTES=${CAP_BYTES:-$((${CAP_GB:-300} * 1000000000))}
 DETAIL_DAYS=${DETAIL_DAYS:-7}
+MANIFEST_MIN=${MANIFEST_MIN:-60}
 ask() {
     { cat secrets/admin; echo; } | docker exec -i "$NAME" sh -c 'read -r CLICKHOUSE_PASSWORD;
         export CLICKHOUSE_PASSWORD; exec clickhouse-client --user admin --query "$1"' sh "$1"
@@ -116,7 +117,12 @@ ask "INSERT INTO openbc.keep (run, why)
 if [ "$(ask "SELECT count() FROM openbc.dropping")" != 0 ]; then
     rescue || { echo "$(now) no room to empty openbc.dropping"; health 1; exit 1; }
 fi
-manifest
+# The count reads every kept row, minutes of work for billions of them: hourly is enough.
+# It only takes note; what is kept is safe from dropping whether counted or not.
+if [ -z "$(find manifest.stamp -mmin "-$MANIFEST_MIN" 2>/dev/null)" ]; then
+    touch manifest.stamp
+    manifest
+fi
 while :; do
     day=$(oldest 1)
     [ -n "$day" ] && [ "$day" -lt "$(date -u -d "-$DETAIL_DAYS days" +%Y%m%d)" ] || break

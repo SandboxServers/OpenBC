@@ -628,6 +628,7 @@ def main():
     wrong = problems(checks, runs, closures=closures)
     wrong += rule_problems(rules, checks, runs, closures)
     wrong += release_problems(validation_pages.table("releases.csv"), checks)
+    wrong += [f"scene {name}: in scenes.json and in scenes/{name}.json" for name in scenes.TWICE]
     pages = {"STATUS.md": status_page(checks, runs, closures, rules),
              "CHECKLIST.md": checklist_page(checks)}
     for name, text in pages.items():

@@ -40,16 +40,24 @@ mod. Extra files that you added don't cause a refusal.
 
 ### The server plays with BC Remastered
 
-You need the same version as the server. OpenBC has only been tried with **BC Remastered 1.2.3**, and the support is
-[experimental](../modding/remastered.md); ask the host which version the server has. With the plain game, or with
+You need the same version as the server. OpenBC has only been tried with **BC Remastered 1.2.3**
+([what works](../modding/remastered.md)); ask the host which version the server has. With the plain game, or with
 Remastered in another version, you can be refused.
 
-1. Make a copy of your game folder, so that you keep the plain game for other servers.
+1. Make a copy of your game folder, a complete installation such as GOG's, so that you keep the plain game for other
+   servers.
 2. Get Bridge Commander: Remastered from its maker's page on Nexus Mods, ModDB or GameFront. Look for the host's version
    number in the file's name.
 3. Install it into the copy as its own instructions say, and start the game from there.
-4. Still refused? Then another mod in that folder may have changed the file that is named. Start again with a fresh copy
+4. If the game shows **Retry** or **Quit Game** while it loads, see
+   [before you try](../modding/remastered.md#before-you-try).
+5. Still refused? Then another mod in that folder may have changed the file that is named. Start again with a fresh copy
    and only Remastered in it.
+
+**The game closes a few seconds after it starts?** We saw this with BC Remastered at 1920x1080 on two PCs, every time on
+the one we tested further. It happens as the first film starts. Open `options.cfg` in the game's folder and set
+`Display Width|1280` and `Display Height|720`. With that it started, both times we tried. It doesn't happen on every PC. To keep 1920x1080,
+see [the Remastered page](../modding/remastered.md#before-you-try).
 
 Only the game's two start-up scripts and its ship, menu and multiplayer scripts are compared. Getting in therefore doesn't
 prove that all your files are the same.

@@ -77,6 +77,11 @@ class Alarms(unittest.TestCase):
     def test_machine_lost(self):
         self.raised('lost:alpha', lambda s: s['farm']['machines'][0].update(heard=NOW - 600))
 
+    def test_drawn_seats_are_told_only_where_they_are_known(self):
+        seats = lambda info, free, on=1: machines.drawn_seats(info, free, on)['of']
+        self.assertEqual([seats({'slots': 0}, 3), seats({'slots': 8}, 3), seats({'slots': 8, 'drawn': 2}, 3), seats({'slots': 8, 'drawn': 0}, 3), seats({}, 3), seats({'slots': 0}, None)],
+                         [4, None, 2, 1, None, None])
+
     def test_all_machines_silent_at_once_is_one_alarm_of_the_scheduler(self):
         snap = quiet()
         m = snap['farm']['machines'][0]
@@ -88,6 +93,74 @@ class Alarms(unittest.TestCase):
         self.assertNotIn('KeyError', json.dumps(web.public(dict(snap, alarms=alarms.look(snap, NOW)))))
         snap['farm']['machines'][1]['heard'] = NOW - 5
         self.assertEqual(keys(snap), {'lost:alpha'})
+
+    def test_a_machine_that_is_off_on_purpose_is_no_alarm(self):
+        snap = quiet()
+        m = snap['farm']['machines'][0]
+        held = {'why': 'lent out', 'since': NOW - 9000}
+        m.update(heard=NOW - 9000, flying=0, by_hand=held, campaign={'on': True, 'live': None, 'last': None})
+        self.assertEqual(keys(snap), set())
+        m.update(flying=1)                                      # something of ours still flies there: its silence is a fault
+        self.assertEqual(keys(snap), {'lost:alpha'})
+        m.update(flying=0, by_hand=dict(held, only='one'))      # lent for one piece of work: it should be heard ...
+        self.assertEqual(keys(snap), {'lost:alpha'})
+        m.update(heard=NOW - 5)                                 # ... but owes no campaign
+        self.assertEqual(keys(snap), set())
+        m.update(by_hand=None)
+        self.assertEqual(keys(snap), {'campaign:alpha'})
+        # Work that only this machine could take is told.
+        m.update(heard=NOW - 9000, by_hand=held)
+        snap['farm']['stuck'] = [{'why': w, 'jobs': n, 'owner': 'x'} for w, n in
+                                 (('only alpha, beta could take it: not heard from, or paused', 3), ('only alpha-2 could take it: paused', 4), ('waits: alpha', 5))]
+        self.assertEqual([(a['kind'], a['key'], a['title'][:26]) for a in alarms.look(snap, NOW)], [('watch', 'paused:alpha', '3 waiting flights could go')])
+
+    def test_all_the_others_silent_is_the_scheduler_though_one_is_off(self):
+        snap = quiet()
+        m = snap['farm']['machines'][0]
+        m['heard'] = NOW - 200
+        off = dict(m, name='gamma', heard=NOW - 9000, flying=0, by_hand={'why': '', 'since': 1}, campaign={'on': False, 'live': None, 'last': None})
+        snap['farm']['machines'] += [dict(m, name='beta'), off]
+        self.assertEqual(keys(snap), {'handsout'})
+
+    def test_campaigns_that_fly_an_old_build_are_told(self):
+        was = {'name': 'main-abcdef1', 'on': True, 'missing': 3, 'since': NOW - 13 * 3600}
+        self.raised('old-build', lambda s: s.update(campaign_build=was))
+        for change in ({'on': False}, {'missing': 0, 'since': 0}, {'missing': None}, {'since': NOW - 11 * 3600}):
+            self.assertEqual(keys(dict(quiet(), campaign_build=dict(was, **change))), set(), change)
+
+    def test_what_the_campaigns_build_lacks_is_counted_by_merges_that_change_the_server(self):
+        with tempfile.TemporaryDirectory() as d:
+            env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
+            def git(*args, at=1000):
+                return subprocess.run(['git', '-c', 'user.name=x', '-c', 'user.email=x@x', '-c', 'commit.gpgsign=false', *args], cwd=d, check=True, capture_output=True, text=True,
+                                      env=dict(env, GIT_COMMITTER_DATE=f'@{at} +0000', GIT_AUTHOR_DATE=f'@{at} +0000')).stdout.strip()
+            def change(path, at, branch=''):
+                if branch:
+                    git('checkout', '-q', '-b', branch)
+                os.makedirs(os.path.dirname(os.path.join(d, path)), exist_ok=True)
+                with open(os.path.join(d, path), 'a') as f:
+                    f.write('x\n')
+                git('add', '.')
+                git('commit', '-q', '-m', path, at=at)
+                if branch:
+                    git('checkout', '-q', 'main')
+                    git('merge', '-q', '--no-ff', '-m', branch, branch, at=at + 50)
+            git('init', '-q', '-b', 'main')
+            change('src/a.c', 1000)
+            first = git('rev-parse', 'HEAD')[:8]
+            change('docs/a.md', 2000, 'words')
+            change('src/a.c', 3000, 'one')
+            change('data/b.json', 4000, 'two')
+            git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+            c = type('C', (), {'repo': d, 'farm': d})
+            def told(name, on=True):
+                with open(os.path.join(d, 'campaign.json'), 'w') as f:
+                    json.dump({'build': {'name': name}, 'hosts': {'alpha': {'on': on}}}, f)
+                got = builds.campaign_build(c)
+                return got['on'], got['missing'], got['since']
+            self.assertEqual(told('main-' + first), (True, 2, 3050))
+            self.assertEqual(told('main-' + git('rev-parse', 'HEAD')[:8], False), (False, 0, 0))
+            self.assertEqual([told(n)[1] for n in ('trial-' + first, 'main-0000000', '')], [None] * 3)
 
     def test_the_schedulers_last_refusal_is_read_from_its_log(self):
         with tempfile.TemporaryDirectory() as d:
@@ -277,6 +350,25 @@ class Folders(unittest.TestCase):
         self.write(self.config.farm, 'queue.json', json.dumps({'c1': dict(record, job=dict(record['job'], mod='bcr'))}))
         self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'], [])     # it says nothing about the stock game
 
+    def test_a_session_counts_for_the_server_that_really_ran(self):
+        """Every job of the campaign says 'ours'; the session draws its server itself."""
+        out = os.path.join(self.dir, 'ran')
+        os.makedirs(os.path.join(out, 's1'))
+        self.write(os.path.join(out, 's1'), 'session.json', json.dumps({'server': 'original', 'hours': 3, 'ended': 'the server ended with 3221225477'}))
+        record = {'job': {'runner': 'campaign', 'server': 'ours', 'build': 'b1'}, 'worker': 'alpha', 'state': 'failed', 'out': out, 'name': 's1', 'started': 1, 'ended': 9}
+        self.config.campaign_hosts = {'alpha': ['', '']}
+        for live in ({}, {'server': 'ours'}):               # the session's own record goes before what was told on the way
+            self.write(self.config.farm, 'queue.json', json.dumps({'c1': dict(record, live=live)}))
+            s = scoreboard.Scoreboard(self.config).look()['sessions'][0]
+            self.assertEqual((s['server'], s['asked'], s['server_end']), ('original', 'ours', 'ended'))
+        # Just handed out: it has told nothing, so it is neither the one nor the other.
+        self.write(self.config.farm, 'queue.json', json.dumps({'c2': dict(record, name='s2', state='leased', ended=None)}))
+        with unittest.mock.patch.object(scoreboard.Scoreboard, 'fetch', lambda *a: os.path.join(out, 'none')):
+            s = scoreboard.Scoreboard(self.config).look()['sessions'][0]
+        self.assertEqual((s['server'], s['asked'], s['count']), (None, 'ours', None))
+        self.assertEqual([flights.server_of(j) for j in ({'server': 'ours', 'live': {'server': 'original'}}, {'server': 'stock'}, {'server': 'ours', 'live': None}, {'server': 'ours', 'live': {'server': 'x'}})],
+                         ['original', 'stock', 'ours', 'ours'])
+
     def test_how_long_an_original_game_lasted(self):
         """From its own log: the wait for the next game is nobody's time, nor is that of one that never had a ship."""
         home = os.path.join(self.dir, 's')
@@ -440,6 +532,16 @@ class Folders(unittest.TestCase):
             self.assertRaises(RuntimeError, standing.Standing(config).evidence)
         words = ran.call_args[0][0]
         self.assertEqual(words[words.index('--shared') + 1], 'the-shared-folder')
+        self.assertEqual(words[0], sys.executable.replace('pythonw', 'python'))
+
+    def test_the_reckoning_runs_on_the_python_named_for_it(self):
+        self.assertEqual(config.Config({'evidence_python': 'p64'}).evidence_python, 'p64')
+        there = types.SimpleNamespace(state=os.path.join(self.dir, 'p64'), repo='', shared='', evidence_python='p64')
+        with unittest.mock.patch.object(standing, 'run', lambda cmd, repo: ''), \
+                unittest.mock.patch.object(standing.subprocess, 'run', return_value=types.SimpleNamespace(returncode=1, stderr='Traceback\nMemoryError')) as ran:
+            with self.assertRaisesRegex(RuntimeError, '^MemoryError$'):
+                standing.Standing(there).evidence()
+        self.assertEqual(ran.call_args[0][0][0], 'p64')
 
     def test_a_frozen_build_is_counted_and_main_beside_it(self):
         config = types.SimpleNamespace(state=os.path.join(self.dir, 'fr'), repo='', shared=os.path.join(self.dir, 'frozen'))
@@ -612,6 +714,14 @@ class Folders(unittest.TestCase):
         h.note(snap(1800.0, alarms=alarm, pulls=one))
         self.assertEqual(h.events()[0]['text'], 'late')
 
+    def test_a_busy_days_reports_do_not_crowd_out_the_rest(self):
+        h = history.History(self.config)
+        with h.lock, h.open() as db:
+            db.executemany('insert into event(at,kind,key,text) values(?,?,?,?)',
+                           [(1.0, 'code', 'pr:1', 'PR #1 merged'), *((2.0 + n, 'report', f'r{n}', 'a report') for n in range(400))])
+        self.assertEqual({e['kind'] for e in h.events(300)}, {'report'})
+        self.assertEqual([e['text'] for e in h.events(300, kinds=web.OPEN_EVENTS)], ['PR #1 merged'])
+
     def test_the_passcode_file_is_the_owners_alone(self):
         path = os.path.join(self.dir, 'code.txt')
         self.write(self.dir, 'code.txt', 'an older and longer passcode than the next one')
@@ -631,7 +741,11 @@ class Folders(unittest.TestCase):
         own = {'name': 'beta', 'by_hand': None, 'waits': SECRET, 'paused': SECRET}
         got = web.public({'farm': {'machines': [m, own]}, 'alarms': []})
         self.assertNotIn(SECRET, json.dumps(got))
-        self.assertEqual([x['waits'] for x in got['farm']['machines']], ['paused by hand', 'takes no new work'])
+        self.assertEqual([x['waits'] for x in got['farm']['machines']], ['off on purpose', 'takes no new work'])
+        self.assertEqual(got['farm']['machines'][0]['by_hand'], {'since': 5, 'why': '', 'only': False})
+        sent = public.outside({'farm': {'machines': [m, own]}, 'alarms': []}, [])       # and the public page knows as much
+        self.assertNotIn(SECRET, json.dumps(sent))
+        self.assertEqual([x.get('by_hand') for x in sent['farm']['machines']], [{'since': 5, 'why': '', 'only': False}, None])
 
     def test_a_stopped_scheduler_is_told_nothing(self):
         self.farm['written'] = time.time() - 900
@@ -870,20 +984,26 @@ class Door(unittest.TestCase):
 
     def test_the_note_of_a_request_without_an_answer(self):
         """The test above failed now and then with one request unanswered, and nothing to say on which side."""
-        held, sides = threading.Event(), BothSides(self.server)
+        came, held, sides = threading.Event(), threading.Event(), BothSides(self.server)
         self.addCleanup(held.set)
         address = self.server.server_address
 
-        def ask(address, wait=.5):
+        def hold(*a, **k):
+            came.set()
+            held.wait(60)
+
+        def ask(address, wait=.5, until=None):
             sides.begin()
             try:
                 with sides.connect(address, timeout=wait) as c:
                     c.sendall(b'GET /api/me HTTP/1.0\r\nHost: localhost\r\n\r\n')
+                    if until:                                   # only then does the time for the answer run
+                        until.wait(30)
                     return f'answered: {c.recv(100)}'
             except OSError as e:
                 return sides.tell(e)
-        with unittest.mock.patch.object(web.Handler, 'send', lambda *a, **k: held.wait(20)):
-            self.assertRegex(ask(address), r'TimeoutError.* after 0\.\d s, .*in ask:.*the server: taken, now in .*do_GET')
+        with unittest.mock.patch.object(web.Handler, 'send', hold):
+            self.assertRegex(ask(address, until=came), r'TimeoutError.* after \d+\.\d s, .*in ask:.*the server: taken, now in .*do_GET')
         with socket.create_server(('127.0.0.1', 0)) as nobody:      # connected, and never taken
             self.assertRegex(ask(nobody.getsockname()), 'in ask:.*the server: never taken')
         with unittest.mock.patch('socket.socket.connect', side_effect=TimeoutError('no')):
@@ -1176,6 +1296,41 @@ class Reading(unittest.TestCase):
         self.assertEqual(len(waits), 3)
         self.assertEqual(repo.waits_for({'statusCheckRollup': [{'conclusion': 'SUCCESS'}]}), ([], []))
 
+    def test_a_pull_request_says_what_it_waits_for(self):
+        self.assertEqual([repo.says(b) for b in ('x\n\nWaits for: #293\n\ny', '- **Waits for:** ten pairs of flights  ', 'It waits for: nothing', 'Waits for: nobody', 'Waits for:\nmore', None, 'Waits for: #1\r\nWaits for: someone (reads it)')],
+                         ['#293', 'ten pairs of flights', '', '', '', '', '#1; someone (reads it)'])
+        began = time.monotonic()
+        self.assertEqual(repo.says('\n' * 60000 + 'waits for:' + ' ' * 60000 + 'x' + '*' * 60000 + '!'), 'x' + '*' * 60000 + '!')
+        self.assertLess(time.monotonic() - began, 5)
+        one = lambda n, says='', state='open': {'number': n, 'state': state, 'says': says}
+        got = repo.chained([one(5, '#3, #4 and #5'), one(4, state='merged'), one(3), one(2, '#3'), one(9)])
+        self.assertEqual([(p['number'], p['on'], p['past'], p['holds_up']) for p in got],
+                         [(3, [], [], [2, 5]), (9, [], [], []), (5, [3], [4], []), (2, [3], [], []), (4, [], [], [])])
+        long = repo.chained([one(1, 'x' * 198 + '#293'), one(2), one(293)])
+        self.assertEqual([(p['number'], p['holds_up'], len(p['says'])) for p in long], [(293, [1], 0), (2, [], 0), (1, [], 200)])
+        self.assertEqual(repo.waits_for({'baseRefName': 'pr/x'}, 1)[0], ['1 remark not answered', 'points at pr/x, not at main, so it gets no builds'])
+
+    def test_an_open_pull_request_that_does_not_move_is_told(self):
+        now = 1.8e9
+        pull = lambda n, hours, **more: dict({'number': n, 'state': 'open', 'draft': False, 'failed': [], 'waits': ['still a draft'], 'holds_up': [7],
+                                              'updated': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now - hours * 3600))}, **more)
+        told = list(alarms.of_code({'pulls': {'pulls': [pull(1, 5), pull(2, 7), pull(3, 15 * 24), pull(4, 7, state='merged'), pull(5, 7, updated=None)]}}, now))
+        self.assertEqual([(a['kind'], a['key'], a['detail']) for a in told], [('watch', 'stuck-pr:2', 'still a draft; holds up #7')])
+
+    def test_what_a_pull_request_says_stays_at_home(self):
+        out = web.public({'pulls': {'pulls': [{'number': 1, 'says': 'Ann (reads it), #2', 'on': [2]}, {'number': 2, 'says': ''}]}})
+        self.assertEqual([(p['says'], p.get('on')) for p in out['pulls']['pulls']], [(True, [2]), (False, None)])
+
+    @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
+    def test_the_line_of_a_pull_request(self):
+        text = flights.read_text(os.path.join(web.STATIC, 'app.js'))
+        said = in_node('const esc = String, now = () => 1.8e9, age = () => "age";', 'function prRow(' + text.split('function prRow(')[1].split('\n}\n')[0] + '\n}', """
+            const plain = t => t.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();
+            const row = p => console.log(plain(prRow({number: 1, title: 'T', state: 'open', failed: [], waits: [], on: [], past: [], holds_up: [], says: '', ...p})));
+            row({}); row({says: '#3 and #4', on: [3], past: [4], holds_up: [8, 9]}); row({waits: ['still a draft']}); row({waits: ['4 of 5 builds running']}); row({says: true, on: [3]}); row({says: true}); row({state: 'merged'});""").splitlines()
+        self.assertEqual(said, ['#1 T ready to merge', '#1 T waits for #3 and #4 (#4 is no longer open) holds up #8, #9 waits', '#1 T still a draft · doesn’t say for whom waits', '#1 T 4 of 5 builds running waits',
+                                '#1 T waits for #3 waits', '#1 T waits for something it names waits', '#1 T merged'])
+
     def test_differences_stage(self):
         row = {'id': 'A', 'status': 'In progress', 'finding': 'checked'}
         self.assertTrue(records.stage(row, {'A': 'checked'})['in_main'])
@@ -1185,14 +1340,53 @@ class Reading(unittest.TestCase):
 
 class VanishedBranch(unittest.TestCase):
     def test_a_branch_deleted_meanwhile_is_left_out(self):
-        def gone(*args, **kwargs):
-            raise subprocess.CalledProcessError(128, 'git')
-        kept, repo.run = repo.run, gone
-        try:
-            branch = {'name': 'work/gone', 'ahead': 1, 'at': time.time(), 'unpushed': 0}
-            self.assertEqual(repo.unshipped(type('C', (), {'repo': '.'}), [branch], []), [])
-        finally:
-            repo.run = kept
+        where = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, where, True)
+
+        def git(*args):
+            return subprocess.run(['git', '-C', where, '-c', 'user.name=t', '-c', 'user.email=t@t.invalid', *args], capture_output=True, text=True, check=True).stdout.strip()
+        git('init', '-q', '-b', 'main')
+        git('commit', '-q', '--allow-empty', '-m', 'a')
+        git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        git('commit', '-q', '--allow-empty', '-m', 'b')
+        rows = [{'name': name, 'head': head, 'commit': head, 'ahead': 1, 'at': time.time(), 'unpushed': 1} for name, head in (('work/gone', '1' * 40), ('work/here', git('rev-parse', 'HEAD')))]
+        of = type('C', (), {'repo': where})
+        self.assertEqual([b['name'] for b in repo.unshipped(of, rows, [])], ['work/here'])
+        self.assertEqual(clashes.Clashes(of).look([dict(b, tree='') for b in rows])['looked'], 0)      # nor does it stop the others; an empty commit changes nothing
+
+    def test_what_each_branch_holds_is_asked_for_at_once(self):
+        where = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, where, True)
+
+        def git(*args):
+            return subprocess.run(['git', '-C', where, '-c', 'user.name=t', '-c', 'user.email=t@t.invalid', *args], capture_output=True, text=True, check=True).stdout.strip()
+
+        def commit(name, *start):
+            if start:
+                git('checkout', '-q', '-b', *start)
+            git('commit', '-q', '--allow-empty', '-m', name)
+            return git('rev-parse', 'HEAD')
+        git('init', '-q', '-b', 'main')
+        base = commit('base')
+        a, a2 = commit('a', 'x', 'main'), commit('a2')
+        b = commit('b', 'y', a)
+        git('merge', '-q', '--no-ff', '-m', 'both', 'x')
+        both = git('rev-parse', 'HEAD')
+        ids, held = repo.own([a2, b, both, base], [base], where)
+        names = lambda bits: {c for n, c in enumerate(ids) if bits >> n & 1}
+        self.assertEqual({h: names(v) for h, v in held.items()}, {a2: {a, a2}, b: {a, b}, both: {a, a2, b}, base: set()})      # the merge itself is no work
+        self.assertEqual(repo.own([], [base], where), ([], {}))
+        git('update-ref', 'refs/remotes/origin/main', base)
+        of = repo.Branches(type('C', (), {'repo': where}))
+        asked, run = [], repo.run
+        with unittest.mock.patch.object(repo, 'run', lambda cmd, *more, **named: asked.append(cmd[1]) or run(cmd, *more, **named)):
+            first = of.look()
+            self.assertIn('rev-list', asked)
+            asked.clear()
+            self.assertEqual(of.look(), first)
+            self.assertNotIn('rev-list', asked)             # nothing moved: nothing is reckoned
+            git('update-ref', 'refs/remotes/origin/z', both)
+            self.assertEqual({b_['unpushed'] for b_ in of.look()['local']}, {0})      # the server has it all now
 
 
 class Pulls(unittest.TestCase):
@@ -1211,7 +1405,7 @@ class Pulls(unittest.TestCase):
                                 'state': 'OPEN' if 'open' in command else 'MERGED'} for n in some])
         repo.run = answer
         got = repo.pulls(type('C', (), {'repo': '.'}))['pulls']
-        self.assertEqual((len(got), sum(p['state'] == 'open' for p in got), got[0]['number']), (55, 40, 55))
+        self.assertEqual((len(got), sum(p['state'] == 'open' for p in got), got[0]['number']), (55, 40, 40))      # the open ones first
 
     def test_one_head_not_fetched_hides_no_other(self):
         def git(*args):
@@ -1222,7 +1416,7 @@ class Pulls(unittest.TestCase):
         git('update-ref', 'refs/remotes/origin/main', 'HEAD')
         git('checkout', '-q', '-b', 'work/x')
         git('commit', '-q', '--allow-empty', '-m', 'b')
-        branch = {'name': 'work/x', 'ahead': 1, 'at': time.time(), 'unpushed': 1}
+        branch = {'name': 'work/x', 'head': git('rev-parse', 'HEAD'), 'ahead': 1, 'at': time.time(), 'unpushed': 1}
         pull = lambda head: {'state': 'open', 'head': head, 'branch': 'other'}
         config_ = type('C', (), {'repo': self.dir})
         self.assertEqual(repo.unshipped(config_, [branch], [pull('1' * 40), pull(git('rev-parse', 'HEAD'))]), [])
@@ -1262,7 +1456,7 @@ class Pulls(unittest.TestCase):
             with open(os.path.join(self.dir, 'ship.c'), 'w', encoding='utf-8', newline='\n') as f:
                 f.write(text)
             git('commit', '-q', '-am', name)
-            rows.append({'name': name, 'commit': git('rev-parse', 'HEAD'), 'ahead': 1, 'at': time.time(), 'tree': name})
+            rows.append({'name': name, 'head': git('rev-parse', 'HEAD'), 'ahead': 1, 'at': time.time(), 'tree': name})
         rows = []
         git('init', '-q', '-b', 'main')
         with open(os.path.join(self.dir, 'ship.c'), 'w', encoding='utf-8', newline='\n') as f:
@@ -1290,7 +1484,7 @@ class Pulls(unittest.TestCase):
         self.assertTrue(line['live'])
         self.assertFalse(quiet['live'])                         # nobody has "end" open
         if line['tried']:                                       # an older git has no trial merge
-            self.assertEqual((line['stuck'], quiet['stuck']), (['ship.c'], []))
+            self.assertEqual((line['stuck'], quiet['tried']), (['ship.c'], False))      # only those in work are tried
         # "same-line" as main took it: moved on around it, and with other line ends.
         self.assertFalse(any(p['superseded'] for p in got['pairs']))
         git('checkout', '-q', 'main')
@@ -1303,9 +1497,36 @@ class Pulls(unittest.TestCase):
             self.assertEqual(p['superseded'], ['same-line'] if 'same-line' in p['branches'] else [])
             self.assertFalse(p['live'] and p['superseded'])
         self.assertTrue(any(p['superseded'] for p in later['pairs']))
+        # What was read and tried is kept across a restart, and only what is new is asked of git.
+        of = type('C', (), {'repo': self.dir, 'state': tempfile.mkdtemp(dir=self.dir)})
+        first, asked, run = clashes.Clashes(of).look(rows), [], repo.run
+        with unittest.mock.patch.object(repo, 'run', lambda cmd, *more, **named: asked.append(cmd) or run(cmd, *more, **named)):
+            again = clashes.Clashes(of)
+            self.assertEqual(again.look(rows)['pairs'], first['pairs'])
+            self.assertFalse([c for c in asked if 'log' in c or 'merge-tree' in c])
+            branch('late', 'top', ('b = 2', 'b = 20'))
+            more_ = again.look(rows)
+            self.assertEqual(sum('log' in c for c in asked), 1)
+        self.assertEqual({len(p['branches']) for p in more_['pairs']}, {2})
+        self.assertTrue(any('late' in p['branches'] for p in more_['pairs']))
+        with unittest.mock.patch.object(clashes.Clashes, 'merge', lambda *a: None):     # no time left: it says so
+            self.assertTrue(all(p['waits'] == p['live'] and not p['tried'] for p in clashes.Clashes(type('C', (), {'repo': self.dir})).look(rows)['pairs']))
         told = list(alarms.of_code({'clashes': got}, time.time()))
         self.assertEqual({a['kind'] for a in told}, {'watch'})
         self.assertEqual(len(told), sum(p['live'] for p in got['pairs']))
+        many = [dict(line, branches=['a', str(n)]) for n in range(9)]
+        self.assertEqual([(a['key'], a['title'].split()[0]) for a in alarms.of_code({'clashes': {'pairs': many, 'count': {'live': 40}}}, time.time())], [('clash:many', '40')])
+        # Open, but untouched for more than a day: nobody works on it now. And only the newest are told one by one.
+        of = clashes.Clashes(type('C', (), {'repo': self.dir}))
+        self.assertEqual(of.look([dict(b, at=b['at'] - 90000) for b in rows])['count']['live'], 0)
+        with unittest.mock.patch.object(clashes.Clashes, 'TOLD', 1):
+            few = of.look(rows)
+        self.assertLess(len(few['pairs']), sum(few['count'].values()))
+        self.assertEqual(few['old'], ['same-line'])
+
+    def test_what_many_trial_merges_answer(self):
+        self.assertEqual(clashes.trials('1\0' + 'a' * 40 + '\0\0' + '0\0' + 'b' * 40 + '\0x.c\0y z.c\0\0' + '1\0' + 'c' * 40 + '\0\0'), [[], ['x.c', 'y z.c'], []])
+        self.assertEqual(clashes.trials(''), [])
 
     def test_a_hunks_lines_without_white_space(self):
         patch = 'diff --git a/x.c b/x.c\n--- a/x.c\n+++ b/x.c\n@@ -1,2 +1 @@\n-  a  b;\r\n-\n+\tc d;\n@@ -9 +8,0 @@\n--- x;\n'
@@ -1584,12 +1805,14 @@ class Build(unittest.TestCase):
         ends = {os.path.join(state, 'f'): (100.0, 30.0, False, False)}
         jobs = {'jobs': [{'build': 'next 8f663ba', 'server': 'ours', 'state': 'leased', 'machine': 'alpha'},
                          {'build': 'next 8f663ba', 'server': 'stock', 'state': 'leased', 'machine': 'gamma'},
-                         {'build': 'next 8f663ba', 'server': 'stock', 'state': 'done', 'machine': 'alpha', 'ended': 9}]}
+                         {'build': 'next 8f663ba', 'server': 'stock', 'state': 'done', 'machine': 'alpha', 'ended': 9},
+                         {'build': 'next 8f663ba', 'server': 'ours', 'runner': 'campaign', 'live': {'server': 'original'}, 'state': 'failed', 'machine': 'gamma', 'ended': 9},
+                         {'build': 'next 8f663ba', 'server': 'ours', 'runner': 'campaign', 'live': {'server': 'ours'}, 'state': 'failed', 'machine': 'delta', 'ended': 9}]}
         check = {'name': 's', 'checks': [{'at': time.time(), 'ok': True}]}
         got = b.look([check], ends, jobs, {'beta': 'camp-1'})
         self.assertEqual((got['machines'].get('gamma'), got['machines']['alpha']['last']), (None, ''))   # the original's
         one = next(u for u in got['used'] if u['build'] == 'next 8f663ba')
-        self.assertEqual((one['flying'], one['done'], one['recorded'], one['machines']), (1, 0, 1, ['alpha']))
+        self.assertEqual((one['flying'], one['done'], one['broke'], one['recorded'], one['machines']), (1, 0, 1, 1, ['alpha']))     # broke: the original's crash is not ours
         self.assertEqual(got['machines']['beta']['now'], ['camp-1'])
         self.assertEqual(len(builds.Builds(type('C', (), {'state': state, 'shared': state})).checks), 1)    # kept
 
@@ -1779,7 +2002,7 @@ class RealGames(unittest.TestCase):
             with unittest.mock.patch.object(self.view, 'read', side_effect=AssertionError('read again')):
                 again.load()
                 self.assertEqual([r['id'] for r in again.look()['runs']], ['a/one'])
-                for _ in range(1200):                   # a minute at most; a busy build machine is slow
+                for _ in range(200):
                     if not again.busy:
                         break
                     time.sleep(.05)
@@ -2373,6 +2596,8 @@ class Designs(unittest.TestCase):
             S.standing.wrong = 'names no commit'; console.log(/names the frozen build names no commit/.test(standingPanel()));
             const t = {held: {date: 'd', commit: 'c'}}, cells = [['A', 'M1', 'Proven', '', '', '', '', 0, 'Final']];
             console.log(/panel above/.test(holdWords(t, cells, true)), /1 of the 1 closed/.test(holdWords(t, cells)));
+            S.standing.failed = 'RuntimeError: MemoryError'; S.standing.on.made = 1e9; S.standing.newest = {commit: 'm'}; buildShown = 'b';
+            console.log(plain(standingPanel()).match(/The last try.*?with main at m, /)[0], /5 of them still hold for main after change #8/.test(standingPanel()), standingPanel().match(/MemoryError/g).length);
             me.public = true; console.log(standingPanel() === '');""").splitlines()
         self.assertEqual(said, ['5 of 9 checks have been shown once. How many still hold is being worked out; that takes some minutes.', '5 shown once, on some build, not known still hold for this build',
                                 '5 of 9 checks have been shown once. 3 of them still hold for the frozen build. 2 need another look, because code they judge is different there. That doesn’t mean they’re broken.',
@@ -2380,15 +2605,16 @@ class Designs(unittest.TestCase):
                                 '5 of 9 checks have been shown once. 1 of them still holds for main’s newest version. 1 needs another look, because code it judges is different there. That doesn’t mean it’s broken. 1 no longer matches the original. For 1, the record names no build. 1 is not worked out yet.',
                                 '5 shown once, on some build, 1 still hold for this build', '5 of 9 checks have been shown once. 5 of them still hold for main after change #8.', 'true',
                                 '5 shown once, on some build, 3 still hold for this build', 'true true', 'Today: not known newly closed, not known renewed, not known reopened',
-                                'Today: 2 newly closed, 20 renewed, 1 reopened', 'true', 'true true', 'true'])
+                                'Today: 2 newly closed, 20 renewed, 1 reopened', 'true', 'true true',
+                                'The last try to work this out again failed (RuntimeError: MemoryError). The numbers here, for whichever build, rest on the last try that worked: with main at m,  true 1', 'true'])
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_this_pc_has_one_row_of_what_flies_here(self):
         text = flights.read_text(os.path.join(web.STATIC, 'app.js'))
-        script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const staleFarm = ', 'const staleLine = ', 'const silentFarm = ', 'const kindLines = ',
+        script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const staleFarm = ', 'const staleLine = ', 'const isOff = ', 'const heldWord = ', 'const silentFarm = ', 'const kindLines = ',
                                                                                             'const det = ', 'const plural = ', 'const modTag = ', 'const ON_WAY = ', 'const homeOf = ')]
         script += [text[text.index('const homeLines = '):].split('\n};\n')[0] + '\n};']
-        script += [text[text.index(start):].split('\n}\n')[0] + '\n}' for start in ('function dur(', 'function cells(', 'function seatsOf(', 'function stuckLines(', 'function capPanel(')]
+        script += [text[text.index(start):].split('\n}\n')[0] + '\n}' for start in ('function dur(', 'function cells(', 'function seatsOf(', 'function seatsMore(', 'function seatCells(', 'function drawnHint(', 'function stuckLines(', 'function capPanel(')]
         script.append("""
             const now = () => 1000, spark = () => '', btn = () => '', panel = (a, b, c, body) => body;
             const job = (state, kind, more) => ({name: 'x', state, kind, machine: 'this-pc', ...more});
@@ -2403,14 +2629,29 @@ class Designs(unittest.TestCase):
             show(null, []);
             const gone = {machine: 'alpha', scene: 'ram', elapsed: 60};
             show([{...far, home: 1}], [job('run', 'headless', gone), job('late', 'headless', gone), job('home', 'headless', {...gone, stage: 'sending', part: .256, here: 30, stuck: false})]);
-            console.log(capPanel().replace(/<[^>]+>/g, '|').replace(/\\s+/g, ' ').replace(/[| ]*[|][| ]*/g, '|'));""")
+            const words = () => console.log(capPanel().replace(/<[^>]+>/g, '|').replace(/\\s+/g, ' ').replace(/[| ]*[|][| ]*/g, '|'));
+            words();
+            const held = {since: 1, why: 'x'};
+            S.farm.machines = [{...far, name: 'beta', flying: 0, heard: 1, by_hand: held}, {...far, name: 'gamma', flying: 1, by_hand: held}, {...far, name: 'delta', by_hand: {...held, only: 'one'}}]; words();
+            S.farm.machines = [{...far, slots: 0, flying: 1, drawn: {on: 1, of: 4}, paused: 'x'}, {...far, name: 'beta', flying: 3, drawn: {on: 1, of: null}}, {...far, name: 'gamma', drawn: {on: 0, of: null}}];
+            S.flights.queues = [{jobs: [job('wait', 'drawn'), job('wait', 'headless')]}]; words();
+            S.flights.queues = [{jobs: []}]; words();""")
         said = in_node(*script)
-        *said, words = said.strip().split('\n')
+        *said, words, away, seats, none = said.strip().split('\n')
         self.assertEqual([x.strip() for x in said],
                          ['here 2/10', 'here 1/10 1 of them drawn, 1 next', 'here 1/19 1 of them drawn; alpha 2/10', 'alpha 2/10', 'here 0/19',
                           'alpha 1/10 1 ended, recording on its way, 1 should be over'])       # neither holds a seat as flying
         self.assertIn('|1|flying|2|ended or overdue, recording not here|', words)
         self.assertIn('its recording is being sent, 25 % there', words)
+        self.assertIn('|Off on purpose: beta.|', away)
+        self.assertIn('|‖ takes nothing new, finishes what flies|', away)
+        self.assertIn('|‖ lent for one piece of work|', away)
+        self.assertNotIn('not heard from', away)
+        self.assertIn('|alpha|1/4 drawn|', seats)               # no 0/0 for the seats it does not have
+        self.assertIn('|beta|2/10|1/? drawn|', seats)
+        self.assertIn('|gamma|2/10|', seats)
+        self.assertIn('|3 drawn seats stand free (alpha, paused) while 1 drawn flight waits.|', seats)
+        self.assertNotIn('stand free', none)
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_fights_that_cannot_start_are_told_by_cause(self):
@@ -2608,7 +2849,7 @@ class Public(unittest.TestCase):
         self.assertNotIn('harbour', json.dumps(got))
 
         board = types.SimpleNamespace(snapshot=lambda: dict(self.SNAP, flights={'recent': [{'name': 'x1-harbour'}, {'name': 'x2-duel'}]}),
-                                      history=types.SimpleNamespace(events=lambda n: [{'kind': 'code', 'text': 'Harbour merged'}]),
+                                      history=types.SimpleNamespace(events=lambda n, kinds=None: [{'kind': 'code', 'text': 'Harbour merged'}]),
                                       evidence=types.SimpleNamespace(data=None))
         sender, state = public.Sender(board, {'command': [], 'hold': ['harbour']}), {}
         frames = list(sender.frames(state))
@@ -2616,15 +2857,15 @@ class Public(unittest.TestCase):
         self.assertEqual((frames[1]['body']['flights']['recent'], frames[1]['body']['events']), ([{'name': 'x2-duel'}], []))
         self.assertEqual([f['kind'] for f in sender.frames(state)], ['state'])
         self.send(*frames)
-        self.of.own['battles'] = (1, {'at': 1, 'runs': [{'run': 'r1', 'scene': 'harbour2 1'}, {'run': 'r2', 'scene': 'duel'}]}, None)
-        self.assertEqual([r['run'] for r in self.of.state()['battles']['runs']], ['r2'])
-        self.assertEqual([self.of.listed(r) for r in ('r1', 'r2', 'r3')], [False, True, False])
+        self.of.own['battles'] = (1, {'at': 1, 'runs': [{'run': 'r1/try1', 'scene': 'harbour2 1'}, {'run': 'r2/try1', 'scene': 'duel'}]}, None)
+        self.assertEqual([r['run'] for r in self.of.state()['battles']['runs']], ['r2/try1'])
+        self.assertEqual([self.of.listed(r) for r in ('r1/try1', 'r2/try1', 'r3/try1')], [False, True, False])
 
     def test_the_tables_too_keep_what_is_not_announced_and_every_place_of_a_row(self):
         rows = {'cells': [['A-1', 'M1', 'Open', 'dock at the harbour', 3], ['A-2', 'M1', 'Open', 'duel', 0]], 'say': {'A-1': 'harbour'}}
         check = {'id': 'A-1', 'build': 'b harbour', 'runs': [{'variant': 'harbour'}, {'variant': 'duel'}]}
         want = {'cells': [['A-1', 'M1', 'Open', 'not shown here', 3], ['A-2', 'M1', 'Open', 'duel', 0]], 'say': {'A-1': 'not shown here'}}
-        board = types.SimpleNamespace(snapshot=lambda: self.SNAP, history=types.SimpleNamespace(events=lambda n: []),
+        board = types.SimpleNamespace(snapshot=lambda: self.SNAP, history=types.SimpleNamespace(events=lambda n, kinds=None: []),
                                       evidence=types.SimpleNamespace(data={'rows': {'A-1': {}}}, outline=lambda: rows, check=lambda k: check))
         frames = list(public.Sender(board, {'command': [], 'hold': ['harbour']}).frames({}))
         self.assertEqual(frames[2]['body']['outline'], want)
@@ -2634,11 +2875,61 @@ class Public(unittest.TestCase):
         self.assertEqual(json.loads(self.ask('/api/evidence?check=A-1')[1]), {'id': 'A-1', 'build': 'not shown here', 'runs': [{'variant': 'duel'}]})
 
     def test_until_the_board_has_said_what_is_held_nothing_unseen_is_shown(self):
-        self.of.own['battles'] = (1, {'at': 1, 'runs': [{'run': 'r2', 'scene': 'duel'}]}, None)
+        self.of.own['battles'] = (1, {'at': 1, 'runs': [{'run': 'r2/try1', 'scene': 'duel'}]}, None)
         self.send({'kind': 'evidence', 'body': {'outline': {'goal': 'g'}}})
-        self.assertEqual(('battles' in self.of.state(), self.of.listed('r2'), self.ask('/api/evidence')[0]), (False, False, 404))
+        self.assertEqual(('battles' in self.of.state(), self.of.listed('r2/try1'), self.ask('/api/evidence')[0]), (False, False, 404))
         self.send({'kind': 'hold', 'body': {'words': []}})                       # nothing is held: that is an answer
-        self.assertEqual(('battles' in self.of.state(), self.of.listed('r2'), self.ask('/api/evidence')[0]), (True, True, 200))
+        self.assertEqual(('battles' in self.of.state(), self.of.listed('r2/try1'), self.ask('/api/evidence')[0]), (True, True, 200))
+
+    def test_only_the_labs_own_flights_are_for_everybody(self):
+        yes = ('j6b33a2bc3fcf-0/try1', 'c-alpha-11/try12', 'us-065100-map2-ours-client', 'rf-05507-starbasefull-stock-client-again1', 'sa1-stopat1-ours-client-slow1-again2', 'pd0-warpmp1-ours-bot')
+        no = ('', None, 'evening', 'server-7', 'ours', '/try1', 'a/try1/b', 'a/try1\n', 'a b/try1', 'x/try', 'my-ours-client-of-mine', 'ä/try1')
+        self.assertEqual([telemetry.lab(r) for r in yes + no], [True] * len(yes) + [False] * len(no))
+        # One that is on the list all the same, by whatever way, is not opened.
+        self.send({'kind': 'hold', 'body': {'words': []}})
+        self.of.own['battles'] = (1, {'at': 1, 'runs': [{'run': 'evening', 'scene': 'x'}]}, None)
+        self.assertFalse(self.of.listed('evening'))
+
+    def test_every_question_for_everybody_is_about_the_labs_flights_alone(self):
+        # What tells of flights, their numbers or their rows, and is asked without naming the flights it is about.
+        for q in (battle.RUNS, battle.DAY, battle.TICKS, battle.LOST_DAY, battle.PULSE, telemetry.LOST, telemetry.FILED, telemetry.KEPT):
+            self.assertEqual(telemetry.narrowed(q).count(telemetry.LAB_ONLY), 1)
+            self.assertNotRegex(q, r'!= +[A-Z]')        # quotation marks lost between two pieces of text
+        for q in (telemetry.TALLY, telemetry.WATCH, telemetry.LACKING, telemetry.SENDERS):
+            self.assertEqual(telemetry.for_lab(q).count(telemetry.LAB_ONLY), 1)
+        with self.assertRaises(ValueError):
+            telemetry.narrowed('SELECT 1')
+        path = os.path.join(self.dir.name, 'store.json')
+        with open(path, 'w') as f:
+            json.dump({'url': 'http://127.0.0.1:1', 'user': 'u', 'password': 'p'}, f)
+        small = {'n': 0, 'ticks': 0, 'took': 0, 'worst': 0, 'late': 0, 'kept': 0, 'damaged': 0, 'checked': 0}
+
+        def questions(read):
+            said = []
+
+            def ask(request, timeout):
+                q = request.data.decode()
+                said.append(q)
+                one = any(w in q for w in ('uniqExact(run, ship)', 'sum(took_us) AS took', 'openbc.growth', 'openbc.kept_check'))
+                return contextlib.nullcontext(io.StringIO(json.dumps({'data': [small] if one else []})))
+            read(ask)
+            return said
+        for read in (lambda ask, **k: battle.look(path, ask, **k), lambda ask, **k: telemetry.health(path, ask, **k)):
+            for q in questions(lambda ask: read(ask, everybody=True)):
+                named = re.search(r"run IN \((''|'[^)]*)\)", q)        # about flights chosen before
+                self.assertTrue(telemetry.LAB_ONLY in q or named or 'openbc.growth' in q, q)
+            self.assertFalse([q for q in questions(read) if telemetry.LAB_ONLY in q])          # at home all are told
+
+    def test_what_is_sent_tells_nothing_of_the_store_and_alarms_name_the_labs_flights_alone(self):
+        silent = lambda run: {'run': run, 'state': 'silent', 'last': 4.0, 'ahead': 0, 'buffer': 0}
+        snap = dict(self.SNAP, battles={'runs': [{'run': 'evening'}]}, telemetry={'full': False}, sending={'watch': [silent('evening'), silent('a/try1')], 'lost': [
+            {'run': 'evening', 'heard': 4, 'share': 1}], 'kept': 9, 'damaged': 2, 'checked': 0}, sources={k: {'at': 1, 'error': None} for k in ('battles', 'sending', 'farm')})
+        snap['alarms'] = [*self.SNAP['alarms'], *alarms.of_sending(snap, 5)]
+        self.assertIn('evening', json.dumps(snap['alarms']))
+        got = public.outside(snap, [])
+        self.assertNotIn('evening', json.dumps(got))
+        self.assertIn('sending:kept', [a['key'] for a in snap['alarms']])          # counted over all flights: told at home only
+        self.assertEqual(([(a['key'], a['title'][:10], a['detail']) for a in got['alarms']], list(got['sources'])), ([('sending:silent', '1 programs', 'a/try1')], ['farm']))
 
     def test_a_word_held_later_is_gone_from_what_was_sent_before(self):
         self.send({'kind': 'hold', 'body': {'words': []}},
@@ -2647,6 +2938,10 @@ class Public(unittest.TestCase):
         self.of.made.clear()
         self.assertEqual(json.loads(self.ask('/api/state')[1])['note'], 'not shown here')
         self.assertEqual(json.loads(self.ask('/api/events')[1]), [{'text': 'x'}])
+
+    def test_any_address_is_taken_out(self):
+        said = ['from 203.0.113.9:22101', '192.168.7.9', '10.1.2', 'build 1.1 of 10.0.26300', 'mod 1.2.3', '1.2.3.4.5', '300.1.1.1', '127.0.0.1']
+        self.assertEqual(public.clean(said), ['from (an address):22101', '(an address)', '(an address)', *said[3:]])
 
     def test_the_names_in_a_map_are_words_too(self):
         """Whoever hands work in is a key in some maps, and may have used an address as a name."""
@@ -2725,7 +3020,7 @@ class Public(unittest.TestCase):
 
     def test_the_board_sends_the_tables_once_and_the_state_each_time(self):
         class Board:
-            history = type('H', (), {'events': staticmethod(lambda n: [])})
+            history = type('H', (), {'events': staticmethod(lambda n, kinds=None: [])})
             evidence = type('E', (), {'data': {'rows': {'A-1': {}}}, 'outline': staticmethod(lambda: {'goal': 'g'}), 'check': staticmethod(lambda k: {'id': k})})
             snapshot = staticmethod(lambda: Public.SNAP)
         sender, state = public.Sender(Board, {'command': []}), {}

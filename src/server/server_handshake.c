@@ -899,8 +899,8 @@ static void say_restart_line(int slot)
 {
     if (!g_older[slot] || g_peers.peers[slot].state < PEER_IN_GAME ||
         !g_peers.peers[slot].has_ship || g_game_ended) return;
-    if (!tell(slot, "If systems are missing under Set Course, quit your game and "
-                    "start it again.")) return;
+    if (!tell(slot, "If Dock or systems under Set Course are missing, quit your game "
+                    "and start it again.")) return;
     g_older[slot] = false;
     LOG_INFO("handshake", "slot=%d told: an older file may still run in their game", slot);
 }
@@ -1607,7 +1607,8 @@ static bool connect_from(const bc_addr_t *from, u32 key, bool captain, u32 said,
         player_record_t *rec = &g_stats.players[g_stats.player_count++];
         memset(rec, 0, sizeof(*rec));
         snprintf(rec->name, sizeof(rec->name), "slot %d", slot);
-        rec->connect_time = bc_ms_now();
+        /* The seat's own: the name and the leaving find the record by it. */
+        rec->connect_time = g_peers.peers[slot].connect_time;
     }
 
     /* Tell the modules before the checksum exchange starts.  Players hear

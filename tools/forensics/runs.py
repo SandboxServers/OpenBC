@@ -84,7 +84,7 @@ def stamp(folder):
 
 
 # What the grader reads besides a run: a change to any of these is another judge.
-RULES = (scenes.FILE, grader.KNOWN_DIFFERENCES, grader.LIMITS)
+RULES = (*scenes.files(), grader.KNOWN_DIFFERENCES, grader.LIMITS)
 
 
 def short(path):

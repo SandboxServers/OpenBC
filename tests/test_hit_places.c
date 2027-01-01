@@ -14,6 +14,7 @@
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
 #include "openbc/ship_power.h"
+#include "openbc/tractor.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -302,6 +303,89 @@ TEST(lines_meet_the_hulls_where_the_original_says)
     ASSERT(near_hull * 100.0f > (f32)met * 88.0f);
 }
 
+/* The search for the nearest of a hull leaves out what cannot be nearer: it has to find
+ * what looking at every cell finds, inside, beside and far from every ship. */
+TEST(the_nearest_of_a_hull_is_what_every_cell_would_say)
+{
+    static const f32 far[] = { 0.3f, 1.0f, 4.0f };
+    unsigned seed = 7;
+    int looked = 0;
+    for (int s = 0; s < g_reg.ship_count; s++) {
+        const bc_ship_class_t *cls = &g_reg.ships[s];
+        const bc_hull_shape_t *h = &cls->hull;
+        if (!h->known) continue;
+        const bc_hull_pose_t pose = { cls, { 0, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
+        const f32 low[3] = { h->low.x, h->low.y, h->low.z };
+        const f32 high[3] = { h->high.x, h->high.y, h->high.z };
+        for (int n = 0; n < 12; n++) {
+            f32 at[3];
+            for (int a = 0; a < 3; a++) {
+                seed = seed * 1103515245u + 12345u;
+                f32 u = (f32)(seed >> 16 & 0x7fff) / 32767.0f;
+                at[a] = (low[a] + high[a]) * 0.5f +
+                        (u - 0.5f) * (high[a] - low[a]) * far[n % 3];
+            }
+            bc_vec3_t from = { at[0], at[1], at[2] }, near = { 0, 0, 0 }, got;
+            f32 best = -1.0f;
+            for (int cell = 0; cell < h->cells[0] * h->cells[1] * h->cells[2]; cell++) {
+                if (!(h->filled[cell / 8] >> (cell % 8) & 1)) continue;
+                const int in[3] = { cell % h->cells[0], cell / h->cells[0] % h->cells[1],
+                                    cell / h->cells[0] / h->cells[1] };
+                f32 p[3];
+                for (int a = 0; a < 3; a++)
+                    p[a] = low[a] + ((f32)in[a] + 0.5f) *
+                                    ((high[a] - low[a]) / (f32)h->cells[a]);
+                bc_vec3_t d = bc_vec3_sub((bc_vec3_t){ p[0], p[1], p[2] }, from);
+                f32 off = bc_vec3_dot(d, d);
+                if (best >= 0.0f && off >= best) continue;
+                best = off;
+                near = (bc_vec3_t){ p[0], p[1], p[2] };
+            }
+            f32 is = bc_hull_nearest(&pose, from, &got);
+            ASSERT(fabsf(is - sqrtf(best)) < 1e-4f);
+            ASSERT(bc_vec3_dist(got, near) < 1e-3f);
+            looked++;
+        }
+    }
+    ASSERT(looked >= 180);
+}
+
+/* Starbase 12 has the ships' grid, measured on the running original: on the 40 x 48 x 96 it
+ * was first measured on, many of these lines met it units from where the original does. The
+ * lines were put to the original's host: where each meets the station, or "-". */
+TEST(the_starbase_is_met_where_the_original_says)
+{
+    const bc_ship_class_t *cls = NULL;
+    for (int i = 0; i < g_reg.ship_count; i++)
+        if (g_reg.ships[i].species_id == 30) cls = &g_reg.ships[i];
+    ASSERT(cls != NULL);
+    FILE *f = fopen("tests/fixtures/starbase_lines.txt", "r");
+    ASSERT(f != NULL);
+    bc_vec3_t from, to;
+    char where[32];
+    int lines = 0, met = 0, missed = 0, extra = 0, within = 0;
+    while (fscanf(f, "%f %f %f %f %f %f %31s", &from.x, &from.y, &from.z, &to.x, &to.y, &to.z,
+                  where) == 7) {
+        bc_vec3_t at;
+        bool ours = bc_hull_trace(cls, from, to, &at);
+        lines++;
+        if (where[0] == '-' && where[1] == '\0') { extra += ours; continue; }
+        met++;
+        if (!ours) { missed++; continue; }
+        bc_vec3_t there = bc_vec3_add(from, bc_vec3_scale(bc_vec3_sub(to, from),
+                                                          (f32)atof(where)));
+        if (bc_vec3_dist(at, there) <= 1.0f) within++;
+    }
+    fclose(f);
+    printf("    %d lines, the original meets %d: ours misses %d, meets %d more, %d within 1\n",
+           lines, met, missed, extra, within);
+    ASSERT_EQ_INT(400, lines);
+    ASSERT(missed <= 2);
+    /* Ours is a little larger: it met all 6 the original passed. */
+    ASSERT(extra <= 8);
+    ASSERT(within * 100 >= met * 75);     /* 307 of 394; 198 on the coarse grid */
+}
+
 /* The Shuttle's flat nose is at the very edge of its box: a survey that stopped there
  * left it out, and a level shot went through the ship and struck its stern. The
  * original meets these lines between 0.1162 and 0.1166. */
@@ -360,8 +444,10 @@ TEST(stock_systems_are_on_or_in_their_hulls)
             if (by > 1e-3f) {
                 moved++;
                 printf("    %s %s by %.2f\n", cls->name, ss->name, by);
-                /* always toward the middle */
-                ASSERT(bc_vec3_len(ss->damage_point) < bc_vec3_len(ss->position) + 0.05f ||
+                /* always toward the middle, but on the starbase: the original hurts
+                 * a ventral bank there further out than its place */
+                ASSERT((cls->species_id == 30 && strncmp(ss->name, "Ventral", 7) == 0) ||
+                       bc_vec3_len(ss->damage_point) < bc_vec3_len(ss->position) + 0.05f ||
                        by > bc_vec3_len(ss->position));
             }
             /* What every ship has within it, but a Bird of Prey's hull and warp core:
@@ -412,7 +498,7 @@ TEST(stock_systems_are_on_or_in_their_hulls)
 
 /* === Weapon groups, pods and nacelles === */
 
-TEST(weapon_groups_are_never_hit)
+TEST(weapon_groups_are_never_hit)            /* those of stock ships */
 {
     for (int s = 0; s < g_reg.ship_count; s++) {
         const bc_ship_class_t *cls = &g_reg.ships[s];
@@ -430,6 +516,104 @@ TEST(weapon_groups_are_never_hit)
             ASSERT(fabsf(lost - (bc_ship_own_part(cls, i) ? 10.0f : 0.0f)) < 0.01f);
         }
     }
+}
+
+/* A made-up ship with a group of beams and a tow; `place` is what the data says of where
+ * the groups are. */
+static const bc_ship_class_t *ship_with_groups(const char *place)
+{
+    static bc_game_registry_t reg;
+    const char *path = "test_hit_places_groups.json";
+    FILE *f = fopen(path, "w");
+    if (!f) return NULL;
+    fprintf(f, "{\"ships\":[{\"name\":\"Heron\",\"species_id\":1,\"hull_hp\":9000,\"max_repair_points\":10,"
+            "\"num_repair_teams\":2,\"damage_radius_multiplier\":1,\"subsystems\":["
+            "{\"name\":\"Hull\",\"type\":\"hull\",\"max_condition\":9000,\"is_critical\":true},"
+            "{\"name\":\"Beam\",\"type\":\"phaser\",\"max_condition\":100,\"position\":[0,9,0],"
+            "\"radius\":0.1,\"is_targetable\":true,\"disabled_pct\":0.75,\"max_charge\":5,"
+            "\"recharge_rate\":1},"
+            "{\"name\":\"Tow Beam\",\"type\":\"tractor_beam\",\"max_condition\":100,"
+            "\"position\":[0,-9,0],\"radius\":0.1,\"is_targetable\":true,\"disabled_pct\":0.75}],"
+            "\"serialization_list\":[{\"format\":\"base\",\"name\":\"Hull\",\"max_condition\":9000},"
+            "{\"format\":\"powered\",\"name\":\"Beams\",\"max_condition\":200%s,"
+            "\"children\":[{\"name\":\"Beam\",\"max_condition\":100}]},"
+            "{\"format\":\"powered\",\"name\":\"Tow\",\"max_condition\":200%s,"
+            "\"children\":[{\"name\":\"Tow Beam\",\"max_condition\":100}]}]}]}", place, place);
+    fclose(f);
+    bool loaded = bc_registry_load(&reg, path);
+    remove(path);
+    return loaded ? &reg.ships[0] : NULL;
+}
+
+/* In some mods a weapon group has a place and can be hit there, as the original does it. */
+TEST(a_mods_weapon_group_is_hit_at_its_place)
+{
+    static bc_ship_state_t ship;
+    const bc_vec3_t middle = { 0, 0, 0 };
+    enum { BEAMS = 3, TOW = 4 };
+
+    /* Without a place nothing hits it, and it is whatever its first weapon is. */
+    const bc_ship_class_t *cls = ship_with_groups("");
+    ASSERT(cls != NULL);
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+    bc_combat_apply_damage_local(&ship, cls, 60.0f, 0.2f, middle, false, 1.0f);
+    ASSERT(bc_ship_own_part(cls, BEAMS) == NULL && bc_ship_own_part(cls, TOW) == NULL);
+    ASSERT(ship.subsystem_hp[BEAMS] == 200.0f && ship.subsystem_hp[TOW] == 200.0f);
+    ship.subsystem_hp[TOW] = 140.0f;            /* 70 %, and its beam works from 75 % */
+    ASSERT(!bc_tractor_works(&ship, cls));
+
+    /* Nor one that cannot be targeted, or that has no size. */
+    static const char *const NOT_HIT[] = {
+        ",\"position\":[0,0,0],\"radius\":0.25,\"disabled_pct\":0.5,\"is_targetable\":false",
+        ",\"position\":[0,0,0],\"radius\":0,\"disabled_pct\":0.5,\"is_targetable\":true" };
+    for (int i = 0; i < 2; i++) {
+        cls = ship_with_groups(NOT_HIT[i]);
+        ASSERT(cls != NULL);
+        bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+        bc_combat_apply_damage_local(&ship, cls, 60.0f, 0.2f, middle, false, 1.0f);
+        ASSERT(ship.subsystem_hp[BEAMS] == 200.0f && ship.subsystem_hp[TOW] == 200.0f);
+    }
+
+    cls = ship_with_groups(",\"position\":[0,0,0],\"radius\":0.25,\"disabled_pct\":0.5,"
+                           "\"is_targetable\":true,\"repair_complexity\":2");
+    ASSERT(cls != NULL);
+    const bc_subsystem_def_t *group = bc_ship_own_part(cls, TOW);
+    ASSERT(group && strcmp(group->name, "Tow") == 0 && strcmp(group->type, "tractor_beam") == 0);
+    ASSERT(strcmp(bc_ship_own_part(cls, BEAMS)->type, "phaser") == 0);
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+    ship.phaser_charge[0] = 0.0f;
+
+    /* Each takes the whole hit; the weapons, far off, take none. It works to its own half. */
+    bc_combat_apply_damage_local(&ship, cls, 60.0f, 0.2f, middle, false, 1.0f);
+    ASSERT(ship.subsystem_hp[BEAMS] == 140.0f && ship.subsystem_hp[TOW] == 140.0f);
+    ASSERT(ship.subsystem_hp[1] == 100.0f && ship.subsystem_hp[2] == 100.0f);
+    ASSERT(bc_tractor_works(&ship, cls) && !bc_ship_part_disabled(&ship, cls, BEAMS));
+    bc_combat_charge_tick(&ship, cls, 1.0f, 1.0f);
+    const f32 charge = ship.phaser_charge[0];
+    ASSERT(charge > 0.0f);
+
+    /* Below its half it is out, and its weapons with it, though nothing hit them. */
+    bc_combat_apply_damage_local(&ship, cls, 60.0f, 0.2f, middle, false, 1.0f);
+    ASSERT(ship.subsystem_hp[TOW] == 80.0f && bc_ship_part_disabled(&ship, cls, BEAMS));
+    ASSERT(!bc_tractor_works(&ship, cls));
+    ASSERT(bc_combat_weapon_disabled(&ship, cls, 1) && !bc_combat_can_fire_phaser(&ship, cls, 0));
+    bc_combat_charge_tick(&ship, cls, 1.0f, 1.0f);
+    ASSERT(ship.phaser_charge[0] == charge);
+
+    /* Players are told of it, and it is repaired at the pace of its own complexity. */
+    u8 health[64];
+    ASSERT(bc_ship_build_spawn_health(&ship, cls, health, sizeof(health)) > 0);
+    ASSERT(bc_repair_add(&ship, TOW));
+    ship.repair_queue[0] = TOW;
+    ship.repair_count = 1;
+    const f32 before = ship.subsystem_hp[TOW];
+    bc_repair_tick(&ship, cls, 1.0f, NULL, 0, NULL);
+    ASSERT(ship.subsystem_hp[TOW] > before);
+
+    /* It goes with the ship, like any weapon group. */
+    bc_combat_apply_damage_local(&ship, cls, 1e6f, 0.1f, (bc_vec3_t){ 5, 0, 0 }, false, 1.0f);
+    ASSERT(!ship.alive && ship.subsystem_hp[BEAMS] == 0.0f && ship.subsystem_hp[TOW] == 0.0f);
+    ASSERT(ship.subsystem_hp[1] == 100.0f);
 }
 
 TEST(pods_and_nacelles_are_hit_at_their_place)
@@ -849,10 +1033,13 @@ TEST_MAIN_BEGIN()
     RUN(a_bank_without_a_size_has_the_games_default);
     RUN(shots_along_a_hull_meet_it_where_it_is);
     RUN(lines_meet_the_hulls_where_the_original_says);
+    RUN(the_nearest_of_a_hull_is_what_every_cell_would_say);
+    RUN(the_starbase_is_met_where_the_original_says);
     RUN(a_level_shot_meets_the_shuttles_nose);
     RUN(a_system_outside_the_hull_is_hurt_on_it);
     RUN(stock_systems_are_on_or_in_their_hulls);
     RUN(weapon_groups_are_never_hit);
+    RUN(a_mods_weapon_group_is_hit_at_its_place);
     RUN(pods_and_nacelles_are_hit_at_their_place);
     RUN(a_hurt_nacelle_is_repaired_and_told);
     RUN(a_sovereign_loses_what_it_lost_on_a_stock_server);

@@ -15,20 +15,40 @@ FIRED = [('phasers', re.compile(r'\bphasers\b|fire primary 1')),
          ('all weapons', re.compile(r'\battack\b'))]
 
 
+def own_files(git, ref):
+    """{scene name: blob} of the scenes with a file of their own at a commit."""
+    out = git.run('ls-tree', ref, 'docs/validation/scenes/').decode()
+    return {line.partition('\t')[2].rsplit('/', 1)[1][:-len('.json')]: line.split()[2]
+            for line in out.splitlines() if line.endswith('.json')}
+
+
+def scenes_at(git, ref):
+    """{scene name: versions} at a commit: scenes.json and the files beside it."""
+    found = json.loads(git.run('show', f'{ref}:docs/validation/scenes.json'))
+    own = own_files(git, ref)
+    texts = git.read(set(own.values())) if own else {}
+    for name, blob in own.items():
+        found.setdefault(name, json.loads(texts[blob]))
+    return found
+
+
 def all_scenes(git):
-    """{version name: version} of every branch's scenes.json."""
+    """{version name: version} of every branch's scenes."""
     found = {}
     refs = git.run('for-each-ref', '--format=%(objectname)', 'refs/heads', 'refs/remotes').decode().split()
-    blobs = set()
+    blobs, own = set(), set()
     for ref in set(refs):
+        own.update(own_files(git, ref).items())
         try:
             blobs.add(git.run('rev-parse', f'{ref}:docs/validation/scenes.json').decode().strip())
         except Exception:       # noqa: BLE001, a branch from before there were scenes
             pass
-    for text in git.read(blobs).values():
-        for name, versions in json.loads(text).items():
-            for version in versions:
-                found[scenes.name_of(name, version)] = version
+    files = [pair for text in git.read(blobs).values() for pair in json.loads(text).items()]
+    texts = git.read({blob for _, blob in own}) if own else {}
+    files += [(name, json.loads(texts[blob])) for name, blob in own]
+    for name, versions in files:
+        for version in versions:
+            found[scenes.name_of(name, version)] = version
     return found
 
 
@@ -94,7 +114,7 @@ def blind(git, ref, out):
     """What a match would not see, the most visible to a player first: one list of what was
     never tried (from the atlas) and what the grader does not read (flight forensics read
     it from the grader and the scenes on 2026-12-28; the counts are taken from the files)."""
-    defined = json.loads(git.run('show', f'{ref}:docs/validation/scenes.json'))
+    defined = scenes_at(git, ref)
     grader = git.run('show', f'{ref}:tools/stock_controls.py').decode('utf-8', 'replace')
     rows = {d['dimension']: d['rows'] for d in out}
     never = [r['value'] for r in rows['ship'] if not r['stock'] and not r['ours']

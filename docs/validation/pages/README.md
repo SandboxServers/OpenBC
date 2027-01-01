@@ -1,10 +1,10 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 263 of 347 checks are not closed.
+**This is not an all-clear:** 258 of 347 checks are not closed.
 
-0 are final and 25 are ready for the next release.
+0 are final and 29 are ready for the next release.
 
-Of those ready, **2 match the original in paired games**, 10 are shown another way, 0 differ on purpose and 13 are out of reach in multiplayer.
+Of those ready, **3 match the original in paired games**, 10 are shown another way, 0 differ on purpose and 16 are out of reach in multiplayer.
 
 Whether a result still holds is a **snapshot** of commit a40c3b59 of 2026-12-29, not of today. Code changed since then is not in it until `tools/validation.py standing` runs again.
 
@@ -27,15 +27,15 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
 | [Evidence and instrumentation](categories/evidence-and-instrumentation.md) |  | 7 | 2 |  |  | 2 |  | 11 |
-| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 4 |  |  | 9 |  | 13 |
-| [Admission and identity](categories/admission-and-identity.md) |  |  | 14 | 2 |  | 7 |  | 23 |
+| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 5 |  |  | 8 |  | 13 |
+| [Admission and identity](categories/admission-and-identity.md) |  |  | 15 | 2 |  | 6 |  | 23 |
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  |  |  | 1 | 10 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  |  |  |  | 7 | 2 | 9 |
 | [Helm and host simulation](categories/helm-and-host-simulation.md) |  |  | 1 |  |  | 7 | 1 | 9 |
 | [What each observer receives](categories/what-each-observer-receives.md) |  |  |  |  |  | 6 | 1 | 7 |
 | [Sensors, tactical selection and automation](categories/sensors-tactical-selection-and-automation.md) |  |  |  |  |  | 7 |  | 7 |
 | [Engineering and resource accounting](categories/engineering-and-resource-accounting.md) |  |  | 1 |  |  | 5 | 1 | 7 |
-| [Damage control](categories/damage-control.md) |  |  |  |  |  | 7 |  | 7 |
+| [Damage control](categories/damage-control.md) |  | 1 |  |  |  | 6 |  | 7 |
 | [Shields](categories/shields.md) |  | 1 |  |  |  | 8 |  | 9 |
 | [Cloaking and visibility](categories/cloaking-and-visibility.md) |  | 1 | 1 |  |  | 6 |  | 8 |
 | [Shared weapon controls](categories/shared-weapon-controls.md) |  |  | 1 |  |  | 3 | 1 | 5 |
@@ -44,15 +44,15 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Tractor beams](categories/tractor-beams.md) |  | 2 |  |  |  | 7 |  | 9 |
 | [Hit resolution and destructive geometry](categories/hit-resolution-and-destructive-geometry.md) |  |  |  | 1 |  | 3 | 4 | 8 |
 | [Ramming and environments](categories/ramming-and-environments.md) |  |  |  |  |  | 4 | 7 | 11 |
-| [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 4 |  |  | 13 |  | 17 |
+| [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 3 |  |  | 14 |  | 17 |
 | [Transport and endurance](categories/transport-and-endurance.md) |  |  |  |  |  | 3 | 11 | 14 |
 | [Dedicated policies and deployment](categories/dedicated-policies-and-deployment.md) |  |  |  |  |  | 2 | 5 | 7 |
 | [Full match acceptance](categories/full-match-acceptance.md) |  |  |  |  |  | 1 | 5 | 6 |
 | [Coverage reconciliation](categories/coverage-reconciliation.md) |  | 3 |  |  |  |  | 4 | 7 |
-| [Ship roster](categories/ship-roster.md) |  |  |  |  |  | 16 |  | 16 |
-| [Projectile inventory](categories/projectile-inventory.md) |  |  |  |  |  | 15 |  | 15 |
+| [Ship roster](categories/ship-roster.md) |  | 1 |  |  |  | 15 |  | 16 |
+| [Projectile inventory](categories/projectile-inventory.md) |  | 2 |  |  |  | 13 |  | 15 |
 | [System inventory](categories/system-inventory.md) |  |  |  |  |  | 9 |  | 9 |
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 25 | 59 | 3 | 1 | 204 | 55 | 347 |
+| **All** |  | 29 | 60 | 3 | 1 | 199 | 55 | 347 |

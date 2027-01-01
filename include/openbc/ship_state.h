@@ -171,6 +171,7 @@ typedef struct {
     i32        subsys_obj_id[BC_MAX_SUBSYSTEMS];
     i32        repair_subsys_obj_id;  /* the repair subsystem's object ID (-1 if none) */
     u32        instance;              /* telemetry: this ship's number, never used again */
+    u32        hits;                  /* times a hit reached its shields or hull */
 } bc_ship_state_t;
 
 /* Whether two things at these places can meet: see, hit, bump or hurt each other. A
@@ -219,7 +220,7 @@ void bc_ship_set_hull_hp(bc_ship_state_t *ship,
                          f32 hp);
 
 /* Definition of the system in a subsystem_hp[] slot, pods and nacelles too; NULL for
- * a weapon group, which has none. */
+ * a weapon group, which has none unless a mod made it one that can be hit. */
 const bc_subsystem_def_t *bc_ship_own_part(const bc_ship_class_t *cls, int hp_index);
 
 /* Definition behind a subsystem_hp[] slot, and its full health in *max. A weapon

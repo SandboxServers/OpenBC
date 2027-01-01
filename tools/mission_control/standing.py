@@ -152,7 +152,8 @@ class Standing:
         out = os.path.join(folder, 'holds.json')
         frozen = self.frozen()[0]
         before = [c for c in list(self.merges(BEFORE + 1))[1:] if c != frozen]
-        done = subprocess.run([sys.executable.replace('pythonw', 'python'), '-B', os.path.join('tools', 'evidence'), 'holds', '--target', frozen or MAIN,
+        python = getattr(self.config, 'evidence_python', '') or sys.executable.replace('pythonw', 'python')
+        done = subprocess.run([python, '-B', os.path.join('tools', 'evidence'), 'holds', '--target', frozen or MAIN,
                                *(['--also', 'main=' + MAIN] if frozen else []),
                                *(w for c in before for w in ('--also', 'before=' + c)), '--records', MAIN,
                                '--shared', self.config.shared, '--state', folder, '--json', out], cwd=self.config.repo, capture_output=True, text=True,

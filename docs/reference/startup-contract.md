@@ -4,7 +4,7 @@ An option wins over `server.toml`, `server.toml` wins over the built-in default,
 instead of being guessed at.
 
 Read from [`main.c`](../../src/server/main.c) (`main`) and [`config.c`](../../src/server/config.c)
-(`obc_config_load`) at main `b05ba09f`.
+(`obc_config_load`) at main `1c337a4a`.
 
 ## Order
 
@@ -18,9 +18,11 @@ Read from [`main.c`](../../src/server/main.c) (`main`) and [`config.c`](../../sr
 | 5 | Console and telemetry start. | Warns. |
 | 6 | The manifest is found and loaded. | Stops if it's named or found and can't load, or there are several and no `--no-checksum`. |
 | 7 | Ship data and the map are loaded. | Stops if there's no ship data, or no manifest without `--no-checksum`. Stops on bad data, several sets, a damaged map, a map number with no map or an unknown mission. Warns on a missing map file. |
+| | The mission's rules and, with `--scripts`, the modded game's scripts are read. | Stops on a mission the data says nothing usable about, one that needs `--scripts` without it, a [`captain_ships`](server-toml.md) list the captains can't fly, or a script that isn't known. |
+| | Options that need each other, and the list of maps, are checked. | Stops. |
 | 8 | Track and record files are opened. | Stops. |
 | 9 | Networking starts and the ban list is read. | Stops if a named ban list can't be read. |
-| 10 | The game port is bound, then the local search port. | Stops for the game port. Warns for the search port. |
+| 10 | The game port is bound. Then remote administration is started, if asked for, and then the local search port is bound. | Stops for the game port and for remote administration. Warns for the search port. |
 | 11 | Seats are made: the server takes the first. | |
 | 12 | Master servers are asked. | Warns or retries. |
 | 13 | The opening lines are printed. | |
@@ -39,7 +41,7 @@ The opening lines come before the modules, so seeing them doesn't yet mean the s
 | `Damage authority: server (...)` | Ship data is loaded and the server works out damage. | That players' files are checked. |
 | `Master servers: ... registered` | Masters answered. | That the game shows in a browser. |
 
-The first line of all names the build. The second line says `off (--no-checksum)` only when you asked for that. A
+The first line of all names the build. `Checksum validation` says `off (--no-checksum)` only when you asked for that. A
 server that finds no manifest or no ship data prints `openbc-server: not starting.` with what it looked for, and exits.
 A public server that doesn't check files also warns about that.
 
@@ -69,6 +71,9 @@ A public server that doesn't check files also warns about that.
 | `--no-checksum` with a manifest | The manifest loads, and players with any files get in. |
 | `--no-checksum` with a master server | It starts, and warns that players' files aren't checked on a listed server. |
 | `-p 6500 --no-lan` | Stops: the game port would be the search port. |
+| `--all-systems` without `--torpedo-fix` | Stops: the players' file loads those systems. |
+| `--stations` without `--all-systems` | Stops. |
+| `--all-maps` with `--maps`, or with a first map that isn't 1 to 9 | Stops. |
 
 For telemetry, an option wins over an environment variable, and a variable wins over the file. The password and key
 have no option.

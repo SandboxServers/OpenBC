@@ -53,6 +53,8 @@ class Config:
         # The page for everybody (public.py): {"command": [...], "every": seconds}; none: nothing leaves.
         self.public = d.get('public')
         self.python = d.get('python', '')                           # for the farm's commands
+        # For the reckoning of the evidence, which needs more memory than a 32-bit Python can have.
+        self.evidence_python = d.get('evidence_python', '')
         self.farm_tools = d.get('farm_tools', '')                   # the tools/farm to call
 
 

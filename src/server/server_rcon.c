@@ -14,6 +14,7 @@
 #include "server_rcon.h"
 
 #include "openbc/log.h"
+#include "openbc/telemetry.h"
 #include "script/script_files.h"
 #include "server_random.h"
 
@@ -260,6 +261,9 @@ static void wrong(conn_t *c, u32 now, const char *what)
     g_rcon.wrong[i].until = now + wait;
     LOG_WARN("rcon", "%s: %s; nothing from there for %u s", c->who, what,
              (unsigned)(wait / 1000));
+    /* the address without the port, so that one caller hashes alike */
+    TEL("rcon.refused", -1, TEL_S("why", what), TEL_N("wait_ms", wait),
+        { "from", BC_TEL_PERSON, 0.0, c->who, (int)strcspn(c->who, ":") });
     for (int k = 0; k < BC_RCON_CONNS; k++)
         if (g_rcon.conn[k].used && g_rcon.conn[k].ip == ip) drop(&g_rcon.conn[k]);
 }
@@ -372,6 +376,8 @@ static void do_line(conn_t *c, int len, u32 now)
     if (clean) done = g_rcon.run(command, add_line, &a);
     else add_line(&a, "control bytes in the command");
     if (!done) bc_log_say("rcon", "%s: not done", c->who);
+    TEL("rcon.order", -1, TEL_N("done", done),
+        { "from", BC_TEL_PERSON, 0.0, c->who, (int)strcspn(c->who, ":") });
 
     if (!bc_random_bytes(next, NONCE)) {
         drop(c);

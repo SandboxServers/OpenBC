@@ -255,6 +255,8 @@ def facts(a, data):
             **({"scripts": bool(mod_scripts(a))} if ours and os.environ.get("OPENBC_MOD") else {}),
             "scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
+            **({"mend_first_switch": True}
+               if ours and scenes.SCENES[a.scene][-1]["setup"].get("mend_first_switch") else {}),
             "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0),
                      *([link_faults(a)] if link_faults(a) else [])]
             if getattr(a, "lose", 0.0) or link_faults(a) else a.link,
@@ -345,6 +347,9 @@ ASK_WAIT = 8
 # Then it is asked a second time, which leaves its players untold: by now their games are
 # closed and answer no goodbye, for which it would wait 15 s.
 ASK_AGAIN = 1.5
+# Where the Ctrl+Break does not reach it (under_wine), it is told on its console instead,
+# which can be said only once: long enough for the whole of the 15 s goodbye.
+CONSOLE_WAIT = 20
 
 
 def under_wine():
@@ -397,6 +402,26 @@ def ask(program, seconds, behind=None):
     return "killed"
 
 
+def console_reaches(exe):
+    """Whether this server is to be told to stop on its console: where no Ctrl+Break
+    reaches it, and only one that has --console, which it would else refuse."""
+    if not under_wine() or game_clock.SPEED != 1:   # behind the launcher the pipe is its
+        return False
+    with open(exe, "rb") as f:
+        return b"--console" in f.read()
+
+
+def tell_console(program, seconds=CONSOLE_WAIT):
+    """Our server's own "shutdown", as its owner would type it: "asked" if it went."""
+    try:
+        program.stdin.write(b"shutdown 0\n")
+        program.stdin.close()
+        program.wait(seconds)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return "killed"
+    return "asked"
+
+
 def start_program(command, name, **how):
     """Start one of our programs. Our server is asked to stop at the end, which takes a
     group of its own."""
@@ -412,7 +437,9 @@ def end(program, seconds=ASK_WAIT):
         program.how = program.stop(seconds)
         return
     launched = game_clock.SPEED != 1 and os.name == "nt"   # behind the launcher
-    if getattr(program, "asked_to_stop", False) and program.poll() is None:
+    if getattr(program, "console", False) and program.poll() is None:
+        program.how = tell_console(program)
+    elif getattr(program, "asked_to_stop", False) and program.poll() is None:
         behind = behind_launcher(program.pid) if launched else None
         if (behind or not launched) and not under_wine():
             program.how = ask(program, seconds, behind)
@@ -571,9 +598,13 @@ def run(a):
                     "OPENBC_FRAME_LOG", "OPENBC_GAME_MODEM")}
         if secret:
             own = dict(os.environ if own is None else own, **secret)
+        console = name == "openbc-server.exe" and console_reaches(exe)
+        if console:
+            options = [*options, "--console"]
         programs.append(start_program(start + [exe, *options], name, cwd=ROOT, env=own,
                                       stdout=out, stderr=subprocess.STDOUT,
-                                      stdin=subprocess.DEVNULL))
+                                      stdin=subprocess.PIPE if console else subprocess.DEVNULL))
+        programs[-1].console = console
         return programs[-1]
 
     def watch(seconds):
@@ -772,6 +803,8 @@ def run(a):
                 "--pos", setup["Beta"]["at"].replace(" ", ","), "--orders", orders,
                 "--track", path(f"beta{again}.tsv"),
                 "--capture", path(f"messages{again}.txt"), "-v",
+                *(["--no-acks-after", str(setup["Beta"]["no_acks"])]
+                  if "no_acks" in setup["Beta"] else []),
                 *(["--team", str(setup["Beta"]["team"])] if mission != "Mission1" else []),
                 output=output)
         bots[-1] = BotSeat(process, orders, path(output))
@@ -831,6 +864,10 @@ def run(a):
                 os.makedirs(path("record"), exist_ok=True)
                 return path("record")
 
+            if "captain_ships" in setup:    # as its owner's server.toml would say it
+                with open(path("captains.toml"), "w", encoding="utf-8") as f:
+                    f.write(f"[server]\ncaptain_ships = {json.dumps(setup['captain_ships'])}\n")
+
             def start_server(again=""):
                 return program("openbc-server.exe", "-p", str(a.port), "--no-master",
                         "--bind", "127.0.0.1", "--data", data,
@@ -846,6 +883,7 @@ def run(a):
                         *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
                         # the server's own, as its owner would run them
                         *(["--captains", str(setup["captains"])] if "captains" in setup else []),
+                        *(["--config", path("captains.toml")] if "captain_ships" in setup else []),
                         *server_rounds(scene),
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
                         *(["--all-maps"] if setup.get("all_maps") else []),
@@ -856,6 +894,7 @@ def run(a):
                         *(setup.get("again_with", []) if again else []),   # the second's own
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         *(["--clock-fix"] if setup.get("clock_fix") else []),
+                        *(["--mend-first-switch"] if setup.get("mend_first_switch") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
                           if "named_after" in setup else []),
                         *(["--shot-record", record_folder()]
@@ -876,7 +915,8 @@ def run(a):
             time.sleep(1)
         else:
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, system,
-                                        mission=mission, **limits))
+                                        mission=mission, **limits,
+                                        **({"seats": setup["seats"]} if "seats" in setup else {})))
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
         lose = getattr(a, "lose", 0.0)
@@ -1796,6 +1836,63 @@ def measured(step, side, look):
     return out
 
 
+def under_fire(steps, players):
+    """The ships somebody is firing phasers at as one of these runs reads a step: their
+    hull, shields and systems are still changing, so a reading of them says when it was
+    taken, not what the fire did. Only a ship's own screen names its target; a ship that
+    fires at nobody named may hit any other one."""
+    out = set()
+    for step in steps:
+        firing, target = set(), {}
+        for side in [x for x in SCREENS if step.get(x)]:
+            for name, ship in step[side]["ships"].items():
+                for word in (ship.get("gear") or "").split():
+                    key, _, value = word.partition("=")
+                    if key == "phasers" and value.endswith("/1"):
+                        firing.add(name)
+                    elif key == "target":
+                        target[name] = value
+        for name in firing:
+            out |= {target[name]} if name in target else set(players) - {name}
+    return out
+
+
+def life(run, i, side, name):
+    """Which life of a ship a screen shows at a step: how many ships of that name it has
+    had, and whether this one is dead. None if the ship is not there."""
+    seen_ids = []
+    for step in run[:i + 1]:
+        ship = ((step.get(side) or {}).get("ships") or {}).get(name)
+        # a row cleared as stale has no id: that is no other ship
+        if ship and ship.get("id") is not None and ship.get("id") not in seen_ids:
+            seen_ids.append(ship.get("id"))
+    ship = run[i][side]["ships"].get(name)
+    return (len(seen_ids), ship.get("dead")) if ship else None
+
+
+def of_ship(key):
+    """The ship a reading is of, None for one that is not a ship's condition."""
+    name, mark, what = key.partition("'s ")
+    return name if mark and what.split()[0] in ("hull", "shield", "system", "fallen") else None
+
+
+def another_fight(values, fired_at):
+    """The ships of which the first run of the original has a part or the hull hurt and ours
+    has not, or the other way round, where another run of the original went ours' way: the
+    original does both, so this pair's two runs had different fights and say nothing of
+    each other. Where no run of the original goes ours' way it stays a difference."""
+    out = set()
+    for key, (kind, value, _) in values[-1].items():
+        name = of_ship(key)
+        if not name or name in fired_at or kind not in ("hull", "system") or key not in values[0]:
+            continue
+        hurt = value < 100
+        if (values[0][key][1] < 100) != hurt \
+                and any(key in v and (v[key][1] < 100) == hurt for v in values[1:-1]):
+            out.add(name)
+    return out
+
+
 def near(value, original, untouched, tolerance):
     """Whether a measured value is the original's. The tolerance never takes in half of what
     happened, so a hit that is missing always shows."""
@@ -2316,8 +2413,13 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
     each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
     the ships and the evidence that is not there. within counts, by what was read, the
     readings on which the original's runs differ and ours is as one of them."""
+    # By (name, ours' id of the ship), so that both hold for one life of it only:
+    unread = set()      # condition so far only read while it was under fire
+    read = set()        # condition read with nobody firing at it
+    apart = set()       # had another fight in ours than in the original this run pairs
     for i, rule in enumerate(rules):
         steps = [run[i] for run in runs]
+        fired_at = under_fire(steps, players[i])
         events, numbers, path, evidence = ([], []), ([], []), ([], []), ([], [])
         lacking = missing(rules, players, runs, i)
         for (side, name, field), who in sorted(lacking.items()):
@@ -2373,6 +2475,8 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                                     run[i - 1] if i else None), side, lacking)
                       for step, run in zip(steps, runs)]
             for key in dict.fromkeys(k for v in values for k in v):
+                if of_ship(key) in fired_at:
+                    continue
                 *known, ours = [v.get(key) for v in values]
                 line = f"{side} sees {key}: original {either(known)} | ours {ours}"
                 if any(k != known[0] for k in known):
@@ -2388,15 +2492,46 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                     numbers[0].append(line)
             values = [known_of(measured(without(run, i, side, rule), side, look),
                                side, lacking) for run in runs]
+            ours_ships = (runs[-1][i].get(side) or {}).get("ships") or {}
+            ident = {name: (ship or {}).get("id") for name, ship in ours_ships.items()}
+            lives = {name: [life(run, i, side, name) for run in runs]
+                     for name in {of_ship(k) for v in values for k in v} - {None}}
+            for name, at in sorted(lives.items()):
+                who = (name, ident.get(name))
+                if who in apart or at[0] != at[-1]:     # the paired one shows another life
+                    continue
+                alike = [v for v, x in zip(values, at) if x == at[-1]]
+                if name in another_fight(alike, fired_at):
+                    apart.add(who)
+                    evidence[1].append(f"insufficient evidence: {side}: {name} was hurt on one "
+                                       "side only, as the original is in some games: another fight")
             for key in dict.fromkeys(k for v in values for k in v):
-                have = [key in v for v in values]
+                name, mine = of_ship(key), values
+                who = (name, ident.get(name))
+                if who in apart:
+                    continue
+                if name in fired_at:
+                    if who not in read:
+                        unread.add(who)
+                    continue
+                if name:        # held only against runs that show the same life of the ship
+                    mine = [v for v, x in zip(values[:-1], lives[name]) if x == lives[name][-1]]
+                    if not mine:
+                        line = f"{side}: {name} is not the same life on ours and on any original"
+                        if line not in numbers[1]:
+                            numbers[1].append(line)
+                        continue
+                    mine.append(values[-1])
+                    read.add(who)
+                    unread.discard(who)
+                have = [key in v for v in mine]
                 if not all(have):
                     if "points" not in key:     # who has points is compared above
                         numbers[any(h != have[0] for h in have[:-1])].append(
                             f"{side} does not see {key} in every run")
                     continue
-                kind, ours, _ = values[-1][key]
-                known = [v[key][1:] for v in values[:-1]]
+                kind, ours, _ = mine[-1][key]
+                known = [v[key][1:] for v in mine[:-1]]
                 room = tolerance.get(kind, tolerance.get("hull", 0) if kind == "system" else 0)
                 amounts = [x for x, _ in known]
                 line = f"{side} sees {key}: original {either(amounts)} | ours {ours}"
@@ -2420,6 +2555,9 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                         within[key] += 1
                     else:
                         numbers[1].append("seen once on the original: " + line)
+        if i == len(rules) - 1:
+            evidence[1].extend(f"insufficient evidence: {name}'s condition was never read with "
+                               "nobody firing at it" for name in sorted({n for n, _ in unread}))
         yield events, numbers, path, evidence
 
 
@@ -2880,6 +3018,10 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
             and drawn_baseline(x, run, x.get("machine"))
         if why and "join load" in why:
             print(f"note: {run} ({x.get('server')}): {why[why.index('join load'):]}")
+    mended = [run for run, x in zip(names, about) if x and x.get("mend_first_switch")]
+    if mended and any(x and x.get("server") == "stock" for x in about):
+        return refuse(f"{mended[0]} was flown with --mend-first-switch, which mends a defect "
+                      "of the original: it is no pair against it")
     lone = any(paired_only(x, run) for run, x in zip(names, about) if x)
     if lone and len({x.get("machine") for x in about if x}) > 1:
         return refuse(f"runs of {'/'.join(PAIRED_ONLY)} count only against runs of the "
@@ -2969,6 +3111,10 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
               f"{len(told) - 1} runs of the original")
         if len(same) == 1:
             return refuse("the original's client did the other thing in every run")
+        if 0 not in same:
+            print(f"note: the original this run is paired with did the other thing and is left "
+                  f"out: {one}. What follows is ours against the other originals, not this "
+                  "pair; do not record it as the pair's")
         runs, names = [runs[i] for i in same], [names[i] for i in same]
         rules, done = [], set()
         for rule in scene["steps"]:
@@ -3157,7 +3303,11 @@ def main():
     ap.add_argument("--calibrate", action="store_true",
                     help="with --compare: the second run is the original's too")
     ap.add_argument("--out")
-    ap.add_argument("--compare", nargs=2, metavar="RESULTS")
+    ap.add_argument("--compare", nargs=2, metavar="RESULTS",
+                    help="hold a run of ours against one of the original. A ship's hull, shields "
+                         "and systems count only when no screen reads phasers firing at it. Pulse "
+                         "fire is not in what a screen tells, so readings under it DO count: see "
+                         "docs/validation/README.md for the scenes this reaches")
     ap.add_argument("--scatter", nargs="+", default=[], metavar="RESULTS",
                     help="more runs on the first server, to see what it does alike every time")
     ap.add_argument("--again", nargs="+", default=[], metavar="RESULTS",

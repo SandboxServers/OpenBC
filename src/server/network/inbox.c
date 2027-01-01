@@ -2,6 +2,11 @@
 
 #include <string.h>
 
+static int max_parts(const bc_inbox_t *in)
+{
+    return in->takes_files ? BC_INBOX_FILE_PARTS : BC_INBOX_MAX_PARTS;
+}
+
 static bc_inbox_entry_t *find(bc_inbox_t *in, u16 seq, int part)
 {
     for (int i = in->first[seq % BC_INBOX_HELD]; i; i = in->held[i - 1].link) {
@@ -21,9 +26,11 @@ bool bc_inbox_put(bc_inbox_t *in, const bc_transport_msg_t *msg)
     if (ahead >= BC_INBOX_HELD) return false;
     if (msg->payload_len < 0 || msg->payload_len > BC_MAX_PACKET_SIZE) return false;
     /* No message has so many parts, the whole one is passed over anyway. */
-    if (part >= BC_INBOX_MAX_PARTS) return true;
+    if (part >= max_parts(in)) return true;
     if (find(in, msg->seq, part)) return true;
-    if (BC_INBOX_HELD - in->used <= (ahead > 0 ? BC_INBOX_RESERVED : 0)) return false;
+    /* Or a long message due next never fits beside what waits behind it, for good. */
+    int reserved = in->takes_files ? BC_INBOX_FILE_PARTS : BC_INBOX_RESERVED;
+    if (BC_INBOX_HELD - in->used <= (ahead > 0 ? reserved : 0)) return false;
 
     int at = in->unused ? in->unused : ++in->touched;
     bc_inbox_entry_t *spot = &in->held[at - 1];
@@ -69,14 +76,15 @@ static int assemble(bc_inbox_t *in)
     e = find(in, in->next, 0);
     if (!e) return -1;
     int parts = e->len >= 2 ? e->data[1] : 0;
-    if (parts < 1 || parts > BC_INBOX_MAX_PARTS) return 0;
+    const int longest = in->takes_files ? BC_INBOX_FILE_WHOLE : BC_INBOX_WHOLE;
+    if (parts < 1 || parts > max_parts(in)) return 0;
 
     int len = 0;
     for (int part = 0; part < parts; part++) {
         int skip = part == 0 ? 2 : 1;
         e = find(in, in->next, part);
         if (!e) return -1;
-        if (len + e->len - skip > BC_INBOX_WHOLE) return 0;
+        if (len + e->len - skip > longest) return 0;
         memcpy(in->whole + len, e->data + skip, (size_t)(e->len - skip));
         len += e->len - skip;
     }

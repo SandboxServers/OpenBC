@@ -14,6 +14,7 @@
 #include "openbc/server_door.h"
 #include "openbc/handshake.h"   /* BC_BOOT_TIMED_OUT */
 #include "openbc/server_dispatch.h"
+#include "openbc/server_dock.h"
 #include "openbc/server_mode.h"
 #include "server_script_mission.h"
 #include "server_ships.h"
@@ -230,6 +231,9 @@ static void usage(const char *prog)
         "                     them from seeing its player's or seat's next ship\n"
         "                     right, and start a newcomer while the seat's wreck\n"
         "                     burns, which can crash a stock client looking on\n"
+        "  --mend-first-switch  Tell a new ship's owner the state of its systems once, so\n"
+        "                     that its first switch of shields or tractor beam\n"
+        "                     is not kept from the others (a defect of the original)\n"
         "  --no-checksum      Take clients whatever their files\n"
         "  --data <path>      Ship data registry versioned directory\n"
         "                     (e.g. data/vanilla-1.1/)\n"
@@ -319,6 +323,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--collision", false },
     { "--no-collision", false },
     { "--keep-wrecks", false },
+    { "--mend-first-switch", false },
     { "--fresh-music", false },
     { "--no-fresh-music", false },
     { "--clock-fix", false },
@@ -574,6 +579,7 @@ int main(int argc, char **argv)
     g_collision_dmg  = g_server_cfg.collision_damage;
     g_friendly_fire  = g_server_cfg.friendly_fire;
     g_clear_wrecks   = g_server_cfg.clear_wrecks;
+    g_mend_first_switch = g_server_cfg.mend_first_switch;
     g_fresh_music    = g_server_cfg.fresh_music;
     g_all_maps       = g_server_cfg.all_maps;
     g_all_systems    = g_server_cfg.all_systems;
@@ -720,6 +726,8 @@ int main(int argc, char **argv)
             g_collision_dmg = false;
         } else if (strcmp(argv[i], "--keep-wrecks") == 0) {
             g_clear_wrecks = false;
+        } else if (strcmp(argv[i], "--mend-first-switch") == 0) {
+            g_mend_first_switch = true;
         } else if (strcmp(argv[i], "--fresh-music") == 0) {
             g_fresh_music = true;
         } else if (strcmp(argv[i], "--no-fresh-music") == 0) {
@@ -1149,6 +1157,12 @@ int main(int argc, char **argv)
             g_registry_loaded = true;
             LOG_INFO("init", "Ship registry loaded: %d ships, %d projectiles from %s",
                      g_registry.ship_count, g_registry.projectile_count, data_path);
+            int models = 0;
+            for (int i = 0; i < g_registry.ship_count; i++)
+                models += g_registry.ships[i].hull.model != NULL;
+            if (models)
+                LOG_INFO("init", "Shots meet the model itself of %d of the %d ships",
+                         models, g_registry.ship_count);
             for (int i = 0; i < g_registry.ship_count; i++)
                 if (!g_registry.ships[i].hull.known && !g_registry.ships[i].server_only)
                     LOG_INFO("init", "The shape of the ship %s is not in the data: shots hit a "
@@ -1227,6 +1241,22 @@ int main(int argc, char **argv)
     if (bc_mode()->by_script && !scripts_path) {
         LOG_ERROR("init", "Cannot play %s: its rules are run from the mod's own script. Start "
                   "with --scripts and the folder of the modded game", g_map_name);
+        bc_log_shutdown();
+        return 1;
+    }
+
+    if (!bc_mode()->by_script && (g_server_cfg.team_ships[0][0] || g_server_cfg.team_ships[1][0]))
+        LOG_WARN("init", "[game].team1_ships and team2_ships are not used: no script makes ships in %s", g_map_name);
+    for (int side = 0; bc_mode()->by_script && side < 2; side++) {
+        if (bc_script_mission_pick(side, g_server_cfg.team_ships[side], why, sizeof(why))) continue;
+        LOG_ERROR("init", "Cannot start: [game].%s", why);
+        bc_log_shutdown();
+        return 1;
+    }
+
+    if (!bc_captains_ships(&g_registry, g_server_cfg.captain_ships, bc_mode()->teams,
+                           bc_mode()->side0_faction, why, sizeof(why))) {
+        LOG_ERROR("init", "Cannot start: [server].%s", why);
         bc_log_shutdown();
         return 1;
     }
@@ -1794,6 +1824,8 @@ int main(int argc, char **argv)
                     bc_torpedo_tick(&g_torpedoes, dt, bc_torpedo_target,
                                     bc_torpedo_meet, bc_torpedo_hit, NULL);
                 }
+
+                bc_dock_tick(dt);   /* after whatever hurts this tick */
             }
 
             /* What each player is told about each ship. There is no resending of lost
