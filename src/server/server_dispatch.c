@@ -300,7 +300,14 @@ void bc_announce_damage(int slot, int hp_index)
 
 /* Announce every system that lost health since hp_before, the hull too. The hull comes last.
  * Of a ship that was lost only the destroyed ones are: the original announced none of the
- * systems that were merely damaged. */
+ * systems that were merely damaged.
+ *
+ * The case that rule was made on is not written down (commit c483f140, from recordings).
+ * It is not the whole truth: after a torpedo volley kills a ship the original also
+ * announces systems the same hit only damaged (warp core, sensors, warp engines), as
+ * its damage reaches them before the hull. Seen only in the repair queue of the ship
+ * while it explodes, and left so (1 January 2027). Before touching this, compare both
+ * kinds of death: by a volley, and by a collision with a ship it appears on. */
 static void generate_damage_events(int target_slot, const f32 *hp_before,
                                    const bc_ship_class_t *cls)
 {
