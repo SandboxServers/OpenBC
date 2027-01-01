@@ -32,6 +32,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 
 | Event | From | Told when | Carries |
 |---|---|---|---|
+| `admin.command` | server | the owner ordered something, on the console or from afar | verb, done, args (hashed unless personal; never a password) |
 | `bot.move` | bot | a bot's captain begins a manoeuvre | move, seconds |
 | `bot.ship` | bot | each tick a bot flies | where its ship is, heading, speed, what it is doing |
 | `bot.view` | bot | when what a bot knows of a ship changes; carry the last one forward | what that bot believes of the ship |
@@ -45,6 +46,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `clientfix.required` | server | a game without a part this server cannot do without is disconnected | parts |
 | `collision.damage` | server | a collision hurt a ship | force, contacts, damage |
 | `collision.report` | server | a client reported a collision | force, contacts, objects |
+| `console.line` | server | a line typed into the console | done |
 | `damage.system` | server | a hit changed a system's health | system, before, after |
 | `fire.decision` | server, bot | a phaser bank's or torpedo tube's 'may I fire' changes its answer | why, target in the ship's frame, range and arc with their limits, charge, level, cloak |
 | `game.handled` | server | a game message has been dealt with | opcode, took_us |
@@ -53,6 +55,8 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `kill` | server | a ship was lost and scored | scores, deaths, teams |
 | `log` | server | any log line down to debug | level, tag, format, text |
 | `log.slow` | server, bot | writing a log line took over 5 ms | tag, took_us |
+| `map.left_out` | server | a map is not fit for multiplayer | system, why |
+| `map.play` | server | a map was taken into play | system, ok, data, name |
 | `master.heartbeat` | server | a heartbeat left for a master | master |
 | `captains.end` | server | the captains' program ended, or the server ends it | exit code (-1: by a signal), stopped by the server |
 | `captains.start` | server | the server started the captains' program, or tried to | how many captains, again after an end, whether it started |
@@ -76,6 +80,8 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `player.leave` | server | a player went | timed_out, score, kills, deaths |
 | `player.refused` | server | somebody was not let in | why |
 | `process` | server | once a second | memory, processor time, counters |
+| `rcon.order` | server | an order with the right secret | done, from |
+| `rcon.refused` | server | a wrong secret or line from afar | why, wait_ms, from |
 | `repair.event` | server | a repair ended or became impossible | system, completed |
 | `round.end` | server | a round ended | reason |
 | `round.start` | server | the next round began | |
