@@ -1701,6 +1701,6 @@ There's room now. We sent test pilots through the waves of all three eras, four 
 
 Then we looked at how the computer ships shoot, and found three things that were ours. Their cannons fired in bundles, where the original lets one bolt go every third of a second. And a Borg Cube could fire its beams in about a quarter more directions than it should. A Cube doesn't need the help.
 
-Then again, it was also too polite. Its launchers don't have to be aimed, but ours waited for a good angle anyway, and fired about half as often as the original's. Now it doesn't wait.
+Then again, it was also too polite. Its launchers don't have to be aimed, but ours waited for a good angle anyway, and fired about a third less than the original's. Now it doesn't wait.
 
 > All three have been flown since. The bolts come one after the other, and the beams are mostly right. The Cube may now fire a little too often; three flights are too few to say. And in a fight of three ships, ours still does more damage than the original. The guns weren't all of it, and we haven't found the rest.
