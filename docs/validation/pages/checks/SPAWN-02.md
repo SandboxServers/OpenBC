@@ -1,4 +1,4 @@
-# SPAWN-02: A late joiner sees a hurt ship as its owner does, moving or not, and is sent the same fields as on the original; one place reading misses its first rule, and new flights are to be judged by a rule at set times.
+# SPAWN-02: A late joiner sees a hurt ship as its owner does and is sent the same fields as on the original; one place reading of a moving join misses its first rule; a rule at set times judges new flights.
 
 [All checks](../README.md) > [World, lifecycle and recovery](../categories/world-lifecycle-and-recovery.md) > SPAWN-02
 
