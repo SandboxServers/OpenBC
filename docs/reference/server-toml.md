@@ -49,6 +49,7 @@
 | `collision_damage` | `true` | `true`, `false` | Ships take damage when they collide. | `--no-collision` |
 | `clear_wrecks` | `true` | `true`, `false` | `false` does what `--keep-wrecks` does. | `--keep-wrecks` |
 | `mend_first_switch` | `false` | `true`, `false` | `true` does what `--mend-first-switch` does. | `--mend-first-switch` |
+| `warp_beam_guard` | `true` | `true`, `false` | `false` does what `--no-warp-beam-guard` does. | `--no-warp-beam-guard` |
 | `fresh_music` | `true` | `true`, `false` | Keeps stock games from [freezing in a long fight](../play/unusual-behaviour.md#the-game-that-stands-still). `false` does what `--no-fresh-music` does. | `--fresh-music`, `--no-fresh-music` |
 | `torpedo_fix` | `false` | `true`, `false` | Offers stock clients a script against [the crash in long battles](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle), as `--torpedo-fix` does. |
 | `shot_record` | `""` | a folder | Several servers on one machine share what each player's game has counted through it, as `--shot-record` does. Use a local disk only, never a network folder. | `--shot-record` |
