@@ -1930,6 +1930,16 @@ def checks(verdicts, by_scene):
             f.write(b"made")
         stock_controls.bring_kept(setup, lab, out)
         check("what it wrote is kept", os.listdir(out), ["made.pyc"])
+        for name in ("../beside", "scripts/../../beside", os.path.abspath(out), "."):
+            for act in (lambda: stock_controls.empty_folders({"folders": [name]}, lab),
+                        lambda: stock_controls.bring_kept({"keep": [name]}, lab, out)):
+                try:
+                    act()
+                    said = "done"
+                except ValueError:
+                    said = "refused"
+                check(f"a scene does not lead out of the game: {name}", said, "refused")
+        check("and nothing was made there", sorted(os.listdir(lab)), ["client", "client2", "dedi"])
     ships_the_host_adds(check)
     # Both servers are told of the same ships nobody flies: ours by name, the original by number
     with tempfile.TemporaryDirectory() as data:

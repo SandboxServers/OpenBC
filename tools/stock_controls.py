@@ -555,17 +555,26 @@ def own_settings(setup, data):
     return said
 
 
+def inside(folder, name):
+    """The path of what a scene names, which may not lead out of that folder."""
+    base = os.path.abspath(folder)
+    full = os.path.abspath(os.path.join(base, name))
+    if not full.startswith(base + os.sep):
+        raise ValueError(f"a scene names a path outside its game: {name}")
+    return full
+
+
 def empty_folders(setup, lab):
     """Folders a mod's archive has with nothing in them, which no copy of its files brings."""
     for folder in setup.get("folders", []):
         for copy in ("client", "client2", "dedi"):
-            os.makedirs(os.path.join(lab, copy, *folder.split("/")), exist_ok=True)
+            os.makedirs(inside(os.path.join(lab, copy), folder), exist_ok=True)
 
 
 def bring_kept(setup, lab, out):
     """Files the original writes as it runs, put beside the flight's own."""
     for name in setup.get("keep", []):
-        full = os.path.join(lab, "dedi", *name.split("/"))
+        full = inside(os.path.join(lab, "dedi"), name)
         if os.path.isfile(full):
             shutil.copy2(full, out)
 
