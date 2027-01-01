@@ -127,7 +127,10 @@ def test_the_rule_for_new_flights():
 def test_a_ramp_the_watch_cuts_is_followed():
     rows = [(float(t), min(6.0, 1.0 * t), (0.0, 0.0, 0.0)) for t in range(12)]
     rows[5] = (5.0, 4.0, rows[5][2])            # slower after the watch has ended
-    assert abs(mj.rate(rows, {"began": 0.0, "ended": 3.0}, 6.0) - 0.75) < 0.01
+    step = {"began": 0.0, "ended": 3.0}
+    assert abs(mj.rate(rows, step, 6.0) - 0.75) < 0.01
+    # the next 'fly' order ends the ramp
+    assert abs(mj.rate(rows, step, 6.0, [{"what": "fly 0", "began": 4.0}]) - 1.0) < 0.01
 
 
 def update(ship, flags, extra=b""):

@@ -89,13 +89,16 @@ def turn_rate(rows, step):
     return turned / (ways[-1][0] - ways[0][0])
 
 
-def rate(rows, step, top):
+def rate(rows, step, top, later=()):
     """Speed gained or lost a second between the first and last rows, from the order to
-    8 s past the step, with a speed between 5 and 95 percent of the run's top; None with
+    8 s past the step but not past the next 'fly' order among the later steps, with a
+    speed between 5 and 95 percent of the run's top; None with
     fewer than two."""
     if not top:
         return STILL if top == 0 else None
-    ramp = [r for r in between(rows, step["began"], step["ended"] + RAMP_AFTER)
+    ramp = [r for r in between(rows, step["began"], min(
+        [step["ended"] + RAMP_AFTER] +
+        [s["began"] for s in later if s["what"].startswith("fly ")]))
             if 0.05 * top < r[1] < 0.95 * top]
     if len(ramp) < 2 or ramp[-1][0] <= ramp[0][0]:
         return None
@@ -113,7 +116,8 @@ def motion_of(steps, own, other):
         if (turn["what"], stop["what"]) != ("turn 0 0 100", "fly 0"):
             raise ValueError(f"step {i}: not the steps of m2engines")
         top, seen = top_speed(own, ahead), top_speed(other, ahead)
-        out.append({"accel_rate": rate(own, ahead, top), "brake_rate": rate(own, stop, top),
+        out.append({"accel_rate": rate(own, ahead, top, steps[i + 1:]),
+                    "brake_rate": rate(own, stop, top, steps[i + 4:]),
                     "ratio": STILL if top == 0 and seen == 0 else
                     seen / top if top and seen is not None else None,
                     "top": top, "accel": speed_at(own, ahead["began"] + 3.0),
