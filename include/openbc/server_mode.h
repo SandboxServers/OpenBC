@@ -21,6 +21,9 @@ typedef struct {
 /* Of g_map_name, whatever that is by now. */
 const bc_mode_t *bc_mode(void);
 
+/* Install an explicit [mode] for the current mission. */
+void bc_mode_set(const bc_mode_t *mode);
+
 /* Read what the data in that folder says of g_map_name; NULL: there is no folder. The
  * original's missions are known without it, unless the data is a mod's. False: nobody can
  * say what this mission is, `why` tells the reason, and the server must not start: players

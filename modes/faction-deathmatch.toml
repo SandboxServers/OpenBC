@@ -1,0 +1,12 @@
+# Scoring is built into the server. No module bindings are needed.
+handlers = []
+
+[mode]
+name = "Faction Deathmatch"
+description = "Federation versus Non-Federation with team scoring."
+script = "Multiplayer.Episode.Mission3.Mission3"
+teams = true
+team_count = 2
+side0_faction = "Federation"
+default_frag_limit = -1
+default_time_limit = -1

@@ -531,7 +531,7 @@ static const char *wrap_game_map(void)
 
 static int wrap_game_mode_id(void)
 {
-    return 0; /* No game mode system yet */
+    return s_cfg && s_cfg->mode_file[0] ? 1 : 0;
 }
 
 static int wrap_game_in_progress(void)

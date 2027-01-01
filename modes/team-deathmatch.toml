@@ -1,0 +1,11 @@
+# Scoring is built into the server. No module bindings are needed.
+handlers = []
+
+[mode]
+name = "Team Deathmatch"
+description = "Two-team combat with team scoring."
+script = "Multiplayer.Episode.Mission2.Mission2"
+teams = true
+team_count = 2
+default_frag_limit = -1
+default_time_limit = -1

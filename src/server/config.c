@@ -220,6 +220,8 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
 
     take_int(cfg, game, "game", "system", 1, OBC_SYSTEM_MAX, false, &cfg->system);
     cfg->system_set = toml_table_int(game, "system").ok;
+    cfg->time_limit_set = toml_table_int(game, "time_limit").ok;
+    cfg->frag_limit_set = toml_table_int(game, "frag_limit").ok;
     take_maps(cfg, game);
     take_team_ships(cfg, game);
     take_int(cfg, game, "game", "time_limit", 1, OBC_ROUND_LIMIT_MAX, true,
@@ -717,8 +719,6 @@ static void warn_unused(const obc_server_cfg_t *cfg, const toml_table_t *root,
         warn_at(text, "game", "difficulty", "is not used yet", NULL);
     if (cfg->respawn_time != 10)
         warn_at(text, "game", "respawn_time", "is not used yet", NULL);
-    if (cfg->mode_file[0])
-        warn_at(text, "game", "mode_file", "is not used yet", NULL);
     if (cfg->mod_pack_count)
         warn_at(text, "data", "mod_packs", "is not used yet", NULL);
     if (cfg->heartbeat_interval != 60)

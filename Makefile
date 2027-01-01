@@ -70,7 +70,7 @@ TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c sr
 LUA_SRC := src/lua/runtime.c src/server/lua_module.c
 MODULE_LOADER_SRC := src/server/module_loader.c src/server/handler_config.c $(LUA_SRC)
 SCRIPT_SRC   := $(wildcard src/server/script/*.c)
-SERVER_SRC   := src/server/main.c src/server/server_state.c \
+SERVER_SRC   := src/server/mode_toml.c src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
                 src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_captains.c src/server/server_scripts.c src/server/server_admin.c src/server/server_rcon.c src/server/server_random.c src/server/server_rotation.c src/server/server_dock.c src/server/shot_record.c src/server/server_script_game.c src/server/server_script_mission.c src/server/server_script_math.c src/server/server_script_ship.c src/server/server_script_helm.c src/server/server_script_orders.c src/server/server_script_native.c src/server/server_script_guns.c src/server/server_script_events.c src/server/server_script_parts.c src/server/server_script_story.c \
@@ -274,6 +274,7 @@ test-lab:
 	$(PYTHON) -B tools/test_lab.py
 	$(PYTHON) -B tools/test_shot_types.py
 
+$(BUILD)/tests/test_mode_toml$(EXE): $(BUILD)/src/server/mode_toml.o
 $(BUILD)/tests/test_handler_config$(EXE): $(BUILD)/src/server/handler_config.o
 $(BUILD)/tests/test_lua_module$(EXE): $(LUA_SRC:%.c=$(BUILD)/%.o)
 

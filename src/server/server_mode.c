@@ -39,6 +39,12 @@ static void originals_own(void)
     snprintf(g_mode_of, sizeof(g_mode_of), "%s", g_map_name ? g_map_name : "");
 }
 
+void bc_mode_set(const bc_mode_t *mode)
+{
+    g_mode = *mode;
+    snprintf(g_mode_of, sizeof(g_mode_of), "%s", g_map_name);
+}
+
 const bc_mode_t *bc_mode(void)
 {
     if (strncmp(g_mode_of, g_map_name ? g_map_name : "", sizeof(g_mode_of) - 1) != 0 ||

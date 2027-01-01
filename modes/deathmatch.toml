@@ -1,0 +1,11 @@
+# Scoring is built into the server. No module bindings are needed.
+handlers = []
+
+[mode]
+name = "Deathmatch"
+description = "Free-for-all combat with individual scoring."
+script = "Multiplayer.Episode.Mission1.Mission1"
+teams = false
+team_count = 0
+default_frag_limit = -1
+default_time_limit = -1

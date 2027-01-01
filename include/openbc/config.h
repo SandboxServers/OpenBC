@@ -74,6 +74,7 @@ typedef struct {
     bool all_maps;            /* see --all-maps */
     bool all_systems;         /* see --all-systems */
     bool stations;            /* see --stations */
+    bool time_limit_set, frag_limit_set; /* Explicit -1 overrides a mode default. */
     int  time_limit;          /* Minutes; -1 = no limit */
     int  restart_after;       /* Seconds from a round to the next; 0 = never */
     int  frag_limit;          /* Tens of thousands of points; -1 = no limit */

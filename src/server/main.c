@@ -16,6 +16,7 @@
 #include "openbc/server_dispatch.h"
 #include "openbc/server_dock.h"
 #include "openbc/server_mode.h"
+#include "openbc/mode_toml.h"
 #include "server_script_mission.h"
 #include "server_ships.h"
 #include "server_rotation.h"
@@ -569,6 +570,16 @@ int main(int argc, char **argv)
     name        = g_server_cfg.name;
     g_password  = g_server_cfg.password;
     map         = g_server_cfg.map;
+    bool cli_time_limit = false, cli_frag_limit = false;
+    obc_mode_file_t requested_mode;
+    if (g_server_cfg.mode_file[0]) {
+        char problem[512];
+        if (!obc_mode_read(g_server_cfg.mode_file, &requested_mode, problem, sizeof(problem))) {
+            fprintf(stderr, "Cannot read mode %s: %s\n", g_server_cfg.mode_file, problem);
+            return 1;
+        }
+        map = requested_mode.script;
+    }
 
     g_system_index = g_server_cfg.system;
     system_given = g_server_cfg.system_set;
@@ -670,6 +681,7 @@ int main(int argc, char **argv)
             g_system_index = (int)n;
             system_given = true;
         } else if (strcmp(argv[i], "--time-limit") == 0 && i + 1 < argc) {
+            cli_time_limit = true;
             if (!limit_arg("--time-limit", argv[++i], &g_time_limit)) return 1;
         } else if (strcmp(argv[i], "--tick-report") == 0) {
             tick_report = true;
@@ -706,6 +718,7 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--no-all-maps") == 0) {
             g_all_maps = false;
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
+            cli_frag_limit = true;
             if (!limit_arg("--frag-limit", argv[++i], &g_frag_limit)) return 1;
         } else if (strcmp(argv[i], "--score-limit") == 0) {
             g_use_score_limit = true;
@@ -825,6 +838,17 @@ int main(int argc, char **argv)
     }
 
     /* Apply parsed settings to globals */
+    if (g_server_cfg.mode_file[0]) {
+        if (strcmp(map, requested_mode.script)) {
+            /* A different -m selects the usual registry and its own handlers. */
+            g_server_cfg.mode_file[0] = '\0';
+        } else {
+            if (!g_server_cfg.time_limit_set && !cli_time_limit)
+                g_time_limit = requested_mode.default_time_limit;
+            if (!g_server_cfg.frag_limit_set && !cli_frag_limit)
+                g_frag_limit = requested_mode.default_frag_limit;
+        }
+    }
     g_map_name = map;
     g_max_players = max_players;
     g_bound_ip = bind_ip;
@@ -1226,7 +1250,16 @@ int main(int argc, char **argv)
 
     /* What the mission is, by the data if that says so */
     char why[700];
-    if (!bc_mode_load(data_is_dir ? data_path : NULL, why, sizeof(why))) {
+    if (g_server_cfg.mode_file[0]) {
+        int base = requested_mode.mode.starbase;
+        if (base && g_registry_loaded && !bc_registry_find_ship(&g_registry, (u16)base)) {
+            LOG_ERROR("init", "Mode starbase %d is missing from the ship registry", base);
+            bc_log_shutdown();
+            return 1;
+        }
+        bc_mode_set(&requested_mode.mode);
+        LOG_INFO("init", "Loaded mode %s (%s)", requested_mode.name, g_map_name);
+    } else if (!bc_mode_load(data_is_dir ? data_path : NULL, why, sizeof(why))) {
         fprintf(stderr, "openbc-server: not starting.\n"
                 "  Cannot play %s: %s.\n"
                 "  (choose another mission with -m, or give data that has this one with --data;\n"
