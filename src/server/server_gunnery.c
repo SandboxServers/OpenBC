@@ -1,6 +1,7 @@
 #include "server_gunnery.h"
 
 #include "openbc/combat.h"
+#include "openbc/telemetry.h"
 #include "openbc/game_builders.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_send.h"
@@ -169,6 +170,13 @@ static bool shows(int slot, i32 target_id)
     return false;
 }
 
+/* A ship of the server's takes a target on, or lets go of some. */
+static void tell_targets(int slot, const char *why, i32 target_id, int targets)
+{
+    TEL("gunnery.targets", slot, TEL_DATA("why", why), TEL_N("target", target_id),
+        TEL_N("targets", targets));
+}
+
 void bc_gunnery_add(bc_gunnery_t *g, int slot, i32 target_id)
 {
     for (int i = 0; i < g->count; i++)
@@ -178,6 +186,7 @@ void bc_gunnery_add(bc_gunnery_t *g, int slot, i32 target_id)
     g->points[g->count] = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
     g->told[g->count] = g_game_time;
     g->targets[g->count++] = target_id;
+    tell_targets(slot, "added", target_id, g->count);
 
     u8 msg[32];
     int len = system < 0 ? 0
@@ -193,7 +202,7 @@ void bc_gunnery_aim(bc_gunnery_t *g, int slot, i32 target_id, bc_vec3_t at)
     if (system < 0 || i >= BC_MAX_PLAYERS || !isfinite(bc_vec3_len(at)) || !can_be_aimed_at(target_id)) return;
     g->beams_only = true;
     const bool same = i < g->count && bc_vec3_dist(g->points[i], at) < 0.001f;
-    if (i == g->count) g->count++;
+    if (i == g->count) tell_targets(slot, "added", target_id, ++g->count);
     g->targets[i] = target_id;
     g->points[i] = at;
     if (same && g_game_time >= g->told[i] && g_game_time - g->told[i] < SAY_AGAIN_SEC) return;
@@ -221,6 +230,7 @@ void bc_gunnery_drop(bc_gunnery_t *g, int slot, i32 target_id)
     }
     if (kept == g->count) return;
     g->count = kept;
+    tell_targets(slot, "dropped", target_id, kept);
     if (g->at >= kept) g->at = 0;
     if (g_peers.peers[slot].ship.phaser_target_id == target_id) bc_phaser_aim_at(slot, -1);
 }
@@ -229,6 +239,7 @@ void bc_gunnery_stop(bc_gunnery_t *g, int slot)
 {
     if (g->count == 0) return;
     memset(g, 0, sizeof(*g));
+    tell_targets(slot, "stopped", 0, 0);
     bc_phaser_aim_at(slot, -1);
 
     u8 msg[24];
@@ -248,6 +259,7 @@ void bc_gunnery_tick(bc_gunnery_t *g, int slot, f32 dt)
             g->points[kept] = g->points[i];
             g->told[kept++] = g->told[i];
         }
+    if (kept != g->count) tell_targets(slot, "gone", 0, kept);
     g->count = kept;
     if (kept == 0) {
         memset(g->burst, 0, sizeof(g->burst));
