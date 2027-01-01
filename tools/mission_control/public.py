@@ -96,7 +96,12 @@ def outside(snap, events, games=False):
         p['pid'] = 0
     out['alarms'] = [a for a in out['alarms'] if a['kind'] != 'you']        # who reads it there is not who is waited for
     out['events'] = [e for e in events if e['kind'] in ('code', 'progress')]
-    return clean(web.scrub(out))
+    held = [m.get('by_hand') for m in (out.get('farm') or {}).get('machines', [])]      # without its reason already: see web.public
+    out = web.scrub(out)
+    for m, by_hand in zip((out.get('farm') or {}).get('machines', []), held):
+        if by_hand:
+            m['by_hand'] = by_hand
+    return clean(out)
 
 
 def drill(evidence):

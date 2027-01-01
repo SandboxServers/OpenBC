@@ -661,6 +661,9 @@ class Folders(unittest.TestCase):
         self.assertNotIn(SECRET, json.dumps(got))
         self.assertEqual([x['waits'] for x in got['farm']['machines']], ['off on purpose', 'takes no new work'])
         self.assertEqual(got['farm']['machines'][0]['by_hand'], {'since': 5, 'why': '', 'only': False})
+        sent = public.outside({'farm': {'machines': [m, own]}, 'alarms': []}, [])       # and the public page knows as much
+        self.assertNotIn(SECRET, json.dumps(sent))
+        self.assertEqual([x.get('by_hand') for x in sent['farm']['machines']], [{'since': 5, 'why': '', 'only': False}, None])
 
     def test_a_stopped_scheduler_is_told_nothing(self):
         self.farm['written'] = time.time() - 900
