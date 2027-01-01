@@ -2451,6 +2451,12 @@ TEST(a_player_speaks_for_the_own_ship_only)
                tells(1, KINDS[k], own, 1, 3) && tells(1, KINDS[k], own, 1, 90));
     ASSERT(tells(1, 210, own, 3, 9) && tells(1, 210, own, -1, 9) && tells(1, 196, own, name, 7) && tells(1, 196, own, 'a', 9));
     ASSERT(!strcmp(says("said"), "210 Pilot 1, 215 Pilot 1, 216 Pilot 1, 196 Pilot 1, ab"));
+    static const u8 LOST[] = "aPilot 2";            /* a ship that flies on, by its name */
+    u8 lost[sizeof LOST];
+    memcpy(lost, LOST, sizeof LOST);
+    lost[0] = 97;
+    ASSERT(bc_script_mission_said(1, lost, (int)sizeof lost) && g_peers.peers[2].ship.alive);
+    ASSERT(!strcmp(says("said"), "210 Pilot 1, 215 Pilot 1, 216 Pilot 1, 196 Pilot 1, ab"));
     ASSERT(!tells(1, 211, own, 1, 9) && !tells(1, 205, own, 1, 9));    /* what only add-ons send */
     ASSERT(round_begins(WAVES));
     gets_ship(1);

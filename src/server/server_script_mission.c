@@ -1312,13 +1312,14 @@ static void hear(int slot, const u8 *payload, int len)
 }
 
 /* What a game with the mod says to its host in a mission with ships that were picked. */
-enum { SAYS_SIDE = 66, SAYS_CONDITION = 194, SAYS_SCRIPT = 196, SAYS_ALERT = 210, SAYS_TRACTOR = 215, SAYS_TARGET = 216 };
+enum { SAYS_SIDE = 66, SAYS_LOST = 97, SAYS_CONDITION = 194, SAYS_SCRIPT = 196, SAYS_ALERT = 210, SAYS_TRACTOR = 215, SAYS_TARGET = 216 };
 
 bool bc_script_mission_said(int slot, const u8 *payload, int len)
 {
     if (!g_m.begun || !g_m.picks || len < 1) return false;
     const u8 what = payload[0];
-    if (what == SAYS_SIDE || what == SAYS_CONDITION) return true;   /* the server knows both better */
+    /* The server knows these better. And who says a ship is lost must not be the end of it. */
+    if (what == SAYS_SIDE || what == SAYS_CONDITION || what == SAYS_LOST) return true;
     if (what != SAYS_SCRIPT && what != SAYS_ALERT && what != SAYS_TRACTOR && what != SAYS_TARGET) return false;
     const bc_script_ship_t *own = bc_script_ship_in(slot);
     if (len < 6 || !own || long_at(payload + 1) != own->id) return true;    /* each game tells of every ship it sees */
