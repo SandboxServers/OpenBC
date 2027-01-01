@@ -343,6 +343,17 @@ function wrongPanel() {
     + (total ? `<p>Of ${total.toLocaleString()} runs, ${many('INCONCLUSIVE')} settle nothing and ${many('NO COMPARISON')} had nothing to be compared with.</p>` : '')
     + `<p class="dim">On the newest build flown of each scene, which can be older than today's code. Added up ${age(causes.made)} ago.</p>`);
 }
+// What is older than it looks. Only what is old is named; one sentence where nothing is.
+function oldPanel() {
+  const a = S.ages, b = S.campaign_build, old = [], row = (what, why, to) => old.push(`<a class="dollrow" href="#${to}"><span class="grow">${what}<span class="why">${why}</span></span><span class="go">›</span></a>`);
+  if (!a) return '';
+  const lag = x => x.missing == null ? 'how far behind main is not known' : x.missing ? `${x.beside ? 'up to ' : ''}${plural(x.missing, 'server change')} of main not in it, the first ${age(x.since)} old` : 'nothing of main missing';
+  const late = a.flying.filter(x => x.missing !== 0);
+  if (late.length) row(`Long matches fly ${late.map(x => `<b>${esc(x.name)}</b>${a.flying.length > 1 ? ` (${x.machines})` : ''}`).join(', ')}`, late.map(x => (late.length > 1 ? esc(x.name) + ': ' : '') + lag(x)).join('; ') + (b && b.name && late.some(x => x.name !== b.name) ? `. Sessions that start now fly ${esc(b.name)}: ${lag(b)}` : ''), 'campaign');
+  if (causes && now() - causes.made > 86400) row(`The count of kept recordings is <b>${age(causes.made)}</b> old`, `“Still differs from the original” is made from it; no recording since ${esc(new Date(causes.made * 1000).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}))} is in it`, 'forensics');
+  if (a.pages && a.pages.newer) row('The written-out pages of the checks are behind their records', `made ${age(a.pages.made)} ago; the records changed in ${plural(a.pages.newer, 'merge')} since. This board reads the records themselves`, 'progress');
+  return panel('p-old', `Out of date${old.length ? ' · ' + old.length : ''}`, 'ages', old.join('') || '<p>Nothing known here is older than it looks.</p>');
+}
 function sincePanel() {
   if (me.signed_in && away) return handoverPanel();
   const f = S.flights, r = S.records, hours = 6, from = now() - hours * 3600;
@@ -545,7 +556,7 @@ const VIEW = {
   builds: buildsView,
   now: () => {
     const wide = window.matchMedia('(min-width: 1900px)').matches;
-    return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${wrongPanel()}${capPanel()}${pulsePanel()}${wide ? '' : codePanel() + progressPanel()}</div>
+    return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${oldPanel()}${wrongPanel()}${capPanel()}${pulsePanel()}${wide ? '' : codePanel() + progressPanel()}</div>
       <div class="col c2">${sessionPanel()}${wide ? airPanel() : logPanel(8)}</div>
       ${wide ? `<div class="col c3">${progressPanel()}${codePanel()}${logPanel(12)}</div>` : ''}</div>`;
   },

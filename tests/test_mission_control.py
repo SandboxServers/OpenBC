@@ -165,6 +165,23 @@ class Alarms(unittest.TestCase):
             self.assertEqual(told('main-' + first), (True, 2, 3050))
             self.assertEqual(told('main-' + git('rev-parse', 'HEAD')[:8], False), (False, 0, 0))
             self.assertEqual([told(n)[1] for n in ('trial-' + first, 'main-0000000', '')], [None] * 3)
+            # a build with more in it than main had: counted from where it left main, and said to be beside it
+            self.assertEqual(told('main-' + first + '-wreck-warp'), (True, 2, 3050))
+            git('checkout', '-q', '-b', 'own', first)
+            with open(os.path.join(d, 'src/a.c'), 'a') as f:
+                f.write('own\n')
+            git('commit', '-q', '-a', '-m', 'own', at=3500)
+            own = git('rev-parse', 'HEAD')[:8]
+            git('checkout', '-q', 'main')
+            self.assertEqual([builds.behind(c, x) for x in (own, first)], [{'missing': 2, 'since': 3050, 'beside': True}, {'missing': 2, 'since': 3050, 'beside': False}])
+            # and the pages written out of the records
+            self.assertIsNone(builds.ages(c, None)['pages'])
+            change('docs/validation/STATUS.md', 5000, 'pages')
+            change('docs/validation/runs.csv', 6000, 'records')
+            git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+            live = lambda build, server: {'campaign': {'live': {'build': build, 'server': server}}}
+            got = builds.ages(c, {'machines': [live('main-' + first, 'ours'), live('main-' + first, 'ours'), live('other', 'original'), {'campaign': {'live': None}}]})
+            self.assertEqual(got, {'pages': {'made': 5050, 'newer': 1}, 'flying': [{'name': 'main-' + first, 'machines': 2, 'missing': 2, 'since': 3050, 'beside': False}]})
 
     def test_the_schedulers_last_refusal_is_read_from_its_log(self):
         with tempfile.TemporaryDirectory() as d:

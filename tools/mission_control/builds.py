@@ -90,22 +90,47 @@ def main_branch(config, count=6):
     return {'commits': out, 'at': time.time()}
 
 
+def behind(config, name):
+    """How far a build is behind main by its name, main-<commit> with or without a word after it: {missing: merges into
+    main since then that changed the server, since: when the first of them came in, beside: whether the commit is none
+    of main's, so that it may hold some of these already}. missing is None where the name tells no commit known here."""
+    out, commit = {'missing': None, 'since': 0, 'beside': False}, re.fullmatch(r'(?:main-)?([0-9a-f]{7,40})(?:-[\w.-]+)?', name or '')
+    if commit:
+        try:
+            # Of main's own line only: each is one merge, and counts where it changed what the server is made of.
+            at = run(['git', 'log', '--first-parent', '--format=%ct', f'{commit[1]}..origin/main', '--', 'src', 'data'], config.repo).split()
+            base = run(['git', 'merge-base', commit[1], 'origin/main'], config.repo).strip()
+            out.update(missing=len(at), since=min(map(int, at), default=0), beside=not base.startswith(commit[1][:40]))
+        except subprocess.CalledProcessError:
+            pass                                    # no such commit here
+    return out
+
+
 def campaign_build(config):
     """What main's server has gained since the build the campaigns fly was made: {name, on: whether any machine is to
     fly it, missing: merges that changed the server, since: when the first of them came in}. `missing` is None where
     the build's name tells no commit of main."""
     said = read_json(os.path.join(config.farm, 'campaign.json'), {}) or {}
     name = str((said.get('build') or {}).get('name') or '')
-    out = {'name': name, 'on': any(h.get('on') for h in (said.get('hosts') or {}).values()), 'missing': None, 'since': 0}
-    commit = re.fullmatch(r'main-([0-9a-f]{7,40})', name)
-    if commit:
-        try:
-            # Of main's own line only: each is one merge, and counts where it changed what the server is made of.
-            at = run(['git', 'log', '--first-parent', '--format=%ct', f'{commit[1]}..origin/main', '--', 'src', 'data'], config.repo).split()
-            out.update(missing=len(at), since=min(map(int, at), default=0))
-        except subprocess.CalledProcessError:
-            pass                                    # no such commit here
-    return out
+    return dict(behind(config, name), name=name, on=any(h.get('on') for h in (said.get('hosts') or {}).values()))
+
+
+RECORDS = ['docs/validation/' + n for n in ('checks.csv', 'runs.csv', 'closures.csv')]
+
+
+def ages(config, farm):
+    """What may be older than it looks: {flying: [{name, machines, and what behind() says}], the long matches in the air;
+    pages: {made: when main's written-out pages of the checks were last made, newer: merges since then that changed
+    the records they are made from}}."""
+    flying = {}
+    for m in (farm or {}).get('machines', []):
+        live = (m.get('campaign') or {}).get('live') or {}
+        if live.get('build') and live.get('server') != 'original':
+            flying[live['build']] = flying.get(live['build'], 0) + 1
+    last = run(['git', 'log', '-1', '--first-parent', '--format=%H %ct', 'origin/main', '--', 'docs/validation/STATUS.md'], config.repo).split()
+    newer = run(['git', 'log', '--first-parent', '--format=%H', last[0] + '..origin/main', '--', *RECORDS], config.repo).split() if last else []
+    return {'flying': [dict(behind(config, name), name=name, machines=n) for name, n in sorted(flying.items())],
+            'pages': {'made': int(last[1]), 'newer': len(newer)} if last else None}
 
 
 class Builds:
