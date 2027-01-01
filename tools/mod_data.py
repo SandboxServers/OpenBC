@@ -1005,8 +1005,24 @@ def projectile_figures(files, script, kinds):
     return scrape_bc.read_projectile("".join(lines), script, kinds)
 
 
+def under_another_name(files, number, kinds):
+    """The one script of the projectiles' folder that says itself it has this number, or None.
+    A mod's list may name a script that is not there: a ship that loads the real one by its own
+    name fires it all the same."""
+    folder = files.path("Tactical", "Projectiles")
+    names = {name.rsplit(".", 1)[0] for name in files.entries(folder).values()
+             if name.lower().endswith((".py", ".pyc"))} if folder else set()
+    found = []
+    for name in sorted(names):
+        with contextlib.suppress(Unreadable):
+            if projectile_figures(files, name, kinds)["wire_kind"] == number:
+                found.append(name)
+    return found[0] if len(found) == 1 else None
+
+
 def read_projectiles(files, counted, tell):
     found, seen = [], {}
+    listed = {row[1].lower() for row in counted.projectiles.values()}
     for number, row in counted.projectiles.items():
         script = row[1]
         title = f"{number} {script}"
@@ -1015,6 +1031,12 @@ def read_projectiles(files, counted, tell):
                           MOST_NUMBER else f"the same script as {seen[script.lower()]}")
             continue
         seen[script.lower()] = number
+        if not files.script("Tactical", "Projectiles", script):
+            other = under_another_name(files, number, counted.kinds)
+            if other and other.lower() not in listed:
+                tell.odd(title, f"there is no such script; {other} says it has this number and was "
+                         "taken. Another player's game may not find it, and show nothing")
+                script = other
         try:
             data = projectile_figures(files, script, counted.kinds)
         except Unreadable as e:

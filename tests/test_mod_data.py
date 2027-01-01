@@ -322,6 +322,21 @@ def test_a_list_written_out():
     assert found["gamemodes/mission1.json"]["teams"] is False
 
 
+def test_a_projectile_the_list_spells_wrong():
+    """The ship names the real script, and that one names its number."""
+    files = {name: text for name, text in WRITTEN.items() if not name.endswith("/Dart.py")}
+    files["Tactical/Projectiles/Dartt.py"] = projectile("5.0", "DART")
+    report, found = made(files)
+    assert found["manifest.json"]["projectiles"] == ["pebble", "dartt"], found["manifest.json"]
+    dart = found["projectiles/dartt.json"]
+    assert (dart["net_type_id"], dart["damage"]) == (2, 5.0)
+    assert "Dartt says it has this number" in report, report
+    # Two that say so: neither is taken.
+    report, found = made({**files, "Tactical/Projectiles/Darts.py": projectile("7.0", "DART")})
+    assert found["manifest.json"]["projectiles"] == ["pebble"]
+    assert "there is no script Tactical.Projectiles.Dart" in report, report
+
+
 def test_a_lifetime_counts_only_where_it_is_given():
     def lasts(*lifetime):
         _, found = made({**WRITTEN, "Tactical/Projectiles/Dart.py":
