@@ -1,4 +1,4 @@
-# HULL-kessoklight: 1 January 2027, longer watch: the ship scene's main differences are gone. Not enough to close: arcs, part ids and special abilities still to be shown under a rule agreed first.
+# HULL-kessoklight: 1 January 2027, longer watch: the ship scene's main differences are gone. The closing rule is agreed; its flights are not flown.
 
 [All checks](../README.md) > [Ship roster](../categories/ship-roster.md) > HULL-kessoklight
 
@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** 3 of the 9 runs listed here (scene roster4) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-Flown as scene roster4 2: every weapon group fired, shot on all six faces and the hull, repair, flight and turns, death and respawn, the other player joining late; original and ours, 3 or more runs each. No reading of ours (c57a110) lies outside the original's runs. To do: child IDs, arcs and special abilities are not compared reading by reading; per-run grading still finds single readings apart
+Flown as scene roster4 2: every weapon group fired, shot on all six faces and the hull, repair, flight and turns, death and respawn, the other player joining late; original and ours, 3 or more runs each. No reading of ours (c57a110) lies outside the original's runs. To do: child IDs, arcs and special abilities are not compared reading by reading; per-run grading still finds single readings apart 1 January: the rule under which this row closes is agreed (hull-rule.md); no flight under it yet.
 
 **Test or tool:** data/vanilla-1.1/ships/kessoklight/ship.json
 

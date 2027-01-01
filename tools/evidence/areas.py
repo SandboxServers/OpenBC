@@ -159,10 +159,10 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'bc_note_ship_number|bc_next_ship_number', 'join wrecks'),
     (r'bc_set_condition', NOTHING),              # only the lab's orders call it
     (r'send_team_chat', 'chat'),
-    (r'hurtable|is_wreck|find_hit_ship', 'hits collision damage wrecks'),     # before .*wreck.*
+    (r'hurtable|is_wreck|find_hit_ship|shot_ship|find_shot_ship', 'hits collision damage wrecks'),     # before .*wreck.*
     (r'.*wreck.*|.*removals?|note_ship_number|bc_note_ship_held|bc_forget_ship_numbers|forget_owed|.*late_repairs?|lose_ship', 'wrecks'),
     (r'peer_torpedo|bc_torpedo_.*|nearest_ship', 'torpedo weapons'),
-    (r'square_axes|(bc_)?hull_point(_of)?|apply_weapon_damage|seen_from_ship|beam_meets', 'hits damage'),
+    (r'square_axes|(bc_)?hull_point(_of)?|apply_weapon_damage|seen_from_ship|beam_meets|strike', 'hits damage'),
     (r'bc_server_fire_pulse', 'torpedo weapons'),   # a station's disruptors, an attacker's
     (r'bc_server_blast', 'hits damage'),       # a station's end
     (r'launch_pulse', 'torpedo weapons'),
