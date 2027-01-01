@@ -179,7 +179,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'.*cloak.*', 'cloak'),
     (r'push_repair_event', 'repair messages'),
     (r'.*torpedo.*|tube_refuses', 'torpedo weapons'),
-    (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|falloff|beam_from|.*beam_start|beam_reaches|aim_from|in_arc|height_from_arc|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
+    (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|falloff|beam_from|.*beam_start|beam_reaches|aim_from|in_arc|height_from_arc|is_askew|askew_angle|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
     (r'bc_combat_charge_(own_)?tick|bc_combat_charge_step|charge_banks', 'weapons power'),
     (r'bc_combat_find_hit_subsystems|in_reach|bc_combat_strike|bc_combat_rough_hit|bc_combat_count_hit|bc_combat_apply_shot|bc_combat_ship_to_world', 'hits'),
     (r'lose_health|bc_combat_check_lost|hurt_ship|hurt_shapeless|bc_combat_apply_.*|bc_combat_collision_.*', 'damage'),
