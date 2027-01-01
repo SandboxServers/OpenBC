@@ -69,15 +69,15 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/script/script_files.c | none | says which files may run; who calls it tells | |
 | src/server/script/sha256.c | none | a hash | |
 | src/server/server_send.c | told | queued, sent, resent, given up, dropped | |
-| src/server/server_ships.c | todo | | the starbase and a map's own ships: placing, repairs, death |
+| src/server/server_ships.c | told | made, destroyed, taken away, built twice by a game | their repairs and fire |
 | src/server/server_state.c | none | holds the values; who changes them tells | |
-| src/server/server_stats.c | todo | | the session's summary as an event |
+| src/server/server_stats.c | told | the session's summary |  |
 | src/server/server_tel.c | told | packets, acks, ticks, ships and every system, the process | |
 | src/server/server_track.c | none | writes the track file from what ship.state tells | |
 | src/server/server_updates.c | todo | | what each viewer is told about each ship, and when |
 | src/shared/checksum/file_hash.c | none | pure arithmetic; the join tells the result | |
 | src/shared/checksum/hash_tables.c | none | constants | |
-| src/shared/checksum/manifest.c | todo | | which manifest, which file failed |
+| src/shared/checksum/manifest.c | told | which manifest, and whether it was read | which file of a player failed |
 | src/shared/checksum/string_hash.c | none | pure arithmetic | |
 | src/shared/game/collision.c | todo | | contacts found and passed over |
 | src/shared/game/combat.c | told | cloak states, shield absorption | charges, cooldowns, systems reached by a hit |

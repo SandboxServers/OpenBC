@@ -106,6 +106,12 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `ban.lookup` | server | a name in the ban list was looked up | name (hashed unless personal), ok, ms |
 | `ban.unread` | server | the ban list cannot be read | entries that stay in force |
 | `ban.hit` | server | an address matched the ban list | from (hashed unless personal), which entry |
+| `manifest.load` | server | the hash manifest was read, or could not be | ok, directories, files, subdirectories, the game version and its hash |
+| `session.summary` | server | as the server ends | how long, connections, most at once, disconnects, timeouts, refusals, queries, resends |
+| `mapship.made` | server | the starbase, or a map's or script's ship, comes into the game | name, species, team, object number, where, hull |
+| `mapship.dead` | server | one of them is destroyed | how long it burns, whether the round ends with it |
+| `mapship.removed` | server | one of them is taken away | whether it was still alive |
+| `mapship.built_twice` | server | a player's game built its own copy of one and is told to drop it | name, which ship |
 | `server.start` | server | the server began | its settings |
 | `server.stop` | server | the server ends | |
 | `shots.named` | server | a player's game passes the `--named-shots-after` mark | shots it has had without a name |

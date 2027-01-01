@@ -41,6 +41,7 @@ static int g_made;
 static bc_gunnery_t g_guns;
 static f32 g_wait;          /* until it looks again */
 static bool g_end_said;     /* of the starbase's loss */
+static bool g_base_dead_told;       /* this starbase's death, to the telemetry */
 
 /* The map's ships, each in the slot after the one before, from the starbase's on. */
 static struct {
@@ -96,6 +97,16 @@ bc_vec3_t bc_server_starbase_place(void)
 }
 
 /* Its create message, as it is now */
+/* The starbase, or a ship of the map's or of a script's, comes into the game. */
+static void tell_made(int slot, const bc_ship_state_t *s, const char *name, int species,
+                      int team)
+{
+    TEL("mapship.made", slot, TEL_SHIP(s->instance), TEL_DATA("name", name),
+        TEL_N("species", species), TEL_N("team", team), TEL_N("object", s->object_id),
+        TEL_N("x", s->pos.x), TEL_N("y", s->pos.y), TEL_N("z", s->pos.z),
+        TEL_N("hull", s->hull_hp));
+}
+
 static void write_create(bc_peer_t *p, const char *region)
 {
     const int len = bc_ship_build_create(&p->ship, bc_registry_get_ship(&g_registry, p->class_index),
@@ -146,6 +157,8 @@ static void start_starbase(bool drawn_place)
     g_wait = STARBASE_WAITS_SEC;
     g_base_untold = true;
     write_create(p, g_system_table[g_system_index].key);
+    g_base_dead_told = false;
+    tell_made(BC_BASE_SLOT, &p->ship, p->name, species, STARBASE_TEAM);
     if (drawn_place) LOG_INFO("game", "Starbase at %.0f %.0f %.0f", (double)p->ship.pos.x,
              (double)p->ship.pos.y, (double)p->ship.pos.z);
 }
@@ -195,6 +208,7 @@ static void make_map_ship(int slot)
     g_map_ship[slot - BC_BASE_SLOT - 1].untold = true;
     /* Named after the place the players start in: bc_send_ship_as_it_is() puts its own. */
     write_create(p, g_world.name);
+    tell_made(slot, &p->ship, p->name, def->species, def->team);
     if (slot - BC_BASE_SLOT - 1 >= g_world.ship_count) return;     /* a script's: put somewhere yet */
     LOG_INFO("game", "%s in %s at %.0f %.0f %.0f", p->name, g_world.places[def->place],
              (double)def->pos.x, (double)def->pos.y, (double)def->pos.z);
@@ -270,6 +284,8 @@ void bc_server_ships_drop(int slot)
     if (slot < BC_BASE_SLOT || slot >= bc_ship_slots()) return;
     bc_peer_t *p = &g_peers.peers[slot];
     take_away(slot);
+    if (p->state == PEER_IN_GAME)
+        TEL("mapship.removed", slot, TEL_SHIP(p->ship.instance), TEL_N("alive", p->has_ship));
     p->state = PEER_EMPTY;
     p->has_ship = false;
     p->ship.dying_time = 0.0f;
@@ -323,6 +339,11 @@ static void defend(bc_peer_t *p, f32 dt)
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
     if (cls && !bc_ship_sees(&p->ship, cls)) {
         bc_gunnery_stop(&g_guns, BC_BASE_SLOT);
+    if (!g_base_dead_told) {
+        g_base_dead_told = true;
+        TEL("mapship.dead", BC_BASE_SLOT, TEL_SHIP(p->ship.instance),
+            TEL_N("burns", p->ship.dying_time), TEL_N("ends_round", 1));
+    }
         g_wait = 0.0f;      /* it looks again as soon as it sees, as the original's AI does */
         return;
     }
@@ -409,6 +430,9 @@ static void map_ships_tick(f32 dt)
         /* Where its end ends the round, the original takes every ship away in the same
          * instant, so no screen there shows its blast. */
         if (p->ship.dying_time > 0.0f) {
+            if (!g_map_ship[s - BC_BASE_SLOT - 1].burning)
+                TEL("mapship.dead", s, TEL_SHIP(p->ship.instance),
+                    TEL_N("burns", p->ship.dying_time), TEL_N("ends_round", def->ends_round));
             g_map_ship[s - BC_BASE_SLOT - 1].burning = true;
         } else if (g_map_ship[s - BC_BASE_SLOT - 1].burning) {
             g_map_ship[s - BC_BASE_SLOT - 1].burning = false;
@@ -454,6 +478,7 @@ bool bc_server_ships_built_twice(int from, const u8 *payload, int len)
         const int n = id == g_peers.peers[s].ship.object_id
             ? 0 : bc_build_destroy_obj(msg, sizeof(msg), id);
         if (n > 0) bc_queue_reliable(from, msg, n);
+        TEL("mapship.built_twice", from, TEL_OTHER(s), TEL_DATA("name", def->name));
         LOG_DEBUG("game", "slot=%d built %s itself, told to drop it", from, def->name);
         return true;
     }
