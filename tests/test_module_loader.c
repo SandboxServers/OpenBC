@@ -360,7 +360,7 @@ TEST(loader_zero_modules_succeeds)
     obc_event_bus_shutdown();
 }
 
-TEST(loader_lua_only_skipped)
+TEST(loader_missing_lua_fails)
 {
     obc_server_cfg_t cfg;
     obc_config_defaults(&cfg);
@@ -373,8 +373,9 @@ TEST(loader_lua_only_skipped)
 
     obc_module_loader_t loader;
     int ret = obc_module_loader_init(&loader, &cfg);
-    ASSERT_EQ_INT(0, ret);
+    ASSERT_EQ_INT(-1, ret);
     ASSERT_EQ_INT(0, loader.count);
+    ASSERT(obc_module_api_current() == NULL);
 
     obc_module_loader_shutdown(&loader);
     obc_event_bus_shutdown();
@@ -558,7 +559,7 @@ int main(void)
 
     /* Loader lifecycle */
     RUN(loader_zero_modules_succeeds);
-    RUN(loader_lua_only_skipped);
+    RUN(loader_missing_lua_fails);
     RUN(loader_invalid_path_fails);
     RUN(loader_missing_dll_fails);
     RUN(loader_shutdown_empty_safe);

@@ -67,7 +67,8 @@ LOG_SRC      := src/server/log.c src/shared/log/writer.c src/shared/log/flood.c
 NET_SHARED_SRC := src/shared/net/token_bucket.c
 EVENT_BUS_SRC := src/server/event_bus.c
 TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c src/shared/telemetry/zstd/zstdenc.c
-MODULE_LOADER_SRC := src/server/module_loader.c
+LUA_SRC := src/lua/runtime.c src/server/lua_module.c
+MODULE_LOADER_SRC := src/server/module_loader.c $(LUA_SRC)
 SCRIPT_SRC   := $(wildcard src/server/script/*.c)
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
@@ -272,6 +273,8 @@ test-package: server bot
 test-lab:
 	$(PYTHON) -B tools/test_lab.py
 	$(PYTHON) -B tools/test_shot_types.py
+
+$(BUILD)/tests/test_lua_module$(EXE): $(LUA_SRC:%.c=$(BUILD)/%.o)
 
 # test_module_loader needs module_loader.o + server_state.o (provides globals)
 # in addition to LIB_OBJ. It also needs DL_LIBS for dlopen/dlclose.

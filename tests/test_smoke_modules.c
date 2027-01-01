@@ -292,7 +292,7 @@ TEST(smoke_lua_only_starts)
 
     smoke_cleanup(log);
     int w = smoke_write_file(toml,
-        "[[modules]]\nname = \"luamod\"\nlua = \"mods/m.lua\"\n");
+        "[[modules]]\nname = \"luamod\"\nlua = \"tests/fixtures/wave2.lua\"\n");
     ASSERT_EQ_INT(0, w);
 
     smoke_proc_t proc;

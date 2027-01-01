@@ -86,7 +86,7 @@ static const char *dl_error(void)
  * Section B: Path validation
  * ========================================================================= */
 
-int obc_module_path_validate(const char *path)
+static int validate_path(const char *path, const char *required_ext)
 {
     if (!path || path[0] == '\0') {
         LOG_ERROR("module", "Module path is empty");
@@ -129,13 +129,6 @@ int obc_module_path_validate(const char *path)
 
     /* Require correct extension */
     size_t len = strlen(path);
-#ifdef _WIN32
-    const char *required_ext = ".dll";
-#elif defined(__APPLE__)
-    const char *required_ext = ".dylib";
-#else
-    const char *required_ext = ".so";
-#endif
     size_t ext_len = strlen(required_ext);
     if (len < ext_len + 1 ||
         strcmp(path + len - ext_len, required_ext) != 0) {
@@ -145,6 +138,18 @@ int obc_module_path_validate(const char *path)
     }
 
     return 0;
+}
+
+int obc_module_path_validate(const char *path)
+{
+#ifdef _WIN32
+    const char *required_ext = ".dll";
+#elif defined(__APPLE__)
+    const char *required_ext = ".dylib";
+#else
+    const char *required_ext = ".so";
+#endif
+    return validate_path(path, required_ext);
 }
 
 /* =========================================================================
@@ -681,17 +686,28 @@ int obc_module_loader_init(obc_module_loader_t *loader,
     for (int i = 0; i < cfg->module_count; i++) {
         const obc_module_cfg_t *mcfg = &cfg->modules[i];
 
-        /* Skip Lua-only modules */
-        if (mcfg->lua[0] != '\0' && mcfg->dll[0] == '\0') {
-            LOG_INFO("module", "Skipping Lua module: %s", mcfg->name);
-            continue;
-        }
-
-        /* Reject entries with both dll and lua empty */
-        if (mcfg->dll[0] == '\0' && mcfg->lua[0] == '\0') {
-            LOG_ERROR("module", "Module '%s' has no dll or lua path",
-                      mcfg->name);
+        if (!mcfg->name[0] || (!!mcfg->lua[0] == !!mcfg->dll[0])) {
+            LOG_ERROR("module", "Invalid name, no dll or lua path, or both paths set");
             goto fail;
+        }
+        for (int k = 0; k < i; ++k) {
+            if (!strcmp(cfg->modules[k].name, mcfg->name)) {
+                LOG_ERROR("module", "Duplicate module name '%s'", mcfg->name);
+                goto fail;
+            }
+        }
+        if (mcfg->lua[0]) {
+            if (validate_path(mcfg->lua, ".lua") != 0) goto fail;
+            obc_loaded_module_t *script = &loader->modules[loader->count];
+            script->lua = obc_lua_open(mcfg->lua);
+            if (!script->lua) {
+                LOG_ERROR("module", "Cannot load Lua module '%s'", mcfg->name);
+                goto fail;
+            }
+            script->module.name = mcfg->name;
+            loader->count++;
+            LOG_INFO("module", "Loaded Lua module '%s'", mcfg->name);
+            continue;
         }
 
         /* Validate and load the DLL */
@@ -775,11 +791,20 @@ void obc_module_loader_shutdown(obc_module_loader_t *loader)
             lm->module.shutdown(&loader->api, &lm->module);
         }
 
+        if (lm->lua) {
+            obc_lua_close(lm->lua);
+            lm->lua = NULL;
+        }
+
         if (lm->dl_handle) {
             dl_close(lm->dl_handle);
             lm->dl_handle = NULL;
         }
     }
 
+    if (s_api_self == &loader->api) {
+        s_api_self = NULL;
+        s_cfg = NULL;
+    }
     loader->count = 0;
 }

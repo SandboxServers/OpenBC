@@ -3,6 +3,7 @@
 
 #include "openbc/module_api.h"
 #include "openbc/config.h"
+#include "openbc/lua_module.h"
 
 /*
  * Module Loader -- loads C DLL modules via LoadLibrary/dlopen, calls their
@@ -19,6 +20,7 @@
 /* Per-module runtime state. */
 typedef struct {
     obc_module_t  module;      /* Module handle (name, user_data, shutdown cb) */
+    obc_lua_t    *lua;         /* One isolated interpreter per script. */
     void         *dl_handle;   /* Platform DLL handle (HMODULE / void*) */
     char          dll_path[256]; /* Path used to load the DLL */
 } obc_loaded_module_t;
@@ -48,8 +50,7 @@ void obc_module_api_build(obc_engine_api_t *api, const obc_server_cfg_t *cfg);
 const obc_engine_api_t *obc_module_api_current(void);
 
 /*
- * Load all DLL modules listed in cfg->modules[].
- * Lua-only entries are skipped with a log message.
+ * Load all native and Lua modules listed in cfg->modules[].
  * On failure: partially loaded modules are shut down and unloaded.
  * Returns 0 on success, -1 on failure.
  */
