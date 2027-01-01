@@ -33,7 +33,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
-from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, outcomes, public, records, repo, scoreboard, seen, sessions, standing, telemetry, views, web  # noqa: E402
+from mission_control import actions, alarms, asked, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, outcomes, public, records, repo, scoreboard, seen, sessions, standing, telemetry, views, web  # noqa: E402
 
 # The board runs git below the others' priority, so as not to disturb flights. On a full machine such a git may wait for
 # minutes, and here it is its answer that counts.
@@ -1676,6 +1676,52 @@ class HowItEnded(unittest.TestCase):
         with unittest.mock.patch.object(outcomes, 'AT_ONCE', 2):
             fresh = outcomes.Outcomes(lambda d: said.get(d))
             self.assertEqual([fresh.look(ended[:5], NOW)[1]['unread'] for _ in range(3)], [1, 0, 0])
+
+
+class AskedFor(unittest.TestCase):
+    """What a scene asked for, beside what happened: by the lab's own judge."""
+    SCENE = {'players': ['Alpha', 'Beta'], 'steps': [
+        {'do': 'fire', 'look': 'hurt', 'events': ['Beta shield 1 falls', 'Alpha target=Beta']},
+        {'do': 'end', 'look': 'lost', 'events': ['Beta deaths +1', 'round over']}]}
+
+    def step(self, shield, target, deaths, state='flying'):
+        ship = lambda gear, shields: {'gear': gear, 'hull': '*', 'shields': shields, 'at': [0, 0, 0], 'id': '5', 'player': None, 'age': 0.1, 'dead': '0'}
+        side = {'ships': {'Alpha': ship('target=' + target, '100,100'), 'Beta': ship('target=Alpha', f'100,{shield}')}, 'scores': f'2:0,3:0 2:0,3:{deaths} ', 'state': state, 'players': '2:Alpha,3:Beta', 'messages': []}
+        return {'alpha': side, 'beta': json.loads(json.dumps(side))}
+
+    def judge(self, steps):
+        import stock_controls
+        return [(x['what'], x['met']) for x in asked.judged(self.SCENE, steps, stock_controls)]
+
+    def test_the_labs_judge_says_what_happened(self):
+        what = ['Beta’s rear shield is hit', 'Alpha targets Beta', 'Beta is destroyed', 'the round ends']
+        self.assertEqual(self.judge([self.step(60, 'Beta', 0), self.step(60, 'Beta', 1, 'round over')]), list(zip(what, [True] * 4)))
+        self.assertEqual(self.judge([self.step(100, '-', 0), self.step(100, '-', 0)]), list(zip(what, [False] * 4)))
+        self.assertEqual(self.judge([self.step(60, 'Beta', 0)]), list(zip(what, [True, True, False, False])))         # it ended before
+        unknown = self.step(60, 'Beta', 0)
+        for side in unknown.values():
+            side['ships']['Beta']['shields'] = None
+        self.assertEqual(self.judge([unknown])[0], (what[0], None))
+
+    def test_a_run_that_says_it_itself_is_believed(self):
+        rows = [{'what': 'the towed ship moves', 'wanted': 'at least 20', 'happened': '0.0', 'met': False, 'step': 5}, {'what': 'a', 'met': True}, {'what': 'b', 'met': None}]
+        got = asked.of({'scene': 'tow 1 ab', 'asked': rows}, None)
+        self.assertEqual(got, {'scene': 'tow', 'of': 3, 'met': 1, 'unknown': 1, 'unmet': [rows[0] and {k: rows[0][k] for k in ('what', 'wanted', 'happened', 'step')}]})
+        for run in ({}, {'asked': []}, {'asked': ['x'], 'scene': 'nosuch 1 abcdef12'}):
+            self.assertIsNone(asked.of(run, [{}]))
+        one = dict(got, unmet=[]), dict(got)
+        self.assertEqual(asked.table([(one[1], True, False), (one[0], True, False), (one[1], False, False)]),
+                         [{'scene': 'tow', 'what': 'the towed ship moves', 'wanted': 'at least 20', 'step': 5, 'modded': False, 'ours': [1, 2], 'original': [1, 1]}])
+
+    def test_every_event_of_every_scene_can_be_said(self):
+        import scenes
+        said = {asked.words(e) for versions in scenes.SCENES.values() for v in versions for s in v['steps'] for e in s.get('events', ())}
+        self.assertTrue(said)
+        self.assertEqual([x for x in said if '{}' in x or not x.strip()], [])
+        self.assertEqual([asked.words('Alpha ' + x) for x in ('phasers=1/1', 'tractor=2/0', 'hears 44', 'kills +2')], ['Alpha’s phasers are on', 'Alpha’s tractor beam is off', 'Alpha’s game gets message 44', 'Alpha: kills +2'])
+        name, version = next((n, v[-1]) for n, v in scenes.SCENES.items())
+        self.assertEqual(asked.scene_of(scenes.name_of(name, version)), version)
+        self.assertIsNone(asked.scene_of(name + ' 1 00000000'))
 
 
 class Handover(unittest.TestCase):
