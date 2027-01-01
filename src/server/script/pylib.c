@@ -135,7 +135,10 @@ py_val pyi_format(py_vm *vm, py_val fmt, py_val args)
 
 /* --- lists and dictionaries --- */
 
-FN(list_append) { ARGS(1, 1); pyi_add(vm, SEQ(self), arg[0]); return NONE; }
+/* What a list's method is given: several are one tuple in 1.5, and a mod counts on it. */
+static py_val together(py_vm *vm, const py_val *arg, int n) { return n == 1 ? arg[0] : py_tuple(vm, arg, n); }
+
+FN(list_append) { ARGS(1, 255); pyi_add(vm, SEQ(self), together(vm, arg, n)); return NONE; }
 
 static py_val insert(py_vm *vm, py_seq *l, i32 at, py_val v)
 {
@@ -171,11 +174,11 @@ static py_val taken_out(py_vm *vm, py_seq *l, int at)
     return v;
 }
 
-FN(list_index) { ARGS(1, 1); int i = place_of(vm, self, arg[0]); return i < 0 ? NUL : py_int(i); }
+FN(list_index) { ARGS(1, 255); int i = place_of(vm, self, together(vm, arg, n)); return i < 0 ? NUL : py_int(i); }
 FN(list_remove)
 {
-    ARGS(1, 1);
-    int i = place_of(vm, self, arg[0]);
+    ARGS(1, 255);
+    int i = place_of(vm, self, together(vm, arg, n));
     return i < 0 || !taken_out(vm, SEQ(self), i).kind ? NUL : NONE;
 }
 FN(list_pop)

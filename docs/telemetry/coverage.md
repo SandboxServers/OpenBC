@@ -12,19 +12,19 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 |---|---|---|---|
 | src/bot/bot_client.c | told | every packet and message of a bot, both ways | resends, acks by name, join and refusal reasons |
 | src/bot/bot_mind.c | told | each manoeuvre begun | choices of targets, and why |
-| src/bot/bot_orders.c | todo | | a scene's orders as taken, and whether each was done |
-| src/bot/bot_warp.c | todo | | when a captain leaves for another map, and which it chose |
-| src/bot/bot_ship.c | todo | | own firing, collisions, avoidance |
+| src/bot/bot_orders.c | told | a scene's orders as taken, and whether each was done |  |
+| src/bot/bot_warp.c | told | when a captain leaves for another map, and which it chose |  |
+| src/bot/bot_ship.c | told | own firing, meetings, steering round |  |
 | src/bot/main.c | told | each bot's ship and its view of every ship, each tick | orders, spawns, deaths |
 | src/bot/replay.c | todo | | start the telemetry; what was played when |
 | src/client/client_backend_noop.c | none | does nothing | |
 | src/client/client_backend_sdl3_bgfx.c | todo | | frame times, input |
 | src/client/main.c | todo | | start the telemetry |
 | src/server/config.c | todo | | the settings in force, warnings |
-| src/server/event_bus.c | todo | | events fired, handlers' time |
+| src/server/event_bus.c | told | events with handlers, their handlers' time | events nobody listens to |
 | src/server/log.c | told | (through its hook) every line to debug | |
 | src/server/main.c | told | start, stop, ticks and their parts, queries | respawn, track |
-| src/server/module_loader.c | todo | | loads and failures |
+| src/server/module_loader.c | told | loads, failures, unloads |  |
 | src/server/network/access.c | told | the list read, names looked up, hits |  |
 | src/server/network/gamespy.c | told | each datagram of an answer | which keys were asked |
 | src/server/network/inbox.c | told | messages twice, early, refused, passed over |  |
@@ -38,10 +38,10 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_dispatch.c | told | every game message handled and its time, hits, damage, kills, score, phasers, tractor, collisions, rounds, repairs | wrecks, object numbers, cloak orders, system switches, chat, friendly fire, firing orders |
 | src/server/server_dock.c | todo | | a ship repaired at the dock, or refused (its repair events are told by server_dispatch) |
 | src/server/server_door.c | told | refusal of a caller asked their name | other refusals, goodbyes, waiting |
-| src/server/server_gunnery.c | todo | | the server's own ships' fire |
+| src/server/server_gunnery.c | told | whom the server's own ships take on and let go; their shots are told as everybody's are |  |
 | src/server/server_handshake.c | told | connect, leave, refusal, checksum | each checksum round's result, settings, late join state |
 | src/server/server_console.c | told | each line typed, and whether it was done | lines dropped by a full queue |
-| src/server/server_lab.c | todo | | the lab's orders, and whether each was done |
+| src/server/server_lab.c | told | the lab's orders, and whether each was done |  |
 | src/server/server_mode.c | none | what the mission is; the round's own events name it | |
 | src/server/server_random.c | none | random bytes for secrets, which are never told | |
 | src/server/shot_record.c | none | what a game has counted, kept by a hash of the address, which is never told; its folder's troubles go to the log | |

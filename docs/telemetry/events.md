@@ -34,6 +34,11 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 |---|---|---|---|
 | `admin.command` | server | the owner ordered something, on the console or from afar | verb, done, args (hashed unless personal; never a password) |
 | `bot.move` | bot | a bot's captain begins a manoeuvre | move, seconds |
+| `bot.bump` | bot | a bot's ship meets another or a station | object number, force |
+| `bot.dodge` | bot | a bot's captain starts or stops steering round something | object number, on, the gap left |
+| `bot.fire` | bot | a bot fires a torpedo or pulse, or its phasers start or stop | object number, weapon, target, tube, torpedoes left |
+| `bot.order` | bot | a bot takes an order of a scene, or cannot | object number, the verb, done |
+| `bot.warp` | bot | a bot leaves for another map | object number, the place |
 | `bot.ship` | bot | each tick a bot flies | where its ship is, heading, speed, what it is doing |
 | `bot.view` | bot | when what a bot knows of a ship changes; carry the last one forward | what that bot believes of the ship |
 | `checksum.refused` | server | a player's files were refused | what |
@@ -112,6 +117,11 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `mapship.dead` | server | one of them is destroyed | how long it burns, whether the round ends with it |
 | `mapship.removed` | server | one of them is taken away | whether it was still alive |
 | `mapship.built_twice` | server | a player's game built its own copy of one and is told to drop it | how many since the last such row (at most one a second for a seat), the last one's ship and name |
+| `module.load` | server | a module was loaded, or could not be | name, ok, API version |
+| `module.unload` | server | a module is shut down | name |
+| `module.event` | server | an event with handlers was fired | name, who sent it, handlers run, cancelled, relay held back, time taken |
+| `lab.order` | server | an order of `--lab-orders` was carried out, or not | number, done, the verb |
+| `gunnery.targets` | server | a ship of the server's takes a target on or lets some go | why, the target, how many it has |
 | `server.start` | server | the server began | its settings |
 | `server.stop` | server | the server ends | |
 | `shots.named` | server | a player's game passes the `--named-shots-after` mark | shots it has had without a name |

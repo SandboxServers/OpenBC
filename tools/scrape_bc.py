@@ -1322,7 +1322,7 @@ def write_registry_dir(ships, projectiles, output_dir, version="vanilla-1.1",
             "phasers_single", "pulses_single", "can_cloak", "has_tractor",
             "torpedo_tubes", "phaser_banks", "pulse_weapons", "tractor_beams",
             "max_repair_points", "num_repair_teams", "sensor_range",
-            "torpedo_types", "torpedo_store", "species", "stationary",
+            "torpedo_types", "torpedo_store", "species", "stationary", "attack_script",
             "blast_damage", "blast_reach",
         ]
         ship_json = {k: ship[k] for k in identity_keys if k in ship}

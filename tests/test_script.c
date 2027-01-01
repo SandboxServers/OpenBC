@@ -163,6 +163,7 @@ TEST(text_and_lists)
                 "'3 x  2.50|ab  |0007|ff|z|%'"));
     ASSERT(same("r = '%(a)s-%(b)d' % {'a': 1, 'b': 2}\n", "'1-2'"));
     ASSERT(same("r = 'it\\'s\\n\\x41\\101', r'\\n', \"\"\"a\nb\"\"\"\n", "(\"it's\\nAA\", '\\\\n', 'a\\nb')"));
+    ASSERT(same("r = []\nr.append(5, None)\nr.append(6)\nr = r, r.index(5, None)\n", "([(5, None), 6], 0)"));
     ASSERT(same("r = [3, 1, 2]\nr.sort()\nr.append(9)\nr.insert(0, 5)\nr.remove(2)\nr[1:2] = [7, 8]\ndel r[0]\nr.reverse()\n",
                 "[9, 3, 8, 7]"));
     ASSERT(same("def down(a, b):\n\treturn cmp(b, a)\nr = [3, 1, 2, 5, 4]\nr.sort(down)\n", "[5, 4, 3, 2, 1]"));

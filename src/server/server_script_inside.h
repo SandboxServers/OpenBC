@@ -237,6 +237,7 @@ bool   bc_script_guns_aims_at(const bc_script_ship_t *s, bc_guns_t which, i32 ta
 int    bc_script_guns_ready(const bc_script_ship_t *s, int tube);  /* torpedoes in it; -1: not the server's */
 bool   bc_script_guns_counts(const bc_script_ship_t *s, int tube, u32 *shots, u32 *loaded);   /* how often it did, ever */
 i32    bc_script_guns_left(const bc_script_ship_t *s, int kind);   /* torpedoes; below 0: not known */
+void   bc_script_guns_refill(const bc_script_ship_t *s, int kind);
 void   bc_script_guns_load(const bc_script_ship_t *s, int kind, bool at_once);
 void   bc_script_guns_fire_ahead(const bc_script_ship_t *s, int hp);     /* the tube at this place, straight ahead */
 
