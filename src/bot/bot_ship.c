@@ -719,6 +719,18 @@ static void keep_a_place(bot_ship_t *s, bc_vec3_t was)
     bc_ship_place(&s->st, s->st.pos.x, s->st.pos.y, s->st.pos.z);
 }
 
+void bot_ship_drift(bot_ship_t *s, f32 dt)
+{
+    const bc_vec3_t was = s->st.pos;
+    const bc_vec3_t vel = bc_vec3_add(bc_vec3_scale(s->st.fwd, s->st.speed), s->push);
+    s->st.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(bc_vec3_add(vel, s->apart), dt));
+    s->apart = bc_vec3_scale(s->apart, powf(0.5f, dt));
+    /* The others are told a speed along the heading: all of it that can be goes there. */
+    s->st.speed = bc_vec3_dot(vel, s->st.fwd);
+    s->push = bc_vec3_sub(vel, bc_vec3_scale(s->st.fwd, s->st.speed));
+    keep_a_place(s, was);
+}
+
 void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
 {
     const bc_vec3_t was = s->st.pos;
