@@ -146,6 +146,19 @@ is taken from the validation tables' history, the findings and the page's own lo
 `repeats`. A cause's `stream` (who has it) and `state` (one short sentence) are shown where that list
 gives them, else "nobody named yet".
 
+## Pull requests: who waits for whom
+
+A pull request says what it waits for in a line of its text: "Waits for: #293", "Waits for: ten pairs of flights". The Code page
+and the front page show that line, below it what GitHub knows (draft, builds, conflicts, remarks not answered, a base other
+than main), and which others it holds up; those that hold up most come first. One without a change for six hours is told
+under "watch". The line may name people, so the public page says only which pull requests it names.
+
+## Off on purpose
+
+A machine paused by hand, with nothing of ours flying on it, is off on purpose: its silence is no alarm, and the pages say so in
+one quiet line. Should queued flights have nowhere else to go, that is told under "watch". One lent for one piece of work must be
+heard from, but owes no campaign session. The reason somebody wrote is shown after a sign-in only.
+
 ## Two branches, one function
 
 The Code page names the branches that change the same function, before anybody merges them,
