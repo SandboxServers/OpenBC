@@ -1,0 +1,333 @@
+/* server_script_story.c by itself: sequences of a made-up mission, and what the players are told.
+ * The clock, the sending and the events are this file's. */
+#include "test_util.h"
+
+#include "server/server_script_inside.h"
+#include "server/script/pyrun.h"
+#include "openbc/peer.h"
+#include "openbc/world.h"
+
+#include "server/script/pyint.h"
+#include "script_compiler.h"
+
+f32 g_game_time;
+bc_script_ship_t g_script_ships[BC_SCRIPT_SHIPS];
+bc_peer_mgr_t g_peers;
+bc_world_t g_world;
+static bc_vec3_t g_point;
+py_val bc_script_the_set(py_vm *vm) { return py_str(vm, "the map's set"); }
+bc_vec3_t *bc_script_point_of(py_val v) { (void)v; return &g_point; }
+static int g_ended;
+
+void bc_end_round(int reason, const char *by) { (void)reason; (void)by; g_ended++; }
+py_val bc_script_a_ship(py_vm *vm, const bc_script_ship_t *s) { return s ? py_str(vm, s->name) : py_none(); }
+static char g_told[2048], g_events[256];
+
+void bc_send_to_all(const u8 *msg, int len, bool reliable)
+{
+    (void)reliable;
+    size_t at = strlen(g_told);
+    at += (size_t)snprintf(g_told + at, sizeof(g_told) - at, "%d", msg[1]);
+    for (int i = 0, p = 3; i < msg[2] && p < len; i++, p += 1 + msg[p])
+        at += (size_t)snprintf(g_told + at, sizeof(g_told) - at, ":%.*s", msg[p], (const char *)msg + p + 1);
+    snprintf(g_told + at, sizeof(g_told) - at, ";");
+}
+void bc_script_event_again(py_vm *vm, py_val event)
+{
+    (void)vm;
+    snprintf(g_events + strlen(g_events), sizeof(g_events) - strlen(g_events), "%s;", py_text(event));
+}
+
+static const char *const SOURCE =
+    "import App\n"
+    "import MissionLib\n"
+    "seen = []\n"
+    "def note(pAction, what):\n"
+    "\tseen.append(what)\n"
+    "\treturn 0\n"
+    "def later(pAction):\n"
+    "\tglobal held\n"
+    "\theld = pAction\n"
+    "\tseen.append('asked')\n"
+    "\treturn 1\n"
+    "def done():\n"
+    "\theld.Completed()\n"
+    "def script(what):\n"
+    "\treturn App.TGScriptAction_Create(__name__, 'note', what)\n"
+    "def play():\n"
+    "\tdb = App.g_kLocalizationManager.Load('data/TGL/Made/Up.tgl')\n"
+    "\thelm = App.CharacterClass_GetObject(None, 'Helm')\n"
+    "\ts = App.TGSequence_Create()\n"
+    "\ts.AppendAction(script('first'))\n"
+    "\ts.AppendAction(App.CharacterAction_Create(helm, App.CharacterAction.AT_SAY_LINE, 'Line1', 'Captain', 0, db))\n"
+    "\ts.AppendAction(App.CharacterAction_Create(helm, App.CharacterAction.AT_LOOK_AT_ME))\n"
+    "\ts.AppendAction(script('after the line'))\n"
+    "\ts.AppendAction(script('two later'), 2.0)\n"
+    "\ts.AppendAction(App.TGScriptAction_Create(__name__, 'later'))\n"
+    "\ts.AppendAction(script('when answered'))\n"
+    "\ts.AppendAction(App.TGScriptAction_Create('Actions.CameraScriptActions', 'DropAndWatch', 'Set', 'Ship'))\n"
+    "\ts.AppendAction(App.TGScriptAction_Create('MissionLib', 'EndCutscene'))\n"
+    "\ts.AddCompletedEvent('over')\n"
+    "\ts.Play()\n"
+    "\tMissionLib.AddGoal('MadeUpGoal')\n"
+    "def queued():\n"
+    "\tfor word in ('one', 'two'):\n"
+    "\t\ts = App.TGSequence_Create()\n"
+    "\t\ts.AppendAction(script(word), 1.0)\n"
+    "\t\tMissionLib.QueueActionToPlay(s)\n"
+    "def who():\n"
+    "\tseen.append(str(MissionLib.GetPlayer()))\n"
+    "def lacking():\n"
+    "\ts = App.TGSequence_Create()\n"
+    "\ts.AppendAction(App.TGScriptAction_Create('MissionLib', 'GameOver'))\n"
+    "\ts.AppendAction(script('gone on'))\n"
+    "\ts.Play()\n"
+    "def broken():\n"
+    "\ts = App.TGSequence_Create()\n"
+    "\ts.AppendAction(App.TGScriptAction_Create(__name__, 'not_there'))\n"
+    "\ts.AppendAction(script('gone on'))\n"
+    "\ts.Play()\n"
+    "def places():\n"
+    "\there = MissionLib.SetupSpaceSet('Systems.Made.Here')\n"
+    "\taway = MissionLib.SetupSpaceSet('Systems.Made.Away')\n"
+    "\tseen.append(str(here) + ' ' + away.GetName())\n"
+    "\tat = App.Waypoint_Create('Start', 'Here', None)\n"
+    "\tat.SetTranslateXYZ(1.5, 2, 3)\n"
+    "\tat.SetSpeed(25.0)\n"
+    "\tApp.Waypoint_Create('Start', 'Away', None).SetTranslateXYZ(7, 8, 9)\n"
+    "def lacking_with_events():\n"
+    "\ts = App.TGSequence_Create()\n"
+    "\tfirst = App.TGScriptAction_Create('MissionLib', 'GameOver')\n"
+    "\tfirst.AddCompletedEvent('over')\n"
+    "\ts.AddAction(first)\n"
+    "\ts.AddAction(script('due with it'))\n"
+    "\ts.Play()\n"
+    "def too_many_events():\n"
+    "\ta = App.TGSequence_Create()\n"
+    "\tfor i in range(70):\n"
+    "\t\ta.AddCompletedEvent('over')\n"
+    "def many():\n"
+    "\tfor i in range(1100):\n"
+    "\t\tApp.TGSequence_Create().Play()\n";
+
+static char *read_file(void *ctx, const char *path, size_t *len, u32 *mtime)
+{
+    (void)ctx;
+    if (strcmp(path, "made.py")) return NULL;
+    *len = strlen(SOURCE);
+    char *copy = malloc(*len + 1);
+    if (!copy) return NULL;
+    memcpy(copy, SOURCE, *len + 1);
+    *mtime = 0;
+    return copy;
+}
+
+static py_val manager_attr(py_vm *vm, py_val self, const char *name) { (void)self; return bc_script_story_manager(vm, name); }
+static const py_type MANAGER_OF_FILES = { "Manager", manager_attr };
+static py_val lib_attr(py_vm *vm, py_val self, const char *name) { (void)self; return bc_script_story_mission_lib(vm, name); }
+static const py_type LIB = { "module", lib_attr };
+static py_val app_with_managers(py_vm *vm, py_val self, const char *name)
+{
+    (void)self;
+    if (!strcmp(name, "g_kLocalizationManager")) return py_host_obj(vm, &MANAGER_OF_FILES, 0, 0);
+    return bc_script_story_app(vm, name);
+}
+static const py_type APP_WITH_MANAGERS = { "App", app_with_managers };
+
+static py_vm *g_vm;
+static py_val g_module;
+
+static bool start(const char *mission)
+{
+    const py_host host = { .read = read_file };
+    g_vm = py_new(&host);
+    if (!g_vm) return false;
+    g_vm->compile = pyi_compile;
+    g_told[0] = g_events[0] = 0;
+    g_ended = 0;
+    memset(g_script_ships, 0, sizeof(g_script_ships));
+    memset(&g_peers, 0, sizeof(g_peers));
+    g_game_time = 10.0f;
+    bc_script_story_start(g_vm, mission);
+    py_watch(g_vm, bc_script_story_hold, NULL);
+    py_module(g_vm, "App", &APP_WITH_MANAGERS);
+    py_module(g_vm, "MissionLib", &LIB);
+    return py_import(g_vm, "made", &g_module);
+}
+static void stop(void)
+{
+    bc_script_story_stop();
+    py_free(g_vm);
+}
+static bool run(const char *function)
+{
+    py_val fn, result;
+    const bool ok = py_get(g_vm, g_module, function, &fn) && py_call(g_vm, fn, NULL, 0, &result);
+    if (!ok) printf("%s\n", py_error(g_vm));
+    return ok;
+}
+static void pass_seconds(f32 seconds)
+{
+    for (f32 t = 0.0f; t < seconds; t += 0.1f) {
+        g_game_time += 0.1f;
+        bc_script_story_tick();
+    }
+}
+static bool seen_is(const char *expected)
+{
+    py_val seen;
+    if (!py_get(g_vm, g_module, "seen", &seen)) return false;
+    char text[512] = "";
+    for (int i = 0; i < py_len(seen); i++)
+        snprintf(text + strlen(text), sizeof(text) - strlen(text), "%s;", py_text(py_at(seen, i)));
+    if (strcmp(text, expected)) printf("seen: %s\n", text);
+    return !strcmp(text, expected);
+}
+
+TEST(a_sequence_runs_in_order_and_the_players_are_told)
+{
+    ASSERT(start("Story.Made.Up"));
+    ASSERT(run("play"));
+    ASSERT(seen_is(""));                            /* nothing runs inside the call that asks for it */
+    pass_seconds(1.0f);
+    ASSERT(seen_is("first;"));
+    ASSERT(!strcmp(g_told, "2::MadeUpGoal;1:data/TGL/Made/Up.tgl:Line1:Helm;"));
+    pass_seconds(4.0f);
+    ASSERT(seen_is("first;after the line;"));
+    pass_seconds(2.0f);
+    ASSERT(seen_is("first;after the line;two later;asked;"));
+    pass_seconds(5.0f);
+    ASSERT(seen_is("first;after the line;two later;asked;"));      /* it waits to be told */
+    ASSERT(!g_events[0]);
+    g_told[0] = 0;
+    ASSERT(run("done"));
+    pass_seconds(0.3f);
+    ASSERT(seen_is("first;after the line;two later;asked;when answered;"));
+    ASSERT(!strcmp(g_told, "4:Ship;5;"));
+    ASSERT(!strcmp(g_events, "over;"));
+    stop();
+}
+
+TEST(queued_sequences_play_one_after_another)
+{
+    ASSERT(start("Story.Made.Up"));
+    ASSERT(run("queued"));
+    pass_seconds(1.5f);
+    ASSERT(seen_is("one;"));
+    pass_seconds(1.5f);
+    ASSERT(seen_is("one;two;"));
+    stop();
+}
+
+TEST(there_is_a_most_and_what_is_over_makes_room)
+{
+    ASSERT(start("Story.Made.Up"));
+    ASSERT(run("many"));                            /* more than there is room for */
+    pass_seconds(10.0f);
+    ASSERT(strstr(g_told, "actions") != NULL);      /* said, and the round is over */
+    ASSERT_EQ_INT(1, g_ended);
+    ASSERT(run("play"));
+    pass_seconds(0.5f);
+    ASSERT(seen_is(""));
+    stop();
+}
+
+static void captain(int i, int slot, i32 player, u32 arrived, const char *name)
+{
+    g_peers.peers[slot].state = PEER_IN_GAME;
+    g_peers.peers[slot].arrived = arrived;
+    g_script_ships[i] = (bc_script_ship_t){ .state = HERE, .player = player, .slot = slot };
+    snprintf(g_script_ships[i].name, sizeof(g_script_ships[i].name), "%s", name);
+}
+
+TEST(the_player_is_the_lead_captain_and_there_is_always_one)
+{
+    ASSERT(start("Story.Made.Up"));
+    ASSERT(run("who"));                             /* nobody has a ship */
+    captain(0, 1, 11, 200, "Second");
+    captain(1, 2, 12, 100, "First");
+    ASSERT(run("who"));                             /* who has been here longest */
+    g_script_ships[1].state = BURNING;
+    ASSERT(run("who"));                             /* another stands in */
+    g_script_ships[1].state = HERE;
+    ASSERT(run("who"));                             /* and the lead is the lead again */
+    g_peers.peers[2].state = PEER_EMPTY;
+    ASSERT(run("who"));                             /* gone: the next one */
+    captain(1, 2, 13, 300, "Back");
+    ASSERT(run("who"));                             /* a newcomer does not take over */
+    g_script_ships[0].state = BURNING;
+    g_script_ships[1].state = FREE;
+    ASSERT(run("who"));                             /* the only one, though burning */
+    ASSERT(seen_is("None;First;Second;First;Second;Second;Second;"));
+    stop();
+}
+
+TEST(a_story_that_lacks_something_stops_and_says_what)
+{
+    static const char *const RUNS[] = { "lacking", "broken" };
+    static const char *const WHAT[] = { "MissionLib.GameOver", "not_there" };
+    for (int i = 0; i < 2; i++) {
+        ASSERT(start("Story.Made.Up"));
+        ASSERT(run(RUNS[i]));
+        pass_seconds(2.0f);
+        ASSERT(seen_is(""));
+        ASSERT(strstr(g_told, WHAT[i]) != NULL);
+        ASSERT_EQ_INT(1, g_ended);
+        stop();
+    }
+}
+
+TEST(places_are_kept_by_region_and_name)
+{
+    bc_vec3_t pos, fwd, up;
+    ASSERT(start("Story.Made.Up"));
+    snprintf(g_world.name, sizeof(g_world.name), "Here");
+    ASSERT(run("places"));
+    ASSERT(seen_is("the map's set Away;"));
+    ASSERT(bc_script_story_place("Here", "Start", &pos, &fwd, &up));
+    ASSERT(pos.x == 1.5f && pos.y == 2.0f && pos.z == 3.0f);
+    ASSERT(bc_script_story_place("Away", "Start", &pos, &fwd, &up));
+    ASSERT(pos.x == 7.0f);
+    ASSERT(!bc_script_story_place("Here", "Nowhere", &pos, &fwd, &up));
+    stop();
+}
+
+TEST(nothing_goes_on_from_a_step_that_ended_the_story)
+{
+    ASSERT(start("Story.Made.Up"));
+    ASSERT(run("lacking_with_events"));
+    pass_seconds(2.0f);
+    ASSERT(!g_events[0]);               /* the step did not happen */
+    ASSERT(seen_is(""));                /* nor did another one that was due with it */
+    ASSERT_EQ_INT(1, g_ended);
+    stop();
+    ASSERT(start("Story.Made.Up"));
+    ASSERT(run("too_many_events"));
+    ASSERT(strstr(g_told, "events") != NULL);
+    ASSERT_EQ_INT(1, g_ended);
+    stop();
+}
+
+TEST(a_multiplayer_mission_has_none_of_it)
+{
+    ASSERT(start("Multiplayer.Episode.Mission1.Mission1"));
+    ASSERT(!bc_script_story_on());
+    ASSERT(bc_script_story_app(g_vm, "TGSequence_Create").kind == PY_NULL);
+    ASSERT(bc_script_story_mission_lib(g_vm, "AddGoal").kind == PY_NULL);
+    ASSERT(bc_script_story_manager(g_vm, "Load").kind == PY_NULL);
+    stop();
+}
+
+int main(void)
+{
+    run_test_a_sequence_runs_in_order_and_the_players_are_told();
+    run_test_queued_sequences_play_one_after_another();
+    run_test_there_is_a_most_and_what_is_over_makes_room();
+    run_test_the_player_is_the_lead_captain_and_there_is_always_one();
+    run_test_a_story_that_lacks_something_stops_and_says_what();
+    run_test_places_are_kept_by_region_and_name();
+    run_test_nothing_goes_on_from_a_step_that_ended_the_story();
+    run_test_a_multiplayer_mission_has_none_of_it();
+    printf("%d/%d passed\n", test_pass, test_count);
+    return test_fail ? 1 : 0;
+}

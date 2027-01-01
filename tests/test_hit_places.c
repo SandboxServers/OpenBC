@@ -350,6 +350,42 @@ TEST(the_nearest_of_a_hull_is_what_every_cell_would_say)
     ASSERT(looked >= 180);
 }
 
+/* Starbase 12 has the ships' grid, measured on the running original: on the 40 x 48 x 96 it
+ * was first measured on, many of these lines met it units from where the original does. The
+ * lines were put to the original's host: where each meets the station, or "-". */
+TEST(the_starbase_is_met_where_the_original_says)
+{
+    const bc_ship_class_t *cls = NULL;
+    for (int i = 0; i < g_reg.ship_count; i++)
+        if (g_reg.ships[i].species_id == 30) cls = &g_reg.ships[i];
+    ASSERT(cls != NULL);
+    FILE *f = fopen("tests/fixtures/starbase_lines.txt", "r");
+    ASSERT(f != NULL);
+    bc_vec3_t from, to;
+    char where[32];
+    int lines = 0, met = 0, missed = 0, extra = 0, within = 0;
+    while (fscanf(f, "%f %f %f %f %f %f %31s", &from.x, &from.y, &from.z, &to.x, &to.y, &to.z,
+                  where) == 7) {
+        bc_vec3_t at;
+        bool ours = bc_hull_trace(cls, from, to, &at);
+        lines++;
+        if (where[0] == '-' && where[1] == '\0') { extra += ours; continue; }
+        met++;
+        if (!ours) { missed++; continue; }
+        bc_vec3_t there = bc_vec3_add(from, bc_vec3_scale(bc_vec3_sub(to, from),
+                                                          (f32)atof(where)));
+        if (bc_vec3_dist(at, there) <= 1.0f) within++;
+    }
+    fclose(f);
+    printf("    %d lines, the original meets %d: ours misses %d, meets %d more, %d within 1\n",
+           lines, met, missed, extra, within);
+    ASSERT_EQ_INT(400, lines);
+    ASSERT(missed <= 2);
+    /* Ours is a little larger: it met all 6 the original passed. */
+    ASSERT(extra <= 8);
+    ASSERT(within * 100 >= met * 75);     /* 307 of 394; 198 on the coarse grid */
+}
+
 /* The Shuttle's flat nose is at the very edge of its box: a survey that stopped there
  * left it out, and a level shot went through the ship and struck its stern. The
  * original meets these lines between 0.1162 and 0.1166. */
@@ -408,8 +444,10 @@ TEST(stock_systems_are_on_or_in_their_hulls)
             if (by > 1e-3f) {
                 moved++;
                 printf("    %s %s by %.2f\n", cls->name, ss->name, by);
-                /* always toward the middle */
-                ASSERT(bc_vec3_len(ss->damage_point) < bc_vec3_len(ss->position) + 0.05f ||
+                /* always toward the middle, but on the starbase: the original hurts
+                 * a ventral bank there further out than its place */
+                ASSERT((cls->species_id == 30 && strncmp(ss->name, "Ventral", 7) == 0) ||
+                       bc_vec3_len(ss->damage_point) < bc_vec3_len(ss->position) + 0.05f ||
                        by > bc_vec3_len(ss->position));
             }
             /* What every ship has within it, but a Bird of Prey's hull and warp core:
@@ -996,6 +1034,7 @@ TEST_MAIN_BEGIN()
     RUN(shots_along_a_hull_meet_it_where_it_is);
     RUN(lines_meet_the_hulls_where_the_original_says);
     RUN(the_nearest_of_a_hull_is_what_every_cell_would_say);
+    RUN(the_starbase_is_met_where_the_original_says);
     RUN(a_level_shot_meets_the_shuttles_nose);
     RUN(a_system_outside_the_hull_is_hurt_on_it);
     RUN(stock_systems_are_on_or_in_their_hulls);
