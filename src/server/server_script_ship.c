@@ -145,6 +145,7 @@ static py_val ship_attr(py_vm *vm, py_val self, const char *name)
     };
     py_val v = FIND(LIST);
     if (!v.kind) v = bc_script_story_ship(vm, name);
+    if (!v.kind) v = bc_script_mission_ship_attr(vm, self, name);
     if (!v.kind) v = bc_script_helm_attr(vm, self, name);
     return v.kind ? v : bc_script_parts_attr(vm, self, name);
 }

@@ -48,6 +48,7 @@ static const char CAMPAIGN[] =
     "\tApp.g_kUtopiaModule.SetMaxFriendlyFire(100)\n"
     "\there = MissionLib.SetupSpaceSet('Systems.Made.Here')\n"
     "\tyard = MissionLib.SetupSpaceSet('Systems.Made.Yard')\n"
+    "\tif MissionLib.GetPlayer() != None: raise ValueError\n"
     "\tif MissionLib.CreatePlayerShip('Galaxy', yard, 'player', 'x') == None: raise ValueError\n"
     "\tif yard.GetName() != 'Yard': raise ValueError\n"
     "\tApp.Waypoint_Create('Dock', 'Yard', None).SetTranslateXYZ(5, 6, 7)\n"
