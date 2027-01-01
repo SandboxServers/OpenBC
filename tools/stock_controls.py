@@ -596,8 +596,22 @@ def where_it_stands(game, folder):
 
 
 STANDS_STILL = 8.0      # seconds without a word from a game that reports every second
+HUNG = 15.0             # a game silent this long when the scene ends has hung
 LOOKS = 2               # so often one game is looked into: a look takes half a minute
 one_look = threading.Lock()
+
+
+def silent(games, over=HUNG):
+    """The players' games still running that have said nothing for that long: hung."""
+    found = []
+    for g in games:
+        try:
+            still = time.time() - os.path.getmtime(os.path.join(g.folder, "pilot.cfg"))
+        except OSError:
+            continue
+        if g.role != "dedi" and g.process and g.process.poll() is None and still > over:
+            found.append(g.role)
+    return found
 
 
 def look_when_still(name, game, folder, over, nap=1.0):
@@ -1403,6 +1417,7 @@ def run(a):
                 programs and a.server == "ours" and programs[0].poll() is not None
                 or any(g.role == "dedi" and g.process.poll() is not None for g in games))
             about["games crashed"] = crashes
+            about["games hung"] = silent(games)
         # First the orders still to come: none may reach a game that is closing.
         stopped = tear_down(pending, games, programs, links)
         how = [p.how for p in programs if getattr(p, "how", None)]
@@ -3526,6 +3541,9 @@ def main():
     for port in [a.port] + ([a.port + 500] if linked else []):
         stock_lab.refuse_port(port, a.launcher)
     about = run(a)
+    if about.get("games hung"):       # 4: a game hung; failed, and not flown again
+        print("HUNG: " + ", ".join(about["games hung"]))
+        return 4
     # 3: a run at speed that does not count and another flight might, for whoever
     # flies it to fly it again
     if about["speed"] and not limit_for(about)[1] and \
