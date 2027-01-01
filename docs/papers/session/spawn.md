@@ -8,7 +8,7 @@ The player's game creates the ship; the server decides whether to accept it, and
 
 Ship creation, identity, starting health and who is told, in OpenBC at `b1a00877`, with the ship data loaded. Without
 data the server relays the message and keeps no ship.
-Numbers and order checked against ed287389.
+Numbers and order checked against ed287389; what has changed since was read at `7fba138b`.
 
 ## Vocabulary and state
 
@@ -27,7 +27,7 @@ Numbers and order checked against ed287389.
 | Choose and create | The player's game, message `0x03` |
 | Accept or drop | [`do_game_message`](../../../src/server/server_dispatch.c), create case |
 | Fill the copy | [`bc_ship_init`, `bc_ship_place`](../../../src/shared/game/ship_state.c) |
-| Forward | Others in game, others still loading |
+| Forward | Others in game; one still loading gets the ship after its mission settings |
 | Name to all | A verify message (`0x1D`) to every player in game, the owner included |
 
 ## Order and mechanism
@@ -36,11 +36,12 @@ A create message is dropped, and logged, if any of these holds:
 
 - it isn't a ship message with a readable header, or isn't shaped as a stock game shapes it
 - it names a number outside the sender's range, or the server's own ship's
-- its position isn't a number
+- its position isn't a number, or lies absurdly far out
 - the sender already has a ship with that number
 - the species isn't in the data, or is one no player flies
 - its list of systems doesn't fit that class
 - it names another seat as owner
+- it is a game's own copy of a station of the map (that game is told to delete it)
 
 Then:
 
@@ -63,7 +64,7 @@ The next ship after a death is also created by the player's game. A countdown in
 
 The cached message with present position, attitude, heading, speed and health
 ([`bc_send_ship_as_it_is`](../../../src/server/server_send.c)), then torpedoes in flight and holes in hulls
-([join](../join.md)).
+([join](../join.md)). A ship that is warping is sent when it arrives.
 
 ## Quantitative contract
 

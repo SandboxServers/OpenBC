@@ -563,9 +563,31 @@ def computer_ships(setup):
 def where_it_stands(game, folder):
     """Writes down where a stopped game is. That it can't is no part of the flight."""
     try:
-        stock_hang.report(game.exe, folder)
+        stock_hang.report(game.exe, folder, game.process.pid)
     except Exception as error:
         print(f"where it stands is not known: {error!r}")
+
+
+STANDS_STILL = 8.0      # seconds without a word from a game that reports every second
+LOOKS = 2               # so often one game is looked into: a look takes half a minute
+one_look = threading.Lock()
+
+
+def look_when_still(name, game, folder, over, nap=1.0):
+    """Looks into a game whenever it has reported nothing for a while, until `over` is set."""
+    looks = 0
+    while looks < LOOKS and not over.wait(nap):
+        try:
+            still = time.time() - os.path.getmtime(os.path.join(game.folder, "pilot.cfg"))
+        except OSError:
+            continue
+        if still < STANDS_STILL:
+            continue
+        looks += 1
+        with one_look:
+            with open(os.path.join(folder, "hang.txt"), "a", encoding="utf-8") as out:
+                out.write(f"{name} has said nothing for {still:.0f} s\n")
+            where_it_stands(game, folder)
 
 
 def run(a):
@@ -654,6 +676,7 @@ def run(a):
     if not os.path.isdir(data):
         data = os.path.join(ROOT, "data", "vanilla-1.1")
     data = os.path.abspath(data)
+    scene_over = threading.Event()
     done, pending = [], []      # pending: the orders of "later" steps, see order_later
     server = "ORIGINAL" if a.server == "stock" else "OPENBC"
     about = facts(a, data)
@@ -666,7 +689,11 @@ def run(a):
     system, mission, limits = setup["map"], setup["mission"], setup["limits"]
 
     def pilot(name):
-        return dict(name=name, do="hold", **setup[name])
+        orders = dict(name=name, do="hold", **setup[name])
+        if "settings" in orders:            # lines of that game's options.cfg
+            orders["settings"] = {start.encode(): value.encode()
+                                  for start, value in orders["settings"].items()}
+        return orders
 
     joins = {"Alpha": 0, "Beta": 0, "Gamma": 0}
 
@@ -983,6 +1010,9 @@ def run(a):
         watch(5)
         # A bot has no game to look into: it is no side.
         sides = {"alpha": alpha, **({"beta": beta} if beta and a.other == "client" else {})}
+        for name, game in sides.items() if setup.get("still") else ():
+            threading.Thread(target=look_when_still, args=(name, game, a.out, scene_over),
+                             daemon=True).start()
 
         counted = False
         for at, rule in enumerate(scene["steps"]):
@@ -1271,7 +1301,7 @@ def run(a):
             else:
                 answer = alpha.act(what)
             if answer in ("no answer", "never over") and not os.path.exists(path("hang.txt")):
-                where_it_stands(alpha, a.out)
+                where_it_stands(dedi if words[0] == "host" and a.server != "ours" else alpha, a.out)
             step["watched"] = game_clock.now()
             # The count to the next action is part of this one's time, so that each
             # action lasts as long as it does when nobody has to be asked.
@@ -1321,6 +1351,7 @@ def run(a):
         crashes = sum(left) + sum(g.crashes() for g in games)
         print(f"{crashes} crash reports")
     finally:
+        scene_over.set()
         # Before anything is closed: what stopped by itself. A run in which no game ever
         # reached the server says nothing about it.
         if any(g.last("network") for g in games if g.role != "dedi"):

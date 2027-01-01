@@ -5,7 +5,7 @@ One player is known by several different numbers, and each lasts a different len
 For a player: leaving and coming back can give you a new number and a new ship, while your torpedo still in the air
 remains yours.
 
-Read at commit `b1a00877`. The code and tests named here were read, not run, for this page.
+Read at commit `b1a00877`; what has changed since was read at `9abd876d`. The code and tests named here were read, not run, for this page.
 Numbers and order checked against ed287389.
 
 ## The identifiers
@@ -14,7 +14,7 @@ Numbers and order checked against ed287389.
 |---|---|---|---|
 | Address and port | The network | The connection ends | Any time |
 | Seat (1 to 8, or up to 16; 0 is the server's) | [bc_peers_add_player](../../src/server/network/peer.c) | The player leaves or is dropped | The lowest seat that has rested; if none has, the one empty longest; a seat whose wreck still burns last |
-| Player number (2 to 110) | [player_ids.h](../../include/openbc/player_ids.h), `bc_player_id_take` | The player leaves | In turn, and only after a rest |
+| Player number (2 to 110) | [player_ids.h](../../include/openbc/player_ids.h), `bc_player_id_take` | The player leaves | In turn, after a rest; some are kept back, such as 95 to 110 for asking a name at a full server |
 | Name | The player's game, numbered if taken | The player leaves | Any time |
 | Ship object number | The player's game, within its seat's range | The ship is gone; a burning ship keeps it | A later player in the seat has the same range |
 | System numbers | [bc_ship_assign_subsystem_ids](../../src/shared/game/ship_state.c) when the ship is made | With the ship | With the next ship |
@@ -65,8 +65,9 @@ These are in [server_dispatch.c](../../src/server/server_dispatch.c) (`names_ano
 
 Others are told each player under an address made from the seat, never the real one (DIFF-18).
 
-A name already in use gets a number. The other players are told the name as it was asked for, then the new one
-([bc_learn_identity](../../src/server/server_handshake.c)). The score kept for a returning player goes by name, so
+A name already in use gets a number, unless the seat that has it is taken for the newcomer's own from before (same
+addresses, silent for 15 s), which is then dropped first. The other players are told the name as it was asked for, then the new one
+([bc_learn_identity](../../src/server/server_handshake.c)). The score kept for a returning player goes by name (a mod mission's script keeps its own list), so
 two people who use the same name at different times are one to the score. That follows from the code; the server
 has no accounts.
 

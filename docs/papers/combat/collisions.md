@@ -4,7 +4,7 @@ Your game detects a collision and reports it, and the server works out the damag
 
 *Player summary.* Ramming ignores shields. Each ship is hurt by its own game's report.
 
-*Scope.* Ships in a game with collisions on, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
+*Scope.* Ships in a game with collisions on, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389; what has changed since was read at `9abd876d`.
 
 ## Vocabulary and state
 
@@ -16,7 +16,7 @@ The reporter detects. The server checks and damages (`apply_collision_report` in
 
 ## Order
 
-1. The sender must own the source or the target; only reports about its own ship do damage.
+1. The sender must own the source or the target; only reports about its own ship do damage. A report on a ship at the dock, or between two ships in different places of the map, is ignored.
 2. If another ship is named, the two must be less than 26 units apart after their sizes.
 3. The force is limited to 0 to 100000; a contact without a direction is taken as straight ahead.
 4. Each contact hurts the hull and every working system within 1.5 units. The next contact only does what the earlier ones' systems had no health for.
@@ -42,4 +42,4 @@ The report-driven damage follows the original, whose host cannot tell what a pla
 
 ## Related contacts, limits and maintenance
 
-Flying into a planet or sun destroys the ship and credits nobody, whatever the collision setting (`bc_world_step`). Suns and atmospheres burn: see the flight papers. Untried: head-on and high speed, piles of three, ramming the starbase. Next experiment: CONTACT-04. Reopen on changes to the report handling, the damage formula or the collision grid.
+Flying into a planet or sun destroys the ship and credits nobody, whatever the collision setting (`bc_world_step`), except for a while just after it comes out of warp. Suns and atmospheres burn: see the flight papers. Untried: head-on and high speed, piles of three, ramming the starbase. Next experiment: CONTACT-04. Reopen on changes to the report handling, the damage formula or the collision grid.
