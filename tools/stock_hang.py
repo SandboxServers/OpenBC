@@ -51,6 +51,18 @@ def read_console(pid):
     return "\n".join(lines).strip()
 
 
+def same_place(one, other):
+    """Is it the same program in the same folder? A drive of a folder's own gives it a second
+    path; and one file can stand in the folders of several games at once."""
+    folders = [os.path.split(os.path.abspath(path)) for path in (one, other)]
+    if folders[0][1].lower() != folders[1][1].lower():
+        return False
+    try:
+        return os.path.samefile(folders[0][0], folders[1][0])
+    except OSError:
+        return os.path.normcase(folders[0][0]) == os.path.normcase(folders[1][0])
+
+
 def report(exe, folder):
     """Say in the folder where the program at `exe` stands. Returns how many were found."""
     if sys.platform != "win32":
@@ -72,7 +84,7 @@ def report(exe, folder):
                 continue
             name, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
             if k.QueryFullProcessImageNameW(wintypes.HANDLE(h), 0, name, ctypes.byref(size)) \
-                    and os.path.normcase(name.value) == os.path.normcase(os.path.abspath(exe)):
+                    and same_place(name.value, exe):
                 yield pid
             k.CloseHandle(h)
 
@@ -115,6 +127,9 @@ def report(exe, folder):
         """(eip, esp) of one thread, and the 16 KB of its stack from esp on."""
         t = wintypes.HANDLE(k.OpenThread(0x004A, False, tid))     # suspend, get, query
         if not t:
+            return None
+        if not hasattr(k, "Wow64SuspendThread"):                  # not every Windows has it
+            k.CloseHandle(t)
             return None
         held = k.Wow64SuspendThread(t) != 0xFFFFFFFF
         raw = ctypes.create_string_buffer(716)                    # WOW64_CONTEXT
