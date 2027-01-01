@@ -4277,6 +4277,28 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             break;
         }
 
+        /* While the original's ship is invincible for a warp this does not kill: before
+         * the ship is in the warp set and on arrival it is left at a hundredth, and in
+         * the set nothing happens. */
+        const bool on_the_way = peer->ship.place == BC_PLACE_WARPING;
+        if (peer->ship.arriving > 0.0f ||
+            (on_the_way && peer->ship.warp_for >= BC_WARP_INVINCIBLE_AFTER)) {
+            const bc_ship_class_t *cls =
+                bc_registry_get_ship(&g_registry, peer->class_index);
+            if (!cls || (on_the_way && peer->ship.warp_for >= BC_WARP_SET_AFTER)) {
+                LOG_INFO("combat", "%s self-destructs in warp: nothing", peer_name(peer_slot));
+                break;
+            }
+            f32 hp_snap[BC_MAX_SUBSYSTEMS];
+            memcpy(hp_snap, peer->ship.subsystem_hp, sizeof(hp_snap));
+            bc_ship_set_hull_hp(&peer->ship, cls, 0.0f);
+            bc_combat_check_lost(&peer->ship, cls);
+            generate_damage_events(peer_slot, hp_snap, cls);
+            LOG_INFO("combat", "%s self-destructs in warp: hull a hundredth",
+                     peer_name(peer_slot));
+            break;
+        }
+
         LOG_INFO("combat", "%s self-destructed", peer_name(peer_slot));
         scuttle(peer_slot);
         break;
