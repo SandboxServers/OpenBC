@@ -252,6 +252,32 @@ TEST(docking_forgets_a_contact_in_either_slot_order)
     }
 }
 
+/* The original's ship is still there to be shot until its host moves it to the warp set,
+ * 3.5 s after the warp begins; a beam is not, see stop_beams_of_warp(). */
+TEST(shots_reach_a_ship_for_the_first_seconds_of_its_warp)
+{
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = 0;
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, 0), 0, bc_make_ship_id(0), 1, 0);
+    p->has_ship = true;
+    const bc_vec3_t from = { 0.0f, -50.0f, 0.0f }, to = { 0.0f, 50.0f, 0.0f };
+    i32 met = -1;
+    bc_vec3_t point;
+
+    bc_ship_warp(&p->ship, 1, 5.0f);
+    ASSERT(bc_torpedo_meet(2, 0, from, to, &met, &point, NULL));
+    ASSERT_EQ_INT(p->ship.object_id, met);
+    bc_ship_warp_tick(&p->ship, BC_WARP_SET_AFTER - 0.1f);
+    ASSERT(bc_torpedo_meet(2, 0, from, to, &met, &point, NULL));
+    bc_ship_warp(&p->ship, 1, 5.0f);                /* said again: no fresh 3.5 s */
+    bc_ship_warp_tick(&p->ship, 0.2f);
+    ASSERT(!bc_torpedo_meet(2, 0, from, to, &met, &point, NULL));
+}
+
 /* A warp as a stock client sends it: its own ship, the region's script, where to arrive
  * and the warp time. Until it is there the ship meets nothing; then it is in the other
  * place, where the planet of the place it left is not. */
@@ -6035,6 +6061,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_made_here_and_one_warped_here_meet);
     RUN(docking_forgets_a_contact_in_either_slot_order);
     RUN(a_warp_takes_the_ship_to_another_place);
+    RUN(shots_reach_a_ship_for_the_first_seconds_of_its_warp);
     RUN(a_ship_is_not_destroyed_while_it_arrives_from_warp);
     RUN(with_every_map_a_body_takes_no_ship_still_flying_in);
     RUN(without_every_map_only_the_originals_two_seconds_hold);

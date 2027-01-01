@@ -49,6 +49,7 @@ typedef struct {
      * bc_same_place(). */
     u8         place;
     u8         warp_to;          /* where it will be, while place is BC_PLACE_WARPING */
+    u8         warp_from;        /* where it was, see bc_shot_place() */
     f32        warp_left;        /* seconds */
     f32        warp_for;         /* seconds the way has taken so far */
     /* Out of warp, and the arrival not over: as long as this, nothing destroys the ship.
@@ -184,6 +185,15 @@ typedef struct {
 /* Whether two things at these places can meet: see, hit, bump or hurt each other. A
  * ship on the way to another place meets nothing. */
 static inline bool bc_places_meet(u8 a, u8 b) { return a == b && a != BC_PLACE_WARPING; }
+/* Where torpedoes and pulse shots find a ship, and where its own are fired. The original's
+ * host moves a warping ship to the warp set 3.5 s after the warp begins (WarpSequence.py,
+ * for a ship that is not the host's own), so until then shots still reach it. Beams do
+ * not: they are stopped at once, see stop_beams_of_warp(). */
+static inline u8 bc_shot_place(const bc_ship_state_t *s)
+{
+    return s->place == BC_PLACE_WARPING && s->warp_for < BC_WARP_SET_AFTER ? s->warp_from
+                                                                            : s->place;
+}
 static inline bool bc_same_place(const bc_ship_state_t *a, const bc_ship_state_t *b)
 {
     return bc_places_meet(a->place, b->place);
