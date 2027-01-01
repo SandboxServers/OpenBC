@@ -891,8 +891,11 @@ TEST(another_of_that_name_gets_no_score_that_is_not_theirs)
     g_peers.peers[now].connect_time -= 60000;   /* there long before the silence */
     bc_handle_peer_disconnect(old, true);
     CHECK(g_player_scores[now] == 0);
-    close_server();
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    close_server();     /* on Windows the last one takes every socket with it */
     ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b));
     CHECK(back_too_soon(&a, &b, &old, &now));
     bc_handle_peer_disconnect(old, false);      /* a goodbye, not a silence */
     CHECK(g_player_scores[now] == 0);
@@ -913,8 +916,11 @@ TEST(a_new_round_in_between_hands_nothing_on_and_a_limit_reached_ends_it)
     score_of(old, 0, 0);                        /* as a restart leaves every seat */
     bc_handle_peer_disconnect(old, true);
     CHECK(g_player_scores[now] == 0 && g_player_kills[now] == 0);
-    close_server();
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    close_server();     /* on Windows the last one takes every socket with it */
     ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b));
     CHECK(back_too_soon(&a, &b, &old, &now));
     score_of(now, 0, 1);
     g_frag_limit = 3;
