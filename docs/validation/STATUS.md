@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**94 of 347 checks are closed.** 1563 runs are on record.
+**94 of 347 checks are closed.** 1566 runs are on record.
 
 ## By milestone
 
@@ -380,9 +380,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| vw3-viewtarget | VIEW-02 | 2026-12-31 | 846a6f8e 6c9a9e88218e | Matched | the target stays at one update a second on both, chosen or cleared, both directions (tools/update_rates.py --steps) |
-| sf21-stationsfollow | MODE-08 | 2026-12-31 | 1931c155 051a940ade58 | Inconclusive | Every map and station system, 8 captains. They followed both players to Starbase 12 and Vesuvi 6 and both games showed them there (7 and 3 captains); a game that joined again saw them; after both players left, all 8 came back. No game crashed. The pilot's course to Starbase 12 answered 'no such set' while the game warped there: the pilot's fault, a system of one set has no list. Ours only |
-| sf22-stationsfollow | MODE-08 | 2026-12-31 | 1931c155 051a940ade58 | Inconclusive | Every map and station system, 8 captains. They followed both players to Starbase 12 and Vesuvi 6 and both games showed them there (6 and 3 captains); a game that joined again saw them; after both players left, all 8 came back. No game crashed. The pilot's course to Starbase 12 answered 'no such set' while the game warped there: the pilot's fault, a system of one set has no list. Ours only |
 | rg-846a6f8-1 | REPAIR-07 | 2026-12-31 | 846a6f8e | Inconclusive | not a pair: ours did not send shields down and took no damage, the original did and was hurt |
 | rg-846a6f8-2 | REPAIR-07 | 2026-12-31 | 846a6f8e | Inconclusive | nothing differs that can be judged: readings taken while the phasers fired do not count, and the rest is not enough to call it a match |
 | rg-846a6f8-3 | REPAIR-07 | 2026-12-31 | 846a6f8e | Inconclusive | nothing differs that can be judged: readings taken while the phasers fired do not count, and the rest is not enough to call it a match |
@@ -400,3 +397,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | rj-846a6f8-1 | REPAIR-07 | 2026-12-31 | 846a6f8e | Matched | the same parts hurt and the same reading of each at every step on both; the hull waits while three crews are on other parts and is taken up when they free |
 | rj-846a6f8-2 | REPAIR-07 | 2026-12-31 | 846a6f8e | Matched | the same parts hurt and the same reading of each at every step on both; the hull waits while three crews are on other parts and is taken up when they free |
 | rj-846a6f8-3 | REPAIR-07 | 2026-12-31 | 846a6f8e | Matched | the same parts hurt and the same reading of each at every step on both; the hull waits while three crews are on other parts and is taken up when they free |
+| otherversion-VM1 | JOIN-19 | 2026-12-31 | fb9dea44 | Matched | turned away on both with the same text about 1.3 s after starting; the player already in stays |
+| otherversion-VM2 | JOIN-19 | 2026-12-31 | fb9dea44 | Matched | turned away on both with the same text about 1.3 s after starting; the player already in stays |
+| otherversion-VM3 | JOIN-19 | 2026-12-31 | fb9dea44 | Matched | turned away on both with the same text about 1.3 s after starting; the player already in stays |
