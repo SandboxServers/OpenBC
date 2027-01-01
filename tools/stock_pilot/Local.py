@@ -2306,6 +2306,15 @@ def Act(pShip, sWhat, lArgs):
     elif sWhat == "battery":
         pPower = pShip.GetPowerSubsystem()
         return "%.0f %.0f" % (pPower.GetMainBatteryPower(), pPower.GetBackupBatteryPower())
+    elif sWhat == "tractorheard":        # start alike: see below
+        # Whether a ship tells the other games of its own tractor beam is a flag
+        # the original never sets when it makes the ship, only once a message about
+        # the beam has been handled. Handle a "stop firing" of our own: the beam is
+        # off, nothing is sent, and from here on the flag is set in every game.
+        pEvent = App.TGEvent_Create()
+        pEvent.SetDestination(pShip.GetTractorBeamSystem())
+        pEvent.SetEventType(App.ET_STOP_FIRING)
+        App.g_kEventManager.AddEvent(pEvent)
     elif sWhat == "tractor":
         pShip.GetTractorBeamSystem().SetMode(string.atoi(lArgs[0]))
     elif sWhat == "alert":
