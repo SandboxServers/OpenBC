@@ -1,0 +1,69 @@
+[{
+    "version": 1,
+    "about": "BEAM-07, DAMAGE-08: phasers held on a Sovereign with lowered shields (lowered a second time: a new ship's first switch does not work in the game) from astern, from its right and from its left, twice each. Which systems lose health, and how much?",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0,
+            "often": 1,
+            "shots": 1
+        },
+        "Beta": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 20 0",
+            "team": 0,
+            "shots": 1
+        },
+        "limits": {}
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {
+        "hull": 3.0,
+        "shield": 5.0
+    },
+    "tolerance_from": "A first guess, to be set from repeats of the original.",
+    "steps": [
+      {"do": "beta target Alpha", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "alert 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "alert 2", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "alert 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta alert 2", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 25 20 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta place 25 -18 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta place 0 -18 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 12, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 12, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "beta place 25 -18 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta place 18 0 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 12, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 12, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "beta place 25 25 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta place -25 25 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta place -18 0 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 12, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 12, "answer": "waited", "look": "hurt", "events": []}
+    ]
+}]
