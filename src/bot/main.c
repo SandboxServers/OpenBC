@@ -115,6 +115,7 @@ static int                g_spacing = 20;       /* between bots without a place 
 static int                g_team = -1;
 static bool               g_teams;          /* a team mission: each picks its side */
 static const char        *g_side0 = "";     /* side 0 flies this faction's ships only */
+static int                g_ack_for = 0;        /* seconds; 0 = always */
 static int                g_contacts = 1;       /* points in a collision report */
 static int                g_respawn_sec = 10;
 static volatile sig_atomic_t g_stop = 0;
@@ -1150,6 +1151,7 @@ static bool rejoin(bot_t *b, const bc_addr_t *host, u32 now)
     b->ids = 0;                       /* the server says where to go on */
     b->closed_ms = 0;
     b->shown_state = BOT_CONNECTING;
+    b->net.ack_for_ms = g_ack_for * 1000;
     return bot_client_open(&b->net, host);
 }
 
@@ -1243,6 +1245,8 @@ static void usage(void)
         "  --weapons LIST       all (phasers and torpedoes), full (pulses too),\n"
         "                       phasers, torpedoes or none (default all)\n"
         "  --power LIST         Where the power sliders stand, 1-125 percent\n"
+        "  --no-acks-after S    Acknowledge nothing after S seconds, and go on sending:\n"
+        "                       a test of the server\n"
         "  --contacts N         Points in a collision report, 1 or 2 (default 1)\n"
         "  --pos X,Y,Z          Where the first bot appears (default 30,0,0), or a\n"
         "                       place for each, separated by /. All face +Y.\n"
@@ -1329,7 +1333,7 @@ static const char *const OPTIONS[] = {
     "--orders", "--telemetry", "--telemetry-user", "--telemetry-run",
     "--telemetry-machine", "--telemetry-scene", "--telemetry-build", "--telemetry-tag",
     "--name", "--ship", "--track", "--capture", "--data", "--answers", "--game-dir", "--fix",
-    "--behavior", "--target", "--weapons", "--power", "--contacts", "--count", "--team",
+    "--behavior", "--target", "--weapons", "--power", "--contacts", "--no-acks-after", "--count", "--team",
     "--spacing", "--teams", "--first-side-faction", "--respawn", "--from", "--mind", "--warps", "--rate", "--duration", "--pos",
 };
 #define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
@@ -1414,6 +1418,7 @@ int main(int argc, char **argv)
         else if (strcmp(opt, "--target") == 0) targets = val;
         else if (strcmp(opt, "--weapons") == 0) weapons = val;
         else if (strcmp(opt, "--power") == 0) powers = val;
+        else if (strcmp(opt, "--no-acks-after") == 0) ok = parse_int(val, 1, 3600, &g_ack_for);
         else if (strcmp(opt, "--contacts") == 0) ok = parse_int(val, 1, 2, &g_contacts);
         else if (strcmp(opt, "--count") == 0) ok = parse_int(val, 1, MAX_BOTS, &g_bot_count);
         else if (strcmp(opt, "--team") == 0) ok = parse_int(val, 0, 1, &g_team);
@@ -1613,6 +1618,7 @@ int main(int argc, char **argv)
         if (opened < g_bot_count &&
             (opened == 0 || g_bots[opened - 1].net.state >= BOT_IN_GAME)) {
             g_bots[opened].net.capture = capture_writer;
+            g_bots[opened].net.ack_for_ms = g_ack_for * 1000;
             if (!bot_client_open(&g_bots[opened].net, &host)) goto done;
             opened++;
         }
