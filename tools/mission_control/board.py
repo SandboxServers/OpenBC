@@ -73,6 +73,8 @@ class Board:
             ('main', 'the builds of main', 180, lambda: builds.main_branch(config), 900),
             ('builds', 'the builds', 15, self.read_builds, 120),
         )]
+        if config.farm:
+            self.sources.append(Source('campaign_build', 'the age of the campaign\u2019s build', 300, lambda: builds.campaign_build(config), 1500))
         self.battles = battle.Battles(config.telemetry) if config.telemetry else None
         self.seen = seen.Seen(config.telemetry) if config.telemetry else None
         if config.telemetry:
