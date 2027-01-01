@@ -102,3 +102,10 @@ it flies, and then it stops. Three flights on each server.
 | Place, while under way and after stopping | no further apart than in the original's three runs, margin 1 unit |
 | Velocity and facing | no further apart than in the original's runs, margin 0.3 units/s and 2 degrees |
 | Hull, shields, every system's health | within 2 points, or no further apart than in the original's runs |
+
+## A run that did its steps but has a reading that cannot be taken
+
+Written on 1 January, for flights made after it. Such a run is never replaced, and its
+other readings count. The reading it cannot give is judged on the other runs where at
+least three of the original's give it, and the result names the run; otherwise one more
+pair is flown and every run so far stays.
