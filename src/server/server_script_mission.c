@@ -65,7 +65,7 @@ typedef struct { int type; char fn[PATH_ROOM]; bool said, own; i32 about; } hand
 typedef struct { bool on; i32 id; int type; f32 at, every, until; } timer;
 typedef struct { i32 no; u8 data[STREAM_ROOM]; int len, at, room; } stream;
 typedef struct { f32 used, at; } allowance;
-typedef struct { i32 no, dest, by, player, message; int type; f32 damage; bool hull; } event;
+typedef struct { i32 no, dest, by, player, message; int type; f32 damage; bool hull; i32 from; } event;
 
 static struct {
     py_vm *vm;
@@ -580,9 +580,21 @@ FN(ship_handler)
     if (!s) return py_none();
     return add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true, s->id) ? py_none() : nothing();
 }
+/* Its place stays, with no type: a run through the handlers may be under way */
+FN(ship_handler_off)
+{
+    const bc_script_ship_t *s = bc_script_ship_of(vm, self);
+    for (int i = 0; s && i < g_m.handler_count; i++) {
+        handler *h = &g_m.handlers[i];
+        if (h->own && h->about == s->id && h->type == whole(arg, n, 0) && !strcmp(h->fn, text(arg, n, 1)))
+            h->type = 0;
+    }
+    return py_none();
+}
 py_val bc_script_mission_ship_attr(py_vm *vm, py_val self, const char *name)
 {
-    static const entry LIST[] = { { "AddPythonFuncHandlerForInstance", ship_handler } };
+    static const entry LIST[] = { { "AddPythonFuncHandlerForInstance", ship_handler },
+                                  { "RemoveHandlerForInstance", ship_handler_off } };
     if (!bc_script_story_on()) return nothing();
     return FIND(LIST);
 }
@@ -623,6 +635,14 @@ FN(event_damage) { WITH_EVENT; return py_float(e->damage); }
 FN(event_hull) { WITH_EVENT; return py_int(e->hull); }
 FN(event_type) { WITH_EVENT; return py_int(e->type); }
 FN(event_message) { WITH_EVENT; return e->message >= 0 ? py_host_obj(vm, &MESSAGE, e->message, 0) : py_none(); }
+/* Only a campaign mission asks these: the ship that fired, and the region it happened in */
+FN(event_firer)
+{
+    WITH_EVENT;
+    const bc_script_ship_t *s = e->from ? bc_script_ship_by_id(e->from) : NULL;
+    return s ? bc_script_a_ship(vm, s) : py_none();
+}
+FN(event_region) { WITH_EVENT; return py_str(vm, bc_script_story_players_region()); }
 static py_val event_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -630,7 +650,9 @@ static py_val event_attr(py_vm *vm, py_val self, const char *name)
         { "GetPlayerID", event_player }, { "GetDamage", event_damage }, { "IsHullHit", event_hull },
         { "GetMessage", event_message }, { "GetEventType", event_type },
     };
-    return FIND(LIST);
+    static const entry STORY[] = { { "GetFiringObject", event_firer }, { "GetCString", event_region } };
+    const py_val v = FIND(LIST);
+    return v.kind || !bc_script_story_on() ? v : FIND(STORY);
 }
 static const py_type EVENT = { "TGEvent", event_attr };
 
@@ -1461,6 +1483,7 @@ void bc_script_mission_hurt(i32 by, int from, int slot, f32 shields, f32 hull)
     if (!has_time()) return;
     event e = about(s->id);
     e.by = who_did_it(by, who);
+    e.from = who ? who->id : 0;
     e.damage = shields;
     if (shields > 0.0f) happens("ET_WEAPON_HIT", e);
     e.damage = hull;

@@ -746,6 +746,8 @@ bool bc_script_story_hears(const char *event)
 FN(starbase_stock) { IDLE; bc_script_story_left_out(STORY_STOCK); return py_none(); }
 
 FN(save_game) { IDLE; bc_script_story_left_out(STORY_SAVING); return py_none(); }
+FN(watch_on_viewscreen) { IDLE; bc_script_story_left_out(STORY_VIEWSCREEN); return py_none(); }
+FN(players_set) { IDLE; return players_ship() ? bc_script_the_set(vm) : py_none(); }
 
 /* What a plot needs is no rule to go on without: the mission stops, but under --story-try */
 FN(protect)
@@ -764,6 +766,7 @@ py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
         { "QueueActionToPlay", queue_action }, { "GetPlayer", get_player }, { "AddGoal", add_goal }, { "RemoveGoal", remove_goal },
         { "SetupSpaceSet", setup_region }, { "SetupBridgeSet", setup_bridge_set },
         { "SetupCharacter", setup_character }, { "CreatePlayerShip", create_player_ship }, { "MakeSubsystemsInvincible", protect }, { "SetupFriendlyFire", friendly_fire }, { "SetTotalTorpsAtStarbase", starbase_stock }, { "SaveGame", save_game },
+        { "ViewscreenWatchObject", watch_on_viewscreen }, { "GetPlayerSet", players_set },
     };
     py_val self = py_none();
     if (!g_s.on) return nothing();
