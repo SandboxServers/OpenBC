@@ -56,4 +56,63 @@
       {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
       {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []}
     ]
+},
+{
+    "version": 2,
+    "about": "Beta quits with a living ship between Alpha and Gamma; torpedoes at Gamma before and after show whether anything still stops them. Version 2: all three on one straight line ahead of Alpha (in version 1 the torpedoes curved past Beta).",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0,
+            "often": 1,
+            "shots": 1
+        },
+        "Beta": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 90 0",
+            "team": 0,
+            "shots": 1
+        },
+        "Gamma": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 180 0",
+            "team": 0
+        },
+        "limits": {}
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {
+        "hull": 3.0,
+        "shield": 5.0
+    },
+    "tolerance_from": "A first guess, to be set from repeats of the original.",
+    "steps": [
+      {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "leave Beta", "watch": 3, "answer": "left", "look": "lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []}
+    ]
 }]
