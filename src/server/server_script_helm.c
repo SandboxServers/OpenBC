@@ -412,6 +412,8 @@ FN(ship_set_orders)
     bc_script_orders_give(s->id, n ? arg[0] : py_none());
     return py_none();
 }
+/* A station has whom it fires at, which is all there is to its orders here. */
+FN(ship_orders) { WITH_SHIP; return s->station ? s->targets : bc_script_orders_it_has(vm, s->id); }
 FN(ship_no_orders) { WITH_SHIP; bc_script_orders_give(s->id, py_none()); return py_none(); }
 FN(yes) { IDLE; return py_int(1); }
 FN(no) { IDLE; return py_int(0); }
@@ -430,7 +432,7 @@ py_val bc_script_helm_attr(py_vm *vm, py_val self, const char *name)
         { "InSystemWarp", ship_jump }, { "StopInSystemWarp", ship_end_jump }, { "IsDoingInSystemWarp", ship_jumps },
         { "GetAlertLevel", ship_alert }, { "SetAlertLevel", ship_set_alert },
         { "GetTarget", ship_target }, { "SetTarget", ship_set_target },
-        { "SetAI", ship_set_orders }, { "ClearAI", ship_no_orders },
+        { "SetAI", ship_set_orders }, { "ClearAI", ship_no_orders }, { "GetAI", ship_orders },
         { "IsTargetable", yes }, { "HasClonedModel", no },
     };
     return FIND(LIST);

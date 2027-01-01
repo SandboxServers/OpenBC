@@ -335,6 +335,11 @@ static const char FLY[] =
     "def Goes(): \n"
     "\ts = ship('Raider 1')\n"
     "\ts.SetAI(plain(s, 'Go', 'Depot'))\n"
+    "has = []\n"
+    "def Has():\n"
+    "\tit = ship('Raider 1').GetAI()\n"
+    "\tif it: has.append('one')\n"
+    "\telse: has.append('none')\n"
     "def Stops(): ship('Raider 1').ClearAI()\n"
     "def Waits():\n"
     "\ts = ship('Raider 1')\n"
@@ -1693,8 +1698,10 @@ TEST(a_ship_flies_as_its_order_says)
     time_goes(5.0f);
     ASSERT(bc_vec3_len(bc_vec3_sub(ship->pos, stood)) < 0.001f);    /* without one it stands */
     const f32 away = to_depot(ship);
-    ASSERT(runs("Fly", "Goes"));
+    ASSERT(runs("Fly", "Has") && runs("Fly", "Goes") && runs("Fly", "Has"));
     time_goes(20.0f);
+    ASSERT(runs("Fly", "Has"));
+    SAYS("Fly", "has", "none, one, one");           /* asked before, at once and under way */
     LOGS("Raider 1 to Depot, active");
     ASSERT(to_depot(ship) < away - 20.0f);
     const bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(g_peers.peers[BC_BASE_SLOT].ship.pos, ship->pos));
