@@ -9,9 +9,9 @@
 /* True when a tick is due, and books the next one.
  *
  * Due times are kept on a fixed 33 ms grid instead of counting from the last
- * tick. Windows' millisecond clock advances in steps of about 16 ms, so waiting
- * for 33 ms to pass since the last tick really waits 47, and everything counted
- * in ticks ran at two thirds of its speed. After a stall of more than a tick the
+ * tick: on a clock that advances in steps of about 16 ms, waiting for 33 ms to
+ * pass since the last tick really waits 47, and everything counted in ticks ran
+ * at two thirds of its speed. After a stall of more than a tick the
  * grid starts afresh, so there is no burst of ticks to catch up. */
 static inline bool bc_tick_due(u32 *next_tick, u32 now)
 {

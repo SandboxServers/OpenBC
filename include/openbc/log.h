@@ -69,7 +69,7 @@ void bc_log_set_hook(bc_log_hook_t hook, bc_log_level_t level);
 void bc_log_packet_trace(const bc_packet_t *pkt, int slot, const char *label);
 
 /* Monotonic millisecond clock (used for timeouts and retransmit timers).
- * Wraps GetTickCount() on Windows, clock_gettime(CLOCK_MONOTONIC) on POSIX. */
+ * The performance counter on Windows, clock_gettime(CLOCK_MONOTONIC) on POSIX. */
 u32 bc_ms_now(void);
 /* The same clock in microseconds, for timing short work. */
 u64 bc_us_now(void);

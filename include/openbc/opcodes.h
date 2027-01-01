@@ -157,6 +157,8 @@
 /* Between the server and its own captains only, never sent to a game: the first number
  * the captain's ships may have, [0x7E][id i32]. */
 #define BC_MSG_CAPTAIN_NUMBERS     0x7E
+/* Likewise: whether to hold fire at a ship, which is docking, [0x7D][id i32][1 or 0]. */
+#define BC_MSG_CAPTAIN_HOLD        0x7D
 
 /* A seat's ships are numbered this far apart, which leaves room for a ship's parts. A
  * game numbers its torpedoes on from there too. */

@@ -15,7 +15,7 @@
 /* The number of the check that asks for it: none of the game's own (0-3, 0xFF) */
 #define BC_CLIENT_FIX_ROUND 4
 
-#define BC_CLIENT_FIX_MAX   16000
+#define BC_CLIENT_FIX_MAX   32000
 
 /* The parts of the file. The server builds it of those its owner switched on, and of
  * those the player's game already has, so that none is lost on the way between two
