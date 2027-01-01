@@ -1,4 +1,4 @@
-/* ports: 29834-29835 */
+/* ports: 29834-29836 */
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/game_builders.h"
@@ -291,7 +291,116 @@ cleanup:
 #undef CHECK
 }
 
+/* A client may only bring a ship under a number in its own seat. A slot-0 client
+ * that sends an ObjCreateTeam whose ship number belongs to seat 1 -- even with an
+ * honest header -- is dropped before relay: the watcher never sees it, while the
+ * same client's own-seat spawn relays normally. This locks in the seat check the
+ * spawn path relies on, which the owner-slot test above does not reach (its blob
+ * number stays in seat 0). */
+TEST(objcreate_foreign_seat_number_is_dropped)
+{
+    bool net_ok = false;
+    bool srv_ok = false;
+    bool c0_ok = false;
+    bool c1_ok = false;
+    int fail = 0;
+    const int port = ID_PORT_BASE + 2;
+    const char *log_path = "server_test_29836.log";
+
+    bc_test_server_t srv;
+    bc_test_client_t c0, c1;
+    memset(&srv, 0, sizeof(srv));
+    memset(&c0, 0, sizeof(c0));
+    memset(&c1, 0, sizeof(c1));
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        fail++; \
+        goto cleanup; \
+    } \
+} while (0)
+
+    remove(log_path);
+
+    CHECK(bc_net_init());
+    net_ok = true;
+
+    CHECK(test_server_start(&srv, (u16)port, MANIFEST_PATH));
+    srv_ok = true;
+
+    CHECK(test_client_connect(&c0, (u16)port, "Intruder", 0, GAME_DIR));
+    c0_ok = true;
+    CHECK(test_client_connect(&c1, (u16)port, "Watcher", 1, GAME_DIR));
+    c1_ok = true;
+
+    test_client_drain(&c0, 300);
+    test_client_drain(&c1, 300);
+
+    const int min_len = test_ship_systems(MIN_SHIP_BLOB,
+                                          (int)sizeof(MIN_SHIP_BLOB));
+    CHECK(min_len > 0);
+
+    /* Foreign-seat number: sender is slot 0 with an honest owner-slot header, but
+     * the ship number is seat 1's (0x4003FFFF = bc_make_ship_id(1)). */
+    {
+        u8 spawn[320];
+        MIN_SHIP_BLOB[4] = 0xFF;                /* object_id = 0x4003FFFF (seat 1) */
+        MIN_SHIP_BLOB[5] = 0xFF;
+        MIN_SHIP_BLOB[6] = 0x03;
+        MIN_SHIP_BLOB[7] = 0x40;
+        int len = bc_build_object_create_team(spawn, sizeof(spawn), 0, 0,
+                                              MIN_SHIP_BLOB,
+                                              min_len);
+        CHECK(len > 0);
+        CHECK(test_client_send_reliable(&c0, spawn, len));
+    }
+
+    Sleep(200);
+    CHECK(!wait_for_opcode(&c1, BC_OP_OBJ_CREATE_TEAM, 400));
+
+    /* The same client's own-seat spawn still relays. */
+    {
+        u8 spawn[320];
+        MIN_SHIP_BLOB[4] = 0xFF;                /* object_id = 0x3FFFFFFF (seat 0) */
+        MIN_SHIP_BLOB[5] = 0xFF;
+        MIN_SHIP_BLOB[6] = 0xFF;
+        MIN_SHIP_BLOB[7] = 0x3F;
+        int len = bc_build_object_create_team(spawn, sizeof(spawn), 0, 0,
+                                              MIN_SHIP_BLOB,
+                                              min_len);
+        CHECK(len > 0);
+        CHECK(test_client_send_reliable(&c0, spawn, len));
+    }
+
+    {
+        int msg_len = 0;
+        const u8 *msg = test_client_expect_opcode(&c1, BC_OP_OBJ_CREATE_TEAM,
+                                                  &msg_len, 2000);
+        CHECK(msg != NULL);
+    }
+
+cleanup:
+    if (c1_ok) test_client_disconnect(&c1);
+    if (c0_ok) test_client_disconnect(&c0);
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+
+    if (fail == 0) {
+        if (!file_contains_text(log_path, "not a number of its own")) {
+            printf("FAIL\n    %s:%d: missing 'not a number of its own' drop in %s\n",
+                   __FILE__, __LINE__, log_path);
+            fail++;
+        }
+    }
+    ASSERT(fail == 0);
+
+#undef CHECK
+}
+
 TEST_MAIN_BEGIN()
     RUN(chat_sender_spoof_is_corrected);
     RUN(objcreate_owner_spoof_is_rejected);
+    RUN(objcreate_foreign_seat_number_is_dropped);
 TEST_MAIN_END()
