@@ -1,11 +1,11 @@
-# TX-0x0D: Both servers keep target changes to themselves. Their effect is checked separately.
+# TX-0x0D: A target change has no effect on a dedicated host: kept by both, nothing new sent after it, and a later joiner is told the same.
 
 [All checks](../README.md) > [OpenBC wire inventory](../categories/openbc-wire-inventory.md) > TX-0x0D
 
 > [!WARNING]
-> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
+> **To renew, not final.** This check is shown another way, but we can't confirm it on the current build.
 
-**How it is known:** Recorded notes, no paired runs.
+**How it is known:** Measured: the messages of both servers compared.
 
 ## What is checked
 
@@ -15,6 +15,8 @@
 
 ## Proof
 
-Read again on current builds (31 December): message_audit.py over 60 recordings of the original (81d884e1922c) and 55 of ours (846a6f8e and dc22653c, no options on), listing message-audit-20261231-rows.txt. 272 sent to the original and 273 to ours, none passed on by either. Earlier reading: Kept by the server on both. Missing: its effect on the server (target checks). 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: clients sent: (reliable) 8288; bytes 21; passed on: no other 8286; nobody else in 2. Ours: clients sent: (reliable) 9953; bytes 21; passed on: no other 9944; nobody else in 9. Not closed: delivery is shown, the local handling and effect the check also asks for are not.
+Shown by `packets`: A target change has no effect on a dedicated host: kept by both, nothing new sent after it, and a later joiner is told the same. 31 December, build dc22653c (branch work/first-switch, not on main, its option off) against the original 81d884e1922c, farm node3 with --tap: scene msgeffects 1 (out-fx) and 2 (out-fx2), three pairs each. Read, not flown (decomp dbae32c): the host processes ET_TARGET_WAS_CHANGED (MultiplayerGame::ReceiveHostEventMessage); no handler calls SetTarget from it and ChangedTargetHandler does nothing on a host. Flown: no 0x0D from either server; no kind of 0x06 in the 2 s after that was not in the 5 s before (12 runs); the third player's join after the change brings the same ship message for the sender as its join before it (ours byte for byte, the original's but for up to 12 bytes within 28 to 39, 3 runs each). Delivery over 60 and 55 recordings: message-audit-20261231-rows.txt. Second read by evidence engineering from the recordings.
+
+31 December, build dc22653c against the original 81d884e1922c, farm node3 with --tap: scene msgeffects 1 (out-fx) and 2 (out-fx2), three pairs each. Read, not flown (decomp dbae32c): the host processes ET_TARGET_WAS_CHANGED (MultiplayerGame::ReceiveHostEventMessage); no handler calls SetTarget from it and ChangedTargetHandler does nothing on a host. Flown: no 0x0D from either server; no kind of 0x06 in the 2 s after that was not in the 5 s before (12 runs); the third player's join after the change brings the same ship message for the sender as its join before it (ours byte for byte, the original's but for up to 12 bytes within 28 to 39, 3 runs each). Earlier: Kept by the server on both. Missing: its effect on the server (target checks). 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: clients sent: (reliable) 8288; bytes 21; passed on: no other 8286; nobody else in 2. Ours: clients sent: (reliable) 9953; bytes 21; passed on: no other 9944; nobody else in 9.
 
 **Test or tool:** docs/protocol/protocol-reference.md

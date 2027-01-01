@@ -2857,9 +2857,9 @@ class Public(unittest.TestCase):
         self.assertEqual((frames[1]['body']['flights']['recent'], frames[1]['body']['events']), ([{'name': 'x2-duel'}], []))
         self.assertEqual([f['kind'] for f in sender.frames(state)], ['state'])
         self.send(*frames)
-        self.of.own['battles'] = (1, {'at': 1, 'runs': [{'run': 'r1', 'scene': 'harbour2 1'}, {'run': 'r2', 'scene': 'duel'}]}, None)
-        self.assertEqual([r['run'] for r in self.of.state()['battles']['runs']], ['r2'])
-        self.assertEqual([self.of.listed(r) for r in ('r1', 'r2', 'r3')], [False, True, False])
+        self.of.own['battles'] = (1, {'at': 1, 'runs': [{'run': 'r1/try1', 'scene': 'harbour2 1'}, {'run': 'r2/try1', 'scene': 'duel'}]}, None)
+        self.assertEqual([r['run'] for r in self.of.state()['battles']['runs']], ['r2/try1'])
+        self.assertEqual([self.of.listed(r) for r in ('r1/try1', 'r2/try1', 'r3/try1')], [False, True, False])
 
     def test_the_tables_too_keep_what_is_not_announced_and_every_place_of_a_row(self):
         rows = {'cells': [['A-1', 'M1', 'Open', 'dock at the harbour', 3], ['A-2', 'M1', 'Open', 'duel', 0]], 'say': {'A-1': 'harbour'}}
@@ -2875,11 +2875,61 @@ class Public(unittest.TestCase):
         self.assertEqual(json.loads(self.ask('/api/evidence?check=A-1')[1]), {'id': 'A-1', 'build': 'not shown here', 'runs': [{'variant': 'duel'}]})
 
     def test_until_the_board_has_said_what_is_held_nothing_unseen_is_shown(self):
-        self.of.own['battles'] = (1, {'at': 1, 'runs': [{'run': 'r2', 'scene': 'duel'}]}, None)
+        self.of.own['battles'] = (1, {'at': 1, 'runs': [{'run': 'r2/try1', 'scene': 'duel'}]}, None)
         self.send({'kind': 'evidence', 'body': {'outline': {'goal': 'g'}}})
-        self.assertEqual(('battles' in self.of.state(), self.of.listed('r2'), self.ask('/api/evidence')[0]), (False, False, 404))
+        self.assertEqual(('battles' in self.of.state(), self.of.listed('r2/try1'), self.ask('/api/evidence')[0]), (False, False, 404))
         self.send({'kind': 'hold', 'body': {'words': []}})                       # nothing is held: that is an answer
-        self.assertEqual(('battles' in self.of.state(), self.of.listed('r2'), self.ask('/api/evidence')[0]), (True, True, 200))
+        self.assertEqual(('battles' in self.of.state(), self.of.listed('r2/try1'), self.ask('/api/evidence')[0]), (True, True, 200))
+
+    def test_only_the_labs_own_flights_are_for_everybody(self):
+        yes = ('j6b33a2bc3fcf-0/try1', 'c-alpha-11/try12', 'us-065100-map2-ours-client', 'rf-05507-starbasefull-stock-client-again1', 'sa1-stopat1-ours-client-slow1-again2', 'pd0-warpmp1-ours-bot')
+        no = ('', None, 'evening', 'server-7', 'ours', '/try1', 'a/try1/b', 'a/try1\n', 'a b/try1', 'x/try', 'my-ours-client-of-mine', 'ä/try1')
+        self.assertEqual([telemetry.lab(r) for r in yes + no], [True] * len(yes) + [False] * len(no))
+        # One that is on the list all the same, by whatever way, is not opened.
+        self.send({'kind': 'hold', 'body': {'words': []}})
+        self.of.own['battles'] = (1, {'at': 1, 'runs': [{'run': 'evening', 'scene': 'x'}]}, None)
+        self.assertFalse(self.of.listed('evening'))
+
+    def test_every_question_for_everybody_is_about_the_labs_flights_alone(self):
+        # What tells of flights, their numbers or their rows, and is asked without naming the flights it is about.
+        for q in (battle.RUNS, battle.DAY, battle.TICKS, battle.LOST_DAY, battle.PULSE, telemetry.LOST, telemetry.FILED, telemetry.KEPT):
+            self.assertEqual(telemetry.narrowed(q).count(telemetry.LAB_ONLY), 1)
+            self.assertNotRegex(q, r'!= +[A-Z]')        # quotation marks lost between two pieces of text
+        for q in (telemetry.TALLY, telemetry.WATCH, telemetry.LACKING, telemetry.SENDERS):
+            self.assertEqual(telemetry.for_lab(q).count(telemetry.LAB_ONLY), 1)
+        with self.assertRaises(ValueError):
+            telemetry.narrowed('SELECT 1')
+        path = os.path.join(self.dir.name, 'store.json')
+        with open(path, 'w') as f:
+            json.dump({'url': 'http://127.0.0.1:1', 'user': 'u', 'password': 'p'}, f)
+        small = {'n': 0, 'ticks': 0, 'took': 0, 'worst': 0, 'late': 0, 'kept': 0, 'damaged': 0, 'checked': 0}
+
+        def questions(read):
+            said = []
+
+            def ask(request, timeout):
+                q = request.data.decode()
+                said.append(q)
+                one = any(w in q for w in ('uniqExact(run, ship)', 'sum(took_us) AS took', 'openbc.growth', 'openbc.kept_check'))
+                return contextlib.nullcontext(io.StringIO(json.dumps({'data': [small] if one else []})))
+            read(ask)
+            return said
+        for read in (lambda ask, **k: battle.look(path, ask, **k), lambda ask, **k: telemetry.health(path, ask, **k)):
+            for q in questions(lambda ask: read(ask, everybody=True)):
+                named = re.search(r"run IN \((''|'[^)]*)\)", q)        # about flights chosen before
+                self.assertTrue(telemetry.LAB_ONLY in q or named or 'openbc.growth' in q, q)
+            self.assertFalse([q for q in questions(read) if telemetry.LAB_ONLY in q])          # at home all are told
+
+    def test_what_is_sent_tells_nothing_of_the_store_and_alarms_name_the_labs_flights_alone(self):
+        silent = lambda run: {'run': run, 'state': 'silent', 'last': 4.0, 'ahead': 0, 'buffer': 0}
+        snap = dict(self.SNAP, battles={'runs': [{'run': 'evening'}]}, telemetry={'full': False}, sending={'watch': [silent('evening'), silent('a/try1')], 'lost': [
+            {'run': 'evening', 'heard': 4, 'share': 1}], 'kept': 9, 'damaged': 2, 'checked': 0}, sources={k: {'at': 1, 'error': None} for k in ('battles', 'sending', 'farm')})
+        snap['alarms'] = [*self.SNAP['alarms'], *alarms.of_sending(snap, 5)]
+        self.assertIn('evening', json.dumps(snap['alarms']))
+        got = public.outside(snap, [])
+        self.assertNotIn('evening', json.dumps(got))
+        self.assertIn('sending:kept', [a['key'] for a in snap['alarms']])          # counted over all flights: told at home only
+        self.assertEqual(([(a['key'], a['title'][:10], a['detail']) for a in got['alarms']], list(got['sources'])), ([('sending:silent', '1 programs', 'a/try1')], ['farm']))
 
     def test_a_word_held_later_is_gone_from_what_was_sent_before(self):
         self.send({'kind': 'hold', 'body': {'words': []}},
@@ -2888,6 +2938,10 @@ class Public(unittest.TestCase):
         self.of.made.clear()
         self.assertEqual(json.loads(self.ask('/api/state')[1])['note'], 'not shown here')
         self.assertEqual(json.loads(self.ask('/api/events')[1]), [{'text': 'x'}])
+
+    def test_any_address_is_taken_out(self):
+        said = ['from 203.0.113.9:22101', '192.168.7.9', '10.1.2', 'build 1.1 of 10.0.26300', 'mod 1.2.3', '1.2.3.4.5', '300.1.1.1', '127.0.0.1']
+        self.assertEqual(public.clean(said), ['from (an address):22101', '(an address)', '(an address)', *said[3:]])
 
     def test_the_names_in_a_map_are_words_too(self):
         """Whoever hands work in is a key in some maps, and may have used an address as a name."""
