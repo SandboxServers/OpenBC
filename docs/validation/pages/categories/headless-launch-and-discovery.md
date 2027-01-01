@@ -4,16 +4,16 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Headless launch and discovery |  |  | 5 |  |  | 8 |  | 13 |
+| Headless launch and discovery |  |  | 6 |  |  | 7 |  | 13 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
 | [HOST-01](../checks/HOST-01.md) | To renew | Measured in paired games | With nothing to do and set to the same map, both servers advertise the same and stay up; ours uses far less processor, and names the mode and map in two extra fields, on purpose. |
+| [HOST-02](../checks/HOST-02.md) | To renew | Measured in paired games | Both servers are listed and joined on the default port, on another port and after a restart. A taken port: ours stops with an error, on purpose. |
 | [HOST-06](../checks/HOST-06.md) | To renew | Measured in paired games | The server browser lists players as the original does, with graphics. |
 | [HOST-09](../checks/HOST-09.md) | To renew | Measured in paired games | The server list is alike until a round ends. Kept on purpose (the owner, 2026-12-31): ours reopens after a reset, and a newcomer at a full server during the results is told why. |
 | [HOST-10](../checks/HOST-10.md) | To renew | Measured in paired games | Player and server names show the same on both servers, spaces and accents included, also at their longest. |
 | [HOST-11](../checks/HOST-11.md) | To renew | Measured in paired games | A missing or wrong password is refused and the right one accepted, as on the original. The server list's password box is untried. |
-| [HOST-02](../checks/HOST-02.md) | In progress | Measured in paired games, not complete | Ports answer alike until the port is taken, where ours stops with an error by the owner's choice. That the server shows in the browser's list on a port of its own and after a restart is not shown yet. |
 | [HOST-03](../checks/HOST-03.md) | In progress | Recorded notes, no paired runs | Players find both servers by LAN search and by address. The internet server list is not tried with the original. |
 | [HOST-04](../checks/HOST-04.md) | In progress | Recorded notes, no paired runs | Both tell the master server every five minutes; ours also retries while unanswered and says goodbye. Play goes on without a master. |
 | [HOST-05](../checks/HOST-05.md) | In progress | Measured in paired games, not complete | Server browser questions are answered as by the original in the lobby, at the results and after a reset. While a player is choosing a ship only one of them was asked. |

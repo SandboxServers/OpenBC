@@ -99,6 +99,7 @@ typedef struct {
     u16         game_counter, low_counter;
     bot_pending_t pending[BOT_MAX_PENDING];
     bc_inbox_t  inbox;                /* reliable messages coming in */
+    u32         odd_told_ms;          /* when its counts were last told */
     bool        introduced[256];      /* wire slots the host said who they are */
     u8          out[BC_MAX_PACKET_SIZE];
     int         out_len, out_count;

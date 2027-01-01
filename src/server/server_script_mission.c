@@ -14,6 +14,7 @@
 #include "server_ships.h"
 
 #include "openbc/game_builders.h"
+#include "openbc/handshake.h"
 #include "openbc/log.h"
 #include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
@@ -59,16 +60,18 @@ enum { MANY_HANDLERS = 64, MANY_TIMERS = 32, MANY_SHIPS = BC_SCRIPT_SHIPS,
         * is no longer what it was, which its number shows */
        RING = 32, STREAM_ROOM = 1024 };
 
-typedef struct { int type; char fn[PATH_ROOM]; bool said, own; } handler;   /* own: the mission's */
+typedef struct { int type; char fn[PATH_ROOM]; bool said, own; i32 about; } handler;
+/* own: the mission's, or with about, one ship's; else it hears them all */
 typedef struct { bool on; i32 id; int type; f32 at, every, until; } timer;
 typedef struct { i32 no; u8 data[STREAM_ROOM]; int len, at, room; } stream;
 typedef struct { f32 used, at; } allowance;
-typedef struct { i32 no, dest, by, player, message; int type; f32 damage; bool hull; } event;
+typedef struct { i32 no, dest, by, player, message; int type; f32 damage; bool hull; i32 from; } event;
 
 static struct {
     py_vm *vm;
     py_host host;
     bool on, begun, renewed;
+    bool waits;                                     /* a story, for its first captain */
     bool picks;                                     /* its host picks ships, see pick_ships() */
     char module[PATH_ROOM];                         /* Multiplayer.Episode.Mission6.Mission6 */
     char menus[PATH_ROOM + 8];
@@ -230,7 +233,7 @@ FN(create_ship)
     if (!s) return py_raise(vm, "RuntimeError", "there is no room for another ship");
     if (name[0]) snprintf(s->name, sizeof(s->name), "%s", name);
     bc_vec3_t pos, fwd, up;
-    if (n > 3 && bc_script_story_place(g_world.name, text(arg, n, 3), &pos, &fwd, &up)) {
+    if (n > 3 && bc_script_story_place(bc_script_story_region_of(arg[1]), text(arg, n, 3), &pos, &fwd, &up)) {
         bc_server_ships_put(slot, pos);
         g_peers.peers[slot].ship.fwd = fwd;
         g_peers.peers[slot].ship.up = up;
@@ -535,10 +538,15 @@ static const py_type GAME = { "MultiplayerGame", game_attr };
 /* All handlers of an event are called, in the order they came. Of those a mission has itself
  * for one that is sent to it, only the newest is, and the one before if that asks for it: so
  * the same again changes nothing. */
-static bool add_handler(py_vm *vm, int type, const char *fn, bool own)
+static bool add_handler(py_vm *vm, int type, const char *fn, bool own, i32 about_ship)
 {
+    /* A story's may wait for what never comes here: that is said, or stops it. */
+    if (bc_script_story_on() && !bc_script_story_hears(bc_script_event_name(type))) {
+        py_raise(vm, "NotImplementedError", "the server never raises %.40s", bc_script_event_name(type));
+        return false;
+    }
     for (int i = g_m.handler_count - 1; own && i >= 0; i--) {
-        if (!g_m.handlers[i].own || g_m.handlers[i].type != type) continue;
+        if (!g_m.handlers[i].own || g_m.handlers[i].type != type || g_m.handlers[i].about != about_ship) continue;
         if (!strcmp(g_m.handlers[i].fn, fn)) return true;
         break;
     }
@@ -550,6 +558,7 @@ static bool add_handler(py_vm *vm, int type, const char *fn, bool own)
     h->type = type;
     h->said = false;
     h->own = own;
+    h->about = about_ship;
     snprintf(h->fn, sizeof(h->fn), "%s", fn);
     return true;
 }
@@ -562,8 +571,33 @@ py_val bc_script_mission_side(const char *name)
          : bc_script_group_of(g_m.enemies) && bc_script_in_group(g_m.enemies, name) ? g_m.enemies : nothing();
 }
 FN(mission_script) { IDLE; return py_str(vm, g_m.module); }
-FN(mission_handler) { IDLE; return add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true) ? py_none() : nothing(); }
+FN(mission_handler) { IDLE; return add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true, 0) ? py_none() : nothing(); }
 FN(mission_next) { IDLE; g_m.next_wanted = true; return py_none(); }
+/* A ship's own handler, of a campaign mission */
+FN(ship_handler)
+{
+    const bc_script_ship_t *s = bc_script_ship_of(vm, self);
+    if (!s) return py_none();
+    return add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true, s->id) ? py_none() : nothing();
+}
+/* Its place stays, with no type: a run through the handlers may be under way */
+FN(ship_handler_off)
+{
+    const bc_script_ship_t *s = bc_script_ship_of(vm, self);
+    for (int i = 0; s && i < g_m.handler_count; i++) {
+        handler *h = &g_m.handlers[i];
+        if (h->own && h->about == s->id && h->type == whole(arg, n, 0) && !strcmp(h->fn, text(arg, n, 1)))
+            h->type = 0;
+    }
+    return py_none();
+}
+py_val bc_script_mission_ship_attr(py_vm *vm, py_val self, const char *name)
+{
+    static const entry LIST[] = { { "AddPythonFuncHandlerForInstance", ship_handler },
+                                  { "RemoveHandlerForInstance", ship_handler_off } };
+    if (!bc_script_story_on()) return nothing();
+    return FIND(LIST);
+}
 static py_val mission_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -573,7 +607,8 @@ static py_val mission_attr(py_vm *vm, py_val self, const char *name)
         { "GetCurrentMission", game_mission }, { "CallNextHandler", mission_next },
         { "GetPrecreatedShip", no_answer }, { "AddPersistentModule", no_answer },
     };
-    return FIND(LIST);
+    const py_val story = bc_script_story_mission(vm, name);
+    return story.kind ? story : FIND(LIST);
 }
 static const py_type MISSION = { "Mission", mission_attr };
 
@@ -600,6 +635,14 @@ FN(event_damage) { WITH_EVENT; return py_float(e->damage); }
 FN(event_hull) { WITH_EVENT; return py_int(e->hull); }
 FN(event_type) { WITH_EVENT; return py_int(e->type); }
 FN(event_message) { WITH_EVENT; return e->message >= 0 ? py_host_obj(vm, &MESSAGE, e->message, 0) : py_none(); }
+/* Only a campaign mission asks these: the ship that fired, and the region it happened in */
+FN(event_firer)
+{
+    WITH_EVENT;
+    const bc_script_ship_t *s = e->from ? bc_script_ship_by_id(e->from) : NULL;
+    return s ? bc_script_a_ship(vm, s) : py_none();
+}
+FN(event_region) { WITH_EVENT; return py_str(vm, bc_script_story_players_region()); }
 static py_val event_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -607,7 +650,9 @@ static py_val event_attr(py_vm *vm, py_val self, const char *name)
         { "GetPlayerID", event_player }, { "GetDamage", event_damage }, { "IsHullHit", event_hull },
         { "GetMessage", event_message }, { "GetEventType", event_type },
     };
-    return FIND(LIST);
+    static const entry STORY[] = { { "GetFiringObject", event_firer }, { "GetCString", event_region } };
+    const py_val v = FIND(LIST);
+    return v.kind || !bc_script_story_on() ? v : FIND(STORY);
 }
 static const py_type EVENT = { "TGEvent", event_attr };
 
@@ -627,7 +672,7 @@ FN(create_timer)
     int i = 0;
     while (i < MANY_TIMERS && g_m.timers[i].on) i++;
     if (i == MANY_TIMERS) return py_raise(vm, "MemoryError", "too many timers");
-    if (!add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true)) return nothing();
+    if (!add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true, 0)) return nothing();
     const f32 start = real(arg, n, 2), lasts = real(arg, n, 4);
     g_m.timers[i] = (timer){ .on = true, .id = ++g_m.made, .type = whole(arg, n, 0), .at = start,
                              .every = real(arg, n, 3), .until = lasts < 0.0f ? -1.0f : start + lasts };
@@ -678,7 +723,7 @@ FN(get_network) { IDLE; return py_host_obj(vm, &NETWORK, 0, 0); }
 FN(get_game) { IDLE; return py_host_obj(vm, &GAME, 0, 0); }
 FN(next_event) { IDLE; return py_int(MISSION_EVENTS + g_m.next_event++); }
 FN(episode_event) { IDLE; return py_int(EPISODE_EVENTS + whole(arg, n, 0)); }
-FN(add_broadcast) { IDLE; return add_handler(vm, whole(arg, n, 0), text(arg, n, 2), false) ? py_none() : nothing(); }
+FN(add_broadcast) { IDLE; return add_handler(vm, whole(arg, n, 0), text(arg, n, 2), false, 0) ? py_none() : nothing(); }
 
 /* What the game's text files say, where a script needs it. A name there stands for itself but
  * where something is filled in. The words are ours and no player reads them. */
@@ -776,6 +821,11 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
     if (!its.kind) its = bc_script_events_app(vm, name);
     if (!its.kind) its = bc_script_story_app(vm, name);
     if (its.kind) return its;
+    /* A story's menus of regions, which its players' games have: nothing here warps. */
+    if (bc_script_story_on() && (begins(name, "SortedRegionMenu") || begins(name, "STButton") ||
+                                  begins(name, "TacticalControlWindow") || begins(name, "STMenu") ||
+                                  begins(name, "STCharacterMenu")))
+        return py_native_named(vm, "of the menus", a_thing, self);
     if (begins(name, "SPECIES_") || begins(name, "MWT_")) return py_int(0);  /* a picture's, a window's */
     if (finishes(name, "_Cast")) return py_native_named(vm, "a cast", same, self);
     if (!strcmp(name, "TGSequence_Create") || !strcmp(name, "TGScriptAction_Create"))
@@ -897,7 +947,9 @@ static bool call(const char *path, const py_val *arg, int n, bool *said)
 
 static bool handle(handler *h, event e)
 {
-    const py_val arg[2] = { py_host_obj(g_m.vm, &MISSION, 0, 0), an_event(g_m.vm, e) };
+    const bc_script_ship_t *s = h->about ? bc_script_ship_by_id(h->about) : NULL;
+    const py_val arg[2] = { s ? bc_script_a_ship(g_m.vm, s) : py_host_obj(g_m.vm, &MISSION, 0, 0),
+                            an_event(g_m.vm, e) };
     return call(h->fn, arg, 2, &h->said);
 }
 static bool fire(event e)
@@ -907,6 +959,7 @@ static bool fire(event e)
     g_m.next_wanted = true;
     for (int i = count - 1; i >= 0 && g_m.next_wanted; i--) {
         if (!g_m.handlers[i].own || g_m.handlers[i].type != e.type) continue;
+        if (g_m.handlers[i].about && g_m.handlers[i].about != e.dest) continue;
         g_m.next_wanted = false;
         good = handle(&g_m.handlers[i], e) && good;
     }
@@ -1073,6 +1126,8 @@ static bool load(bool first, char *why, size_t room)
     bool good = our_modules();
     /* A story mission has no menus and none of the multiplayer's scripts beside it. */
     if (bc_script_story_on()) {
+        /* Its menus of regions are the players' to have; nothing here warps. */
+        bc_script_story_left_out(STORY_WARP);
         if (good && py_import(g_m.vm, g_m.module, &m)) {
             if (first) load_orders();
             return true;
@@ -1177,7 +1232,9 @@ bool bc_script_mission_start(const py_host *host, char *why, size_t room)
     g_m.host = *host;
     g_m.dice = bc_ms_now();
     if (!load(true, why, room)) return false;
-    if (!initialize() || !make_ships() || !ring_timers(true)) {           /* for its files: nothing comes of it yet */
+    /* A story is not tried out: it expects its first captain to be there. */
+    if (!bc_script_story_on() &&
+        (!initialize() || !make_ships() || !ring_timers(true))) {  /* for its files: nothing comes of it yet */
         snprintf(why, room, "The script %s does not run here: %.300s", g_m.module, py_error(g_m.vm));
         return false;
     }
@@ -1209,11 +1266,29 @@ void bc_script_mission_renew(void)
     g_m.on = g_m.begun = g_m.renewed = true;
     bc_script_ships_clear(true);
     g_m.began = g_game_time;
-    initialize();
+    g_m.waits = bc_script_story_on();               /* for the first captain's ship */
+    if (!g_m.waits) initialize();
     py_settle(g_m.vm);
 }
 
 bool bc_script_mission_is_story(void) { return bc_script_mission_on() && bc_script_story_on(); }
+
+void bc_script_mission_try(void) { bc_story_try = true; }
+
+/* A story that began, and nobody is left to play it. */
+bool bc_script_mission_deserted(void)
+{
+    if (!bc_script_mission_is_story() || !g_m.begun || g_m.waits) return false;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_IN_GAME) return false;
+    return true;
+}
+
+/* Any on either side: without one there is nothing that could be lost. */
+bool bc_script_mission_has_picked(void)
+{
+    return g_m.begun && g_m.picks && (g_picked[0].count || g_picked[1].count);
+}
 
 bool bc_script_mission_rests(void)
 {
@@ -1301,6 +1376,14 @@ bool bc_script_mission_tell(int slot, int system, int player_limit, int time_lim
 {
     static const char SHARED[] = "Multiplayer.MissionMenusShared";
     if (!g_m.begun) return false;
+    if (bc_script_story_on()) {             /* a campaign mission has no message of its own for it */
+        u8 msg[32];
+        int len = bc_mission_init_build(msg, sizeof(msg), system, player_limit, time_limit, end_time,
+                                        g_frag_limit);
+        if (len <= 0) return false;
+        if (bc_mode()->spectators) msg[len++] = 0;
+        return bc_queue_reliable(slot, msg, len);
+    }
     set_in(SHARED, "g_iSystem", py_int(system));
     pick_map(system);
     set_in(SHARED, "g_iPlayerLimit", py_int(player_limit));
@@ -1342,6 +1425,15 @@ void bc_script_mission_ship(int slot)
     if (!g_m.begun) return;
     bc_script_mission_took_away(slot);              /* the one before it; most are gone already */
     if (!new_ship(slot)) LOG_WARN("script", "slot=%d: the mission's script cannot be told of this ship", slot);
+    else if (g_m.waits && slot < BC_MAX_PLAYERS) {
+        g_m.waits = false;
+        LOG_INFO("script", "The story begins: %s has a ship", g_peers.peers[slot].name);
+        py_budget(g_m.vm, BEGIN_STEPS);
+        bc_script_story_starting(true);
+        initialize();
+        bc_script_story_starting(false);
+        py_budget(g_m.vm, CALL_STEPS);
+    }
     after_a_call();
 }
 
@@ -1397,6 +1489,7 @@ void bc_script_mission_hurt(i32 by, int from, int slot, f32 shields, f32 hull)
     if (!has_time()) return;
     event e = about(s->id);
     e.by = who_did_it(by, who);
+    e.from = who ? who->id : 0;
     e.damage = shields;
     if (shields > 0.0f) happens("ET_WEAPON_HIT", e);
     e.damage = hull;

@@ -10,6 +10,8 @@ average instead of one by one. With "dup", that part arrives twice. With "cut",
 (AT, SECONDS), nothing gets through for so long, so long after the start. The same
 "seed" gives the same chances again: 1, the fixed control, is one stream of them for
 both directions; a pair (towards the server, towards the players) is one for each.
+With "version", the players at that
+address send another game version: the hash in their first checksum answer is changed.
 With "record", every packet is written down as
 it came in, for tools/wire_view.py: seconds, S>C or C>S, the player's address, hex.
 """
@@ -21,6 +23,7 @@ import threading
 import time
 
 import game_clock      # a recording is stamped with the games' time
+import wire_view       # the stream cipher
 
 
 # Recorded, so that a run can be flown again: 0 is the control every run had before.
@@ -34,9 +37,22 @@ def possible(lose, burst):
     return burst <= 1 or lose >= 1 or lose <= burst * (1 - lose) + 1e-9
 
 
+def other_version(data):
+    """A player's packet; if it holds the answer to the first file check, [0x21][round 0]
+    and the hash of the game version, with that hash changed."""
+    if len(data) < 2:
+        return data
+    plain = bytearray(wire_view.decrypt(data))
+    at = plain.find(b"\x21\x00", 2)
+    if at < 0 or at + 6 > len(plain):
+        return data
+    plain[at + 2] ^= 0x55
+    return wire_view.decrypt(bytes(plain), sealing=True)
+
+
 class Link:
     def __init__(self, listen, server, least, most, address="127.0.0.1", seed=1,
-                 lose=0.0, record=None, dup=0.0, burst=1.0, cut=None):
+                 lose=0.0, record=None, dup=0.0, burst=1.0, cut=None, version=None):
         if not possible(lose, burst):
             raise ValueError(f"{lose:.0%} lost cannot come in runs of {burst:g} packets")
         self.server, self.least, self.most = (address, server), least / 1e3, most / 1e3
@@ -50,6 +66,7 @@ class Link:
         self.dup, self.burst, self.cut = dup, max(1.0, burst), cut
         self.losing = {"C>S": False, "S>C": False}
         self.began = time.perf_counter()
+        self.version = version
         self.players = {}                       # where a player is -> the socket we use for it
         self.owners = {}
         self.late = []
@@ -134,6 +151,8 @@ class Link:
                     own.bind((came_from[0], 0))     # the server tells players by address
                     self.players[came_from] = own
                     self.owners[own] = came_from
+                if came_from[0] == self.version:
+                    data = other_version(data)
                 self.note("C>S", came_from, data)
                 self.later(self.players[came_from], data, self.server, "C>S", came_from)
             self.deliver()

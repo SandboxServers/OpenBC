@@ -242,6 +242,8 @@ static void usage(const char *prog)
         "                     a ship counts, its shields and its systems, and a mission\n"
         "                     with rules of its own has them\n"
         "  --allow-unknown-scripts  Also those not in manifests/known-scripts.txt\n"
+        "  --story-try        For testing a campaign mission: goes on where its plot needs\n"
+        "                     something the server does not have\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --log-flood-cap    Cap how fast any one log line may repeat, so a client cannot\n"
         "                     flood the log (off by default; for public servers)\n"
@@ -266,7 +268,8 @@ static void usage(const char *prog)
         "  --telemetry <to>   Tell everything the server does to file:<path> or\n"
         "                     http://<host>:<port> of a ClickHouse (default: off).\n"
         "                     Password: OPENBC_TELEMETRY_PASSWORD or server.toml\n"
-        "  --telemetry-user <name>    Whom to tell it as\n"
+        "  --telemetry-user <name>    Whom to tell it as\n");
+    fprintf(stderr,
         "  --telemetry-run, --telemetry-machine <text>   This session and this machine\n"
         "  --telemetry-scene, --telemetry-build <text>   What is flown, and which build\n"
         "  --telemetry-personal  Tell names, addresses and message bytes as they are\n"
@@ -320,6 +323,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--manifest", true },
     { "--scripts", true },
     { "--allow-unknown-scripts", false },
+    { "--story-try", false },
     { "--collision", false },
     { "--no-collision", false },
     { "--keep-wrecks", false },
@@ -720,6 +724,8 @@ int main(int argc, char **argv)
             scripts_path = argv[++i];
         } else if (strcmp(argv[i], "--allow-unknown-scripts") == 0) {
             unknown_scripts = true;
+        } else if (strcmp(argv[i], "--story-try") == 0) {
+            bc_script_mission_try();
         } else if (strcmp(argv[i], "--collision") == 0) {
             g_collision_dmg = true;
         } else if (strcmp(argv[i], "--no-collision") == 0) {

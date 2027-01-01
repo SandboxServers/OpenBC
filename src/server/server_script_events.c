@@ -67,6 +67,10 @@ int bc_script_event_kind(const char *name)
     if (i == g_e.kind_count) snprintf(g_e.kinds[g_e.kind_count++], sizeof(g_e.kinds[0]), "%.39s", name);
     return i + 1;
 }
+const char *bc_script_event_name(int type)
+{
+    return type > 0 && type <= g_e.kind_count ? g_e.kinds[type - 1] : "";
+}
 int bc_script_event_known(const char *name)
 {
     for (int i = 0; i < g_e.kind_count; i++) if (!strcmp(g_e.kinds[i], name)) return i + 1;
@@ -140,6 +144,8 @@ static const py_type EVENT = { "TGEvent", event_attr };
 
 static void wait_for_it(py_vm *vm, py_val event)
 {
+    if (bc_script_story_on() && bc_script_story_takes(py_at(py_tied(event), TO), py_at(py_tied(event), ABOUT)))
+        return;
     if (g_e.waiting_count < MANY_WAITING) { g_e.waiting[g_e.waiting_count++] = event; return; }
     (void)vm;
     if (!g_e.full_said) LOG_WARN("script", "The mission's scripts are told of more than they hear (said once)");

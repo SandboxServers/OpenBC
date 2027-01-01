@@ -1641,6 +1641,25 @@ bool bc_restart_round(const char *why)
     return g_round_waits;
 }
 
+/* Nobody is on the server, and the ships its host picked have had a battle of their own. They
+ * don't wait for anybody, as the clock does, and what is lost of them comes again with a new
+ * round only. Whoever was here before has nobody to go on against either. Who is still
+ * showing their files does not count: they may be turned away. */
+static bool ships_fought_alone(void)
+{
+    if (!bc_script_mission_has_picked() || bc_script_mission_rests() || bc_captains_seats() > 0) return false;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_LOBBY) return false;
+    return true;
+}
+
+void bc_round_for_accepted_person(void)
+{
+    if (!ships_fought_alone()) return;
+    LOG_INFO("game", "Somebody comes to an empty server: a new round, with all its ships");
+    start_new_round(false);
+}
+
 /* Where the round waited for people, the first one finds a whole round, not what the
  * captains have used up of one; one who was in this round finds it as it is. Where
  * rounds run on by themselves, everybody finds them as they are. Called before that
@@ -1695,6 +1714,11 @@ void bc_next_round_tick(f32 dt)
 {
     static f32 waited;
     watch_warps(dt);
+    if (bc_script_mission_deserted()) {
+        LOG_INFO("game", "Nobody is left in the story: it waits for the next captain");
+        start_new_round(false);
+        return;
+    }
     if (g_round_waits) {
         waited = 0.0f;
         tick_waiting_round();

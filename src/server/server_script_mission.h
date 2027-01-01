@@ -37,9 +37,15 @@ bool bc_script_mission_tell(int slot, int system, int player_limit, int time_lim
 /* A new game is only seconds old: a player's wish for another is not heard yet, since each
  * is a lot of work. */
 bool bc_script_mission_rests(void);
+/* This round has ships nobody flies that the host picked (team1_ships, team2_ships). */
+bool bc_script_mission_has_picked(void);
 
 /* A story that has ended stays ended: no next round comes of itself. */
 bool bc_script_mission_is_story(void);
+/* A story that began and has no captain left: it is to start over for the next. */
+bool bc_script_mission_deserted(void);
+/* --story-try: a campaign mission goes on without what its plot needs, for testing it */
+void bc_script_mission_try(void);
 
 /* What has happened. A player's number is 0 for nobody, a ship is named by its slot. A
  * player who causes this more often than anybody can mean it is not heard each time; of

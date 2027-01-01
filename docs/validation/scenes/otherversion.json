@@ -1,0 +1,57 @@
+[
+ {
+  "version": 1,
+  "about": "Beta joins with another game version (its version hash is changed on the way): what it is told, and that Alpha plays on (JOIN-19).",
+  "setup": {
+   "mission": "Mission1",
+   "map": 1,
+   "other_version": "127.0.0.2",
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "100 0 0",
+    "team": 0
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 8,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "knock Beta",
+    "watch": 15,
+    "answer": "knocked",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 8,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alive",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]

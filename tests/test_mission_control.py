@@ -35,6 +35,10 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
 from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, public, records, repo, scoreboard, seen, sessions, standing, telemetry, views, web  # noqa: E402
 
+# The board runs git below the others' priority, so as not to disturb flights. On a full machine such a git may wait for
+# minutes, and here it is its answer that counts.
+repo.LOW = repo.NO_WINDOW
+
 NOW = 1_800_000_000.0
 
 
@@ -524,6 +528,15 @@ class Folders(unittest.TestCase):
             self.assertEqual(again.busy, True)
         again.make()                                                        # fails: the kept answer stays
         self.assertEqual((again.kept['now']['commit'], again.error, again.busy), ('abc', 'ZeroDivisionError: division by zero', False))
+
+    def test_a_paused_reckoning_is_not_started_and_the_last_answer_stays(self):
+        asked = []
+        where = types.SimpleNamespace(state=os.path.join(self.dir, 'pa'), repo='', shared=self.dir, evidence_paused=True)
+        s = standing.Standing(where, ask=lambda: asked.append(1))
+        s.kept = {'now': {'commit': 'abc'}, 'days': {}}
+        s.fresh('def', 1e9)
+        self.assertEqual((asked, s.busy, s.tried, s.kept['now']['commit']), ([], False, 0, 'abc'))
+        self.assertEqual([config.Config(d).evidence_paused for d in ({}, {'evidence_paused': True}, {'evidence_paused': 'no'})], [False, True, False])
 
     def test_the_reckoning_reads_the_shared_folder_of_the_board(self):
         config = types.SimpleNamespace(state=os.path.join(self.dir, 'ev'), repo='', shared='the-shared-folder')
@@ -2598,6 +2611,7 @@ class Designs(unittest.TestCase):
             console.log(/panel above/.test(holdWords(t, cells, true)), /1 of the 1 closed/.test(holdWords(t, cells)));
             S.standing.failed = 'RuntimeError: MemoryError'; S.standing.on.made = 1e9; S.standing.newest = {commit: 'm'}; buildShown = 'b';
             console.log(plain(standingPanel()).match(/The last try.*?with main at m, /)[0], /5 of them still hold for main after change #8/.test(standingPanel()), standingPanel().match(/MemoryError/g).length);
+            S.standing.failed = null; S.standing.paused = true; console.log(/is paused, because it took too much memory[.] Which checks still hold is as of .*, with main at m[.]/.test(plain(standingPanel())));
             me.public = true; console.log(standingPanel() === '');""").splitlines()
         self.assertEqual(said, ['5 of 9 checks have been shown once. How many still hold is being worked out; that takes some minutes.', '5 shown once, on some build, not known still hold for this build',
                                 '5 of 9 checks have been shown once. 3 of them still hold for the frozen build. 2 need another look, because code they judge is different there. That doesn’t mean they’re broken.',
@@ -2606,7 +2620,7 @@ class Designs(unittest.TestCase):
                                 '5 shown once, on some build, 1 still hold for this build', '5 of 9 checks have been shown once. 5 of them still hold for main after change #8.', 'true',
                                 '5 shown once, on some build, 3 still hold for this build', 'true true', 'Today: not known newly closed, not known renewed, not known reopened',
                                 'Today: 2 newly closed, 20 renewed, 1 reopened', 'true', 'true true',
-                                'The last try to work this out again failed (RuntimeError: MemoryError). The numbers here, for whichever build, rest on the last try that worked: with main at m,  true 1', 'true'])
+                                'The last try to work this out again failed (RuntimeError: MemoryError). The numbers here, for whichever build, rest on the last try that worked: with main at m,  true 1', 'true', 'true'])
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_this_pc_has_one_row_of_what_flies_here(self):

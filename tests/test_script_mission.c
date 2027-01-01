@@ -2394,6 +2394,59 @@ TEST(the_ships_a_host_picks_come_each_round)
     }
 }
 
+/* They fight on with nobody there, and the clock waits. So the first to come gets a new round,
+ * and nobody after that one. */
+static bool come(bool accepted)             /* true: with a new round */
+{
+    const f32 began = g_m.began;
+    bc_round_for_first_person(0x0100007F);      /* as a connect does */
+    if (accepted) bc_round_for_accepted_person();   /* as it does once the files are right */
+    return g_m.began != began;
+}
+TEST(the_first_to_come_finds_all_picked_ships)
+{
+    ASSERT(fleets_meet("Galaxy", "Warbird"));
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) if (i != BC_BASE_SLOT) g_peers.peers[i].state = PEER_EMPTY;
+    const int lost = FIRST + 1;
+    g_peers.peers[lost].has_ship = g_peers.peers[lost].ship.alive = false;
+    ASSERT(!come(true));                        /* the round has only begun */
+    g_game_time += 400.0f;
+    ASSERT(!come(false));                       /* turned away for their files */
+    ASSERT(!g_peers.peers[lost].has_ship);
+    g_peers.peers[1].state = PEER_CHECKSUMMING_FINAL;
+    g_peers.peers[2].state = PEER_CHECKSUMMING; /* who stays there keeps nobody from it */
+    ASSERT(come(true));
+    ASSERT(g_peers.peers[lost].has_ship && g_peers.peers[lost].ship.alive);
+
+    /* Somebody is there, if only choosing a ship: the round is theirs. */
+    g_game_time += 400.0f;
+    g_peers.peers[1].state = PEER_LOBBY;
+    ASSERT(!come(true));
+    g_peers.peers[1].state = PEER_IN_GAME;
+    ASSERT(!come(true));
+    g_peers.peers[1].state = g_peers.peers[2].state = PEER_EMPTY;
+    ASSERT(come(true));
+}
+
+/* Every other game goes on as it was: one without such a script, as all of the game's own modes
+ * and a mod's Deathmatch are, and one whose script brings its own ships. */
+TEST(other_rounds_wait_as_they_did)
+{
+    bc_script_mission_stop();
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) if (i != BC_BASE_SLOT) g_peers.peers[i].state = PEER_EMPTY;
+    g_game_time = 500.0f;
+    g_round_end_time = 900.0f;
+    g_team_kills[0] = 3;                        /* a new round would forget them */
+    bc_round_for_first_person(0x0100007F);
+    bc_round_for_accepted_person();
+    ASSERT(g_team_kills[0] == 3 && g_round_end_time == 900.0f);
+    ASSERT(round_begins(WAVES));
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) if (i != BC_BASE_SLOT) g_peers.peers[i].state = PEER_EMPTY;
+    g_game_time += 400.0f;
+    ASSERT(!g_m.picks && !come(true));
+    g_team_kills[0] = 0;
+}
+
 TEST(what_a_host_picks_is_looked_at_first)
 {
     char many[BC_SCRIPT_PICKED * 8 + 8] = "";
@@ -2585,6 +2638,8 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_jumps_to_a_planet_and_as_a_wreck);
     RUN(an_order_that_fails_does_no_harm);
     RUN(the_ships_a_host_picks_come_each_round);
+    RUN(the_first_to_come_finds_all_picked_ships);
+    RUN(other_rounds_wait_as_they_did);
     RUN(what_a_host_picks_is_looked_at_first);
     RUN(a_side_counts_as_who_did_it);
     RUN(a_picked_station_fires_at_the_other_side);

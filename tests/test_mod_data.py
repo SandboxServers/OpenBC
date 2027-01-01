@@ -79,12 +79,13 @@ def model(name):
             "\treturn kShipStats\n")
 
 
-def projectile(damage, constant):
+def projectile(damage, constant, lifetime="", given=""):
     values = zip(("GetLaunchSpeed", "GetDamage", "GetPowerCost", "GetGuidanceLifetime",
                   "GetMaxAngularAccel"), ("30.0", damage, "20.0", "6.0", "0.15"))
     return ("import App\ndef Create(pTorp):\n\tpTorp.SetDamageRadiusFactor(0.5)\n"
             "\timport Multiplayer.SpeciesToTorp\n"
-            f"\tpTorp.SetNetType(Multiplayer.SpeciesToTorp.{constant})\n\treturn 0\n"
+            f"\tpTorp.SetNetType(Multiplayer.SpeciesToTorp.{constant})\n{given}\treturn 0\n"
+            + (f"def GetLifetime():\n\treturn {lifetime}\n" if lifetime else "")
             + "".join(f"def {name}():\n\treturn {value}\n" for name, value in values))
 
 
@@ -317,6 +318,16 @@ def test_a_list_written_out():
         assert text in report, (text, report)
     assert found["gamemodes/mission2.json"]["teams"] is True
     assert found["gamemodes/mission1.json"]["teams"] is False
+
+
+def test_a_lifetime_counts_only_where_it_is_given():
+    def lasts(*lifetime):
+        _, found = made({**WRITTEN, "Tactical/Projectiles/Dart.py":
+                         projectile("5.0", "DART", *lifetime)})
+        return found["projectiles/dart.json"]["lifetime"]
+    given = "\tpTorp.SetLifetime(GetLifetime())\n"
+    assert lasts("8.0", given) == 8.0
+    assert lasts("0.01") == 0.0 and lasts("App.Luck()") == 0.0 and lasts() == 0.0
 
 
 def test_what_a_mission_is_comes_from_its_script():

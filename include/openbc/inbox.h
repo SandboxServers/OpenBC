@@ -38,6 +38,12 @@ typedef struct {
     u8   data[BC_MAX_PACKET_SIZE];
 } bc_inbox_entry_t;
 
+/* What a reliable message did other than come in its turn, for the telemetry. */
+typedef enum {
+    BC_INBOX_HAD, BC_INBOX_HELD_ALREADY, BC_INBOX_EARLY, BC_INBOX_NO_ROOM, BC_INBOX_TOO_FAR,
+    BC_INBOX_BAD_LENGTH, BC_INBOX_PAST_PARTS, BC_INBOX_PASSED_OVER, BC_INBOX_ODD_KINDS
+} bc_inbox_odd_t;
+
 /* All zero is a new inbox. Every number held is in [next, next + BC_INBOX_HELD), so
  * seq % BC_INBOX_HELD finds the parts of one number without a search: a sender of
  * nonsense costs no more per message with a full store than with an empty one. */
@@ -49,6 +55,8 @@ typedef struct {
     u16              first[BC_INBOX_HELD];    /* by seq: the entries; +1, 0 = none */
     bc_inbox_entry_t held[BC_INBOX_HELD];
     bool             takes_files; /* the longer limits; a server's inbox never */
+    u32              odd[BC_INBOX_ODD_KINDS];  /* not yet told */
+    u16              odd_seq;     /* the number of the last of them */
     u8               whole[BC_INBOX_FILE_WHOLE];
 } bc_inbox_t;
 
@@ -58,5 +66,10 @@ bool bc_inbox_put(bc_inbox_t *in, const bc_transport_msg_t *msg);
 
 /* The next message in order, or NULL. Valid until the next call. */
 u8 *bc_inbox_next(bc_inbox_t *in, int *len);
+
+/* Tells what has been counted since the last call, if anything: one row, however many
+ * datagrams it was, so that a sender cannot fill the telemetry. Call about once a
+ * second, and before the inbox is emptied. */
+void bc_inbox_tell(bc_inbox_t *in, int slot);
 
 #endif /* OPENBC_INBOX_H */

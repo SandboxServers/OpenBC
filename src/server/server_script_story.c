@@ -37,6 +37,8 @@ typedef struct {
     py_val module, function, args[MANY_ARGS];
     int count;
     char line[64], speaker[32], database[96];
+    bool queued;                    /* one of those that play one after another */
+    char group[24];                 /* the name it was registered under, to be ended by */
 } action;
 
 typedef struct { u32 action; py_val event; } waiting_event;
@@ -51,6 +53,10 @@ static struct {
     waiting_event events[MANY_EVENTS];
     bool broken;
     i32 lead;                       /* the player whose ship is "the player" */
+    bool starting;                  /* its Initialize runs and has made no player yet */
+    int mission_text;               /* the mission's own text file: one more than its number */
+    u32 left_out;                   /* a bit for each of LEFT_OUT that has been said */
+    char region[24];                /* the players': where their ship is made; else the map's */
     /* What still holds, for who joins later: by name, as it could be saved. */
     char goals[MANY_GOALS][64], watched[64];
 } g_s;
@@ -151,7 +157,10 @@ static const bc_script_ship_t *players_ship(void)
     return lead->state == HERE || !stands_in ? lead : stands_in;
 }
 
-FN(get_player) { IDLE; return bc_script_a_ship(vm, players_ship()); }
+/* A mission that finds a player before it made one takes it that the mission before it
+ * left one there, and waits for a warp instead of opening. */
+FN(get_player) { IDLE; return g_s.starting ? py_none() : bc_script_a_ship(vm, players_ship()); }
+void bc_script_story_starting(bool starting) { g_s.starting = starting && g_s.on; }
 
 /* --- actions --- */
 
@@ -218,11 +227,19 @@ FN(play)
     if (a && a->state == BUILT && !a->parent) a->state = PENDING;
     return py_none();
 }
+static void said_done(const action *a);
+/* A step of the script's own is over, told from outside the tick: whoever waits hears of it now,
+ * as the tick finds it over already. */
+static void finish_step(action *a)
+{
+    if (!a || a->state != RUNNING || a->kind != A_SCRIPT) return;
+    a->state = DONE;
+    if (!g_s.broken) said_done(a);
+}
 FN(completed)
 {
     IDLE;
-    action *a = self_of(self);
-    if (a && a->state == RUNNING && a->kind == A_SCRIPT) a->state = DONE;
+    finish_step(self_of(self));
     return py_none();
 }
 FN(add_completed_event)
@@ -254,6 +271,21 @@ static py_val action_attr(py_vm *vm, py_val self, const char *name)
 
 FN(new_sequence) { IDLE; return handle_of(vm, new_action(A_SEQUENCE)); }
 
+static py_val database_attr(py_vm *vm, py_val self, const char *name);
+static const py_type DATABASE;
+static py_val character_attr(py_vm *vm, py_val self, const char *name);
+static const py_type CHARACTER;
+
+/* MissionLib.SubtitledLine(database, line, set, who): a step that says a line */
+static void a_subtitled_line(action *a, const py_val *arg, int n)
+{
+    const i32 from = py_host_type(arg[0]) == &DATABASE ? py_host_id(arg[0]) : -1;
+    a->kind = A_LINE;
+    snprintf(a->line, sizeof(a->line), "%s", py_text(arg[1]));
+    if (n > 3 && arg[3].kind == PY_STR) snprintf(a->speaker, sizeof(a->speaker), "%s", py_text(arg[3]));
+    if (from >= 0 && from < MANY_DATABASES) memcpy(a->database, g_s.databases[from], sizeof(a->database));
+}
+
 /* TGScriptAction_Create(module, function, what else the function gets) */
 FN(new_script_action)
 {
@@ -263,15 +295,29 @@ FN(new_script_action)
         a->module = arg[0];
         a->function = arg[1];
         for (int i = 2; i < n && a->count < MANY_ARGS; i++) a->args[a->count++] = arg[i];
+        if (n > 3 && !strcmp(py_text(a->module), "MissionLib") && !strcmp(py_text(a->function), "SubtitledLine"))
+            a_subtitled_line(a, arg + 2, n - 2);
     }
     return handle_of(vm, a);
 }
 
 /* --- who speaks, and from which of the game's text files --- */
 
+FN(say_line)
+{
+    (void)vm;
+    const i32 who = py_host_id(self), from = n && py_host_type(arg[0]) == &DATABASE ? py_host_id(arg[0]) : -1;
+    if (n > 1 && who >= 0 && who < MANY_NAMES)
+        tell(TELL_LINE, 3, from >= 0 && from < MANY_DATABASES ? g_s.databases[from] : "", py_text(arg[1]),
+             g_s.names[who]);
+    return py_none();
+}
 static py_val character_attr(py_vm *vm, py_val self, const char *name)
 {
-    static const entry LIST[] = { { "GetObjID", object_id } };
+    static const entry LIST[] = { { "SayLine", say_line },
+        { "GetObjID", object_id }, { "SetLocation", nothing_to_do },       /* for the eye */
+        { "SetCharacterName", nothing_to_do },
+    };
     return FIND(LIST);
 }
 static const py_type CHARACTER = { "CharacterClass", character_attr };
@@ -307,9 +353,11 @@ static const py_type CHARACTER_ACTION = { "CharacterAction", kinds_of_character_
 static py_val database_attr(py_vm *vm, py_val self, const char *name);
 static const py_type DATABASE = { "TGLocalizationDatabase", database_attr };
 FN(its_name) { IDLE; return n ? arg[0] : py_str(vm, ""); }
+FN(has_no_string) { IDLE; return py_int(0); }
 static py_val database_attr(py_vm *vm, py_val self, const char *name)
 {
-    static const entry LIST[] = { { "GetString", its_name } };
+    /* The words are the players': to the server a name stands for itself, and none is looked up. */
+    static const entry LIST[] = { { "GetString", its_name }, { "HasString", has_no_string } };
     return FIND(LIST);
 }
 FN(load_database)
@@ -346,6 +394,7 @@ FN(queue_action)
     action *a = arg_action(arg, n, 0);
     if (a && a->state == BUILT && !a->parent) {
         a->after = (i32)g_s.queued;
+        a->queued = true;
         a->state = PENDING;
         g_s.queued = a->number;
     }
@@ -382,6 +431,16 @@ static const char *const ONLY_SHOWN[] = {
     "StartCutscene", "CutsceneCameraBegin", "CutsceneCameraEnd", "ChangeRenderedSet", "ChangeToBridge",
     "PreloadSequenceLines", "ViewscreenOn", "ViewscreenOff", "ViewscreenWatchObject", "CallWaiting", "FadeOut",
 };
+/* MissionLib.GameOver: the mission is lost. Nothing else of it happens. */
+static void mission_over(void)
+{
+    if (g_s.broken) return;
+    g_s.broken = true;
+    LOG_INFO("script", "The mission is over: lost");
+    tell(TELL_WORDS, 1, "Mission over.", "", "");
+    bc_end_round(BC_END_REASON_OVER, "story");
+}
+
 static bool shown_not_run(const action *a)
 {
     const char *module = py_text(a->module), *function = py_text(a->function);
@@ -389,6 +448,7 @@ static bool shown_not_run(const action *a)
         return false;
     bool shown = false;
     for (size_t i = 0; i < COUNT(ONLY_SHOWN); i++) shown = shown || !strcmp(function, ONLY_SHOWN[i]);
+    if (!strncmp(function, "Viewscreen", 10)) bc_script_story_left_out(STORY_VIEWSCREEN);
     if ((!strcmp(function, "DropAndWatch") || !strcmp(function, "TargetWatch") ||
          !strcmp(function, "LockedView")) && a->count > 1)
     {
@@ -397,6 +457,9 @@ static bool shown_not_run(const action *a)
     } else if (!strcmp(function, "EndCutscene")) {
         g_s.watched[0] = '\0';
         tell(TELL_CUTSCENE_END, 0, "", "", "");
+    }
+    else if (!strcmp(module, "MissionLib") && !strcmp(function, "GameOver")) {
+        mission_over();
     }
     else if (!shown && strcmp(function, "DropAndWatch") && strcmp(function, "TargetWatch") &&
              strcmp(function, "LockedView")) {
@@ -462,6 +525,8 @@ static void away(u32 number)
     for (int i = 0; i < MANY_ACTIONS; i++)
         if (g_s.actions[i].state != FREE_SLOT && g_s.actions[i].parent == (i32)number)
             away(g_s.actions[i].number);
+    for (int i = 0; i < MANY_EVENTS; i++)           /* nobody is told of one that never was over */
+        if (g_s.events[i].action == number) g_s.events[i].action = 0;
     g_s.actions[number % MANY_ACTIONS].state = FREE_SLOT;
 }
 
@@ -546,6 +611,8 @@ void bc_script_story_hold(py_vm *vm)
 static const py_type REGION;
 static const py_type PLACE;
 
+const char *bc_script_story_players_region(void) { return g_s.region[0] ? g_s.region : g_world.name; }
+
 static py_val a_region(py_vm *vm, const char *name)
 {
     int i = 0;
@@ -557,10 +624,16 @@ static py_val a_region(py_vm *vm, const char *name)
     return !strcmp(g_regions[i], g_world.name) ? bc_script_the_set(vm) : py_host_obj(vm, &REGION, i, 0);
 }
 FN(region_name) { IDLE; return py_str(vm, g_regions[py_host_id(self) % MANY_REGIONS]); }
+FN(nothing_there) { IDLE; return py_none(); }       /* no ship is made where the players are not */
 static py_val region_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "GetName", region_name } };
-    return FIND(LIST);
+    const py_val own = FIND(LIST);
+    py_val v;
+    if (own.kind || strcmp(g_regions[py_host_id(self) % MANY_REGIONS], bc_script_story_players_region()))
+        return own.kind || strcmp(name, "GetObject") ? own : py_native(vm, "GetObject", nothing_there, self);
+    /* The players' own, though not named as the map is: it has all the set has. */
+    return py_get(vm, bc_script_the_set(vm), name, &v) ? v : nothing();
 }
 static const py_type REGION = { "SetClass", region_attr };
 
@@ -572,7 +645,26 @@ FN(setup_region)
     return a_region(vm, dot ? dot + 1 : module);
 }
 
-bool bc_script_story_elsewhere(py_val set) { return py_host_type(set) == &REGION; }
+bool bc_script_story_elsewhere(py_val set)
+{
+    return py_host_type(set) == &REGION &&
+           strcmp(g_regions[py_host_id(set) % MANY_REGIONS], bc_script_story_players_region());
+}
+
+const char *bc_script_story_region_of(py_val set)
+{
+    return py_host_type(set) == &REGION ? g_regions[py_host_id(set) % MANY_REGIONS] : g_world.name;
+}
+
+/* MissionLib.CreatePlayerShip(class, set, name, place): the players have their own ships;
+ * what it says is which region they play in. */
+FN(create_player_ship)
+{
+    if (n > 1 && py_host_type(arg[1]) == &REGION)
+        snprintf(g_s.region, sizeof(g_s.region), "%s", g_regions[py_host_id(arg[1]) % MANY_REGIONS]);
+    g_s.starting = false;
+    return get_player(vm, self, arg, n);
+}
 
 FN(new_place)
 {
@@ -640,25 +732,150 @@ bool bc_script_story_place(const char *region, const char *name,
     return false;
 }
 
+/* The bridge and the sets one is called from are the players' games' to show: names here. */
+FN(setup_bridge_set) { IDLE; return a_region(vm, n ? py_text(arg[0]) : ""); }
+FN(setup_character)
+{
+    (void)self;
+    const char *module = n ? py_text(arg[0]) : "", *dot = strrchr(module, '.');
+    const int i = name_number(g_s.names[0], MANY_NAMES, sizeof(g_s.names[0]), dot ? dot + 1 : module);
+    return i < 0 ? py_none() : py_host_obj(vm, &CHARACTER, i, 0);
+}
+FN(game_over) { IDLE; mission_over(); return py_none(); }
+FN(delete_all_goals)
+{
+    IDLE;
+    for (int i = 0; i < MANY_GOALS; i++) {
+        if (!g_s.goals[i][0]) continue;
+        tell(TELL_GOAL_DONE, 1, g_s.goals[i], "", "");
+        g_s.goals[i][0] = '\0';
+    }
+    return py_none();
+}
+/* Those queued and not yet over never happen. */
+FN(delete_queued)
+{
+    IDLE;
+    for (int i = 0; i < MANY_ACTIONS; i++)
+        if (g_s.actions[i].state != FREE_SLOT && g_s.actions[i].queued) away(g_s.actions[i].number);
+    g_s.queued = 0;
+    return py_none();
+}
+/* App.TGActionManager_RegisterAction(action, name) and _KillActions(name) */
+FN(register_action)
+{
+    IDLE;
+    action *a = arg_action(arg, n, 0);
+    if (n > 1 && strlen(py_text(arg[1])) >= sizeof(a->group))       /* cut, two could be one */
+        return py_raise(vm, "ValueError", "too long a name for a group of actions");
+    if (a && n > 1) snprintf(a->group, sizeof(a->group), "%s", py_text(arg[1]));
+    return py_none();
+}
+FN(kill_actions)
+{
+    IDLE;
+    const char *name = n ? py_text(arg[0]) : "";
+    for (int i = 0; name[0] && i < MANY_ACTIONS; i++)
+        if (g_s.actions[i].state != FREE_SLOT && !strcmp(g_s.actions[i].group, name))
+            away(g_s.actions[i].number);
+    return py_none();
+}
+static py_val manager_attr(py_vm *vm, py_val self, const char *name)
+{
+    (void)vm; (void)self; (void)name;
+    return nothing();
+}
+static const py_type ACTION_MANAGER = { "TGActionManager", manager_attr };
+
+/* The event a script sends that manager to say a step of its own is over. */
+bool bc_script_story_takes(py_val to, py_val about)
+{
+    if (py_host_type(to) != &ACTION_MANAGER) return false;
+    finish_step(py_host_type(about) == &ACTION ? self_of(about) : NULL);
+    return true;
+}
+
+/* App.Game's difficulties. Game_GetDifficulty() says medium. */
+static py_val difficulties(py_vm *vm, py_val self, const char *name)
+{
+    (void)vm; (void)self;
+    return !strcmp(name, "EASY") ? py_int(0) : !strcmp(name, "MEDIUM") ? py_int(1)
+         : !strcmp(name, "HARD") ? py_int(2) : nothing();
+}
+static const py_type DIFFICULTIES = { "Game", difficulties };
+
 py_val bc_script_story_app(py_vm *vm, const char *name)
 {
     static const entry LIST[] = {
         { "TGSequence_Create", new_sequence }, { "TGScriptAction_Create", new_script_action },
         { "CharacterAction_Create", new_character_action },
         { "CharacterClass_GetObject", get_character }, { "Game_GetCurrentPlayer", get_player },
-        { "Waypoint_Create", new_place },
+        { "Waypoint_Create", new_place }, { "TGActionManager_RegisterAction", register_action },
+        { "TGActionManager_KillActions", kill_actions },
     };
     py_val self = py_none();
     if (!g_s.on) return nothing();
     if (!strcmp(name, "CharacterAction")) return py_host_obj(vm, &CHARACTER_ACTION, 0, 0);
+    if (!strcmp(name, "g_kTGActionManager")) return py_host_obj(vm, &ACTION_MANAGER, 0, 0);
+    if (!strcmp(name, "Game")) return py_host_obj(vm, &DIFFICULTIES, 0, 0);
+    static const char *const TYPES[] = { "AT_ONE", "AT_TWO", "AT_THREE", "AT_FOUR" };
+    for (int i = 0; i < 4; i++)
+        if (!strcmp(name, TYPES[i])) return py_int(i);   /* a ship's torpedo types, in order */
     return FIND(LIST);
 }
+
+FN(friendly_fire) { IDLE; bc_script_story_left_out(STORY_FRIENDLY_FIRE); return py_none(); }
+/* The events the server raises (server_script_*.c), and of the others those a mission can
+ * do without. A name that is not ET_ is the mission's own. */
+bool bc_script_story_hears(const char *event)
+{
+    static const char *const RAISED[] = {
+        "ET_CLOAK_COMPLETED", "ET_DECLOAK_BEGINNING", "ET_DELETE_OBJECT_PUBLIC", "ET_ENTERED_SET",
+        "ET_EXITED_SET", "ET_NETWORK_DELETE_PLAYER", "ET_NETWORK_MESSAGE_EVENT", "ET_NEW_PLAYER_IN_GAME",
+        "ET_OBJECT_CREATED_NOTIFY", "ET_OBJECT_DESTROYED", "ET_OBJECT_EXPLODING", "ET_OBJECT_GROUP_CHANGED",
+        "ET_OBJECT_GROUP_OBJECT_ENTERED_SET", "ET_OBJECT_GROUP_OBJECT_EXITED_SET", "ET_SUBSYSTEM_DISABLED",
+        "ET_SUBSYSTEM_OPERATIONAL", "ET_TARGET_WAS_CHANGED", "ET_TORPEDO_ENTERED_SET",
+        "ET_TORPEDO_EXITED_SET", "ET_TORPEDO_FIRED", "ET_TORPEDO_RELOAD", "ET_WEAPON_HIT",
+    };
+    static const struct { const char *name; int what; } WITHOUT[] = {
+        { "ET_EXITED_WARP", STORY_WARP }, { "ET_WARP_BUTTON_PRESSED", STORY_WARP },
+        { "ET_SENSORS_SHIP_IDENTIFIED", STORY_SENSORS }, { "ET_SENSORS_SHIP_FAR_PROXIMITY", STORY_SENSORS },
+        { "ET_FRIENDLY_FIRE_REPORT", STORY_FRIENDLY_FIRE }, { "ET_FRIENDLY_FIRE_GAME_OVER", STORY_FRIENDLY_FIRE },
+        { "ET_WEAPON_FIRED", STORY_FIRING }, { "ET_HAIL", STORY_ORDERS }, { "ET_COMMUNICATE", STORY_ORDERS },
+    };
+    if (strncmp(event, "ET_", 3)) return true;
+    for (size_t i = 0; i < sizeof(RAISED) / sizeof(RAISED[0]); i++)
+        if (!strcmp(event, RAISED[i])) return true;
+    for (size_t i = 0; i < sizeof(WITHOUT) / sizeof(WITHOUT[0]); i++)
+        if (!strcmp(event, WITHOUT[i].name)) { bc_script_story_left_out(WITHOUT[i].what); return true; }
+    return false;
+}
+
+FN(starbase_stock) { IDLE; bc_script_story_left_out(STORY_STOCK); return py_none(); }
+
+FN(save_game) { IDLE; bc_script_story_left_out(STORY_SAVING); return py_none(); }
+FN(watch_on_viewscreen) { IDLE; bc_script_story_left_out(STORY_VIEWSCREEN); return py_none(); }
+FN(players_set) { IDLE; return players_ship() ? bc_script_the_set(vm) : py_none(); }
+
+/* What a plot needs is no rule to go on without: the mission stops, but under --story-try */
+FN(protect)
+{
+    IDLE;
+    if (n && !whole(arg, n, n - 1)) return py_none();       /* it may be hurt again */
+    if (!bc_story_try) return py_raise(vm, "NotImplementedError", "no ship here is safe from harm");
+    bc_script_story_left_out(STORY_INVINCIBLE);
+    return py_none();
+}
+FN(splash) { IDLE; bc_script_story_left_out(STORY_SPLASH); return py_none(); }
 
 py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
 {
     static const entry LIST[] = {
         { "QueueActionToPlay", queue_action }, { "GetPlayer", get_player }, { "AddGoal", add_goal }, { "RemoveGoal", remove_goal },
-        { "SetupSpaceSet", setup_region },
+        { "SetupSpaceSet", setup_region }, { "SetupBridgeSet", setup_bridge_set },
+        { "SetupCharacter", setup_character }, { "CreatePlayerShip", create_player_ship }, { "MakeSubsystemsInvincible", protect }, { "SetupFriendlyFire", friendly_fire }, { "SetTotalTorpsAtStarbase", starbase_stock }, { "SaveGame", save_game }, { "GameOver", game_over }, { "DeleteAllGoals", delete_all_goals },
+        { "DeleteQueuedActions", delete_queued }, { "ShutdownFriendlyFire", friendly_fire },
+        { "ViewscreenWatchObject", watch_on_viewscreen }, { "GetPlayerSet", players_set },
     };
     py_val self = py_none();
     if (!g_s.on) return nothing();
@@ -674,9 +891,74 @@ py_val bc_script_story_helper(py_vm *vm, const char *name)
 }
 
 /* The game's managers load the mission's text files. */
+/* --- the mission itself, the bridge sets and who is in them --- */
+
+FN(set_database)
+{
+    const py_val it = load_database(vm, self, arg, n);
+    if (n) g_s.mission_text = py_host_id(it) + 1;
+    return it;
+}
+FN(get_database)
+{
+    (void)self; (void)arg; (void)n;
+    return g_s.mission_text ? py_host_obj(vm, &DATABASE, g_s.mission_text - 1, 0) : py_none();
+}
+py_val bc_script_story_mission(py_vm *vm, const char *name)
+{
+    static const entry LIST[] = { { "SetDatabase", set_database }, { "GetDatabase", get_database } };
+    py_val self = py_none();
+    if (!g_s.on) return nothing();
+    return FIND(LIST);
+}
+
+FN(get_named_set)
+{
+    IDLE;
+    const char *name = n ? py_text(arg[0]) : "";
+    if (!strcmp(name, g_world.name)) return bc_script_the_set(vm);
+    for (int i = 0; i < g_region_count; i++)
+        if (!strcmp(g_regions[i], name)) return a_region(vm, name);
+    return !strcmp(name, "bridge") ? a_region(vm, name) : py_none();
+}
+
+/* Rules of the single player's that the server does not have. A mission goes on without
+ * them, and the log says which: it is a different mission by that much. */
+bool bc_story_try;
+
+static const char *const LEFT_OUT[] = {     /* in STORY_...'s order; docs/host/campaign.md */
+    "friendly fire limits (nobody is warned for shooting friends, and it never loses the mission)",
+    "warping to other regions (what the mission keeps elsewhere does not happen)",
+    "the viewscreen (a caller is heard and not seen)",
+    "ships that cannot be hurt (those the mission protects can be damaged and destroyed)",
+    "what a ship's explosion does to those near it, as the mission sets it",
+    "which targets the mission wants its ships to prefer",
+    "sensors (the mission is not told that a ship was identified or came near)",
+    "knowing that a captain fired",
+    "the bridge menus' orders to the crew (you cannot hail or ask anybody)",
+    "the starbase's limited stock of torpedoes (it does not run out)",
+    "saving the game (a mission that stops is begun again from its start)",
+};
+void bc_script_story_left_out(int what)
+{
+    if (!(g_s.left_out & 1u << what))
+        LOG_WARN("script", "The story goes on without %s: the server does not have it", LEFT_OUT[what]);
+    g_s.left_out |= 1u << what;
+}
+
+py_val bc_script_story_ship(py_vm *vm, const char *name)
+{
+    static const entry LIST[] = { { "SetInvincible", protect }, { "SetSplashDamage", splash } };
+    py_val self = py_none();
+    if (!g_s.on) return nothing();
+    return FIND(LIST);
+}
+
 py_val bc_script_story_manager(py_vm *vm, const char *name)
 {
-    static const entry LIST[] = { { "Load", load_database } };
+    static const entry LIST[] = { { "Load", load_database }, { "GetSet", get_named_set },
+                                  { "SetMaxFriendlyFire", friendly_fire },
+                                  { "SetFriendlyFireWarningPoints", friendly_fire } };
     py_val self = py_none();
     if (!g_s.on) return nothing();
     return FIND(LIST);

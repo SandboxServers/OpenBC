@@ -1022,6 +1022,12 @@ def test_player_name():
     old = b"Player Name-" + "Ace".encode("utf-16-le") + b"\r\n"
     assert name(head + old + b"x=1\r\n", "Beta") == head + ours + b"x=1\r\n"
     assert name(b"[General Options]\r\n", "Beta").endswith(head + ours)
+    box = stock_controls.stock_lab.with_password
+    empty = head + b"Password-\0\0\r\nx=1\r\n"
+    full = head + b"Password-" + "ab".encode("utf-16-le") + b"\r\nx=1\r\n"
+    assert box(empty, "ab") == full
+    assert box(full, "") == empty
+    assert box(head + b"x=1\r\n", "ab") == full
 
 
 def test_names():
@@ -1752,7 +1758,15 @@ OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground
             "breendown", "boprearmod", "krenimhit", "krenimdown", "krenimlast", "wavedefense",
             "wavebase", "captainsfight",
             "aideathmatch", "aideathmatchfleet",
-            "aideathmatchscreen", "aideathmatchwindow", "wavewhole", "wavetwice")
+            "aideathmatchscreen", "aideathmatchwindow", "wavewhole", "wavetwice",
+            "aidmliveone8", "aidmlivetwo8", "aidmlivewindow8", "aidmhits", "orionborg", "orionbreen",
+            "orionbreenklingon", "orionplasma", "orionround",
+            "orionbreenborg", "orionfmpa", "orionhellbore", "orionsnare", "orionweb",
+            "orionroundfirst", "orionroundfilm", "orionsidesfrags", "orionteamfrags",
+            "orionentbird", "orionentnx", "orionentraptor", "orionfest7", "orionfest8",
+            "orionfilmalone", "orionfilmkill", "orionteams10",
+            "orionbasefires", "orionbasefiresfilm", "orionbasehits", "orionsiege", "orionsiegefilm",
+            *(f"orionmap{n:02}" for n in range(1, 37) if n not in (16, 21)))
 
 
 def checks(verdicts, by_scene):

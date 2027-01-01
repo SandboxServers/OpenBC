@@ -1,6 +1,7 @@
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
 #include "openbc/log.h"
+#include "openbc/telemetry.h"
 #include <string.h>
 
 /* Header of a game message: [0x32][flags and length:u16 LE][seq:u16 LE if reliable].
@@ -182,6 +183,14 @@ int bc_transport_build_connect_ack(u8 *out, int out_size, u8 slot, u32 ip_be)
 
 /* --- Outbox --- */
 
+/* A message found no room in the packet being gathered. Always false. */
+static bool full(const bc_outbox_t *outbox, int len)
+{
+    TEL("outbox.full", -1, TEL_N("len", len), TEL_N("held", outbox->msg_count),
+        TEL_N("used", outbox->pos));
+    return false;
+}
+
 void bc_outbox_init(bc_outbox_t *outbox)
 {
     outbox->pos = 2;        /* Skip direction + msg_count header */
@@ -193,7 +202,7 @@ bool bc_outbox_add_unreliable(bc_outbox_t *outbox, const u8 *payload, int len)
     /* Same type byte as reliable, but flags=0x00 means no seq bytes.
      * Matches the format clients use for unreliable StateUpdate sends. */
     int msg_len = 3 + len;
-    if (outbox->pos + msg_len > BC_MAX_PACKET_SIZE) return false;
+    if (outbox->pos + msg_len > BC_MAX_PACKET_SIZE) return full(outbox, msg_len);
 
     outbox->pos += put_game_header(outbox->buf + outbox->pos, false, msg_len, 0);
     memcpy(outbox->buf + outbox->pos, payload, (size_t)len);
@@ -205,7 +214,7 @@ bool bc_outbox_add_unreliable(bc_outbox_t *outbox, const u8 *payload, int len)
 bool bc_outbox_add_reliable(bc_outbox_t *outbox, const u8 *payload, int len, u16 seq)
 {
     int msg_len = 5 + len;
-    if (outbox->pos + msg_len > BC_MAX_PACKET_SIZE) return false;
+    if (outbox->pos + msg_len > BC_MAX_PACKET_SIZE) return full(outbox, msg_len);
 
     outbox->pos += put_game_header(outbox->buf + outbox->pos, true, msg_len, seq);
     memcpy(outbox->buf + outbox->pos, payload, (size_t)len);
@@ -216,7 +225,7 @@ bool bc_outbox_add_reliable(bc_outbox_t *outbox, const u8 *payload, int len, u16
 
 bool bc_outbox_add_message(bc_outbox_t *outbox, const u8 *msg, int len)
 {
-    if (len < 1 || outbox->pos + len > BC_MAX_PACKET_SIZE) return false;
+    if (len < 1 || outbox->pos + len > BC_MAX_PACKET_SIZE) return full(outbox, len);
 
     memcpy(outbox->buf + outbox->pos, msg, (size_t)len);
     outbox->pos += len;
@@ -227,7 +236,7 @@ bool bc_outbox_add_message(bc_outbox_t *outbox, const u8 *msg, int len)
 bool bc_outbox_add_ack(bc_outbox_t *outbox, u16 seq, u8 flags)
 {
     /* Format: [0x01][seq:u16 LE][flags] -- 4 bytes fixed */
-    if (outbox->pos + 4 > BC_MAX_PACKET_SIZE) return false;
+    if (outbox->pos + 4 > BC_MAX_PACKET_SIZE) return full(outbox, 4);
 
     outbox->buf[outbox->pos++] = BC_TRANSPORT_ACK;
     outbox->buf[outbox->pos++] = (u8)(seq & 0xFF);
@@ -240,7 +249,7 @@ bool bc_outbox_add_ack(bc_outbox_t *outbox, u16 seq, u8 flags)
 bool bc_outbox_add_fragment_ack(bc_outbox_t *outbox, u16 seq, u8 frag_idx)
 {
     /* Format: [0x01][seq:u16 LE][0x01][frag_idx] -- 5 bytes */
-    if (outbox->pos + 5 > BC_MAX_PACKET_SIZE) return false;
+    if (outbox->pos + 5 > BC_MAX_PACKET_SIZE) return full(outbox, 5);
 
     outbox->buf[outbox->pos++] = BC_TRANSPORT_ACK;
     outbox->buf[outbox->pos++] = (u8)(seq & 0xFF);
@@ -255,7 +264,7 @@ bool bc_outbox_add_keepalive(bc_outbox_t *outbox)
 {
     /* Never a bare [0x00][0x02]: an original game expects three bytes of header
      * there, takes the length for -1 and crashes. */
-    if (outbox->pos + 1 > BC_MAX_PACKET_SIZE) return false;
+    if (outbox->pos + 1 > BC_MAX_PACKET_SIZE) return full(outbox, 1);
 
     outbox->buf[outbox->pos++] = BC_TRANSPORT_NOTHING;
     outbox->msg_count++;
@@ -269,7 +278,7 @@ bool bc_outbox_add_keepalive_data(bc_outbox_t *outbox, const u8 *payload, int le
      * type 0x00 keepalive, NOT as a 0x32 game data frame.  Using 0x32
      * would make the client parse the identity data as a game opcode. */
     int total_len = 2 + len;  /* type + totalLen + payload */
-    if (outbox->pos + total_len > BC_MAX_PACKET_SIZE) return false;
+    if (outbox->pos + total_len > BC_MAX_PACKET_SIZE) return full(outbox, total_len);
     if (total_len > 255) return false;
 
     outbox->buf[outbox->pos++] = BC_TRANSPORT_KEEPALIVE;

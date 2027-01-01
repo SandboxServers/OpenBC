@@ -6,15 +6,15 @@ The server passes a warp notice on to the other players and keeps track of which
 
 ## Claim and scope
 
-The start-warp message (`0x10`) in OpenBC at `b1a00877`; what has changed since was read at `c64fb007`. Numbers and order checked against ed287389. Very little is known; this paper says what the code does and
-what to try.
+The start-warp message (`0x10`) in OpenBC at `b1a00877`; what has changed since was read at `c64fb007`, and how a ship's star system is read at `c24bc48a`. Numbers and
+order checked against ed287389. Very little is known; this paper says what the code does and what to try.
 
 ## Vocabulary and state
 
 | Item | Meaning |
 |---|---|
 | Notice | Message `0x10`, with a destination name and four numbers ([event format](../../wire-formats/event-forward-wire-format.md)) |
-| Star system of a ship | Read from the message that created it |
+| Star system of a ship | Named by the ship's place ([`bc_star_system_of`](../../../src/server/server_updates.c)); by the message that created it where the server has no such place |
 | Server warp state | The ship's place, where it is bound and the time left ([`bc_ship_warp`](../../../src/shared/game/ship_state.c)); needs a loaded map |
 
 ## Control
@@ -35,9 +35,10 @@ in the named place, every game is told (`0x1F`), and for 2 s the ship can't be d
 is given the ship once it is out. A new round waits until nobody is in warp. A game that stops reporting a usable
 position is told, and its ship replaced 20 s later ([`server_dispatch.c`](../../../src/server/server_dispatch.c)).
 
-Inference from the code, not tried: updates also compare the region named in each ship's create message, which a warp
-doesn't rewrite ([replication](replication.md)). A ship created in one region and another that warped there might not
-be told of each other.
+A warp doesn't rewrite the message that created the ship, so updates, bounces, wrecks and the torpedoes told to a late
+joiner read the star system from the place the server now has the ship in. Without data for the map the server tracks no
+warp, and the creating message's name still stands. Inference from the code, not tried: there, a ship created in one
+region and another that warped there might not be told of each other ([replication](replication.md)).
 
 ## Quantitative contract
 
@@ -52,6 +53,7 @@ the code records of the original.
 
 | Claim | Evidence |
 |---|---|
+| After a warp, a ship made in the destination and the one that arrived get updates about each other | A test ([`test_late_join.c`](../../../tests/test_late_join.c)); flown as the scenes `captainback` and `warpedstay` ([`scenes.json`](../../validation/scenes.json)) on our server only, nothing graded |
 | In none of the recordings audited on 2026-12-28, of stock missions | [TX-0x10](../../validation/pages/checks/TX-0x10.md), [RX-START_WARP](../../validation/pages/checks/RX-START_WARP.md), In progress |
 | Arrival report after warp | [RX-VERIFY_EXITED_WARP](../../validation/pages/checks/RX-VERIFY_EXITED_WARP.md), In progress, never recorded |
 | In-system warp ends where the original's does; damage or tow untried | [MOTION-08](../../validation/pages/checks/MOTION-08.md), In progress |
