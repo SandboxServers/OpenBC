@@ -13,13 +13,13 @@ The run records, dated 29 to 31 December 2026, are in the lab, not in the reposi
 | Join, ship choice, flying | 1 run | original |
 | Join and get a ship with data made from the mod | seen in single runs | ours, experimental build |
 | A whole Deathmatch round and the next, one matchup of the TNG era | three pairs: every step alike. A ramming in the middle goes either way on both servers | both, with `--scripts` |
-| Breen torpedo | three pairs at a Galaxy: shields within 0.4 points, the reactor is back after the same time. Three at a Klingon ship: no effect on either server | both, with `--scripts` |
+| Breen torpedo | three pairs at a Galaxy: shields within 0.4 points, the reactor is at half for 25 seconds. Three at a Klingon ship: no drain on either server, only the torpedo's own small damage. Three at a Borg sphere: its front shield falls to nothing and refills in 11 to 12 seconds, nothing else is hurt | both, with `--scripts` |
 | Borg cube's torpedo, Krenim phased plasma | three pairs each: shields within 0.5 points, hull alike | both, with `--scripts` |
 | Film era: Hellbore, FMPA | three pairs each: shields within 0.5 points | both, with `--scripts` |
 | Film era: Tholian web | three pairs: what it weakens is back after 25 seconds on both | both, with `--scripts` |
-| Film era: PlasmaEP | two pairs: the engines are back after 20 seconds on both | both, with `--scripts` |
+| Film era: PlasmaEP | three pairs: the engines are back after 20 seconds on both | both, with `--scripts` |
 
-Each weapon was fired by one kind of ship at one or two others, one salvo at a time. Two ships hit within those seconds
+Each weapon was fired by one kind of ship at one to three others, one salvo at a time. Two ships hit within those seconds
 are not tried: by reading, the mod's own script then mixes them up, on any server.
 
 ## Era-specific questions
