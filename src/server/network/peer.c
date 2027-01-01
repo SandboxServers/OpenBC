@@ -1,5 +1,6 @@
 #include "openbc/peer.h"
 #include "openbc/reliable.h"   /* BC_JOIN_LIMIT_MS */
+#include "openbc/telemetry.h"
 #include <string.h>
 
 bool bc_peer_join_overdue(const bc_peer_t *p, u32 now_ms)
@@ -113,6 +114,8 @@ static int take_seat(bc_peer_mgr_t *mgr, int slot, const bc_addr_t *addr)
         *came = ++mgr->arrivals;
     }
     mgr->count++;
+    TEL("seat.taken", slot, TEL_N("seats", mgr->count), TEL_N("arrived", mgr->arrivals),
+        TEL_N("had_been_left", mgr->vacated[slot]));
     return slot;
 }
 
@@ -148,12 +151,18 @@ void bc_peers_vacate(bc_peer_mgr_t *mgr, int slot, u32 now_ms)
     if (slot < 1 || slot >= BC_MAX_PLAYERS || mgr->peers[slot].object_id == -1) return;
     mgr->vacated[slot] = true;
     mgr->vacated_ms[slot] = now_ms;
+    TEL("seat.rested", slot, TEL_N("ms", BC_SEAT_REST_MS));
 }
 
 void bc_peers_remove(bc_peer_mgr_t *mgr, int slot)
 {
     if (slot < 0 || slot >= BC_MAX_PLAYERS) return;
     if (mgr->peers[slot].state == PEER_EMPTY) return;
+
+    TEL("seat.freed", slot, TEL_N("state", mgr->peers[slot].state),
+        TEL_N("seats", mgr->count - 1),
+        TEL_N("unacked", mgr->peers[slot].reliable_out.count +
+                         mgr->peers[slot].system_out.count));
 
     bc_reliable_clear(&mgr->peers[slot].reliable_out);
     bc_reliable_clear(&mgr->peers[slot].system_out);

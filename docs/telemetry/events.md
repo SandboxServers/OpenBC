@@ -90,6 +90,22 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `script.files` | server | the server began with --scripts | the mod, how many script files were checked, how many are not known |
 | `script.system` | server | a mod's script set the health of the hull, the reactor or the impulse engines | index, before, after; taken back like `script.shield` |
 | `script.shield` | server | a mod's script changed a shield facing | facing, before, after; taken back if the call then ends with steps, memory or depth |
+| `seat.taken` | server | a caller got a seat, before anything else is known of them | seats taken, which arrival, whether the seat had been left before |
+| `seat.rested` | server | a seat whose player had a ship is left to rest | ms |
+| `seat.freed` | server | a seat is emptied | state it was in, seats left taken, messages never acknowledged |
+| `msg.refused` | server | the resend queue would not take a message | why, len, waiting |
+| `msg.wait` | server | a message was sent again and waits longer | type, seq, part, wait_ms, age_ms; the seat is on `msg.out` with the same seq |
+| `msg.given_up` | server | one message was never acknowledged (`msg.giveup` counts them, with the seat) | type, seq, part, age_ms |
+| `inbox.odd` | server, bot | an arriving reliable message did not simply come in its turn | what (had already, held already, early, no room, too far ahead, passed over), seq, part, the number due, held |
+| `outbox.full` | server, bot | a message found no room in the packet being gathered (it goes in the next) | len, messages and bytes in it |
+| `socket.open` | server, bot | a UDP socket was opened, or could not be | port asked, ok, the system's error and what failed |
+| `net.error` | server, bot | sending or receiving failed | op, the system's error, len; full: the send buffer was full and the packet is lost |
+| `net.skipped` | server, bot | empty datagrams, or ones from nowhere, were passed over | how many |
+| `net.query.out` | server | one datagram of an answer to a browser or master left | len, query, packet |
+| `ban.list` | server | the ban list was read | entries, entries before, whether a name still waits, whether names were looked up |
+| `ban.lookup` | server | a name in the ban list was looked up | name (hashed unless personal), ok, ms |
+| `ban.unread` | server | the ban list cannot be read | entries that stay in force |
+| `ban.hit` | server | an address matched the ban list | from (hashed unless personal), which entry |
 | `server.start` | server | the server began | its settings |
 | `server.stop` | server | the server ends | |
 | `shots.named` | server | a player's game passes the `--named-shots-after` mark | shots it has had without a name |

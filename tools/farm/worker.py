@@ -1457,7 +1457,7 @@ class Worker(lane.WorkerLane):
             seats = BOTS if self.config["slots"] else 0
         free_bots = 0 if why else max(0, min(seats, 20)
                                       - (len(self.fights()) - len(games)))
-        said = {"fields": wire.FIELDS, "free": free, "free bots": free_bots, "third": True,
+        said = {"fields": wire.FIELDS + [wire.KNOWS_JOIN_MORE], "free": free, "free bots": free_bots, "third": True,
                 "checks": True, "drawn checks": True, "mods": self.config.get("mods") or [],
                 "holds server": bool(self.config.get("server_pictures")),
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
