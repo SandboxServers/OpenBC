@@ -1,4 +1,4 @@
-# HOST-11: A missing or wrong password is refused and the right one accepted, as on the original, also through the server list.
+# HOST-11: A missing or wrong password is refused and the right one accepted, as on the original; through the server list a right and a wrong word were tried, not a missing one.
 
 [All checks](../README.md) > [Headless launch and discovery](../categories/headless-launch-and-discovery.md) > HOST-11
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Paired games, three pairs (p5 to p7): no password and a wrong one give Disconnected: Incorrect Password and no slot is used; the right one in other letters then joins; the browser shows *name and password 1. The refusal's first datagram is byte for byte; the original sends the boot once more. Limits: the clients connected directly with -Password; the password box of the server list was not typed into 2027-01-01 (pw1 to pw3, build adfe6be2, drawn): from the LAN list into a server with a password, missions 1, 2, 3 and 5 with the right word: listed, joined and seen by a second player on both, three pairs each; mission 1 with a wrong word: refused with "Disconnected: Incorrect Password" on both, three pairs.
+Paired games, three pairs (p5 to p7): no password and a wrong one give Disconnected: Incorrect Password and no slot is used; the right one in other letters then joins; the browser shows *name and password 1. The refusal's first datagram is byte for byte; the original sends the boot once more. Limits: the clients connected directly with -Password; the password box of the server list was not typed into (the lab filled it from options.cfg). 2027-01-01 (pw1 to pw3, build adfe6be2, drawn): from the LAN list into a server with a password, missions 1, 2, 3 and 5 with the right word: listed, joined and seen by a second player on both, three pairs each; mission 1 with a wrong word: refused with "Disconnected: Incorrect Password" on both, three pairs. No join through the list without a password was flown.
 
 **Test or tool:** tests/test_gamespy.c
 
