@@ -2147,6 +2147,45 @@ TEST(cannons_fire_in_steps)
     }
 }
 
+/* Shots of each kind within three seconds, with the target this far off its nose */
+static void shots_at(bc_ship_state_t *ship, f32 degrees, int *bolts, int *torpedoes)
+{
+    const f32 off = degrees * 3.14159265f / 180.0f;
+    bc_ship_place(&g_peers.peers[1].ship, ship->pos.x + 100.0f * sinf(off), ship->pos.y + 100.0f * cosf(off), ship->pos.z);
+    time_goes(2.0f);                                /* what it was at before is over */
+    for (int k = 0; k < BC_MAX_PHASER_BANKS; k++) ship->phaser_charge[k] = 5.0f;
+    bc_script_guns_load(bc_script_ship_named("Hunter"), ship->torpedo_type, true);
+    forget();
+    time_goes(3.0f);
+    *bolts = says_of(ship, BC_OP_PULSE_FIRE, NULL);
+    *torpedoes = says_of(ship, BC_OP_TORPEDO_FIRE, NULL);
+}
+
+/* Only weapons that have to be aimed wait until one of them points at the target. */
+TEST(unaimed_weapons_wait_for_no_angle)
+{
+    for (int unaimed = 0; unaimed < 4; unaimed++) { /* 1: the cannons, 2: the torpedoes, 3: both */
+        bc_ship_state_t *ship = hunter();
+        ASSERT(ship);
+        bc_ship_class_t *cls = (bc_ship_class_t *)bc_registry_get_ship(&g_registry, ship->class_index);
+        const bc_ship_class_t was = *cls;
+        int ahead[2], aside[2], past[2];
+        cls->pulses_unaimed = (unaimed & 1) != 0;
+        cls->torpedoes_unaimed = (unaimed & 2) != 0;
+        for (int i = 0; i < cls->subsystem_count; i++)
+            if (!strcmp(cls->subsystems[i].type, "pulse_weapon")) cls->subsystems[i].max_charge = 5.0f;
+        shots_at(ship, 0.0f, &ahead[0], &ahead[1]);
+        shots_at(ship, 16.0f, &aside[0], &aside[1]); /* past the order's 0.98, within every arc */
+        shots_at(ship, 80.0f, &past[0], &past[1]);
+        *cls = was;
+        printf("(%d: %d %d, %d %d, %d %d) ", unaimed, ahead[0], ahead[1], aside[0], aside[1], past[0], past[1]);
+        ASSERT(ahead[0] > 0 && ahead[1] > 0);
+        ASSERT((aside[0] > 0) == ((unaimed & 1) != 0));
+        ASSERT((aside[1] > 0) == ((unaimed & 2) != 0));
+        ASSERT(past[0] == 0 && past[1] == 0);       /* each still keeps to its arc */
+    }
+}
+
 /* Its shots count as a player's do: past the mark, a game they don't concern gets them by name. */
 TEST(a_ships_shots_are_counted)
 {
@@ -2833,6 +2872,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_shares_out_its_power);
     RUN(a_ship_fires_as_its_order_says);
     RUN(cannons_fire_in_steps);
+    RUN(unaimed_weapons_wait_for_no_angle);
     RUN(a_ships_shots_are_counted);
     RUN(a_ship_fires_at_the_target_it_picks);
     RUN(a_target_dropped_while_it_fires_stays_dropped);

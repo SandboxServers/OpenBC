@@ -429,6 +429,13 @@ def read_hardpoint(text):
     for m in re.finditer(r"^(\w+)\.SetWeaponSystemType\(\1\.WST_PULSE\)", text, re.M):
         single = re.search(rf"^{m.group(1)}\.SetSingleFire\((\d+)\)", text, re.M)
         pulses_single = single is not None and single.group(1) != "0"
+    # Who flies a ship by script fires these only with the target ahead of one of them.
+    aimed = {}
+    for kind in ("PULSE", "TORPEDO"):
+        aimed[kind] = False
+        for m in re.finditer(rf"^(\w+)\.SetWeaponSystemType\(\1\.WST_{kind}\)", text, re.M):
+            said = re.search(rf"^{m.group(1)}\.SetAimedWeapon\((\d+)\)", text, re.M)
+            aimed[kind] = said is not None and said.group(1) != "0"
     # How many torpedoes of each ammunition slot the ship carries.
     carried = {int(slot): int(count) for slot, count in re.findall(
         r"^\w+\.SetMaxTorpedoes\(\s*(\d+)\s*,\s*(\d+)\s*\)", text, re.M)}
@@ -715,6 +722,8 @@ def read_hardpoint(text):
         "max_angular_velocity": max_angular_velocity,
         "phasers_single": phasers_single,
         "pulses_single": pulses_single,
+        "pulses_aimed": aimed["PULSE"],
+        "torpedoes_aimed": aimed["TORPEDO"],
         "torpedo_store": torpedo_store,
         "can_cloak": can_cloak,
         "has_tractor": has_tractor,
@@ -766,6 +775,8 @@ def ship_entry(name, species_id, faction, data, checksum=None, flyable=True, rad
         "shield_recharge": data["shield_recharge"],
         "phasers_single": data["phasers_single"],
         "pulses_single": data["pulses_single"],
+        "pulses_aimed": data["pulses_aimed"],
+        "torpedoes_aimed": data["torpedoes_aimed"],
         "can_cloak": data["can_cloak"],
         "has_tractor": data["has_tractor"],
         "torpedo_tubes": data["torpedo_tubes"],
@@ -1245,7 +1256,8 @@ def split_monolith(monolith_path, output_dir):
             "hull_hp", "radius", "mass", "rotational_inertia",
             "max_speed", "max_accel", "max_angular_accel", "max_angular_velocity",
             "shield_hp", "shield_recharge",
-            "phasers_single", "pulses_single", "can_cloak", "has_tractor",
+            "phasers_single", "pulses_single", "pulses_aimed", "torpedoes_aimed",
+            "can_cloak", "has_tractor",
             "torpedo_tubes", "phaser_banks", "pulse_weapons", "tractor_beams",
             "max_repair_points", "num_repair_teams", "sensor_range",
             "torpedo_types", "torpedo_store",
@@ -1319,7 +1331,8 @@ def write_registry_dir(ships, projectiles, output_dir, version="vanilla-1.1",
             "hull_hp", "radius", "mass", "rotational_inertia",
             "max_speed", "max_accel", "max_angular_accel", "max_angular_velocity",
             "shield_hp", "shield_recharge",
-            "phasers_single", "pulses_single", "can_cloak", "has_tractor",
+            "phasers_single", "pulses_single", "pulses_aimed", "torpedoes_aimed",
+            "can_cloak", "has_tractor",
             "torpedo_tubes", "phaser_banks", "pulse_weapons", "tractor_beams",
             "max_repair_points", "num_repair_teams", "sensor_range",
             "torpedo_types", "torpedo_store", "species", "stationary", "attack_script",
