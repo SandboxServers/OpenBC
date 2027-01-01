@@ -5,9 +5,17 @@
 
 Reads the pilot's "tubes" lines (ammunition type, torpedoes left of each type, loaded
 count of each tube) of each player's log, and takes what the player's game last said of
-each ship when each step ended (steps.json). Counts are exact: every run of ours must
-show, at every step, a value that one of the original's runs showed at that step. The
-originals' runs may differ among themselves only where a tube reloads as the step ends.
+each ship when each step ended (steps.json). At every step each run of ours is held against the original's runs:
+
+    ammo    the type chosen: one the original showed
+    left    torpedoes left of each type: the original's range
+    ready   how many tubes are loaded (not which): the original's range
+
+A range is widened only where the original itself does not stay inside it: each of its runs is
+held against the others, and what the worst one lies outside is the width for that field in
+this scene (held triggers and reloads at a step's end differ from run to run). The widths come
+from the original's runs alone and are printed. A width above 0 on "left" means a single missed
+or extra torpedo is not seen, and a check that asks for the exact count does not close on it.
 
 Exit 0 all the same, 1 something differs, 2 nothing to compare.
 """
@@ -16,6 +24,36 @@ import json
 import os
 import re
 import sys
+
+
+def numbers(field, text):
+    """What of a value is held to a range: each type's count, or how many tubes are loaded."""
+    row = [int(v) for v in text.split(",")]
+    return [sum(row)] if field == "ready" else row
+
+
+def outside(field, mine, theirs):
+    """How far a value of ours lies outside the original's; None if no width could allow it."""
+    if mine is None or None in theirs:
+        return 0 if mine in theirs else None
+    if field == "ammo":
+        return 0 if mine in theirs else None
+    own, rows = numbers(field, mine), [numbers(field, t) for t in theirs]
+    if any(len(r) != len(own) for r in rows):
+        return None
+    return max([max(min(c) - v, v - max(c), 0) for v, c in zip(own, zip(*rows))] or [0])
+
+
+def widths(original):
+    """{field: width}: how far one original run lies outside the others, at its worst."""
+    out = {"left": 0, "ready": 0}
+    for i, run in enumerate(original):
+        others = original[:i] + original[i + 1:]
+        for key, value in run.items():
+            rest = [other[key] for other in others if key in other]
+            if rest and key[3] in out:
+                out[key[3]] = max(out[key[3]], outside(key[3], value, rest) or 0)
+    return out
 
 
 def lines(run, viewer):
@@ -59,12 +97,12 @@ def read(run):
 
 def compare(original, ours):
     """[(viewer, step, ship, field, the original's values, ours)] that differ."""
-    wrong = []
+    wrong, allowed = [], widths(original)
     for key in sorted(set().union(*original, *ours)):
         theirs = [run.get(key) for run in original]
-        mine = [run.get(key) for run in ours]
-        if any(value not in theirs for value in mine):
-            wrong.append((*key, theirs, mine))
+        far = [outside(key[3], run.get(key), theirs) for run in ours]
+        if any(f is None or f > allowed.get(key[3], 0) for f in far):
+            wrong.append((*key, theirs, [run.get(key) for run in ours]))
     return wrong
 
 
@@ -83,6 +121,10 @@ def main(argv=None):
         print("NO COMPARISON: a run has no tubes line (flown with an older pilot?)")
         return 2
     wrong = compare([v for _, v in original], [v for _, v in ours])
+    allowed = widths([v for _, v in original])
+    print("widths from the original's %d runs: left %d, loaded tubes %d%s" % (
+        len(original), allowed["left"], allowed["ready"],
+        "; a single missed or extra torpedo is not seen" if allowed["left"] else ""))
     for viewer, step, ship, field, theirs, mine in wrong:
         print("DIFFERS %-5s step %3d (%s) %s %s: original %s ours %s" % (
             viewer, step, names[step], ship, field, " | ".join(map(str, theirs)),
