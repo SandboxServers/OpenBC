@@ -69,7 +69,7 @@ SHOWN = {'now', 'heard', 'starting', 'sources', 'host', 'sessions', 'flights', '
 OPEN_EVENTS = ('code', 'progress')
 
 # Shown at home to anybody too, and never sent out.
-AT_HOME = {'standing'}
+AT_HOME = {'standing', 'campaign_build', 'ages'}
 
 
 def public(snap):
