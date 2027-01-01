@@ -380,6 +380,7 @@ static void leave(bot_client_t *c, const char *why)
 
 void bot_client_leave(bot_client_t *c)
 {
+    bc_inbox_tell(&c->inbox, c->slot);
     leave(c, "left the game");
 }
 
@@ -687,6 +688,11 @@ void bot_client_update(bot_client_t *c, u32 now)
     u8 buf[2048];
     bc_addr_t from;
     int got;
+
+    if (now - c->odd_told_ms >= 1000u) {
+        c->odd_told_ms = now;
+        bc_inbox_tell(&c->inbox, c->slot);
+    }
 
     while (c->state != BOT_CLOSED &&
            (got = bc_socket_recv(&c->sock, &from, buf, sizeof(buf))) > 0) {

@@ -96,7 +96,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `msg.refused` | server | the resend queue would not take a message | why, len, waiting |
 | `msg.wait` | server | a message was sent again and waits longer | type, seq, part, wait_ms, age_ms; the seat is on `msg.out` with the same seq |
 | `msg.given_up` | server | one message was never acknowledged (`msg.giveup` counts them, with the seat) | type, seq, part, age_ms |
-| `inbox.odd` | server, bot | an arriving reliable message did not simply come in its turn | what (had already, held already, early, no room, too far ahead, passed over), seq, part, the number due, held |
+| `inbox.odd` | server, bot | about once a second, for a player whose reliable messages did not all come in their turn | how many of each (had_already, held_already, early, no_room, too_far, bad_length, part_past, passed_over), the last one's number, the number due, held; each message itself is on `msg.in` |
 | `outbox.full` | server, bot | a message found no room in the packet being gathered (it goes in the next) | len, messages and bytes in it |
 | `socket.open` | server, bot | a UDP socket was opened, or could not be | port asked, ok, the system's error and what failed |
 | `net.error` | server, bot | sending or receiving failed | op, the system's error, len; full: the send buffer was full and the packet is lost |

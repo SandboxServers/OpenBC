@@ -1284,6 +1284,12 @@ bool bc_script_mission_deserted(void)
     return true;
 }
 
+/* Any on either side: without one there is nothing that could be lost. */
+bool bc_script_mission_has_picked(void)
+{
+    return g_m.begun && g_m.picks && (g_picked[0].count || g_picked[1].count);
+}
+
 bool bc_script_mission_rests(void)
 {
     const f32 age = g_game_time - g_m.began;

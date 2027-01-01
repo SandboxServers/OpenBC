@@ -155,7 +155,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'send_(one_)?mission_init', 'round join'),        # every player who joins gets one
     (r'bc_rotation_name_map', 'join world ships'),       # at every start, with --maps or without
     # only with --captains
-    (r'bc_captains_alone|bc_rounds_run_alone|bc_round_waits_for_people|bc_note_person_left|left_this_round|bc_hold_round_clock|bc_round_for_first_person', 'round join'),
+    (r'bc_captains_alone|bc_rounds_run_alone|bc_round_waits_for_people|bc_note_person_left|left_this_round|bc_hold_round_clock|bc_round_for_first_person|ships_fought_alone', 'round join'),
     (r'bc_note_ship_number|bc_next_ship_number', 'join wrecks'),
     (r'bc_set_condition', NOTHING),              # only the lab's orders call it
     (r'send_team_chat', 'chat'),

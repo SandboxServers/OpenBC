@@ -1,0 +1,62 @@
+[{
+    "version": 1,
+    "about": "DAMAGE-03, DAMAGE-04: phasers aimed at a small part that has almost nothing left, three times over, then the same at a tube, then at a warp core, the part the ship dies with. Beta's shields are down.",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0,
+            "often": 1,
+            "shots": 1
+        },
+        "Beta": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 20 0",
+            "team": 0,
+            "shots": 1
+        },
+        "limits": {}
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {
+        "hull": 3.0,
+        "shield": 5.0
+    },
+    "tolerance_from": "A first guess, to be set from repeats of the original.",
+    "steps": [
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "host condition Beta 40 Sensor_Array", "watch": 5, "answer": "done", "look": "hurt", "events": []},
+      {"do": "aim Sensor_Array", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 5, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "host condition Beta 40 Forward_Torpedo_1", "watch": 5, "answer": "done", "look": "hurt", "events": []},
+      {"do": "aim Forward_Torpedo_1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 5, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "host condition Beta 100 Warp_Core", "watch": 5, "answer": "done", "look": "hurt", "events": []},
+      {"do": "aim Warp_Core", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fire primary 1", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 40, "answer": "waited", "look": "hurt lost", "events": []}
+    ]
+}]

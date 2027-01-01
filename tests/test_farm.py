@@ -660,8 +660,9 @@ def test_pinned_and_lost():
         w.once()        # told that the job is no longer its own
         record = w.running.get("s-0")
         if record:
-            record["thread"].join(20)
-            assert not record["thread"].is_alive(), "the runner was not ended"
+            flight = record["thread"]
+            flight.join(120)
+            assert not flight.is_alive(), "the runner was not ended"
 
 
 def test_refused():
@@ -1247,7 +1248,9 @@ def test_what_could_not_be_set_aside_is_not_cleared():
 
         w.pack, w.set_aside = pack, lambda *_: False
         w.once()
-        w.running["t-0"]["thread"].join(120)
+        flight = w.running["t-0"]["thread"]
+        flight.join(120)
+        assert not flight.is_alive(), "the flight is not over yet"
         w.deliver()
         assert os.path.isdir(w.path("results", "t-0", "try1"))
         assert os.path.exists(w.path("results", "t-0", "refused.json"))
@@ -1272,7 +1275,9 @@ def test_unsigned_errors_say_nothing():
         w = worker.Worker(folder)
         r.submit({})
         w.once()
-        w.running["t-0"]["thread"].join(30)
+        flight = w.running["t-0"]["thread"]
+        flight.join(120)
+        assert not flight.is_alive(), "the flight is not over yet"
         real = scheduler.Handler.reply
 
         def forged(self, status, body=b"", sign=None):
@@ -1301,7 +1306,9 @@ def test_pack_failed_is_not_done():
         w.pack = pack
         r.submit({})
         w.once()
-        w.running["t-0"]["thread"].join(120)
+        flight = w.running["t-0"]["thread"]
+        flight.join(120)
+        assert not flight.is_alive(), "the flight is not over yet"
         said = wire.read_json(w.path("results", "t-0", "pending.json"))
         assert said["rc"] is None and not said["tries"] and "disk full" in said["note"], said
         # what was flown is kept, where handing over does not clear it away
@@ -1327,7 +1334,9 @@ def test_the_note_is_written_when_there_is_room_again():
         worker.wire.write_json = full
         try:
             w.once()
-            w.running["t-0"]["thread"].join(120)
+            flight = w.running["t-0"]["thread"]
+            flight.join(120)
+            assert not flight.is_alive(), "the flight is not over yet"
         finally:
             worker.wire.write_json = was
         said = wire.read_json(w.path("results", "t-0", "pending.json"))
@@ -1985,7 +1994,9 @@ def test_caps():
         assert len(w.running) == 1, list(w.running)
         for record in w.running.values():
             record["stop"].set()
-            record["thread"].join(30)
+            flight = record["thread"]
+            flight.join(120)
+            assert not flight.is_alive(), "the flight is not over yet"
 
 
 def test_old_helper():
@@ -2024,7 +2035,9 @@ def test_weighted_seats_and_caps():
         assert len(w.running) == 1, said
         for record in w.running.values():
             record["stop"].set()
-            record["thread"].join(30)
+            flight = record["thread"]
+            flight.join(120)
+            assert not flight.is_alive(), "the flight is not over yet"
         mark = r.farm.store.add({"openbc-clock.dll": b"MZ old"})
         r.farm.machines["attic"] = {"info": {"system": "Windows-2019Server"}}
         assert r.farm.cannot_start("attic", {"programs": mark})

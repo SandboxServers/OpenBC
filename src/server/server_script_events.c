@@ -144,6 +144,8 @@ static const py_type EVENT = { "TGEvent", event_attr };
 
 static void wait_for_it(py_vm *vm, py_val event)
 {
+    if (bc_script_story_on() && bc_script_story_takes(py_at(py_tied(event), TO), py_at(py_tied(event), ABOUT)))
+        return;
     if (g_e.waiting_count < MANY_WAITING) { g_e.waiting[g_e.waiting_count++] = event; return; }
     (void)vm;
     if (!g_e.full_said) LOG_WARN("script", "The mission's scripts are told of more than they hear (said once)");

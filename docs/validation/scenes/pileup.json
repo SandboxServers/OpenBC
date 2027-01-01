@@ -1,0 +1,55 @@
+[{
+    "version": 1,
+    "about": "CONTACT-04: two ships set down on a third until all three overlap, left there, one flying out, then the others taken away.",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0,
+            "often": 1,
+            "collisions": 1
+        },
+        "Beta": {
+            "apart": 10,
+            "ship": 5,
+            "at": "60 0 0",
+            "team": 0,
+            "collisions": 1
+        },
+        "Gamma": {
+            "apart": 10,
+            "ship": 5,
+            "at": "-60 0 0",
+            "team": 0,
+            "collisions": 1
+        },
+        "limits": {
+            "collisions": 1
+        }
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {
+        "hull": 3.0,
+        "shield": 5.0
+    },
+    "tolerance_from": "A first guess, to be set from repeats of the original.",
+    "steps": [
+      {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "lost", "events": []},
+      {"do": "beta place 0 12 0", "watch": 6, "answer": "done", "look": "hurt lost", "events": []},
+      {"do": "gamma place 0 -12 0", "watch": 6, "answer": "done", "look": "hurt lost", "events": []},
+      {"do": "beta place 0 3 0", "watch": 8, "answer": "done", "look": "hurt lost", "events": []},
+      {"do": "gamma place 0 -3 0", "watch": 8, "answer": "done", "look": "hurt lost", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "fly 50", "watch": 10, "answer": "done", "look": "hurt lost", "events": []},
+      {"do": "fly 0", "watch": 10, "answer": "done", "look": "hurt lost", "events": []},
+      {"do": "beta place 200 0 0", "watch": 10, "answer": "done", "look": "hurt", "events": []},
+      {"do": "gamma place -200 0 0", "watch": 10, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 20, "answer": "waited", "look": "hurt", "events": []}
+    ]
+}]
