@@ -254,6 +254,7 @@ u32    bc_script_story_steps(void);                 /* its calls took in the las
 /* A region of the mission's that is not the map's, where no ship is made */
 bool   bc_script_story_elsewhere(py_val set);
 const char *bc_script_story_region_of(py_val set);
+const char *bc_script_story_players_region(void);
 /* A named place the mission has made in that region */
 bool   bc_script_story_place(const char *region, const char *name,
                              bc_vec3_t *pos, bc_vec3_t *fwd, bc_vec3_t *up);
