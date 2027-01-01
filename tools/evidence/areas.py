@@ -42,6 +42,7 @@ FILES = {
     'src/server/server_script_native.c': [NOTHING],     # whom they attack, what they steer clear of
     'src/server/server_script_guns.c': [NOTHING],       # their weapons
     'src/server/server_script_orders.c': [NOTHING],     # their orders
+    'src/server/server_script_story.c': [NOTHING],      # a story's sequences: no multiplayer of the original's
     'src/server/server_script_ship.c': [NOTHING],       # their ships and groups
     'src/server/server_captains.c': [NOTHING],  # only with --captains; what they do is the bot's
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked

@@ -94,6 +94,8 @@ typedef struct {
     u8          wire_slot;            /* direction byte once connected */
     u32         opened_ms, connect_ms, sent_ms, heard_ms;
     u32         connect_key;          /* tells this connection from the last one */
+    int         ack_for_ms;           /* from then after opening it acknowledges
+                                       * nothing any more; 0 = it always does */
     u16         game_counter, low_counter;
     bot_pending_t pending[BOT_MAX_PENDING];
     bc_inbox_t  inbox;                /* reliable messages coming in */

@@ -25,7 +25,8 @@ The class number says what follows the destination:
 | `0x812A` | a name and four floats | `0x10` |
 
 A client's message must have the class, size and, for `0x11` and `0x12`, the event number that its opcode has in a
-stock game; the switch byte is 0 or 1 and the phaser level 0 to 2. The server drops anything else, so that a bad class
+stock game; the switch byte is 0 or 1, the phaser level 0 to 2 and the four numbers of a `0x10` finite and below a
+billion. The server drops anything else, so that a bad class
 number can't reach and crash another player's game. It never accepts `0x0B`, `0x0C` or `0x29` from a client.
 
 A command must also name an object of the sender's own, except `0x08` and `0x0A`, which stock clients use on other
@@ -58,11 +59,15 @@ Our code writes `0x8000D8`, `0x8000DA` and `0x8000DD` itself and requires `0x800
 | `0x0B`, `0x0C` | Repair list, other event | Dropped | No |
 | `0x0D` | Target changed | Kept | No |
 | `0x0E`, `0x0F` | Cloak | Applied | Others |
-| `0x10` | Warp | Not checked | Others |
+| `0x10` | Warp | Applied: the server's ship goes there; the drive isn't checked | Others |
 | `0x11` | Repair priority | Applied to the repair list | Others |
 | `0x12`, `0x1B` | Phaser level, torpedo type | Applied | Others |
 
 "Others" means everyone in game but the sender. Weapons are described in [weapons](weapons.md).
+
+The server also sends `0x0A` of its own, for instance to everyone when a ship cloaks or decloaks, and its shields with it. With
+`--mend-first-switch` (off by default) it tells the owner of a new ship the state of its systems, one `0x0A` each, and
+for 10 seconds sends the owner's own switches back ([`mend_first_switch`](../../src/server/server_dispatch.c)).
 
 ## Repair events
 

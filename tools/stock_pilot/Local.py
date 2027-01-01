@@ -74,6 +74,7 @@ g_sFiring = ""
 g_sError = ""
 g_sActed = ""
 g_dGear = {}
+g_dTubes = {}
 g_fSpeed = 0.0
 g_sScores = ""
 g_sPlayers = ""
@@ -2151,6 +2152,14 @@ def Act(pShip, sWhat, lArgs):
         if pSystem is None:
             return "no such system"
         pSystem.SetPowerPercentageWanted(string.atof(lArgs[1]) / 100.0)
+    elif sWhat == "switch":             # NAME 0 or 1; no key does it for every system
+        pSystem = App.PoweredSubsystem_Cast(Named(pShip, lArgs[0]))
+        if pSystem is None:
+            return "no such system"
+        if string.atoi(lArgs[1]):
+            pSystem.TurnOn()
+        else:
+            pSystem.TurnOff()
     elif sWhat == "phasers":
         pShip.GetPhaserSystem().SetPowerLevel(string.atoi(lArgs[0]))
     elif sWhat == "ammo":
@@ -2245,6 +2254,27 @@ def Gear(pOther):
         Log("gear", pOther.GetName(), sGear)
 
 
+# tubes: name, then the torpedoes left of each type and the loaded count of each tube,
+# whenever that changes (the projectile inventory's depletion column)
+def Tubes(pOther):
+    pTorpedoes = pOther.GetTorpedoSystem()
+    if not Is(pTorpedoes):
+        return
+    lLeft = []
+    for iType in range(pTorpedoes.GetNumAmmoTypes()):
+        lLeft.append(str(pTorpedoes.GetNumAvailableTorpsToType(iType)))
+    lReady = []
+    for iTube in range(pTorpedoes.GetNumChildSubsystems()):
+        pTube = App.TorpedoTube_Cast(pTorpedoes.GetChildSubsystem(iTube))
+        if Is(pTube):
+            lReady.append(str(pTube.GetNumReady()))
+    sTubes = "ammo=%d left=%s ready=%s" % (pTorpedoes.GetCurrentAmmoTypeNumber(),
+                                           string.join(lLeft, ","), string.join(lReady, ","))
+    if g_dTubes.get(pOther.GetObjID(), "") != sTubes:
+        g_dTubes[pOther.GetObjID()] = sTubes
+        Log("tubes", pOther.GetName(), sTubes)
+
+
 # scores: player number, kills, deaths and score of everybody, when they change; in a
 # team game also everybody's team, and kills and score of the teams
 def Scores():
@@ -2325,6 +2355,7 @@ def Report():
     Places(pShip)
     for pOther in Ships(pShip):
         Gear(pOther)
+        Tubes(pOther)
         if Order("trace", "") == "1":
             Power(pOther)
         if Order("banks", "0") == "1":
