@@ -4,7 +4,7 @@ Your game fires the shot, the server flies its own copy of it and decides what i
 
 *Player summary.* Torpedoes that can steer follow their target for a few seconds. Pulse shots fly straight.
 
-*Scope.* Stock projectiles, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
+*Scope.* Stock projectiles, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389; what has changed since was read at `9abd876d`.
 
 ## Vocabulary and state
 
@@ -15,9 +15,9 @@ A projectile type (`data/vanilla-1.1/projectiles/`) has damage, launch speed, gu
 | Step | Who |
 |---|---|
 | Choose ammunition | The player; the server rejects a type the ship does not carry. |
-| Fire | The player's game. The server relays every shot to the others. |
+| Fire | The player's game. The server relays each shot to the others; a game that counts its shots may get a shot as a named object instead. |
 | Tube readiness, reload, ammunition count | The player's game only. The server keeps its own reload figure but does not use it to refuse a shot. |
-| Rate limit | The server: torpedoes 0.3 s apart on average, with 8 allowed at once; pulse shots 0.25 s per cannon. These hold for stock ships; a class whose tubes load more or faster, or a cannon ready again in under 0.2 s, is allowed its own figures. A shot over the limit is still shown to others, but does no damage. |
+| Rate limit | The server: torpedoes 0.3 s apart on average, with 8 allowed at once; pulse shots 0.25 s per cannon. These hold for stock ships; a class whose tubes load more or faster, or a cannon ready again in under 0.2 s, is allowed its own figures. A shot over the limit is still shown to others, but does no damage. A flood far past it (over 512 at once, then 12 a second) is not passed on at all. |
 | Damage | The server, from its copy in flight ([`server_dispatch.c`](../../../src/server/server_dispatch.c), `bc_torpedo_hit`). |
 
 A pulse shot also needs a living pulse weapon on the server's copy. The same test is not applied to torpedo tubes.
@@ -26,8 +26,8 @@ A pulse shot also needs a living pulse weapon on the server's copy. The same tes
 
 1. A torpedo starts at its tube, with launch speed plus the ship's own speed.
 2. A guided one turns toward a lead point. An unguided one is aimed at launch.
-3. A cloaked target is chased to where it was last seen. A destroyed target is still steered to while its wreck burns; one that's gone, or replaced by a new ship, is not.
-4. Each step, the first thing on the path wins: a ship (not the shooter), or a planet, sun or rock, which uses it up.
+3. A cloaked target is chased to where it was last seen. A destroyed target is still steered to while its wreck burns; one that's gone, replaced by a new ship, or in another place of the map, is not.
+4. Each step, the first thing on the path wins: a ship (not the shooter) in the same place, or a planet, sun or rock, which uses it up.
 5. It ends on a hit, or when its lifetime is over (60 s if the data gives none).
 6. A torpedo that gets through a shield but misses the hull flies on with what is left of its damage and a smaller blast.
 

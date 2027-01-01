@@ -6,7 +6,7 @@ happens first at a boundary depends on the order inside one loop.
 For a player: two things that look simultaneous are still handled one after the other, and a figure on your screen
 is older than the server's.
 
-Read at commit `b1a00877`. The code and tests named here were read, not run, for this page.
+Read at commit `b1a00877`; what has changed since was read at `9abd876d`. The code and tests named here were read, not run, for this page.
 Numbers and order checked against ed287389.
 
 ## Clocks
@@ -17,9 +17,8 @@ Numbers and order checked against ed287389.
 | Game time | Milliseconds added up per tick, sent to games | Round limit, ship timers |
 | Tick step `dt` | The real time since the last tick, in seconds | Movement, power, weapons, shields |
 
-The match clock restarts only when nobody is on the server and it is old
-([tick.h](../../include/openbc/tick.h), `bc_match_clock_restart_if_idle`). On Windows the millisecond clock moves
-in steps of about 16 ms.
+The match clock restarts only when no person is on the server (its captains don't count) and it is old
+([tick.h](../../include/openbc/tick.h), `bc_match_clock_restart_if_idle`).
 
 ## The schedule
 
@@ -38,7 +37,8 @@ much longer than 33 ms. The simulation uses the real `dt`. Some parts keep their
 
 The main loop is in [main.c](../../src/server/main.c).
 
-1. Every packet waiting on the game port is read and acted on at once. Messages are not held for the tick.
+1. Packets waiting on the game port are read and acted on at once, up to 1024 in a pass. Messages are not held for
+   the tick.
 2. Questions on the local search port are answered.
 3. If a tick is due, then:
    1. Clock, round restart, and every 30th tick the waiting players, timeouts and master servers.
@@ -46,7 +46,7 @@ The main loop is in [main.c](../../src/server/main.c).
    3. Each seat in turn, from 1 up: power, movement, world, shields, torpedo reload, held phasers, weapon charge,
       cloak, repair, tractor.
    4. Lab orders, the server's own ships, wreck timers, ships bouncing off each other.
-   5. Torpedoes.
+   5. Torpedoes, then docking.
    6. Updates for each player.
    7. Round time limit and respawn countdown.
    8. Each connection's waiting messages are sent, and overdue reliable ones again.
