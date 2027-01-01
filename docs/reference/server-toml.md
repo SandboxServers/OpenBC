@@ -61,6 +61,8 @@
 | `difficulty` | `1` | 0 to 2 | Not used yet. | none |
 | `respawn_time` | `10` | 0 to 3600 | Not used yet. | none |
 | `mode_file` | `""` | path | Not used yet. | none |
+| `team1_ships` | `[]` | list of ships' names | The ships nobody flies on the first side, up to 16, in a mod's mission whose host picks them: BC Remastered's AI Deathmatch (`Multiplayer.Episode.Mission4.Mission4`). Names as in the mod's data, `["Galaxy", "Warbird"]`; the same name twice makes two. Empty means Galaxy and Sovereign, as far as the mod has them. A name the data doesn't have stops the start. Every round begins with these ships. In that mode only `time_limit` ends a round: the mod has a `frag_limit` there, too, but nothing in it ever looks at it. | none |
+| `team2_ships` | `[]` | list of ships' names | The same for the second side. Empty means Warbird and BirdOfPrey. | none |
 
 ## `[data]`
 

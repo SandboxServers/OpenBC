@@ -1039,9 +1039,12 @@ def play(name):
                  "at": [0.0, 0.0, 0.0], "id": 1, "dead": "0"} for n in NUMBERS}
     score = {n: {"kills": 0, "deaths": 0, "points": 0} for n in NUMBERS}
     state, bots = "flying", []
+    removed = set()         # out of every list, its own game still on a screen
     for rule in scene["steps"]:
         heard = {n: [] for n in NUMBERS}
         words = rule["do"].split()
+        if words[0] == "stall" and f"{words[1]} gone" in rule["events"]:
+            removed.add(words[1])
         if words[0] in ("join", "return") and words[1] in NUMBERS:  # others: no screen graded
             there.append(words[1])
         elif words[0] == "leave" and words[1] not in NUMBERS:
@@ -1089,7 +1092,8 @@ def play(name):
                 "silent": 0.5, "state": state, "errors": [],
                 "map": stock_controls.map_name(scene["setup"]["map"]),
                 "messages": copy.deepcopy(heard[n]),
-                "players": ",".join(["1:Unknown"] + [f"{numbers[x]}:{x}" for x in there]
+                "players": ",".join(["1:Unknown"] + [f"{numbers[x]}:{x}" for x in there
+                                                     if x not in removed]
                                     + [f"{4 + i}:{x}" for i, x in enumerate(sorted(bots))]),
                 "scores": " ".join(",".join(f"{numbers[x]}:{score[x][k]}" for x in there)
                                    for k in ("kills", "deaths", "points")),

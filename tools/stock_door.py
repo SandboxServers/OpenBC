@@ -142,7 +142,8 @@ def scene(table, a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("lab")
-    ap.add_argument("third")
+    ap.add_argument("third", nargs="?")
+    ap.add_argument("--third", dest="named", help="the same, as a farm's worker says it")
     ap.add_argument("--launcher", required=True)
     ap.add_argument("--bin", default="build-win")
     ap.add_argument("--server", choices=("ours", "stock"), required=True)
@@ -151,6 +152,9 @@ def main():
     ap.add_argument("--quiet", type=float, default=36, help="seconds Beta stands still")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
+    a.third = a.third or a.named
+    if not a.third:
+        ap.error("a run needs THIRD, the lab of the third client")
     with Table(a, 3, seats=2) as table:
         scene(table, a)
 

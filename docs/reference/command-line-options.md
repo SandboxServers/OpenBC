@@ -174,6 +174,7 @@ that isn't an option, or a bad value, stops the program.
 | `--weapons <list>` | `all` | `all` (phasers and torpedoes), `full` (pulse weapons too), `phasers`, `torpedoes` or `none`. |
 | `--power <list>` | `0` | Power slider setting, 1 to 125 percent. 0 leaves the sliders alone. |
 | `--contacts <n>` | `1` | Contact points in a collision report, 1 or 2. |
+| `--no-acks-after <s>` | never | Acknowledge nothing from `<s>` seconds on, and go on sending: a test of the server. |
 | `--pos <x,y,z>` | `30,0,0` | Where the first bot appears. Separate places for more bots with `/`. |
 | `--spacing <n>` | `20` | Distance between bots that have no place of their own. |
 | `--respawn <sec>` | `10` | Shortest time from being destroyed to coming back, 1 to 3600. |

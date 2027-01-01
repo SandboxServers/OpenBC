@@ -58,6 +58,7 @@ typedef struct {
     i32  id, player;
     int  slot, species;
     char name[BC_SCRIPT_NAME];
+    char script[BC_SCRIPT_NAME];                    /* a player's, as that player's game named it */
     f32  radius, burnt;                             /* game time at which it has burned out */
     bool station;                                   /* it fires at the ships of targets */
     py_val targets;
@@ -197,6 +198,7 @@ void   bc_script_orders_stop(void);
 void   bc_script_orders_hold(py_vm *vm);            /* these two for py_watch() */
 void   bc_script_orders_gone(py_val v);
 void   bc_script_orders_give(i32 ship, py_val order);       /* None: no more; done when no script runs */
+py_val bc_script_orders_it_has(py_vm *vm, i32 ship);        /* with what it was given last, or None */
 void   bc_script_orders_settle(void);               /* what waits for that, after a call from outside */
 void   bc_script_orders_ship_goes(i32 ship);
 void   bc_script_orders_tick(f32 dt, u32 steps);    /* no new one is asked after so many steps */
@@ -242,5 +244,25 @@ void   bc_script_guns_fire_ahead(const bc_script_ship_t *s, int hp);     /* the 
 py_val bc_script_mission_side(const char *name);    /* the friends or the enemies, whoever name it; without a kind: none do */
 
 int    bc_script_random(int below);                 /* the game's dice */
+
+/* --- server_script_story.c: sequences and what a story mission shows --- */
+
+/* On for a mission that is not a multiplayer one; off, its functions give nothing. */
+void   bc_script_story_start(py_vm *vm, const char *mission);
+void   bc_script_story_stop(void);
+bool   bc_script_story_on(void);
+void   bc_script_story_hold(py_vm *vm);             /* for py_watch() */
+void   bc_script_story_tick(void);
+u32    bc_script_story_steps(void);                 /* its calls took in the last tick */
+/* A region of the mission's that is not the map's, where no ship is made */
+bool   bc_script_story_elsewhere(py_val set);
+/* A named place the mission has made in that region */
+bool   bc_script_story_place(const char *region, const char *name,
+                             bc_vec3_t *pos, bc_vec3_t *fwd, bc_vec3_t *up);
+void   bc_script_story_failed(const char *what);    /* it needs that: the round ends */
+py_val bc_script_story_app(py_vm *vm, const char *name);
+py_val bc_script_story_mission_lib(py_vm *vm, const char *name);
+py_val bc_script_story_manager(py_vm *vm, const char *name);
+py_val bc_script_story_helper(py_vm *vm, const char *name);   /* loadspacehelper's */
 
 #endif

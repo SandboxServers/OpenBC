@@ -15,7 +15,7 @@ For example `2C 02 00 00 00 05 00 68 65 6C 6C 6F` is "hello" from player 2. A cl
 The message must be exactly that long. A wrong sender number is corrected. Chat (`0x2C`) goes to everyone in game,
 the sender included. Team chat (`0x2D`) goes to players who have a ship on the sender's side, the sender included;
 without teams, or when the sender has no ship, to everyone who has one. The server also sends chat itself, as player
-number 1, for the friendly-fire warning.
+number 1, for its warnings and notices.
 
 ## Teams
 
@@ -23,7 +23,8 @@ number 1, for the friendly-fire warning.
 [41][player number:i32][team:u8, 0 or 1]
 ```
 
-A client may choose only for itself. The server sends it on to everyone, the sender included.
+A client may choose only for itself. The server sends it on to everyone, the sender included (with a mod's mission
+script, the script does).
 
 ## Match settings
 
@@ -35,8 +36,13 @@ The answer to "ready":
 [limit:u8, 255 none]
 ```
 
-The player limit byte is 8, or the number of player seats where the server takes more than 8. The limit counts kills, or tens of thousands of
-points when the score limit is on.
+The player limit byte is 8, or the number of seats for players and computer captains where that is more. The limit
+counts kills, or tens of thousands of points when the score limit is on.
+
+Minutes is also 255 in a message that must not start a clock: a repeated "ready", and, where maps change, any message to
+a game without the clock part of [our file](handshake.md#the-servers-own-file), which is told the time left in chat.
+With `--all-maps` and the like, several `0x35` arrive, the last one for the map the player starts on. Some game modes
+add one byte, 0. With a mod's mission script, the script writes this message.
 
 ## Scores
 
@@ -51,7 +57,8 @@ Player fields are player numbers, not object IDs. A score change holds at most 2
 `0x37` or `0x3F` each. A player's score for a death is the damage that player did to the ship, divided by 10, rounded
 toward zero. Team-mates' damage counts against you. In team games the totals follow a change.
 
-Scores of players who left are kept: by name for their return, and by number for what their shots do afterwards.
+Scores of players who left are kept: by name for their return, and by number for what their shots do afterwards. With a
+mod's mission script, the script counts and sends the scores.
 
 Tests: [`test_late_join.c`](../../tests/test_late_join.c), [`test_game_builders.c`](../../tests/test_game_builders.c).
 
@@ -63,19 +70,25 @@ Tests: [`test_late_join.c`](../../tests/test_late_join.c), [`test_game_builders.
 
 | Reason | Meaning |
 |---|---|
-| 0 | Over (friendly-fire tolerance, strict mode) |
+| 0 | Over (friendly-fire tolerance, strict mode; the owner ended it; a map's ship that ends the round was lost) |
 | 1 | Time up |
 | 2 | Kill limit (Mission5's starbase mission only) |
 | 3 | Score or kill limit reached |
 | 4 | Starbase destroyed |
 
-Other maps report a kill limit as reason 3. A limit found reached again after the end sends `0x38` again.
+Other maps report a kill limit as reason 3. A limit found reached again after the end sends `0x38` again. A player in
+warp gets `0x38` only once the warp has been over for 10 seconds, and kills by or of that player meanwhile don't count.
 
 ## Restart
 
-`[39]`, one byte. From a client it works only for the player in the lowest occupied seat. The server also starts the next
-round by itself if it was set to. Restart sends `0x39`, then `0x14` for its starbase and old ship numbers, and
-clients clear their own ships. A server that empties after a round has ended starts over without sending anything.
+`[39]`, one byte. From a client it works only for the player who has been there longest; computer captains don't count.
+The server also starts the next round by itself if it was set to. While somebody is in warp, or arrived less than 10
+seconds ago, the new round waits. After 45 seconds of waiting the players are asked in chat not to warp, and after 90
+whoever began a warp well after being asked is thrown out.
+
+Where the map changes, or a mod's mission script runs, each player first gets a new `0x35`. Then the restart sends
+`0x39`, then `0x14` for its starbase (and for a map's other ships that don't stay). Clients clear their own ships. A
+server that empties after a round has ended starts over without sending anything.
 
 ## Checks
 

@@ -97,6 +97,7 @@ py_val py_str(py_vm *vm, const char *s);
 py_val py_strn(py_vm *vm, const char *s, size_t len);
 py_val py_tuple(py_vm *vm, const py_val *v, int n);
 py_val py_list(py_vm *vm, const py_val *v, int n);
+py_val py_pairs(py_vm *vm, const py_val *v, int n);     /* a dictionary: n keys, each with its value behind it */
 void   py_append(py_vm *vm, py_val list, py_val v);
 void   py_cut(py_val list, int from);           /* the values from there on, away */
 void   py_cut_one(py_val list, int i);

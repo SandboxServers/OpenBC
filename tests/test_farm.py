@@ -18,6 +18,7 @@ import tempfile
 from unittest import mock
 import threading
 import time
+import types
 import traceback
 from concurrent.futures import ProcessPoolExecutor
 import urllib.error
@@ -233,6 +234,13 @@ def test_register():
         os.utime(native, (now + 9000, now + 9000))
         assert "weak sign" in farm.stale_server(programs, root)
 
+        os.remove(os.path.join(programs, "data", "server.native"))
+        filed(later, says)                      # no commit.txt: the job's build instead
+        os.remove(os.path.join(programs, "commit.txt"))
+        assert raises(lambda p, r: farm.stale_server(p, r, later), programs, root)
+        for build in (first, tools, "", "trial with " + later, "abcdef12"):
+            assert "no commit.txt" in farm.stale_server(programs, root, build), build
+
 
 def test_batches():
     sizes = {c * 64: wire.BATCH // 2 for c in "abc"}
@@ -443,6 +451,21 @@ def test_a_result_handed_over_while_counting():
             worker.glob.glob = real
 
 
+def test_a_flight_that_failed_after_long_is_not_flown_again():
+    was = worker.AGAIN_WITHIN
+    try:
+        worker.AGAIN_WITHIN = 0         # every try counts as a long one
+        with Round() as r:
+            folder, _ = r.join()
+            w = worker.Worker(folder)
+            out = r.submit({"scene": "arcs"})
+            assert r.until(w, lambda q: len(q) == 1 and q["t-0"]["state"] == "failed")
+            assert r.queue()["t-0"]["rc"] == 1, r.queue()["t-0"]
+            assert sorted(os.listdir(out)) == ["t0"]
+    finally:
+        worker.AGAIN_WITHIN = was
+
+
 def test_round():
     with Round() as r:
         folder, _ = r.join()
@@ -479,6 +502,24 @@ def test_round():
                           "pin": None}])
         assert r.until(w, lambda q: q.get("u-0", {}).get("state") == "done")
         assert os.path.isdir(os.path.join(out, "t0-r2"))
+
+
+def test_hold_needs_tools():
+    """A machine that holds the original's server is given drawn runs of it only with tools
+    that can do the holding."""
+    with tempfile.TemporaryDirectory() as tmp:
+        store = wire.Store(os.path.join(tmp, "store"))
+        can = store.add({"tools/stock_lab.py": b"OPENBC_HOST_PICTURES"})
+        cannot = store.add({"tools/stock_lab.py": b"# older"})
+        said = types.SimpleNamespace(machines={"held": {"holds server": True}, "plain": {}},
+                                     store=store, holding_tools={})
+        cannot_hold = scheduler.Farm.cannot_hold
+        job = {"draw": True, "server": "stock", "tools": cannot}
+        assert cannot_hold(said, "held", job)
+        assert not cannot_hold(said, "held", {**job, "tools": can})
+        assert not cannot_hold(said, "held", {**job, "server": "ours"})
+        assert not cannot_hold(said, "held", {**job, "draw": False})
+        assert not cannot_hold(said, "plain", job)
 
 
 def test_host_held():
@@ -699,7 +740,9 @@ def test_scheduler_lost():
         w = worker.Worker(folder)
         out = r.submit({})
         w.once()
-        w.running["t-0"]["thread"].join(30)     # flown; then the scheduler is gone
+        flight = w.running["t-0"]["thread"]
+        flight.join(180)                        # a loaded machine is slow to fly it
+        assert not flight.is_alive()            # flown; then the scheduler is gone
         r.server.shutdown()
         r.server.server_close()
         w.deliver()
@@ -1144,7 +1187,7 @@ def test_parts_survive_what_can_go_wrong():
                 z.writestr("noise.bin", random.Random(3).randbytes(2500))
             total, record = packed.stat().st_size, r.farm.queue["t-0"]
             room = r.farm.drive_room
-            r.farm.drive_room = lambda extra=(): {"free gb": 15.004, "drive": "x",
+            r.farm.drive_room = lambda extra=(): {"free gb": 25.004, "drive": "x",
                                                    "state": "warn"}
             try:        # no room to unpack: kept on both sides, asked again later
                 w.send("t-0", 1, packed)
@@ -1774,6 +1817,18 @@ def test_join_again_is_a_check():
     assert wire.check_words("join 2")[1] == ["--mission", "2", "--minimize"]
 
 
+def test_door_and_files_are_checks():
+    """What the two tools are told, and that nothing else gets through to them."""
+    assert wire.check_words("door") == ("stock_door.py", [])
+    assert wire.check_words("door quiet 44") == ("stock_door.py", ["--quiet", "44"])
+    assert wire.check_words("files app") == ("stock_files.py", ["--change", "app"])
+    assert wire.check_words("files multiplayer Cancel") == (
+        "stock_files.py", ["--change", "multiplayer", "--answer", "Cancel"])
+    for word in ("door quiet 121", "door quiet -1", "files", "files app OK",
+                 "files ../app", "files multiplayer maybe"):
+        assert not wire.CHECK.fullmatch(word), word
+
+
 def test_starved_drawn_evidence_goes_first():
     """After STARVED seconds nothing else starts where it waits, whatever the priorities."""
     with Round() as r:
@@ -2062,8 +2117,8 @@ def test_a_full_drive_is_told_and_takes_nothing():
             assert r.farm.status()["room"]["state"] == ""
             free[0] = 39e9
             assert r.farm.drive_room()["state"] == "warn" and r.farm.fits(record, 4e9)
-            assert not r.farm.fits(record, 13e9), "it would not leave 15 GB"
-            free[0] = 14e9
+            assert not r.farm.fits(record, 13e9), "it would not leave 25 GB"
+            free[0] = 24e9
             assert r.farm.status()["room"]["state"] == "stop" and not r.farm.fits(record, 0)
     finally:
         scheduler.shutil.disk_usage = was

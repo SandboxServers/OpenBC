@@ -1,10 +1,10 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 261 of 347 checks are not closed.
+**This is not an all-clear:** 258 of 347 checks are not closed.
 
-0 are final and 28 are ready for the next release.
+0 are final and 29 are ready for the next release.
 
-Of those ready, **2 match the original in paired games**, 10 are shown another way, 0 differ on purpose and 16 are out of reach in multiplayer.
+Of those ready, **3 match the original in paired games**, 10 are shown another way, 0 differ on purpose and 16 are out of reach in multiplayer.
 
 Whether a result still holds is a **snapshot** of commit a40c3b59 of 2026-12-29, not of today. Code changed since then is not in it until `tools/validation.py standing` runs again.
 
@@ -27,7 +27,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
 | [Evidence and instrumentation](categories/evidence-and-instrumentation.md) |  | 7 | 2 |  |  | 2 |  | 11 |
-| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 3 | 1 |  | 9 |  | 13 |
+| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 5 |  |  | 8 |  | 13 |
 | [Admission and identity](categories/admission-and-identity.md) |  |  | 15 | 2 |  | 6 |  | 23 |
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  |  |  | 1 | 10 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  |  |  |  | 7 | 2 | 9 |
@@ -35,7 +35,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [What each observer receives](categories/what-each-observer-receives.md) |  |  |  |  |  | 6 | 1 | 7 |
 | [Sensors, tactical selection and automation](categories/sensors-tactical-selection-and-automation.md) |  |  |  |  |  | 7 |  | 7 |
 | [Engineering and resource accounting](categories/engineering-and-resource-accounting.md) |  |  | 1 |  |  | 5 | 1 | 7 |
-| [Damage control](categories/damage-control.md) |  |  |  |  |  | 7 |  | 7 |
+| [Damage control](categories/damage-control.md) |  | 1 |  |  |  | 6 |  | 7 |
 | [Shields](categories/shields.md) |  | 1 |  |  |  | 8 |  | 9 |
 | [Cloaking and visibility](categories/cloaking-and-visibility.md) |  | 1 | 1 |  |  | 6 |  | 8 |
 | [Shared weapon controls](categories/shared-weapon-controls.md) |  |  | 1 |  |  | 3 | 1 | 5 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 28 | 58 | 4 | 1 | 201 | 55 | 347 |
+| **All** |  | 29 | 60 | 3 | 1 | 199 | 55 | 347 |
