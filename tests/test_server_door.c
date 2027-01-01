@@ -1598,8 +1598,8 @@ TEST(a_warning_names_the_right_line_of_several_that_look_alike)
 TEST(what_the_file_holds_that_is_no_setting_is_named_with_its_line)
 {
     static const char *const says[] = {
-        "test_door_odd.toml line 2: [game].colision_damage is no setting and is passed "
-        "over, did you mean collision_damage?",
+        ("test_door_odd.toml line 2: [game].colision_damage is no setting and is passed "
+         "over, did you mean collision_damage?"),
         "line 3: [game].friendly_fire = false changes nothing",
         "line 4: [game].difficulty is not used yet",
         "line 6: [gamespy].enabled is not of the kind it takes",
