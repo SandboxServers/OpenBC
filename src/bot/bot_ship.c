@@ -396,13 +396,97 @@ bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *othe
     return best;
 }
 
+/* A station reaches out in arms: the way straight from its nearest part may lead into
+ * another. So the helm also looks along the way it is going, as wide as the ship. */
+#define STATION_ROOM  3.0f     /* kept to either side of the ship */
+#define STATION_STOP  5.0f     /* and ahead of it, at rest */
+#define STATION_AHEAD 15.0f    /* looked beyond what it needs to stop */
+
+/* How far the ship can go along u (of length 1) before it meets this hull; `look` if
+ * that far or farther. */
+static f32 hull_ahead(const bot_ship_t *s, const bot_obstacle_t *o, bc_vec3_t u, f32 look)
+{
+    const bc_vec3_t right = bc_vec3_cross(o->fwd, o->up);
+    const bc_vec3_t a = bc_vec3_normalize(bc_vec3_cross(
+        u, fabsf(u.z) < 0.9f ? (bc_vec3_t){ 0.0f, 0.0f, 1.0f }
+                             : (bc_vec3_t){ 1.0f, 0.0f, 0.0f }));
+    const bc_vec3_t b = bc_vec3_cross(u, a);
+    const f32 wide = bot_hull_reach(s->cls) + STATION_ROOM;
+    const bc_vec3_t off[5] = { { 0.0f, 0.0f, 0.0f }, bc_vec3_scale(a, wide),
+        bc_vec3_scale(a, -wide), bc_vec3_scale(b, wide), bc_vec3_scale(b, -wide) };
+    f32 far = look;
+    for (int i = 0; i < 5; i++) {
+        const bc_vec3_t from = bc_vec3_sub(bc_vec3_add(s->st.pos, off[i]), o->pos);
+        const bc_vec3_t to = bc_vec3_add(from, bc_vec3_scale(u, look));
+        bc_vec3_t hit;
+        const bc_vec3_t p = { bc_vec3_dot(from, right), bc_vec3_dot(from, o->fwd),
+                              bc_vec3_dot(from, o->up) };
+        const bc_vec3_t q = { bc_vec3_dot(to, right), bc_vec3_dot(to, o->fwd),
+                              bc_vec3_dot(to, o->up) };
+        if (bc_hull_trace(o->cls, p, q, &hit))
+            far = fminf(far, bc_vec3_dist(p, hit));
+    }
+    return far;
+}
+
+static void look_at_station(bot_ship_t *s, const bot_obstacle_t *o, bool was)
+{
+    /* Right, above, left, below */
+    static const f32 sides[][2] = {
+        { 1.0f, 0.0f }, { 0.0f, 1.0f }, { -1.0f, 0.0f }, { 0.0f, -1.0f },
+    };
+    const f32 engines = bot_ship_engines(s);
+    if (engines <= 0.0f) return;
+    const f32 accel = fmaxf(s->cls->max_accel * engines, 0.05f);
+    const bc_vec3_t drift = bc_vec3_add(bc_vec3_scale(s->st.fwd, s->st.speed),
+                                        bc_vec3_add(s->push, s->apart));
+    const f32 pace = fmaxf(bc_vec3_len(drift), s->cls->max_speed * engines * 0.5f);
+    const f32 look = pace * pace / (2.0f * accel) + STATION_STOP + STATION_AHEAD;
+    if (bc_vec3_dist(s->st.pos, o->pos) > look + o->cls->radius) return;
+
+    f32 far = hull_ahead(s, o, s->st.fwd, look);
+    if (bc_vec3_len(drift) > 0.5f)
+        far = fminf(far, hull_ahead(s, o, bc_vec3_normalize(drift), look));
+    if (far >= look) return;
+
+    const f32 speed = sqrtf(2.0f * accel * fmaxf(far - STATION_STOP, 0.0f)) / engines;
+    if (s->held && s->held_speed <= speed) return;      /* another station is nearer */
+    s->held = true;
+    s->held_speed = speed;
+    if (was && s->held_turn && hull_ahead(s, o, s->held_way, look) >= look) return;
+
+    /* It keeps to the way it chose while that stays clear. Else each side half way
+     * round, then square to it, then back past it: the first that is clear, else the
+     * one clear the farthest. */
+    const bc_vec3_t up = s->st.up, right = bc_vec3_cross(s->st.fwd, up);
+    f32 clear = -1.0f;
+    for (int turn = 0; turn < 3 && clear < look; turn++) {
+        for (int i = 0; i < 4 && clear < look; i++) {
+            const bc_vec3_t side = bc_vec3_add(bc_vec3_scale(right, sides[i][0]),
+                                               bc_vec3_scale(up, sides[i][1]));
+            const bc_vec3_t way = bc_vec3_normalize(bc_vec3_add(
+                bc_vec3_scale(s->st.fwd, 1.0f - 0.9f * (f32)turn), side));
+            const f32 open = hull_ahead(s, o, way, look);
+            if (open > clear) {
+                clear = open;
+                s->held_way = way;
+            }
+        }
+    }
+    s->held_turn = true;
+}
+
 void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count)
 {
     bool was = s->dodging;
     f32 nearest = 0.0f;
     s->dodging = false;
+    const bool was_held = s->held;
+    s->held = false;
     if (s->behavior != BOT_ATTACK) return;
     for (int i = 0; i < count; i++) {
+        if (others[i].cls && others[i].cls->max_speed <= 0.0f && others[i].cls->hull.known)
+            look_at_station(s, &others[i], was_held);
         f32 body;
         bc_vec3_t way = way_to(s, &others[i], &body);
         f32 dist = bc_vec3_len(way);
@@ -641,6 +725,15 @@ void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
         aim = bc_vec3_add(s->st.pos, bc_vec3_scale(s->dodge, 100.0f));
         wanted = s->dodge_ahead ? 0.0f : s->cls->max_speed;
         turn = true;
+    }
+    if (s->held) {                              /* over dodging: a hull is the end */
+        if (s->held_turn) {
+            aim = bc_vec3_add(s->st.pos, bc_vec3_scale(s->held_way, 100.0f));
+            turn = true;
+        }
+        wanted = fminf(wanted, s->held_speed);
+    } else {
+        s->held_turn = false;
     }
     round_bodies(s, &aim, &wanted, &turn);      /* over the rest: a body is the end */
     if (turn && bot_ship_engines(s) > 0.0f) {
