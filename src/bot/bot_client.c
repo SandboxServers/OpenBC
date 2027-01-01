@@ -306,6 +306,9 @@ bool bot_client_send(bot_client_t *c, const u8 *payload, int len, bool reliable)
 
 static void send_ack(bot_client_t *c, u16 counter, u8 flags, int fragment)
 {
+    /* A test of the host: it goes on sending, and never acknowledges. */
+    if (c->ack_for_ms && elapsed(bc_ms_now(), c->opened_ms, c->ack_for_ms)) return;
+
     u8 ack[5] = { BC_TRANSPORT_ACK, (u8)(counter & 0xFF), (u8)(counter >> 8), flags,
                   (u8)fragment };
     put_message(c, ack, (flags & 0x01) ? 5 : 4);
