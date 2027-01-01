@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**86 of 347 checks are closed.** 1549 runs are on record.
+**87 of 347 checks are closed.** 1552 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Proven | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
-| M1 Host compatibility | 36 |  | 15 | 12 |  | 3 |  |  | 6 |
+| M1 Host compatibility | 36 |  | 14 | 13 |  | 3 |  |  | 6 |
 | M2 World consistency | 102 | 4 | 57 | 1 | 30 |  |  | 10 |  |
 | M3 Ship simulation | 38 | 1 | 33 | 3 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 20 | 54 | 3 |  | 1 |  | 5 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 37 | 30 | 7 |  |  |  |  |  |  |
-| **All** | **347** | **55** | **201** | **20** | **42** | **4** | **1** | **16** | **8** |
+| **All** | **347** | **55** | **200** | **21** | **42** | **4** | **1** | **16** | **8** |
 
 ## Seen on a build, not fixed
 
@@ -140,7 +140,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---|---|---|
 | LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). Ready: scene manual and stock_controls.py --manual, see README. To do: a person at the controls (the owner), and the same within hours of a restart |  |
 | LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Every option, value and default from the scripts: stock-menus.md. From a cold start through the game's own LAN browser (movies, Multiplayer, Join Game, LAN, Start Query, the game, Start, a ship, flying), three times each on the original and on ours (tools/stock_join.py, fights-20261227-join j5 to j7). The row listed is the same, 0/8 players included (j9; ours said 0/5 until the default became eight players). Not on our server: a boot by the host (HOST-12; the password and the ban list are there, HOST-11 and JOIN-13). To do: the host's menus and the debrief on a running game, in one sitting with LAB-04: sitting.md |  |
-| HOST-01 | Boot stock dedicated and OpenBC with defaults, no clients and no operator input | No clients, no operator (tools/stock_host.py --scene defaults, fights-m1-host, one pair of 11 min and two of 90 s): mission, capacity 8, no players but the host, no time or score limit, open playing, the same at start and end on both. Names differ (the lab's option 'My Game', ours 'OpenBC Server'), a setting. Processor: the original 9 to 26 percent of one core, ours under 1. Not measured: the original's own default system (the lab's pilot picks one) |  |
 | HOST-03 | Discover by LAN broadcast, direct IP and isolated master list independently | LAN search from the original client's menus finds each server and lists mission, ping and players (tools/stock_join.py, fights-m1-menutime, three pairs); joining by address is what every lab flight does. Ours registers with a stand-in master (HOST-04). Not tried: the original client reading a master's list, refresh, duplicates, a stale entry going away |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | All four values byte for byte in three pairs each (s, k, u and q8 to q10): 20000, 2, -2 and -1, so the client is given the same to label. That the round ends at these limits is for the END checks. Mission5 with a limit of 7 kills and 10 minutes: all 102 browser answers the same, both say fraglimit 7 and timelimit 10, three pairs (fights-m1-mission5, q1 to q3) |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) (d2 to d4: the text is 'Disconnected: Too many players.' on both) |  |
@@ -305,6 +304,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | What is known | Issue |
 |---|---|---|---|
+| HOST-01 | Boot stock dedicated and OpenBC with defaults, no clients and no operator input | 31 December: three pairs with no client and no operator (tools/stock_host.py --scene defaults; one of 11 min, two of 90 s), ours 7d944151 with its map set to the original's Multi3, read by flight forensics and evidence engineering: every browser field the original sends is the same at start and end (mission, map, capacity 8, no player but the host, no time or score limit, open playing) but the server's name, a setting. Ours also sends gametype and maptitle (DIFF-29, approved). Processor: the original 9 to 26 percent of one core, ours under 1. The original has no default map: its Start button stays off until the host picks one (MissionMenusShared g_iSystem 0), so the map is a setting there. Not compared: what is told to a master server (the lab runs ours without one). The pairs of 28 December, where ours advertised Multi1, are not pairs for the map. |  |
 | HOST-10 | Enumerate allowed server and player names including spaces, accents and longest UI input | The name boxes take 15 letters for a player and 30 for a server (game scripts); a game says up to 32 of a player name from an edited config. Packets (tools/stock_roster.py --names, three pairs each of 15 letters with a duplicate and of 46 letters, fights-m1-names2 and names3): what every player is told of every name is the same. Browser (tools/stock_queries.py): all 102 answers the same with a long player name (q11 to q13 against q8 to q10's original), all 17 with a 30-letter server name (name1 to name3). Before 3e06e8f ours cut a player name at 27 letters to others and 30 to the browser. Letters outside Latin-1 are not tried: ours turns them into a question mark where it reads the name |  |
 | HOST-11 | Try blank, incorrect and correct password on each exposed route | Paired games, three pairs (p5 to p7): no password and a wrong one give Disconnected: Incorrect Password and no slot is used; the right one in other letters then joins; the browser shows *name and password 1. The refusal's first datagram is byte for byte; the original sends the boot once more. Limits: the clients connected directly with -Password; the password box of the server list was not typed into |  |
 | JOIN-02 | Race two joins for last seat, abandon one halfway, then refill | Two seats, one taken (tools/stock_seats.py), three pairs of each: two clients started at once for the last seat (r1, r4, r5) - one gets it, the other is told Too many players, on both. A client ended as soon as its connect was answered (h2, h3, h4) still holds the seat 5 s later and no longer a minute later, on both; what the ended client had itself said was not captured, the statements rest on the next client and the browser. Pairs h1, r2 and r3 are withdrawn (two games in one folder), and with r2 the triple browser entry once reported. Not measured: the second after which the seat comes free, and the same connect arriving twice. fights-m1-seats, fights-m1-seats2 2026-12-29, farm (m0-checks, on 53602b3): three pairs each: at 10 and 20 s the seat is refused and listed, at 30 s refused though no longer listed, at 45 s taken; the same connect arriving twice behaves alike. m0a2 at 30 s does not count (the client was fully in), leaving two pairs there. Reopened 30 December: only 2 matching pairs of one kind were drawn, the rest flew undrawn (unproven); 1 drawn pair is missing. 30 December: drawn on 32c00b3e, three pairs of the race, one of the abandoned join and one of the double connect, all as the original (laptop-drawn). |  |
@@ -378,9 +378,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| pk846-tw-1 | TX-0x38 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
-| pk846-tw-2 | TX-0x38 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
-| pk846-tw-3 | TX-0x38 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 | pk846-tw-1 | TX-0x41 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 | pk846-tw-2 | TX-0x41 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 | pk846-tw-3 | TX-0x41 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
@@ -398,3 +395,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | js-48-1 | JOIN-05 | 2026-12-30 | 48482009 | Matched | The three boxes while joining (Connecting, Server found and checksumming scripts, Connection completed and loading) the same as the original's to the pixel; one line stands for the whole file check on both, none per group |
 | js-48-2 | JOIN-05 | 2026-12-30 | 48482009 | Matched | The three boxes while joining (Connecting, Server found and checksumming scripts, Connection completed and loading) the same as the original's to the pixel; one line stands for the whole file check on both, none per group |
 | js-48-3 | JOIN-05 | 2026-12-30 | 48482009 | Matched | The three boxes while joining (Connecting, Server found and checksumming scripts, Connection completed and loading) the same as the original's to the pixel; one line stands for the whole file check on both, none per group |
+| defaults-m3-1 | HOST-01 | 2026-12-31 | 7d944151 | Matched | every browser field the original sends is the same on ours at start and end (map Multi3) but the server's name, a setting; ours adds gametype and maptitle (DIFF-29); no player but the host; processor 0.5 to 0.8 percent of a core, the original 9 to 26 |
+| defaults-m3-2 | HOST-01 | 2026-12-31 | 7d944151 | Matched | every browser field the original sends is the same on ours at start and end (map Multi3) but the server's name, a setting; ours adds gametype and maptitle (DIFF-29); no player but the host; processor 0.5 to 0.8 percent of a core, the original 9 to 26 |
+| defaults-m3-3 | HOST-01 | 2026-12-31 | 7d944151 | Matched | every browser field the original sends is the same on ours at start and end (map Multi3) but the server's name, a setting; ours adds gametype and maptitle (DIFF-29); no player but the host; processor 0.5 to 0.8 percent of a core, the original 9 to 26 |
