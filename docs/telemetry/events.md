@@ -34,6 +34,11 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 |---|---|---|---|
 | `admin.command` | server | the owner ordered something, on the console or from afar | verb, done, args (hashed unless personal; never a password) |
 | `bot.move` | bot | a bot's captain begins a manoeuvre | move, seconds |
+| `bot.bump` | bot | a bot's ship meets another or a station | object number, force |
+| `bot.dodge` | bot | a bot's captain starts or stops steering round something | object number, on, the gap left |
+| `bot.fire` | bot | a bot fires a torpedo or pulse, or its phasers start or stop | object number, weapon, target, tube, torpedoes left |
+| `bot.order` | bot | a bot takes an order of a scene, or cannot | object number, the verb, done |
+| `bot.warp` | bot | a bot leaves for another map | object number, the place |
 | `bot.ship` | bot | each tick a bot flies | where its ship is, heading, speed, what it is doing |
 | `bot.view` | bot | when what a bot knows of a ship changes; carry the last one forward | what that bot believes of the ship |
 | `checksum.refused` | server | a player's files were refused | what |

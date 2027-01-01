@@ -12,9 +12,9 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 |---|---|---|---|
 | src/bot/bot_client.c | told | every packet and message of a bot, both ways | resends, acks by name, join and refusal reasons |
 | src/bot/bot_mind.c | told | each manoeuvre begun | choices of targets, and why |
-| src/bot/bot_orders.c | todo | | a scene's orders as taken, and whether each was done |
-| src/bot/bot_warp.c | todo | | when a captain leaves for another map, and which it chose |
-| src/bot/bot_ship.c | todo | | own firing, collisions, avoidance |
+| src/bot/bot_orders.c | told | a scene's orders as taken, and whether each was done |  |
+| src/bot/bot_warp.c | told | when a captain leaves for another map, and which it chose |  |
+| src/bot/bot_ship.c | told | own firing, meetings, steering round |  |
 | src/bot/main.c | told | each bot's ship and its view of every ship, each tick | orders, spawns, deaths |
 | src/bot/replay.c | todo | | start the telemetry; what was played when |
 | src/client/client_backend_noop.c | none | does nothing | |
