@@ -53,7 +53,7 @@ the code records of the original.
 
 | Claim | Evidence |
 |---|---|
-| After a warp, a ship made in the destination and the one that arrived get updates about each other | A test ([`test_late_join.c`](../../../tests/test_late_join.c)), not a recorded game |
+| After a warp, a ship made in the destination and the one that arrived get updates about each other | A test ([`test_late_join.c`](../../../tests/test_late_join.c)); flown as the scenes `captainback` and `warpedstay` ([`scenes.json`](../../validation/scenes.json)) on our server only, nothing graded |
 | In none of the recordings audited on 2026-12-28, of stock missions | [TX-0x10](../../validation/pages/checks/TX-0x10.md), [RX-START_WARP](../../validation/pages/checks/RX-START_WARP.md), In progress |
 | Arrival report after warp | [RX-VERIFY_EXITED_WARP](../../validation/pages/checks/RX-VERIFY_EXITED_WARP.md), In progress, never recorded |
 | In-system warp ends where the original's does; damage or tow untried | [MOTION-08](../../validation/pages/checks/MOTION-08.md), In progress |
