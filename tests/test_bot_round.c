@@ -201,6 +201,46 @@ TEST(a_captain_goes_where_somebody_is_by_a_warp)
     g_mind = false;
 }
 
+/* A person beside a starbase: no spot near them is inside it or against them. */
+TEST(a_captain_does_not_come_out_of_warp_into_a_station)
+{
+    bot_t *b = &g_bots[0];
+    ASSERT(bc_registry_load_dir(&g_reg, g_data));
+    const bc_ship_class_t *base = NULL;
+    for (int i = 0; i < g_reg.ship_count; i++)
+        if (strstr(g_reg.ships[i].name, "Starbase") && g_reg.ships[i].hull.known &&
+            (!base || g_reg.ships[i].radius > base->radius))
+            base = &g_reg.ships[i];
+    ASSERT(base != NULL);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, 1);
+    memset(g_bots, 0, sizeof(g_bots));
+    load_maps(b, 1);
+    const int place = bc_world_place(&g_map, "Multi1", 6);
+    ASSERT(place >= 0);
+
+    rc_ship_t *station = &b->world.ships[0], *who = &b->world.ships[1];
+    station->present = who->present = true;
+    station->id = 0x4003FFFF;
+    station->species = (u8)base->species_id;
+    station->team = 0xFF;
+    station->fwd[1] = station->up[2] = 1.0f;
+    who->id = 0x4007FFFF;
+    who->species = 1;
+    who->owner = 5;
+    who->team = 6;
+    who->pos[1] = -90.0f;
+    snprintf(station->region, sizeof(station->region), "Multi1");
+    snprintf(who->region, sizeof(who->region), "Multi1");
+
+    const bot_obstacle_t there[2] = { as_obstacle(b, station, 0), as_obstacle(b, who, 0) };
+    bot_mind_init(&b->mind, 5, 0.0f);
+    for (int i = 0; i < 50; i++) {
+        bc_vec3_t spot;
+        ASSERT(spot_near(b, cls, place, &spot));
+        ASSERT(bot_start_free(spot, bot_hull_reach(cls), there, 2));
+    }
+}
+
 /* The station systems are told by their own number. A captain loads their places, warps to
  * somebody in one and back, and names the script a game has for it. */
 TEST(a_captain_warps_to_a_station_system_and_back)
@@ -278,6 +318,7 @@ TEST(a_captain_warps_to_a_station_system_and_back)
 
 TEST_MAIN_BEGIN()
     RUN(a_captain_goes_where_somebody_is_by_a_warp);
+    RUN(a_captain_does_not_come_out_of_warp_into_a_station);
     RUN(a_captain_warps_to_a_station_system_and_back);
     RUN(a_bot_has_no_ship_from_the_end_of_a_round_to_the_restart);
     RUN(captains_of_one_program_never_fly_the_same_ship_twice_at_once);
