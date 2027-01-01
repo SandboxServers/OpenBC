@@ -164,6 +164,7 @@ void bc_peers_remove(bc_peer_mgr_t *mgr, int slot)
         TEL_N("unacked", mgr->peers[slot].reliable_out.count +
                          mgr->peers[slot].system_out.count));
 
+    bc_inbox_tell(&mgr->peers[slot].inbox, slot);
     bc_reliable_clear(&mgr->peers[slot].reliable_out);
     bc_reliable_clear(&mgr->peers[slot].system_out);
 
