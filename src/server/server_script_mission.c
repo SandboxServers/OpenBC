@@ -60,11 +60,12 @@ enum { MANY_HANDLERS = 64, MANY_TIMERS = 32, MANY_SHIPS = BC_SCRIPT_SHIPS,
         * is no longer what it was, which its number shows */
        RING = 32, STREAM_ROOM = 1024 };
 
-typedef struct { int type; char fn[PATH_ROOM]; bool said, own; } handler;   /* own: the mission's */
+typedef struct { int type; char fn[PATH_ROOM]; bool said, own; i32 about; } handler;
+/* own: the mission's, or with about, one ship's; else it hears them all */
 typedef struct { bool on; i32 id; int type; f32 at, every, until; } timer;
 typedef struct { i32 no; u8 data[STREAM_ROOM]; int len, at, room; } stream;
 typedef struct { f32 used, at; } allowance;
-typedef struct { i32 no, dest, by, player, message; int type; f32 damage; bool hull; } event;
+typedef struct { i32 no, dest, by, player, message; int type; f32 damage; bool hull; i32 from; } event;
 
 static struct {
     py_vm *vm;
@@ -537,10 +538,15 @@ static const py_type GAME = { "MultiplayerGame", game_attr };
 /* All handlers of an event are called, in the order they came. Of those a mission has itself
  * for one that is sent to it, only the newest is, and the one before if that asks for it: so
  * the same again changes nothing. */
-static bool add_handler(py_vm *vm, int type, const char *fn, bool own)
+static bool add_handler(py_vm *vm, int type, const char *fn, bool own, i32 about_ship)
 {
+    /* A story's may wait for what never comes here: that is said, or stops it. */
+    if (bc_script_story_on() && !bc_script_story_hears(bc_script_event_name(type))) {
+        py_raise(vm, "NotImplementedError", "the server never raises %.40s", bc_script_event_name(type));
+        return false;
+    }
     for (int i = g_m.handler_count - 1; own && i >= 0; i--) {
-        if (!g_m.handlers[i].own || g_m.handlers[i].type != type) continue;
+        if (!g_m.handlers[i].own || g_m.handlers[i].type != type || g_m.handlers[i].about != about_ship) continue;
         if (!strcmp(g_m.handlers[i].fn, fn)) return true;
         break;
     }
@@ -552,6 +558,7 @@ static bool add_handler(py_vm *vm, int type, const char *fn, bool own)
     h->type = type;
     h->said = false;
     h->own = own;
+    h->about = about_ship;
     snprintf(h->fn, sizeof(h->fn), "%s", fn);
     return true;
 }
@@ -564,8 +571,33 @@ py_val bc_script_mission_side(const char *name)
          : bc_script_group_of(g_m.enemies) && bc_script_in_group(g_m.enemies, name) ? g_m.enemies : nothing();
 }
 FN(mission_script) { IDLE; return py_str(vm, g_m.module); }
-FN(mission_handler) { IDLE; return add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true) ? py_none() : nothing(); }
+FN(mission_handler) { IDLE; return add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true, 0) ? py_none() : nothing(); }
 FN(mission_next) { IDLE; g_m.next_wanted = true; return py_none(); }
+/* A ship's own handler, of a campaign mission */
+FN(ship_handler)
+{
+    const bc_script_ship_t *s = bc_script_ship_of(vm, self);
+    if (!s) return py_none();
+    return add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true, s->id) ? py_none() : nothing();
+}
+/* Its place stays, with no type: a run through the handlers may be under way */
+FN(ship_handler_off)
+{
+    const bc_script_ship_t *s = bc_script_ship_of(vm, self);
+    for (int i = 0; s && i < g_m.handler_count; i++) {
+        handler *h = &g_m.handlers[i];
+        if (h->own && h->about == s->id && h->type == whole(arg, n, 0) && !strcmp(h->fn, text(arg, n, 1)))
+            h->type = 0;
+    }
+    return py_none();
+}
+py_val bc_script_mission_ship_attr(py_vm *vm, py_val self, const char *name)
+{
+    static const entry LIST[] = { { "AddPythonFuncHandlerForInstance", ship_handler },
+                                  { "RemoveHandlerForInstance", ship_handler_off } };
+    if (!bc_script_story_on()) return nothing();
+    return FIND(LIST);
+}
 static py_val mission_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -603,6 +635,14 @@ FN(event_damage) { WITH_EVENT; return py_float(e->damage); }
 FN(event_hull) { WITH_EVENT; return py_int(e->hull); }
 FN(event_type) { WITH_EVENT; return py_int(e->type); }
 FN(event_message) { WITH_EVENT; return e->message >= 0 ? py_host_obj(vm, &MESSAGE, e->message, 0) : py_none(); }
+/* Only a campaign mission asks these: the ship that fired, and the region it happened in */
+FN(event_firer)
+{
+    WITH_EVENT;
+    const bc_script_ship_t *s = e->from ? bc_script_ship_by_id(e->from) : NULL;
+    return s ? bc_script_a_ship(vm, s) : py_none();
+}
+FN(event_region) { WITH_EVENT; return py_str(vm, bc_script_story_players_region()); }
 static py_val event_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -610,7 +650,9 @@ static py_val event_attr(py_vm *vm, py_val self, const char *name)
         { "GetPlayerID", event_player }, { "GetDamage", event_damage }, { "IsHullHit", event_hull },
         { "GetMessage", event_message }, { "GetEventType", event_type },
     };
-    return FIND(LIST);
+    static const entry STORY[] = { { "GetFiringObject", event_firer }, { "GetCString", event_region } };
+    const py_val v = FIND(LIST);
+    return v.kind || !bc_script_story_on() ? v : FIND(STORY);
 }
 static const py_type EVENT = { "TGEvent", event_attr };
 
@@ -630,7 +672,7 @@ FN(create_timer)
     int i = 0;
     while (i < MANY_TIMERS && g_m.timers[i].on) i++;
     if (i == MANY_TIMERS) return py_raise(vm, "MemoryError", "too many timers");
-    if (!add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true)) return nothing();
+    if (!add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true, 0)) return nothing();
     const f32 start = real(arg, n, 2), lasts = real(arg, n, 4);
     g_m.timers[i] = (timer){ .on = true, .id = ++g_m.made, .type = whole(arg, n, 0), .at = start,
                              .every = real(arg, n, 3), .until = lasts < 0.0f ? -1.0f : start + lasts };
@@ -681,7 +723,7 @@ FN(get_network) { IDLE; return py_host_obj(vm, &NETWORK, 0, 0); }
 FN(get_game) { IDLE; return py_host_obj(vm, &GAME, 0, 0); }
 FN(next_event) { IDLE; return py_int(MISSION_EVENTS + g_m.next_event++); }
 FN(episode_event) { IDLE; return py_int(EPISODE_EVENTS + whole(arg, n, 0)); }
-FN(add_broadcast) { IDLE; return add_handler(vm, whole(arg, n, 0), text(arg, n, 2), false) ? py_none() : nothing(); }
+FN(add_broadcast) { IDLE; return add_handler(vm, whole(arg, n, 0), text(arg, n, 2), false, 0) ? py_none() : nothing(); }
 
 /* What the game's text files say, where a script needs it. A name there stands for itself but
  * where something is filled in. The words are ours and no player reads them. */
@@ -905,7 +947,9 @@ static bool call(const char *path, const py_val *arg, int n, bool *said)
 
 static bool handle(handler *h, event e)
 {
-    const py_val arg[2] = { py_host_obj(g_m.vm, &MISSION, 0, 0), an_event(g_m.vm, e) };
+    const bc_script_ship_t *s = h->about ? bc_script_ship_by_id(h->about) : NULL;
+    const py_val arg[2] = { s ? bc_script_a_ship(g_m.vm, s) : py_host_obj(g_m.vm, &MISSION, 0, 0),
+                            an_event(g_m.vm, e) };
     return call(h->fn, arg, 2, &h->said);
 }
 static bool fire(event e)
@@ -915,6 +959,7 @@ static bool fire(event e)
     g_m.next_wanted = true;
     for (int i = count - 1; i >= 0 && g_m.next_wanted; i--) {
         if (!g_m.handlers[i].own || g_m.handlers[i].type != e.type) continue;
+        if (g_m.handlers[i].about && g_m.handlers[i].about != e.dest) continue;
         g_m.next_wanted = false;
         good = handle(&g_m.handlers[i], e) && good;
     }
@@ -1378,7 +1423,9 @@ void bc_script_mission_ship(int slot)
         g_m.waits = false;
         LOG_INFO("script", "The story begins: %s has a ship", g_peers.peers[slot].name);
         py_budget(g_m.vm, BEGIN_STEPS);
+        bc_script_story_starting(true);
         initialize();
+        bc_script_story_starting(false);
         py_budget(g_m.vm, CALL_STEPS);
     }
     after_a_call();
@@ -1436,6 +1483,7 @@ void bc_script_mission_hurt(i32 by, int from, int slot, f32 shields, f32 hull)
     if (!has_time()) return;
     event e = about(s->id);
     e.by = who_did_it(by, who);
+    e.from = who ? who->id : 0;
     e.damage = shields;
     if (shields > 0.0f) happens("ET_WEAPON_HIT", e);
     e.damage = hull;

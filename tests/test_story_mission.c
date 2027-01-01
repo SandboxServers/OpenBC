@@ -48,6 +48,7 @@ static const char CAMPAIGN[] =
     "\tApp.g_kUtopiaModule.SetMaxFriendlyFire(100)\n"
     "\there = MissionLib.SetupSpaceSet('Systems.Made.Here')\n"
     "\tyard = MissionLib.SetupSpaceSet('Systems.Made.Yard')\n"
+    "\tif MissionLib.GetPlayer() != None: raise ValueError\n"
     "\tif MissionLib.CreatePlayerShip('Galaxy', yard, 'player', 'x') == None: raise ValueError\n"
     "\tif yard.GetName() != 'Yard': raise ValueError\n"
     "\tApp.Waypoint_Create('Dock', 'Yard', None).SetTranslateXYZ(5, 6, 7)\n"
@@ -65,8 +66,29 @@ static const char CAMPAIGN[] =
     "\tguard.SetInvincible(0)\n"
     "\tguard.SetInvincible(1)\n"
     "\tMissionLib.MakeSubsystemsInvincible(None)\n"
+    "\tif guard.GetContainingSet().GetName() != 'Yard': raise ValueError\n"
+    "\tif yard.GetObject('Guard').GetName() != 'Guard': raise ValueError\n"
+    "\tif yard.GetObject('Nobody') != None or away.GetObject('Guard') != None: raise ValueError\n"
+    "\tif MissionLib.GetPlayerSet() == None: raise ValueError\n"
+    "\tMissionLib.ViewscreenWatchObject(guard)\n"
+    "\tMissionLib.SetTotalTorpsAtStarbase('Photon', -1)\n"
+    "\tMissionLib.SaveGame('x')\n"
+    "\tApp.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_SENSORS_SHIP_IDENTIFIED, mission, __name__ + '.Never')\n"
+    "\ttry:\n"
+    "\t\tguard.AddPythonFuncHandlerForInstance(App.ET_MADE_UP, __name__ + '.Never')\n"
+    "\t\traise ValueError\n"
+    "\texcept NotImplementedError:\n"
+    "\t\tpass\n"
+    "\tguard.AddPythonFuncHandlerForInstance(App.ET_WEAPON_HIT, __name__ + '.GuardHit')\n"
     "\tguard.SetSplashDamage(0.0, 1.0)\n"
-    "\tloadspacehelper.CreateShip('Galor', away, 'Elsewhere', 'GuardStart')\n";
+    "\tloadspacehelper.CreateShip('Galor', away, 'Elsewhere', 'GuardStart')\n"
+    "def Never(mission, event): raise ValueError\n"
+    "def GuardHit(ship, event):\n"
+    "\timport loadspacehelper\n"
+    "\tif ship.GetName() != 'Guard' or event.GetFiringObject() == None: raise ValueError\n"
+    "\tif event.GetCString() != 'Yard': raise ValueError\n"
+    "\tship.RemoveHandlerForInstance(App.ET_WEAPON_HIT, __name__ + '.GuardHit')\n"
+    "\tloadspacehelper.CreateShip('Galor', ship.GetContainingSet(), 'Struck', 'Dock')\n";
 static const char *g_mission = MISSION_NAME;
 enum { STORY = 0x60, LINE = 1, GOAL_ADD, GOAL_DONE, CUTSCENE, CUTSCENE_END, WORDS };
 
@@ -411,6 +433,14 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     const int docked = slot_of("Docked");
     ASSERT(docked);
     ASSERT(g_peers.peers[docked].ship.pos.z > 6.0f && g_peers.peers[docked].ship.pos.z < 8.0f);
+    /* A ship's own handler hears of a hit on that ship, and who fired. */
+    shoot_down(docked, 1, 20.0f);
+    time_goes(0.5f);
+    ASSERT_EQ_INT(0, slot_of("Struck"));
+    shoot_down(guard, 1, 20.0f);
+    time_goes(0.5f);
+    ASSERT(slot_of("Struck"));
+    ASSERT(!g_game_ended);
     /* Who joins is told the map as with no script, and nothing of the story stops at it. */
     forget();
     ASSERT(bc_script_mission_tell(2, 1, 8, -1, 0));
