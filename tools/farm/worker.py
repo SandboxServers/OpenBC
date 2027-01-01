@@ -1466,7 +1466,7 @@ class Worker(lane.WorkerLane):
                            if i in self.stages or i in waiting},
                 "free campaign": self.campaign_free(why), "campaign": dict(self.live),
                 "info": {**machine_info(self.folder), **self.lab_free(), **self.held_gb(),
-                         "slots": self.config["slots"],
+                         "slots": self.config["slots"], "drawn": self.config["drawn"],
                          "paused": why, "cache files found bad": self.bad}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))
         for ident in answer["cancel"]:
