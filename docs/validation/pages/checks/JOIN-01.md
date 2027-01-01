@@ -15,7 +15,7 @@
 
 ## Proof
 
-Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) (d2 to d4: the text is 'Disconnected: Too many players.' on both)
+Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) (d2 to d4: the text is 'Disconnected: Too many players.' on both) 31 December, flight forensics, main 7d944151, drawn, scene serverfull (serverfull, sf1 to sf3): all three pairs MATCHED; the ninth reads 'Disconnected: Too many players.' on both. Not closed: where the refusal falls relative to the file checks has not been read from the traffic, and the last seat was filled by a bot.
 
 **Note:** b143b03 seats
 
