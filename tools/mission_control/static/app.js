@@ -406,7 +406,7 @@ function prRow(p) {
   // Its own word first; then what GitHub knows. At home the word itself, on the public page only which others it names.
   const word = !open ? '' : typeof p.says === 'string' && p.says ? `waits for ${esc(p.says)}` : p.on?.length ? `waits for ${nums(p.on)}` : p.says ? 'waits for something it names' : '';
   const lines = [word && `<b>${word}</b>${p.past?.length ? ` <span class="warn">(${nums(p.past)} ${p.past.length === 1 ? 'is' : 'are'} no longer open)</span>` : ''}`,
-    p.waits.length && esc(p.waits.join(' · ')) + (open && !word ? ' <span class="faint">· doesn’t say for whom</span>' : ''),
+    p.waits.length && esc(p.waits.join(' · ')) + (open && !word && p.waits.some(w => !/builds? running$/.test(w)) ? ' <span class="faint">· doesn’t say for whom</span>' : ''),
     p.holds_up?.length && `<b class="warn">holds up ${nums(p.holds_up)}</b>`].filter(Boolean);
   return `<div class="row"><span class="num">#${p.number}</span><span class="grow"><div class="two">${esc(p.title)}</div>${lines.map(l => `<div class="dim two">${l}</div>`).join('')}</span>${state}${quiet ? `<span class="num ${quiet > 6 * 3600 ? 'warn' : 'faint'}" title="since it last changed">${age(at)}</span>` : ''}</div>`;
 }
