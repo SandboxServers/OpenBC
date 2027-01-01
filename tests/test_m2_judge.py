@@ -107,6 +107,23 @@ def test_a_flight_that_missed_a_step_does_not_count():
         assert mj.main(["motion", "--stock", folder, "--ours", folder]) == 2
 
 
+def test_the_rule_for_new_flights():
+    whole = flight()[1]
+    assert abs(whole["accel_rate"] - 1.2) < 0.01 and abs(whole["brake_rate"] - 1.2) < 0.01
+    assert whole["ratio"] == 1.0 and flight()[5]["ratio"] == mj.STILL
+    same = verdicts(mj.judge_motion([flight()] * 3, [flight()] * 3, new=True))
+    assert set(same.values()) == {"same"} and ("whole", "accel") not in same
+    # the original's other screen lags too: ours like it is the same
+    low = verdicts(mj.judge_motion([flight(seen=0.8)] * 3, [flight(seen=0.8)] * 3, new=True))
+    assert low["whole", "other"] == "same"
+    # one run of ours off does not move the median; two do
+    slow = (3.0, 4.0, 7.5, 1.5, 3.6, 0.0)
+    one = mj.judge_motion([flight()] * 3, [flight(), flight(), flight(slow)], new=True)
+    two = mj.judge_motion([flight()] * 3, [flight(), flight(slow), flight(slow)], new=True)
+    assert verdicts(one)["whole", "accel_rate"] == "same"
+    assert verdicts(two)["whole", "accel_rate"] == "different"
+
+
 def update(ship, flags, extra=b""):
     body = bytes([update_rates.UPDATE]) + struct.pack("<IfB", ship, 1.0, flags)
     if flags & vp.WHOLE:
