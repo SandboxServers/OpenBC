@@ -376,6 +376,28 @@ def test_a_start_message_is_known_by_what_it_says():
         assert told(script.replace(old, new, 1)) not in (where.ORIGINAL, where.SPECTATORS), new
 
 
+def test_a_start_message_with_several_maps():
+    """Its own script writes it, so it is known only where the script is run."""
+    one = "\tkStream.WriteChar(chr(Shared.g_iSystem))\n"
+    maps = ("\tkStream.WriteInt(Menus.lastSystem)\n\tfor it in Menus.g_iSystem:\n"
+            "\t\tkStream.WriteInt(it)\n\tkStream.WriteInt(0)\n")
+    where = "Multiplayer/Episode/Mission%d/Mission%d.py"
+    assert START.count(one) == 1
+
+    def script(text, waves=WAVES):
+        return START.replace(one, "") % ("", text, waves)
+    _, found = made({**WRITTEN, **{where % (n, n): s for n, s in {
+        3: script(maps), 4: script(maps, ""),
+        5: script(maps.replace("WriteInt(it)", "WriteInt(it + 1)")),
+        6: script(maps.replace("WriteInt(it)", "WriteInt(that)")),
+        7: script(maps.replace("WriteInt(0)", "WriteInt(1)")),
+        8: script(maps.replace("lastSystem", "firstSystem")),
+        9: script(maps.replace("\t\tkStream", "\t\tif it:\n\t\t\tkStream"))}.items()}})
+    modes = {n: found[f"gamemodes/mission{n}.json"] for n in range(3, 10)}
+    assert modes[3]["by_script"] is True and "unsupported" not in modes[3], modes[3]
+    assert all("unsupported" in modes[n] for n in range(4, 10)), modes
+
+
 def test_timings_come_from_the_scripts():
     cloak = "import App\nfTime = 2.0\nApp.CloakingSubsystem_SetCloakTime(%s)\n"
     _, found = made({**WRITTEN, "Custom/Autoload/Cloak Time.py": cloak % "fTime",

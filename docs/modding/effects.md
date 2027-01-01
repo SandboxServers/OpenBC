@@ -9,7 +9,7 @@ On a modded game, OpenBC runs only some of what a mod's weapons and missions do 
 |---|---|
 | Looks: effects, explosions, models, sounds, menus | the player's own game does these |
 | Extra damage or drains a weapon applies by script on the host | With `--scripts`: the hit scripts of Remastered's torpedoes. Some of Orion Delta's are not run. Without it: not run |
-| Mission rules of the mod, waves and computer ships | Remastered's Wave Defense runs from the mod's own script with `--scripts`, its ships fly and fire; others are not run; without a script the server has only a [starbase](../papers/matches/station.md), where the mission's data names one |
+| Mission rules of the mod, waves and computer ships | Remastered's Wave Defense runs from the mod's own script with `--scripts`, its ships fly and fire, and AI Deathmatch too; others are not run; without a script the server has only a [starbase](../papers/matches/station.md), where the mission's data names one |
 | Messages a mod invents | not passed on to other players |
 | Cloak and wreck-burning times | from the data's `timings` if `mod_data.py` could read them, else the stock ones |
 

@@ -1245,6 +1245,15 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    if (!bc_mode()->by_script && (g_server_cfg.team_ships[0][0] || g_server_cfg.team_ships[1][0]))
+        LOG_WARN("init", "[game].team1_ships and team2_ships are not used: no script makes ships in %s", g_map_name);
+    for (int side = 0; bc_mode()->by_script && side < 2; side++) {
+        if (bc_script_mission_pick(side, g_server_cfg.team_ships[side], why, sizeof(why))) continue;
+        LOG_ERROR("init", "Cannot start: [game].%s", why);
+        bc_log_shutdown();
+        return 1;
+    }
+
     if (!bc_captains_ships(&g_registry, g_server_cfg.captain_ships, bc_mode()->teams,
                            bc_mode()->side0_faction, why, sizeof(why))) {
         LOG_ERROR("init", "Cannot start: [server].%s", why);
