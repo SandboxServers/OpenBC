@@ -30,6 +30,7 @@ READINGS = {"top": ("top speed", 0.02, 0.1), "accel": ("speed 3 s after fly 100"
 COARSE = ("accel", "brake")
 OTHER_MARGIN = 0.05
 NEW_RULE_FROM = 3           # the scene version the rule for new flights applies to
+RAMP_AFTER = 8.0            # a ramp is followed this long past its step's watch
 RATES = {"accel_rate": "speed gained a second", "brake_rate": "speed lost a second"}
 KINDS = ((view_packets.WHOLE, "place"), (view_packets.OFFSET, "place change"),
          (view_packets.FORWARD, "forward"), (view_packets.UP, "up"),
@@ -89,11 +90,12 @@ def turn_rate(rows, step):
 
 
 def rate(rows, step, top):
-    """Speed gained or lost a second between the first and last rows of the step with a
-    speed between 5 and 95 percent of the run's top; None with fewer than two."""
+    """Speed gained or lost a second between the first and last rows, from the order to
+    8 s past the step, with a speed between 5 and 95 percent of the run's top; None with
+    fewer than two."""
     if not top:
         return STILL if top == 0 else None
-    ramp = [r for r in between(rows, step["began"], step["ended"])
+    ramp = [r for r in between(rows, step["began"], step["ended"] + RAMP_AFTER)
             if 0.05 * top < r[1] < 0.95 * top]
     if len(ramp) < 2 or ramp[-1][0] <= ramp[0][0]:
         return None

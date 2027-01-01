@@ -124,6 +124,12 @@ def test_the_rule_for_new_flights():
     assert verdicts(two)["whole", "accel_rate"] == "different"
 
 
+def test_a_ramp_the_watch_cuts_is_followed():
+    rows = [(float(t), min(6.0, 1.0 * t), (0.0, 0.0, 0.0)) for t in range(12)]
+    rows[5] = (5.0, 4.0, rows[5][2])            # slower after the watch has ended
+    assert abs(mj.rate(rows, {"began": 0.0, "ended": 3.0}, 6.0) - 0.8) < 0.01
+
+
 def update(ship, flags, extra=b""):
     body = bytes([update_rates.UPDATE]) + struct.pack("<IfB", ship, 1.0, flags)
     if flags & vp.WHOLE:
