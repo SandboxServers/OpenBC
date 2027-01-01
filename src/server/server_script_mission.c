@@ -217,6 +217,7 @@ FN(create_ship)
 {
     IDLE;
     const char *kind = text(arg, n, 0), *name = text(arg, n, 2);
+    if (n > 1 && bc_script_story_elsewhere(arg[1])) return py_none();    /* a story's other region */
     int idx = 0;
     while (idx < g_registry.ship_count && strcmp(g_registry.ships[idx].name, kind)) idx++;
     if (idx == g_registry.ship_count) return py_raise(vm, "ImportError", "No module named ships.%.60s", kind);
@@ -228,6 +229,12 @@ FN(create_ship)
     bc_script_ship_t *s = slot >= 0 ? new_ship(slot) : NULL;
     if (!s) return py_raise(vm, "RuntimeError", "there is no room for another ship");
     if (name[0]) snprintf(s->name, sizeof(s->name), "%s", name);
+    bc_vec3_t pos, fwd, up;
+    if (n > 3 && bc_script_story_place(g_world.name, text(arg, n, 3), &pos, &fwd, &up)) {
+        bc_server_ships_put(slot, pos);
+        g_peers.peers[slot].ship.fwd = fwd;
+        g_peers.peers[slot].ship.up = up;
+    }
     return bc_script_a_ship(vm, s);
 }
 
@@ -710,6 +717,8 @@ static py_val manager_attr(py_vm *vm, py_val self, const char *name)
         { "DeleteTimer", delete_timer }, { "GetSet", get_set }, { "GetAllSets", all_sets },
         { "GetIntValue", no },                      /* what the player of this game has set: nobody */
     };
+    const py_val story = bc_script_story_manager(vm, name);
+    if (story.kind) return story;
     const py_val v = FIND(LIST);
     return v.kind ? v : bc_script_events_manager(vm, name);
 }
@@ -765,6 +774,7 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
     if (!its.kind) its = bc_script_ship_app(vm, name);
     if (!its.kind) its = bc_script_parts_app(vm, name);
     if (!its.kind) its = bc_script_events_app(vm, name);
+    if (!its.kind) its = bc_script_story_app(vm, name);
     if (its.kind) return its;
     if (begins(name, "SPECIES_") || begins(name, "MWT_")) return py_int(0);  /* a picture's, a window's */
     if (finishes(name, "_Cast")) return py_native_named(vm, "a cast", same, self);
@@ -793,13 +803,15 @@ static py_val mission_lib_attr(py_vm *vm, py_val self, const char *name)
         { "GetNeutralGroup", mission_neutrals }, { "GetShip", get_ship }, { "GetPlayer", no_answer },
         { "SetupFriendlyFireNoGameOver", no_answer }, { "ShutdownFriendlyFireNoGameOver", no_answer },
     };
-    return FIND(LIST);
+    const py_val story = bc_script_story_mission_lib(vm, name);
+    return story.kind ? story : FIND(LIST);
 }
 static const py_type MISSION_LIB = { "module", mission_lib_attr };
 static py_val helper_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "CreateShip", create_ship } };
-    return FIND(LIST);
+    const py_val story = bc_script_story_helper(vm, name);
+    return story.kind ? story : FIND(LIST);
 }
 static const py_type HELPER = { "module", helper_attr };
 static py_val station_attr(py_vm *vm, py_val self, const char *name)
@@ -875,6 +887,7 @@ static bool call(const char *path, const py_val *arg, int n, bool *said)
         TEL_N("steps", steps), TEL_N("memory", py_memory(g_m.vm)), TEL_N("ok", ok),
         TEL_N("trial", !g_m.begun), TEL_S("why", ok ? "" : "error"));
     g_m.tick_steps += steps;
+    if (!ok && g_m.begun) bc_script_story_failed(py_error(g_m.vm));      /* a story only */
     if (!ok && !*said) {
         LOG_WARN("script", "The mission's %s failed (said once): %s", path, py_error(g_m.vm));
         *said = true;
@@ -990,6 +1003,7 @@ static void held(py_vm *vm)
     bc_script_ships_hold(vm);
     bc_script_events_hold(vm);
     bc_script_orders_hold(vm);
+    bc_script_story_hold(vm);
 }
 static void gone(py_val v)
 {
@@ -1052,10 +1066,20 @@ static bool load(bool first, char *why, size_t room)
     bc_script_helm_clear();
     bc_script_guns_clear();
     py_watch(g_m.vm, held, gone);
+    bc_script_story_start(g_m.vm, g_m.module);
     g_m.enemies = bc_script_group(g_m.vm);
     g_m.friends = bc_script_group(g_m.vm);
     g_m.neutrals = bc_script_group(g_m.vm);
     bool good = our_modules();
+    /* A story mission has no menus and none of the multiplayer's scripts beside it. */
+    if (bc_script_story_on()) {
+        if (good && py_import(g_m.vm, g_m.module, &m)) {
+            if (first) load_orders();
+            return true;
+        }
+        snprintf(why, room, "The script %s does not run here: %.300s", g_m.module, py_error(g_m.vm));
+        return false;
+    }
     if (good) load_ship_list();
     good = good && py_import(g_m.vm, g_m.module, &m) && py_import(g_m.vm, g_m.menus, &m);
     for (size_t i = 0; good && i < COUNT(NEEDED); i++) good = py_import(g_m.vm, NEEDED[i], &m);
@@ -1103,6 +1127,11 @@ static bool initialize(void)
     char path[PATH_ROOM + 32];
     const py_val mission = py_host_obj(g_m.vm, &MISSION, 0, 0);
     bool said = false;
+    py_val m, fn;
+    if (bc_script_story_on() && py_import(g_m.vm, g_m.module, &m) && py_get(g_m.vm, m, "PreLoadAssets", &fn)) {
+        snprintf(path, sizeof(path), "%.*s.PreLoadAssets", PATH_ROOM, g_m.module);
+        if (!call(path, &mission, 1, &said)) return false;
+    }
     snprintf(path, sizeof(path), "%.*s.Initialize", PATH_ROOM, g_m.module);
     return call(path, &mission, 1, &said);
 }
@@ -1110,6 +1139,7 @@ static bool make_ships(void)
 {
     char path[PATH_ROOM + 32];
     bool said = false;
+    if (bc_script_story_on()) return true;          /* its Initialize makes them */
     py_val m, fn;
     const bool starbase = py_import(g_m.vm, g_m.module, &m) && py_get(g_m.vm, m, "CreateStarbase", &fn);
     g_m.picks = !starbase;
@@ -1160,6 +1190,7 @@ bool bc_script_mission_start(const py_host *host, char *why, size_t room)
 
 void bc_script_mission_stop(void)
 {
+    bc_script_story_stop();
     bc_script_orders_stop();
     bc_script_events_stop();
     py_free(g_m.vm);
@@ -1181,6 +1212,8 @@ void bc_script_mission_renew(void)
     initialize();
     py_settle(g_m.vm);
 }
+
+bool bc_script_mission_is_story(void) { return bc_script_mission_on() && bc_script_story_on(); }
 
 bool bc_script_mission_rests(void)
 {
@@ -1220,6 +1253,8 @@ void bc_script_mission_tick(void)
          * takes nothing from what the hits of this tick have. */
         py_budget(g_m.vm, CLOCK_STEPS);
         ring_timers(false);
+        bc_script_story_tick();
+        g_m.tick_steps += bc_script_story_steps();
         py_budget(g_m.vm, CALL_STEPS);
         clocks = g_m.tick_steps;
         g_m.tick_steps = g_m.tick_steps > CLOCK_STEPS ? g_m.tick_steps - CLOCK_STEPS : 0;
@@ -1284,6 +1319,7 @@ bool bc_script_mission_tell(int slot, int system, int player_limit, int time_lim
 void bc_script_mission_joined(i32 player)
 {
     if (!g_m.begun || !may_ask(bc_player_slot_of(&g_player_ids, player))) return;
+    bc_script_story_joined(bc_player_slot_of(&g_player_ids, player));
     happens("ET_NEW_PLAYER_IN_GAME", (event){ .player = player, .message = -1 });
     after_a_call();
 }
