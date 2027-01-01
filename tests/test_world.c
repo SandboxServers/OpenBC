@@ -310,6 +310,53 @@ TEST(what_stops_a_shot)
     ASSERT(bc_world_stops(&g_world, 0, a, b, true, &point) == NULL);
 }
 
+TEST(fixed_asteroids_stop_beams_and_torpedoes)
+{
+    static const struct { int map; bc_vec3_t dir; } cases[] = {
+        { 1, { 0, 0, 1 } },
+        { 6, { 0, 1, 0 } },
+    };
+
+    for (size_t m = 0; m < sizeof(cases) / sizeof(cases[0]); m++) {
+        const bc_world_t *w = &g_maps[cases[m].map];
+        bc_vec3_t dir = cases[m].dir;
+        ASSERT_EQ_INT(w->body_count, 54);
+
+        for (int i = 0; i < w->body_count; i++) {
+            const bc_body_t *b = &w->bodies[i];
+            ASSERT(b->kind == BC_BODY_ASTEROID);
+            ASSERT(b->place == 0);
+
+            bc_vec3_t from = bc_vec3_sub(b->pos, bc_vec3_scale(dir, 6.0f));
+            bc_vec3_t entry = bc_vec3_sub(b->pos, bc_vec3_scale(dir, b->radius));
+            bc_vec3_t before = bc_vec3_sub(entry, bc_vec3_scale(dir, 0.125f));
+            bc_vec3_t behind = bc_vec3_add(b->pos, bc_vec3_scale(dir, 75.0f));
+            bc_vec3_t beside = bc_vec3_add(b->pos, bc_vec3_scale(dir, 6.0f));
+            bc_vec3_t past = from;
+            past.x += b->radius + 0.125f;
+            beside.x += b->radius + 0.125f;
+
+            /* A rock lets the bank fire, then intercepts the beam. */
+            ASSERT(!bc_world_hides(w, 0, from, behind));
+
+            for (int beam = 0; beam < 2; beam++) {
+                bc_vec3_t point;
+                bool rocks_only = beam != 0;
+
+                /* Aim at the rock, then at a target beyond it. */
+                ASSERT(bc_world_stops(w, 0, from, b->pos, rocks_only, &point) == b);
+                ASSERT(bc_vec3_dist(point, entry) < 0.001f);
+                ASSERT(bc_world_stops(w, 0, from, behind, rocks_only, &point) == b);
+                ASSERT(bc_vec3_dist(point, entry) < 0.001f);
+
+                /* Stop short, then pass just outside the average surface. */
+                ASSERT(bc_world_stops(w, 0, from, before, rocks_only, &point) == NULL);
+                ASSERT(bc_world_stops(w, 0, past, beside, rocks_only, &point) == NULL);
+            }
+        }
+    }
+}
+
 TEST(a_hidden_bank_does_not_fire_and_keeps_its_charge)
 {
     static bc_ship_state_t target;
@@ -714,6 +761,7 @@ TEST_MAIN_BEGIN()
     RUN(the_nebula_of_multi6_burns_once);
     RUN(shields_burn_before_the_hull);
     RUN(what_stops_a_shot);
+    RUN(fixed_asteroids_stop_beams_and_torpedoes);
     RUN(a_hidden_bank_does_not_fire_and_keeps_its_charge);
     RUN(no_ship_dies_where_it_starts);
     RUN(a_planet_ends_a_ship_and_nobody_gets_points);
