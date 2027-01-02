@@ -1863,7 +1863,8 @@ def ships_the_host_adds(check):
 
 
 # scenes with a ship the original game does not have
-OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground", "breenhit",
+OF_A_MOD = ("netburst",    # graded by docs/validation/net03-rule.md, not by this comparison
+            "allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground", "breenhit",
             "breendown", "boprearmod", "krenimhit", "krenimdown", "krenimlast", "wavedefense",
             "wavebase", "captainsfight",
             "aideathmatch", "aideathmatchfleet",
