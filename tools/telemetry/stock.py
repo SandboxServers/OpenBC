@@ -40,8 +40,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 FACES = ("front", "rear", "top", "bottom", "left", "right")
 LOG = re.compile(r"(server|[a-z]+?\d*)\.log$")
 TRACE = re.compile(r"(server|[a-z]+?\d*)\.packets\.trace$")
-KINDS = {0x00: "Keepalive", 0x01: "ACK", 0x03: "Connect", 0x04: "Boot", 0x05: "ConnectACK",
-         0x06: "Disconnect", 0x32: "Reliable"}
+KINDS = {0x00: "PeerInfo", 0x01: "ACK", 0x03: "Connect", 0x04: "Boot", 0x05: "Goodbye",
+         0x32: "Reliable"}
 PASSWORD_AT = 11        # a request to connect ends with the password, which is never told
 CHOSEN = re.compile(r"ship (\d+) chosen")
 # Where modded flights are flown, for one whose record does not say.

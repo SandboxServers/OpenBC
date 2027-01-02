@@ -163,7 +163,7 @@ static bool do_order(bot_orders_t *o, bot_ship_t *s, const char *words,
         return len > 0;
     }
     if (strcmp(what, "selfdestruct") == 0 && n == 1) {
-        u8 msg = BC_OP_HOST_MSG;
+        u8 msg = BC_OP_SELF_DESTRUCT;
         emit(ctx, &msg, 1);
         return true;
     }

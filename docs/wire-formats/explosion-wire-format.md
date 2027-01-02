@@ -1,7 +1,7 @@
 # Hole in a hull (Opcode 0x29)
 
 > **0x29 draws a hole in a ship's hull.** The original's name for it is the damage volume message. A client that receives
-> one changes no health. It is not the message of a ship's death, although the code calls it `BC_OP_EXPLOSION`.
+> one changes no health. It is not the message of a ship's death, which the code's name for it, `BC_OP_HULL_HOLE`, now says.
 
 This document describes the wire encoding of the message, including the CompressedFloat16 (CF16) format used for its
 radius and last field. It was corrected on 1 January 2027: earlier versions described an explosion.

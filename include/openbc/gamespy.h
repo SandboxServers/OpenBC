@@ -16,7 +16,7 @@
  * Response:    \gamename\bcommander\hostname\...\final\
  *
  * Master server handshake:
- *   1. Server -> master:27900  \heartbeat\<port>\gamename\bcommander\
+ *   1. Server -> master:27900  \heartbeat\<port>\gamename\bcommander
  *   2. Master -> server:game   \secure\<challenge>
  *   3. Server -> master        \validate\<hash>\final\  (gsmsalg response)
  */
@@ -29,7 +29,7 @@
  *
  * Stock BC \status\ response calls four callbacks in order:
  *   Basic:   \hostname\  \missionscript\  \mapname\  \numplayers\  \maxplayers\  \gamemode\
- *   Info:    \gamename\bcommander  \gamever\1.1  \location\0
+ *   Info:    \gamename\bcommander  \gamever\60  \location\1
  *   Rules:   \timelimit\  \fraglimit\  \system\  \password\
  *   Players: \player_N\<name>  (per connected player)
  */

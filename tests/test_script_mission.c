@@ -2374,6 +2374,29 @@ TEST(cannons_fire_in_steps)
     }
 }
 
+/* Where in its step a ship's weapon system begins is left to chance: how long the first bolt
+ * takes differs from ship to ship, and is never more than a step. */
+TEST(weapon_systems_begin_anywhere_in_their_step)
+{
+    f32 least = 1.0f, most = 0.0f;
+    for (int ships = 0; ships < 40; ships++) {
+        bc_ship_state_t *ship = hunter();
+        ASSERT(ship && runs("Fly", "Spares"));
+        time_goes(1.0f);
+        for (int k = 0; k < BC_MAX_PHASER_BANKS; k++) ship->phaser_charge[k] = 5.0f;
+        forget();
+        bc_script_guns_fire_at(bc_script_ship_named("Hunter"), BC_GUNS_CANNONS, g_peers.peers[1].ship.object_id,
+                               (bc_vec3_t){ 0.0f, 0.0f, 0.0f });
+        const f32 asked = g_game_time;
+        while (g_game_time - asked < 1.0f && !says_of(ship, BC_OP_PULSE_FIRE, NULL)) time_goes(0.05f);
+        const f32 waits = g_game_time - asked;
+        if (waits < least) least = waits;
+        if (waits > most) most = waits;
+    }
+    printf("(%.2f to %.2f s) ", least, most);
+    ASSERT(most < 0.45f && most - least > 0.12f);
+}
+
 /* Shots of each kind within three seconds, with the target this far off its nose */
 static void shots_at(bc_ship_state_t *ship, f32 degrees, int *bolts, int *torpedoes)
 {
@@ -3159,6 +3182,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_shares_out_its_power);
     RUN(a_ship_fires_as_its_order_says);
     RUN(cannons_fire_in_steps);
+    RUN(weapon_systems_begin_anywhere_in_their_step);
     RUN(unaimed_weapons_wait_for_no_angle);
     RUN(a_quiet_mission_takes_no_more_memory);
     RUN(a_ships_shots_are_counted);
