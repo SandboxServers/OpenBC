@@ -78,6 +78,7 @@ map = "Multiplayer.Episode.Mission1.Mission1"
 system = 1
 time_limit = -1
 frag_limit = -1
+chat_limit = 8            # chat lines a second per player, like the weapon-fire limit; 0 = off
 collision_damage = true
 friendly_fire = false
 
