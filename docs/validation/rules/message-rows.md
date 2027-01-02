@@ -14,7 +14,7 @@ Both must agree with the rule below; a row says which recordings it was judged f
   no such check the row stays open and names it.
 - **(c) In neither server's recordings:** Excluded only with the sender read in the source, no stock
   action reaching it, and the number of tapped recordings searched. Otherwise a scene is flown.
-- **(d) A difference Steve decided:** Deviation only for a difference in the Decided table; the rest
+- **(d) A difference the owner decided:** Deviation only for a difference in the Decided table; the rest
   of the message is compared all the same.
 
 ## What may differ, and nothing else
