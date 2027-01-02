@@ -1886,6 +1886,38 @@ def seats_by_the_menus_button(check):
     check("more than the menu has: the seats alone", seats(12)[0], 12)
 
 
+def the_helm_taken_by_hand(check):
+    """The pilot's hand and target keys go through the game's own key handlers, which end an order."""
+    with open(os.path.join(os.path.dirname(stock_controls.__file__), "stock_pilot", "Local.py"),
+              encoding="latin-1") as f:
+        text = f.read().replace("\r\n", "\n")
+    branch = text[text.index('    elif sWhat == "hand":'):text.index('    elif sWhat == "probe":')]
+    keys = text[text.index('    elif sWhat == "cycle":'):text.index('    elif sWhat == "hand":')]
+    code = "def Act(pShip, sWhat, lArgs):\n    if 0:\n        pass\n" + keys + branch
+    did = []
+    event = types.SimpleNamespace()
+    event.SetFloat = lambda v: setattr(event, "value", v)
+    handlers = types.ModuleType("TacticalInterfaceHandlers")
+    handlers.TurnShip = lambda _ship, *down: did.append(("turn",) + down)
+    handlers.SetImpulse = lambda _pane, e: did.append(("throttle", e.value))
+    handlers.TargetNextEnemy = lambda pane, e: did.append(("enemy", e))
+    handlers.TargetTargetsAttacker = lambda pane, e: did.append(("attacker", e))
+    space = {"string": types.SimpleNamespace(atof=float), "Silent": object, "Log": lambda *_: None,
+             "App": types.SimpleNamespace(TGFloatEvent_Create=lambda: event)}
+    exec(code, space)
+    sys.modules["TacticalInterfaceHandlers"] = handlers
+    try:
+        ship = types.SimpleNamespace(GetAI=lambda: None)
+        for what, arg in (("hand", "left"), ("hand", "stop"), ("hand", "30"), ("hand", "-22"),
+                          ("cycle", "enemy"), ("cycle", "attacker")):
+            space["Act"](ship, what, [arg])
+    finally:
+        del sys.modules["TacticalInterfaceHandlers"]
+    check("steering keys and throttle", did[:4], [("turn", 1, 0, 0, 0, 0, 0), ("turn", 0, 0, 0, 0, 0, 0),
+                                                  ("throttle", 0.3), ("throttle", -0.22)])
+    check("the enemy keys", did[4:], [("enemy", None), ("attacker", None)])
+
+
 def ships_the_host_adds(check):
     """The pilot presses a mod's own buttons once for every ship, and only where there are any."""
     with open(os.path.join(os.path.dirname(stock_controls.__file__), "stock_pilot", "Local.py"),
@@ -2077,6 +2109,7 @@ def checks(verdicts, by_scene):
         check("and nothing was made there", sorted(os.listdir(lab)), ["client", "client2", "dedi"])
     ships_the_host_adds(check)
     seats_by_the_menus_button(check)
+    the_helm_taken_by_hand(check)
     # Both servers are told of the same ships nobody flies: ours by name, the original by number
     with tempfile.TemporaryDirectory() as data:
         for number, name in ((7, "Falke"), (9, "Habicht"), (12, "Turm")):
