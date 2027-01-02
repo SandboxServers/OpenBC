@@ -96,6 +96,18 @@ planned does not undo it.
 This replaces a version of a few minutes earlier (twenty pairs, judged alone and pooled with the earlier sets). Its
 twenty pairs had been handed in by then, and nobody had read any of them: they are the first twenty of the sixty.
 
+**Result, judged once on 2 January 2027 with all sixty pairs in: p = 0.0113, so "Different" comes off.**
+
+| Set | Pairs | Original, mean | Ours, mean | Falls to 94.9 or lower | p |
+|---|---|---|---|---|---|
+| First, shieldburst | 20 | 96.08 | 95.41 | 1 and 8 | 0.0076 |
+| Second, shieldfine, a comparison nobody had planned | 20 | 95.63 | 95.49 | 5 and 6 | 0.61 |
+| **Last, shieldburst, the one that counts** | 60 | 95.79 | 95.46 | 11 and 23 | **0.0113** |
+
+All sixty pairs count; none crashed or stopped. The result lies close to the limit, and ours is the lower one in all three
+sets. So this does not show that the two are the same: a difference of about a third of a point of the tube's health
+may be there. It is 7 points of 2200, and no set follows.
+
 ## SHIELD-10
 
 Written after one trial pair (`sfprobe3`) and before any flight that counts. Scene shieldpoint: a Vor'cha, whose box
