@@ -1,0 +1,118 @@
+[
+ {
+  "version": 1,
+  "about": "ORD-07, near a planet: a Sovereign shoots another 90 off on Multi2's Planet 4 (at 777 500 128, 110 to its surface), first with the planet between (the line passes 108 from its middle), then over it (122 from its middle). Rule, set 1 January before flying: 3 runs a side, drawn; at every step the same ships lose shield or hull as in the original's runs, the same shield faces, and each amount lies within the original's range widened by the tolerance below; an amount is compared only between runs that had launched the same number of torpedoes by that step; every step that launches must be launched by at least two runs a side.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 2,
+   "Alpha": {
+    "ship": 5,
+    "at": "777 455 236",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "777 545 236",
+    "team": 0
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 3.0,
+   "shield": 5.0
+  },
+  "tolerance_from": "A first guess, to be set from repeats of the original.",
+  "steps": [
+   {
+    "do": "target Beta",
+    "watch": 2,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Alpha target=Beta"
+    ]
+   },
+   {
+    "do": "alert 2",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "face Beta",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "volley torpedoes 0.3",
+    "watch": 10,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "fire primary 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 0",
+    "watch": 4,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "place 777 455 250",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta place 777 545 250",
+    "watch": 4,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "face Beta",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "volley torpedoes 0.3",
+    "watch": 10,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "fire primary 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 0",
+    "watch": 4,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   }
+  ]
+ }
+]
