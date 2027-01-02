@@ -61,6 +61,9 @@ static const char CAMPAIGN[] =
     "\tat.Update(0)\n"
     "\tif App.AT_TWO != 1 or App.Game.HARD != 2: raise ValueError\n"
     "\tMissionLib.SetupFriendlyFire()\n"
+    "\timport Systems.Made.Yard\n"
+    "\tSystems.Made.Yard.Initialize()\n"
+    "\tif Systems.Made.Yard.GetSet().GetName() != 'Yard': raise ValueError\n"
     "\ttargets = App.ObjectGroupWithInfo()\n"
     "\ttargets['Guard'] = {'Priority': 1.0}\n"
     "\tif not targets.IsNameInGroup('Guard'): raise ValueError\n"
@@ -87,7 +90,43 @@ static const char CAMPAIGN[] =
     "\twhole = hull.GetCondition()\n"
     "\tguard.DamageSystem(hull, 100.0)\n"
     "\tguard.DamageSystem(hull, -5.0)\n"
+    "\tMissionLib.MakeEnginesInvincible(guard, 1)\n"
     "\tif abs(whole - hull.GetCondition() - 100.0) > 0.5: raise ValueError\n"
+    "\tMissionLib.DamageShip('Guard', 0.5, 0.5)\n"
+    "\tif abs(hull.GetCondition() - 0.5 * hull.GetMaxCondition()) > 1.0: raise ValueError\n"
+    "\ttube = yard.GetObject('Docked').GetTorpedoSystem().GetChildSubsystem(0)\n"
+    "\tMissionLib.DamageShip('Docked', 0.9, 0.9)\n"
+    "\theld = (tube.GetDisabledPercentage() + 0.1) * tube.GetMaxCondition()\n"
+    "\tif abs(tube.GetCondition() - held) > 1.0: raise ValueError\n"
+    "\tMissionLib.DamageShip('Docked', 0.9, 0.9, 0, 1)\n"
+    "\tif abs(tube.GetCondition() - 0.1 * tube.GetMaxCondition()) > 1.0: raise ValueError\n"
+    "\tfor name in ('Gone1', 'Gone2'): loadspacehelper.CreateShip('Galor', yard, name, 'Dock')\n"
+    "\tyard.GetObject('Gone1').SetDeleteMe(1)\n"
+    "\tyard.DeleteObjectFromSet('Gone2')\n"
+    "\tyard.DeleteObjectFromSet('No Such Thing')\n"
+    "\tif yard.GetObject('Gone1') != None or yard.GetObject('Gone2') != None: raise ValueError\n"
+    "\tif MissionLib.IsPlayerWarping(): raise ValueError\n"
+    "\tloadspacehelper.CreateShip('Galor', here, 'Post', 'GuardStart')\n"
+    "\tif here.GetObject('Post') == None: raise ValueError\n"
+    "\tApp.SortedRegionMenu_SetPauseSorting(0)\n"
+    "\tApp.SortedRegionMenu_ClearSetCourseMenu()\n"
+    "\tif App.STTopLevelMenu_Cast(None) != None or App.STButton_Cast(None) != None: raise ValueError\n"
+    "\tApp.STTopLevelMenu_Cast(App.STButton_CreateW('y')).GetSubmenu('x').SetDisabled()\n"
+    "\tApp.STButton_Cast(App.STButton_CreateW('x')).SetEnabled()\n"
+    "\tApp.CharacterClass_Cast(None)\n"
+    "\tMissionLib.SetMaxTorpsForPlayer('Photon', 10)\n"
+    "\tif MissionLib.GetEpisode() == None or MissionLib.GetMission() == None: raise ValueError\n"
+    "\tif MissionLib.IsInSameSet('Gone1'): raise ValueError\n"
+    "\tif not MissionLib.IsInSameSet('Guard'): raise ValueError\n"
+    "\timport Bridge.BridgeUtils\n"
+    "\tofficer = Bridge.BridgeUtils.GetBridgeCharacter('XO')\n"
+    "\tif officer != None: officer.SetHidden(1)\n"
+    "\tMissionLib.DeleteShipsFromWarpSetExceptForMe()\n"
+    "\tbird = loadspacehelper.CreateShip('BirdOfPrey', yard, 'Hidden', 'Dock')\n"
+    "\tbird.GetCloakingSubsystem().InstantCloak()\n"
+    "\tif not bird.GetCloakingSubsystem().IsTryingToCloak(): raise ValueError\n"
+    "\tMissionLib.SetConditionPercentage(hull, 0.75)\n"
+    "\tif abs(hull.GetCondition() - 0.75 * hull.GetMaxCondition()) > 1.0: raise ValueError\n"
     "\tloadspacehelper.CreateShip('Galor', away, 'Elsewhere', 'GuardStart')\n"
     "\tfar = away.GetObject('Elsewhere')\n"
     "\tif far == None or far.GetContainingSet().GetName() != 'Away': raise ValueError\n"
@@ -108,12 +147,28 @@ static const char CAMPAIGN[] =
     "\tmission = MissionLib.GetMission()\n"
     "\tApp.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_EXITED_SET, mission, __name__ + '.Left')\n"
     "\tApp.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_ENTERED_SET, mission, __name__ + '.Came')\n"
+    "\tMissionLib.GetPlayer().AddPythonFuncHandlerForInstance(App.ET_ENTERED_NEBULA, __name__ + '.InCloud')\n"
+    "\tMissionLib.GetPlayer().AddPythonFuncHandlerForInstance(App.ET_ENVIRONMENT_DAMAGE, __name__ + '.Burnt')\n"
     "\tApp.Waypoint_Create('FarSide', 'Away', None).SetTranslateXYZ(40, 50, 60)\n"
     "\tflight = App.WarpSequence_Create(ship, 'Systems.Far.Away', 2.0, 'FarSide')\n"
     "\tflight.Play()\n"
     "\tloadspacehelper.CreateShip('Galor', ship.GetContainingSet(), 'Struck', 'Dock')\n";
 /* more of the same mission: the players' warp */
 static const char WARPS[] =
+    "def InCloud(ship, event):\n"
+    "\timport loadspacehelper\n"
+    "\tloadspacehelper.CreateShip('Galor', ship.GetContainingSet(), 'Cloud', 'Dock')\n"
+    "\tdoomed = loadspacehelper.CreateShip('Galor', ship.GetContainingSet(), 'Doomed', 'LoneAt')\n"
+    "\tdoomed.AddPythonFuncHandlerForInstance(App.ET_ENTERED_NEBULA, __name__ + '.Gone')\n"
+    "\tdoomed.AddPythonFuncHandlerForInstance(App.ET_ENVIRONMENT_DAMAGE, __name__ + '.Wrongly')\n"
+    "def Gone(ship, event):\n"
+    "\tApp.MultiplayerGame_Cast(App.Game_GetCurrentGame()).DeleteObjectFromGame(ship)\n"
+    "def Wrongly(ship, event):\n"
+    "\timport loadspacehelper\n"
+    "\tloadspacehelper.CreateShip('Galor', MissionLib.GetPlayerSet(), 'Ghost', 'Dock')\n"
+    "def Burnt(ship, event):\n"
+    "\timport loadspacehelper\n"
+    "\tloadspacehelper.CreateShip('Galor', ship.GetContainingSet(), 'Singed', 'Dock')\n"
     "def Left(mission, event):\n"
     "\timport App, MissionLib, loadspacehelper\n"
     "\tship = App.ShipClass_Cast(event.GetDestination())\n"
@@ -161,7 +216,8 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
     if (!strcmp(path, "Multiplayer/__init__.py") || !strcmp(path, "Multiplayer/Episode/__init__.py") ||
         !strcmp(path, "Multiplayer/Episode/Story/__init__.py") || !strcmp(path, "Multiplayer/SpeciesToShip.py") ||
         !strcmp(path, "Multiplayer/Modifier.py") || !strcmp(path, "AI/__init__.py") ||
-        !strcmp(path, "AI/Compound/__init__.py")) text = "x = 1\n";
+        !strcmp(path, "AI/Compound/__init__.py") || !strcmp(path, "Systems/__init__.py") ||
+        !strcmp(path, "Systems/Made/__init__.py")) text = "x = 1\n";
     else if (!strcmp(path, "Multiplayer/MissionShared.py")) text = SHARED;
     else if (!strcmp(path, "Multiplayer/Episode/Story/Story.py")) text = g_story;
     else if (!strcmp(path, "Story/Made/Up.py")) {
@@ -230,8 +286,10 @@ static bool story_begins(void)
     /* the mode's file is named after the last part of the mission's name */
     const char *file = strcmp(g_mission, MISSION_NAME) ? FOLDER "/gamemodes/up.json"
                                                        : FOLDER "/gamemodes/story.json";
-    const bool ok = write_file(FOLDER "/maps/system-1.json",
-                               "{\"name\":\"Here\",\"bodies\":[],\"nebulae\":[],\"ships\":[]}") &&
+    const bool ok = write_file(FOLDER "/maps/system-1.json", strcmp(g_mission, CAMPAIGN_NAME)
+                   ? "{\"name\":\"Here\",\"bodies\":[],\"nebulae\":[],\"ships\":[]}"
+                   : "{\"name\":\"Here\",\"bodies\":[],\"nebulae\":[],\"ships\":[{\"name\":\"Post\",\"species\":10,"
+                     "\"position\":[800,800,0],\"forward\":[0,1,0],\"up\":[0,0,1]}]}") &&
         /* the mission's other region is on the map, so that a newcomer is told of ships there */
         write_file(FOLDER "/maps/system-1-1.json",
                    "{\"name\":\"Away\",\"bodies\":[],\"nebulae\":[],\"ships\":[]}") &&
@@ -483,6 +541,10 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     gets_ship(1);
     const int guard = slot_of("Guard");
     ASSERT(guard);
+    int posts = 0;                                      /* the map's station, not a second one */
+    for (int i = 1; i < bc_ship_slots(); i++)
+        posts += g_peers.peers[i].has_ship && !strcmp(g_peers.peers[i].name, "Post");
+    ASSERT_EQ_INT(1, posts);
     ASSERT(g_peers.peers[guard].ship.pos.x > 149.0f && g_peers.peers[guard].ship.pos.x < 151.0f);
     ASSERT(g_peers.peers[guard].ship.pos.y > 249.0f && g_peers.peers[guard].ship.pos.y < 251.0f);
     const int afar = slot_of("Elsewhere");              /* in its own region, not the players' */
@@ -539,6 +601,26 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     ASSERT(slot_of("AtHome"));
     ASSERT_EQ_INT(0, g_peers.peers[slot_of("AtHome")].ship.place);
     ASSERT_EQ_INT(away, g_peers.peers[slot_of("Beside")].ship.place);
+    /* A nebula round the lead captain: the mission hears of it, and of the burning. */
+    ASSERT_EQ_INT(0, slot_of("Cloud"));
+    bc_nebula_t *cloud = &g_world.nebulae[g_world.nebula_count++];
+    memset(cloud, 0, sizeof(*cloud));
+    cloud->place = g_peers.peers[1].ship.place;
+    cloud->sphere_count = 1;
+    cloud->centre[0] = g_peers.peers[1].ship.pos;
+    cloud->radius[0] = 5.0f;
+    cloud->shield_damage = 1.0f;
+    time_goes(0.5f);
+    ASSERT(slot_of("Cloud"));
+    ASSERT(slot_of("Singed"));
+    /* One that goes the moment it hears of the nebula does not go on to burn there. */
+    const int doomed = slot_of("Doomed");
+    ASSERT(doomed);
+    cloud->centre[0] = g_peers.peers[doomed].ship.pos;
+    time_goes(1.5f);
+    ASSERT_EQ_INT(0, slot_of("Doomed"));
+    ASSERT_EQ_INT(0, slot_of("Ghost"));
+    g_world.nebula_count--;
     /* Who joins is told the map as with no script, and nothing of the story stops at it. */
     forget();
     ASSERT(bc_script_mission_tell(2, 1, 8, -1, 0));

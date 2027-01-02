@@ -229,6 +229,25 @@ static bool same_script(const char *a, const char *b)
     return !*a && !*b;
 }
 
+/* loadspacehelper.PreloadShip(script, count), in a campaign mission: said at its start, before
+ * the ship is wanted. The campaign has ships of its own that multiplayer data does not. */
+py_val bc_script_preload_ship(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    (void)vm; (void)self;
+    const char *kind = text(arg, n, 0);
+    int idx = 0;
+    while (idx < g_registry.ship_count && !same_script(g_registry.ships[idx].name, kind)) idx++;
+    static char said[256];                          /* the ships already named, once each */
+    char tag[64];
+    snprintf(tag, sizeof(tag), "|%.60s|", kind);
+    if (kind[0] && idx == g_registry.ship_count && !strstr(said, tag)) {
+        const size_t had = strlen(said);
+        if (had + strlen(tag) < sizeof(said)) snprintf(said + had, sizeof(said) - had, "%s", tag);
+        LOG_WARN("script", "The ship data has no %.60s, which this mission wants: make it from your own game with "
+                 "tools/mod_data.py, which does not yet make variants of another ship (docs/host/campaign.md)", kind);
+    }
+    return py_none();
+}
 /* loadspacehelper.CreateShip(script, set, name, place, ...) */
 FN(create_ship)
 {
@@ -243,6 +262,15 @@ FN(create_ship)
     /* A name is in a set once: the game makes no second one. No player's, who could stop a wave so. */
     const bc_script_ship_t *has = name[0] ? bc_script_ship_named(name) : NULL;
     if (has && has->player <= 0) return py_none();
+    /* A story's station may be one the map already has: that one is the mission's then. */
+    for (int i = 0; bc_script_story_on() && name[0] && i < g_world.ship_count && BC_BASE_SLOT + 1 + i < bc_ship_slots(); i++) {
+        const int at = BC_BASE_SLOT + 1 + i;
+        const bc_peer_t *p = &g_peers.peers[at];
+        if (strcmp(g_world.ships[i].name, name) || g_world.ships[i].species != g_registry.ships[idx].species_id ||
+            !p->has_ship || (int)p->ship.place != place || bc_script_ship_in(at)) continue;
+        bc_script_ship_t *was = new_ship(at);
+        return was ? bc_script_a_ship(vm, was) : py_none();
+    }
     const int slot = bc_server_ships_call(g_registry.ships[idx].species_id, name);
     bc_script_ship_t *s = slot >= 0 ? new_ship(slot) : NULL;
     if (!s) return py_raise(vm, "RuntimeError", "there is no room for another ship");
@@ -526,19 +554,24 @@ FN(game_ship)
     }
     return bc_script_a_ship(vm, found);
 }
-FN(game_delete)
+void bc_script_mission_delete(bc_script_ship_t *s)
 {
-    IDLE;
-    bc_script_ship_t *s = n ? bc_script_ship_of(vm, arg[0]) : NULL;
-    if (!s) return n ? nothing() : py_raise(vm, "TypeError", "which ship");
     /* An old wreck's seat may be another ship's by now. */
     if (g_m.begun && s->slot >= BC_BASE_SLOT && g_peers.peers[s->slot].ship.object_id == s->id)
         bc_server_ships_drop(s->slot);
     bc_script_orders_ship_goes(s->id);
     s->state = g_m.begun ? LEAVING : FREE;          /* and see after_a_call() */
+}
+FN(game_delete)
+{
+    IDLE;
+    bc_script_ship_t *s = n ? bc_script_ship_of(vm, arg[0]) : NULL;
+    if (!s) return n ? nothing() : py_raise(vm, "TypeError", "which ship");
+    bc_script_mission_delete(s);
     return py_none();
 }
 FN(game_mission) { IDLE; return py_host_obj(vm, &MISSION, 0, 0); }
+py_val bc_script_the_mission(py_vm *vm) { return py_host_obj(vm, &MISSION, 0, 0); }
 static py_val game_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -871,6 +904,12 @@ static py_val windows_attr(py_vm *vm, py_val self, const char *name)
                                : py_native_named(vm, "of the windows", no_answer, py_none());
 }
 static const py_type WINDOWS = { "module", windows_attr };
+static py_val bridge_attr(py_vm *vm, py_val self, const char *name)
+{
+    const py_val story = bc_script_story_bridge(vm, name);
+    return story.kind ? story : windows_attr(vm, self, name);
+}
+static const py_type BRIDGE_UTILS = { "module", bridge_attr };
 /* where a script goes on to use what it was given: a menu it builds for an officer */
 static py_val menus_attr(py_vm *vm, py_val self, const char *name)
 {
@@ -921,7 +960,7 @@ static const struct { const char *name; const py_type *type; } MODULES[] = {
     { "App", &APP }, { "MissionLib", &MISSION_LIB }, { "loadspacehelper", &HELPER },
     { "bcdebug", &WINDOWS }, { "DynamicMusic", &WINDOWS },
     { "LoadBridge", &WINDOWS }, { "UIHelpers", &WINDOWS },
-    { "Bridge", &WINDOWS }, { "Bridge.BridgeUtils", &WINDOWS },
+    { "Bridge", &WINDOWS }, { "Bridge.BridgeUtils", &BRIDGE_UTILS },
     /* a campaign mission's officers: what they do and their menus are for the eye */
     { "Bridge.Characters", &WINDOWS }, { "Bridge.Characters.CommonAnimations", &WINDOWS },
     { "Bridge.HelmMenuHandlers", &WINDOWS }, { "Bridge.ScienceMenuHandlers", &WINDOWS },
@@ -1332,6 +1371,7 @@ bool bc_script_mission_start(const py_host *host, char *why, size_t room)
         return false;
     }
     g_m.host = *host;
+    g_m.host.stands = bc_script_story_stands;
     g_m.dice = bc_ms_now();
     if (!load(true, why, room)) return false;
     /* A story is not tried out: it expects its first captain to be there. */

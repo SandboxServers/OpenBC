@@ -1243,7 +1243,7 @@ def test_what_could_not_be_set_aside_is_not_cleared():
         folder, _ = r.join()
         w = worker.Worker(folder)
 
-        def pack(out, began, *_):
+        def pack(out, began, *_, **__):
             raise OSError("disk full")
 
         w.pack, w.set_aside = pack, lambda *_: False
@@ -1300,7 +1300,7 @@ def test_pack_failed_is_not_done():
         folder, _ = r.join()
         w = worker.Worker(folder)
 
-        def pack(out, began, *_):
+        def pack(out, began, *_, **__):
             raise OSError("disk full")
 
         w.pack = pack
@@ -2180,23 +2180,41 @@ def test_a_machine_hands_its_telemetry_to_the_store():
                 asked.append((store, [os.path.basename(f) for f in files], run, lines))
                 return 5
 
+        programs = os.path.join(tmp, "programs")
+        os.makedirs(os.path.join(programs, "data"))
         with mock.patch.dict(sys.modules, {"store": Store}):
+            assert who.hand_in(out, programs) is None and not asked, "only where asked for"
             who.pack(out, 0)
+            assert not asked and "OPENBC_TELEMETRY_NO_STORE" in who.environment(
+                {"draw": True, "runner": "scene", "speed": 1, "switches": []}, programs)
+            open(os.path.join(programs, "data", "telemetry.store"), "w").close()
+            assert "OPENBC_TELEMETRY_NO_STORE" not in who.environment(
+                {"draw": True, "runner": "scene", "speed": 1, "switches": []}, programs)
+            who.pack(out, 0, programs=programs)
             said = wire.read_json(os.path.join(out, "run.json"), {})
             assert said["telemetry rows"] == {"lines": 5, "stored": 5}, said
             assert asked == [("settings", ["telemetry-server-0.jsonl.zst"], "job7/try1", 5)], asked
             wire.write_json(os.path.join(out, "run.json"), {"mod": "some-mod-1"})
-            assert who.hand_in(out) is None and len(asked) == 1, "a modded game's rows stay"
+            assert who.hand_in(out, programs) is None and len(asked) == 1, \
+                "a modded game's rows stay"
             who.config = {}
-            assert who.hand_in(out) is None
+            assert who.hand_in(out, programs) is None
         # a store that is away leaves the flight as it was
         wire.write_json(os.path.join(out, "run.json"), {})
         away = mock.Mock(side_effect=OSError("the store is away"))
         Store.config = staticmethod(away)
         who.config = {"telemetry_store": "settings"}
         with mock.patch.dict(sys.modules, {"store": Store}):
-            assert who.hand_in(out) is None
+            assert who.hand_in(out, programs) is None
         away.assert_called_once_with("settings")
+
+        with open(os.path.join(programs, "data", "telemetry.on"), "w") as f:
+            f.write(os.path.join(tmp, "store.json"))
+        wire.write_json(os.path.join(tmp, "store.json"),
+                        {"url": "http://store", "user": "u", "password": "p"})
+        assert bot_fight.telemetry_sink(programs, "rows")[0][1] == "http://store"
+        with mock.patch.dict(os.environ, {"OPENBC_TELEMETRY_NO_STORE": "1"}):
+            assert bot_fight.telemetry_sink(programs, "rows")[0][1] == "file:rows"
 
 
 def test_no_undrawn_seat_is_told():
@@ -3107,7 +3125,7 @@ def test_fight_gives_port_back():
             who.check_mark = who.clear = lambda *_: None
             who.lab = lambda *_: tmp
             who.command = lambda job, tools, programs, lab, number, out: out
-            who.environment = lambda job: {}
+            who.environment = lambda *_: {}
 
             def run_once(out, env, tools, console, stop, seconds, ends=ends):
                 assert who.ports == {40: 22640}, who.ports

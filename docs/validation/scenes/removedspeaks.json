@@ -86,5 +86,93 @@
     "events": []
    }
   ]
+ },
+ {
+  "version": 2,
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "about": "NET-14: nothing Beta sends arrives from 30 s to 85 s after the test link opens, so the server removes them; their game still hears the server until then. What happens when it is heard again? Version 2: the silence lasts 75 s, so the removed player speaks about 29 s after removal; version 1 spoke after 9 s, short of the 15 s the check asks for. A run counts only if that time is 15 s or more.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "-100 0 0",
+    "team": 0
+   },
+   "limits": {},
+   "cut_one": [
+    "127.0.0.2",
+    30,
+    75
+   ]
+  },
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fly 20",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 20,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alive",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
  }
 ]

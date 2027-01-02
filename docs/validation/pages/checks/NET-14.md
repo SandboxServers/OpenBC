@@ -1,4 +1,4 @@
-# NET-14: A player removed for silence and heard again: the original keeps their game going, unseen by everybody; ours lets it end with a lost host. Keeping ours is proposed (DIFF-57), waiting for Steve.
+# NET-14: A player removed for silence and heard again: the original keeps their game going, unseen by everybody; ours lets it end with a lost host. Keeping ours is proposed (DIFF-57), waiting for the owner.
 
 [All checks](../README.md) > [Transport and endurance](../categories/transport-and-endurance.md) > NET-14
 
@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** Every run listed here (scene removedspeaks) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-fights-m0 RS1-3 (removedspeaks), three pairs on d93e8ea4.
+fights-m0 RS1-3 (removedspeaks), three pairs on d93e8ea4. In those the player spoke 9 s after the removal, short of the 15 s the row asks for. fights-m0 UA1-3 (removedspeaks version 2, ebd431b4) speak 28 to 30 s after it and show the same: the original goes on sending to the player, whose game stays flying; ours answers once and that game ends its round with boot reason 1.
 
 **Finding:** seen
 

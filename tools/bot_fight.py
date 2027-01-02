@@ -78,12 +78,15 @@ def telemetry_sink(bins, file):
     not. A file data/telemetry.on among the programs switches it on. Empty, the telemetry
     goes to `file`. Otherwise each line names where a settings file may be on the machine
     flying, with the url, user and password of a store: the password is not sent around
-    with the programs. The first that can be read counts; with none, `file` it is."""
+    with the programs. The first that can be read counts; with none, `file` it is, and so
+    it is in a farm flight that did not ask for the store (OPENBC_TELEMETRY_NO_STORE)."""
     mark = os.path.join(bins, "data", "telemetry.on")
     if not os.path.exists(mark):
         return [], {}
     with open(mark, encoding="utf-8-sig") as f:
         named = f.read().split("\n")
+    if os.environ.get("OPENBC_TELEMETRY_NO_STORE"):
+        named = []
     for line in filter(None, map(str.strip, named)):
         try:
             with open(os.path.expanduser(line), encoding="utf-8-sig") as f:

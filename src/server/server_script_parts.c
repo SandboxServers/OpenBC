@@ -1,6 +1,7 @@
 /* A ship's systems as a mission's scripts see them: which it has, what state they are in, and
  * where its weapons bear. A system is known by its ship and its place among the figures of
  * health; what is asked of one is looked up then, so nothing here can be out of date. */
+#include <stdlib.h>
 #include "server_script_inside.h"
 
 #include "openbc/combat.h"
@@ -670,6 +671,9 @@ static py_val part_attr(py_vm *vm, py_val self, const char *name)
     if (v.kind || !part_at(bc_script_ship_by_id(py_host_id(self)), py_host_more(self), &p)) return v;
     if (is_weapon(p.type)) return p.whole ? FIND(SYSTEM) : FIND(WEAPON);
     if (!p.whole) return v;
+    /* cloaked from the start, in the game; here it is seen to cloak */
+    if (bc_script_story_on() && !strcmp(p.type, "cloak") && !strcmp(name, "InstantCloak"))
+        return py_native(vm, "InstantCloak", cloak_start, self);
     return !strcmp(p.type, "impulse_engine") ? FIND(ENGINE) : !strcmp(p.type, "shield") ? FIND(SHIELD)
          : !strcmp(p.type, "power") ? FIND(POWER) : !strcmp(p.type, "cloak") ? FIND(CLOAK)
          : !strcmp(p.type, "warp_engine") ? FIND(WARP) : v;
@@ -795,6 +799,56 @@ FN(damage_system)
     const f32 has = p.state->subsystem_hp[p.hp], now = amount < (double)has ? has - (f32)amount : 0.0f;
     if (!strcmp(p.type, "hull")) bc_ship_set_hull_hp(p.state, p.cls, now);
     else p.state->subsystem_hp[p.hp] = now;
+    return py_none();
+}
+
+/* MissionLib.DamageShip(name, least, most, disable nothing, disable weapons, engines, special):
+ * each system of that ship keeps 1 - (a share between the two) of itself, as the game's does.
+ * One of a kind that may not be disabled is left just above where it would be. */
+py_val bc_script_damage_ship(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    (void)vm; (void)self;
+    static const struct { const char *type; int kind; } KINDS[] = {
+        { "hull", 0 }, { "shield", 0 }, { "power", 0 }, { "sensor", 0 },
+        { "torpedo_tube", 1 }, { "phaser", 1 }, { "pulse_weapon", 1 }, { "tractor_beam", 1 },
+        { "impulse_engine", 2 }, { "warp_engine", 2 }, { "repair", 3 }, { "cloak", 3 },
+    };
+    const bc_script_ship_t *s = n ? bc_script_ship_named(py_text(arg[0])) : NULL;
+    const double least = n > 1 ? py_number(arg[1], 0.25) : 0.25, most = n > 2 ? py_number(arg[2], 0.75) : 0.75;
+    const bool spare = n > 3 && py_number(arg[3], 0.0) != 0.0;
+    for (int hp = 0; s && hp < BC_MAX_SUBSYSTEMS; hp++) {
+        part_t p;
+        f32 all = 0.0f;
+        if (!part_at(s, hp, &p) || !p.def || !bc_ship_part(p.cls, hp, &all)) continue;
+        size_t k = 0;
+        while (k < sizeof(KINDS) / sizeof(KINDS[0]) && strcmp(KINDS[k].type, p.type)) k++;
+        if (k == sizeof(KINDS) / sizeof(KINDS[0])) continue;
+        const int kind = KINDS[k].kind;
+        double left = 1.0 - ((double)(rand() % 100 + 1) / 100.0 * (most - least) + least);
+        /* the game's rule, as it is written there: asked per kind for all but the main ones */
+        const bool may = n > 3 + kind && kind && py_number(arg[3 + kind], 0.0) != 0.0;
+        if ((kind == 0 ? spare : spare || !may) && left <= (double)p.def->disabled_pct)
+            left = (double)p.def->disabled_pct + 0.1;
+        change(&p, (f32)(left * (double)all));
+    }
+    return py_none();
+}
+
+/* MissionLib.SetConditionPercentage(system, share): of a system of several, each of them. */
+py_val bc_script_set_share(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    part_t p;
+    (void)self;
+    if (n < 2 || py_host_type(arg[0]) != &PART) return py_raise(vm, "TypeError", "a system and a share");
+    if (!part_of(vm, arg[0], &p)) return nothing();
+    const double share_left = py_number(arg[1], 1.0);
+    const int count = p.whole ? p.whole->child_count : 0;
+    for (int i = 0; i < (count ? count : 1); i++) {
+        part_t one = p;
+        f32 all = 0.0f;
+        if (count && !part_at(bc_script_ship_by_id(p.ship->id), p.whole->child_hp_index[i], &one)) continue;
+        if (bc_ship_part(one.cls, one.hp, &all)) change(&one, (f32)(share_left * (double)all));
+    }
     return py_none();
 }
 

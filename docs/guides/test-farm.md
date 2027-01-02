@@ -425,7 +425,7 @@ the job's speed. Qualify again after its Windows or hardware changes.
   `farm.py forget NAME --state S` ends a key.
 - Games run on the worker's loopback with `--no-master`; every game copy's master server
   file is written as `127.0.0.1` by the worker itself.
-- The game files go only to machines Steve pairs. They are never in the repository.
+- The game files go only to machines the owner pairs. They are never in the repository.
 
 ## What is shown, and what is not
 

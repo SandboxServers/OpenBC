@@ -1,6 +1,6 @@
 [
  {
-  "version": 2,
+  "version": 3,
   "about": "INT-01: a Warbird cloaks with its batteries all but empty and every demand at 125 percent; torpedoes are launched at it some seconds before the cloak runs dry. The order of events (cloak falls, torpedoes arrive, damage) on each screen.",
   "setup": {
    "mission": "Mission1",
@@ -38,35 +38,35 @@
    },
    {
     "do": "beta power Impulse_Engines 125",
-    "watch": 1,
+    "watch": 5,
     "answer": "done",
     "look": "gear",
     "events": []
    },
    {
     "do": "beta power Sensor_Array 125",
-    "watch": 1,
+    "watch": 5,
     "answer": "done",
     "look": "gear",
     "events": []
    },
    {
     "do": "beta power Shield_Generator 125",
-    "watch": 1,
+    "watch": 5,
     "answer": "done",
     "look": "gear",
     "events": []
    },
    {
     "do": "beta power Torpedoes 125",
-    "watch": 1,
+    "watch": 5,
     "answer": "done",
     "look": "gear",
     "events": []
    },
    {
     "do": "beta power Disruptor_Cannons 125",
-    "watch": 1,
+    "watch": 5,
     "answer": "done",
     "look": "gear",
     "events": []
