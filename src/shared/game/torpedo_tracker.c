@@ -29,8 +29,9 @@ static bc_vec3_t lead(bc_vec3_t from, f32 speed, const bc_torpedo_target_t *targ
  * round where the original does. */
 static bc_vec3_t turn_to(bc_vec3_t dir, bc_vec3_t want, f32 limit)
 {
-    const volatile f32 along = (f32)((double)dir.x * want.x + (double)dir.y * want.y +
-                                     (double)dir.z * want.z);
+    const double dot = (double)dir.x * want.x + (double)dir.y * want.y + (double)dir.z * want.z;
+    volatile f32 along = (f32)dot;
+    if ((double)along < dot) along = nextafterf(along, 2.0f);
     if (along >= 1.0f) return dir;
     f32 angle = along > -1.0f ? (f32)acos((double)along) : (f32)acos(-1.0);
     bc_vec3_t side = bc_vec3_sub(want, bc_vec3_scale(dir, along));
@@ -145,7 +146,9 @@ static void steer(bc_torpedo_t *t, f32 dt, bc_torpedo_target_fn get_target,
         if (bc_vec3_dist(target.point, t->pos) > 1e-3f)
             t->dir = turn_to(t->dir,
                              lead(t->pos, t->speed, &target),
-                             t->guidance_left / t->guidance * t->max_turn * dt);
+                             t->guidance_left / t->guidance * t->max_turn *
+                             /* the original counts a thousandth on a first update */
+                             (t->guidance_left >= t->guidance ? 0.001f : dt));
     }
     t->guidance_left -= dt;
 }
