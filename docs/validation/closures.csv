@@ -61,3 +61,4 @@ MODE-01,audit,"mode-inventory.md, audited 2 January 2027 by evidence engineering
 OPS-01,test,tests/test_server_door.c the_command_line_beats_the_file; tests/test_gamespy.c the_command_line_beats_the_file_for_map_collision_and_master; tests/test_config.c; tests/test_late_join.c
 OPS-04,test,"tests/test_late_join.c the_next_round_comes_after_the_set_time, no_second_round_after_an_early_one"
 OPS-05,test,"tests/test_late_join.c friendly_fire_modes_leave_the_score_as_it_is, a_leavers_torpedo_on_a_team_mate_costs_and_counts_no_kill"
+OPS-03,test,tests/test_server_start.c the_check_is_on_off_when_asked_and_on_again_after; tests/test_bot.c the_listed_files_are_taken_and_a_changed_one_is_refused
