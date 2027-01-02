@@ -15,5 +15,5 @@
 | [BEAM-03](../checks/BEAM-03.md) | In progress | Recorded notes, no paired runs | A held phaser does damage in lumps and pays the rest on release, as on the original; the lumps come a little more often on ours. |
 | [BEAM-05](../checks/BEAM-05.md) | In progress | Measured in paired games, not complete | A ship in the way of a phaser takes the hit on both, and as much of it, since ours measures to that ship. Turning out of the arc is not tried. |
 | [BEAM-07](../checks/BEAM-07.md) | In progress | Measured in paired games, not complete | Fourteen ships' phasers hurt the same systems on both, but for one at the very edge of its reach; a CardHybrid does a few percent more on ours. |
-| [BEAM-08](../checks/BEAM-08.md) | In progress | Measured in paired games, not complete | Beams do no damage while the shooter's sensors are out, on both. Sensor range, nebulae and the tractor are untried. |
+| [BEAM-08](../checks/BEAM-08.md) | In progress | Measured in paired games, not complete | Beams do no damage and towing goes on while the shooter's sensors are out, as on the original. Sensor range and nebulae are untried. |
 | [BEAM-09](../checks/BEAM-09.md) | Open | Not looked at | Same opening shots at a Sovereign four times on ours: with and without a beam radius for each ship, with and without systems moved to the surface of the hull |
