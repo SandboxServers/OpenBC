@@ -17,6 +17,13 @@
  * a small fixed bound. Past it the trace stops and the shot is placed by the coarser means. */
 #define MOST_STEPS 16384
 
+/* With measured points, how far around a point the hull's lie there is read from, and how
+ * near it the line has to cross that to have met the hull: both in widths of a cell. A
+ * cell is six times as wide as it is high, so on a slope the neighbours of one are many
+ * cells up or down. Measured against the ships' models over 4,000 lines a ship. */
+#define AROUND 1.2f
+#define NEAR   0.5f
+
 static f32 axis(bc_vec3_t v, int i) { return i == 0 ? v.x : i == 1 ? v.y : v.z; }
 
 /* The number of the cell a point is in, or -1 outside the box. */
@@ -113,6 +120,112 @@ static bc_vec3_t hull_in(const bc_hull_shape_t *h, int cell)
     return (bc_vec3_t){ h->low.x + size.x * ((f32)at[0] + part.x),
                         h->low.y + size.y * ((f32)at[1] + part.y),
                         h->low.z + size.z * ((f32)at[2] + part.z) };
+}
+
+/* How the hull lies at a cell's point: the direction in which the points within AROUND
+ * of it differ least. */
+static bool lie_at(const bc_hull_shape_t *h, int cell, bc_vec3_t *normal)
+{
+    bc_vec3_t size = cell_size(h), own = hull_in(h, cell);
+    const f32 reach = fmaxf(size.x, size.y) * AROUND;
+    const int rx = (int)(reach / size.x) + 1, ry = (int)(reach / size.y) + 1,
+              rz = (int)(reach / size.z) + 1;
+    int at[3], n = 0;
+    double sum[3] = {0}, m[3][3] = {{0}}, v[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    cell_place(h, cell, at);
+    for (int z = -rz; z <= rz; z++)
+        for (int y = -ry; y <= ry; y++)
+            for (int x = -rx; x <= rx; x++) {
+                if (!filled_near(h, at, x, y, z)) continue;
+                bc_vec3_t d = bc_vec3_sub(hull_in(h, ((at[2] + z) * h->cells[1] + at[1] + y) *
+                                                     h->cells[0] + at[0] + x), own);
+                if (bc_vec3_len(d) > reach) continue;
+                const double e[3] = { d.x, d.y, d.z };
+                for (int r = 0; r < 3; r++) {
+                    sum[r] += e[r];
+                    for (int c = 0; c < 3; c++) m[r][c] += e[r] * e[c];
+                }
+                n++;
+            }
+    if (n < 4) return false;
+    for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 3; c++) m[r][c] -= sum[r] * sum[c] / n;
+    for (int sweep = 0; sweep < 8; sweep++)         /* Jacobi's rotations */
+        for (int p = 0; p < 2; p++)
+            for (int q = p + 1; q < 3; q++) {
+                if (fabs(m[p][q]) < 1e-14) continue;
+                double th = (m[q][q] - m[p][p]) / (2.0 * m[p][q]);
+                double t = (th >= 0.0 ? 1.0 : -1.0) / (fabs(th) + sqrt(th * th + 1.0));
+                double c = 1.0 / sqrt(t * t + 1.0), s = t * c;
+                for (int k = 0; k < 3; k++) {
+                    double a = m[k][p], b = m[k][q];
+                    m[k][p] = c * a - s * b;
+                    m[k][q] = s * a + c * b;
+                }
+                for (int k = 0; k < 3; k++) {
+                    double a = m[p][k], b = m[q][k];
+                    m[p][k] = c * a - s * b;
+                    m[q][k] = s * a + c * b;
+                    a = v[k][p];
+                    b = v[k][q];
+                    v[k][p] = c * a - s * b;
+                    v[k][q] = s * a + c * b;
+                }
+            }
+    int least = 0;
+    for (int i = 1; i < 3; i++)
+        if (m[i][i] < m[least][least]) least = i;
+    *normal = (bc_vec3_t){ (f32)v[0][least], (f32)v[1][least], (f32)v[2][least] };
+    return true;
+}
+
+/* Does the line cross the hull near a cell's point? *t: where, as a part of the line. */
+static bool crosses_at(const bc_hull_shape_t *h, int cell, bc_vec3_t from, bc_vec3_t way,
+                       f32 near, f32 *t)
+{
+    bc_vec3_t point = hull_in(h, cell), normal;
+    bc_vec3_t rel = bc_vec3_sub(point, from);
+    f32 along = bc_vec3_dot(rel, way) / bc_vec3_dot(way, way);
+    /* One further off the line than that has no crossing near it: not worth reading. */
+    if (bc_vec3_len(bc_vec3_sub(rel, bc_vec3_scale(way, along))) > near ||
+        !lie_at(h, cell, &normal)) return false;
+    f32 toward = bc_vec3_dot(way, normal);
+    if (fabsf(toward) < 1e-9f) return false;
+    *t = bc_vec3_dot(rel, normal) / toward;
+    return *t >= 0.0f && *t <= 1.0f &&
+           bc_vec3_dist(bc_vec3_add(from, bc_vec3_scale(way, *t)), point) <= near;
+}
+
+/* The first place at which the line crosses the hull near a measured point, looking from
+ * where it first comes to a cell of the hull. False if it does so near none. */
+static bool first_crossing(const bc_hull_shape_t *h, bc_vec3_t from, bc_vec3_t way,
+                           f32 first, f32 step, f32 *met)
+{
+    bc_vec3_t size = cell_size(h);
+    const f32 wide = fmaxf(size.x, size.y), near = wide * NEAR, len = bc_vec3_len(way);
+    const int rx = (int)(near / size.x) + 1, ry = (int)(near / size.y) + 1,
+              rz = (int)(near / size.z) + 1;
+    f32 end = fminf(first + wide * 4.0f / len, 1.0f), best = 2.0f;
+    int seen = -1, steps = 0;
+    for (f32 s = first; s <= end && s < best + near / len && steps++ < 64;
+         s += step * 0.5f) {
+        int cell = cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, s)));
+        if (cell < 0 || cell == seen) continue;
+        seen = cell;
+        int at[3];
+        cell_place(h, cell, at);
+        for (int z = -rz; z <= rz; z++)
+            for (int y = -ry; y <= ry; y++)
+                for (int x = -rx; x <= rx; x++) {
+                    f32 t;
+                    if (filled_near(h, at, x, y, z) &&
+                        crosses_at(h, ((at[2] + z) * h->cells[1] + at[1] + y) *
+                                      h->cells[0] + at[0] + x, from, way, near, &t) &&
+                        t < best) best = t;
+                }
+    }
+    *met = best;
+    return best <= 1.0f;
 }
 
 /* The plane that fits the cells of the hull around one best, through *middle. */
@@ -215,14 +328,16 @@ static f32 follow_hull(const bc_hull_shape_t *h, int cell, bc_vec3_t from, bc_ve
     return met;
 }
 
-/* With a point measured in each cell the plane through them places the hull, and the
- * first cell the line comes to says where. That plane goes on past the cells it was
- * fitted to: a point off the line, or in a cell the hull is not in, is not the hull,
- * and the cells are followed instead. */
+/* With a point measured in each cell, the hull is where the line first crosses it near one
+ * of them. Where it does so near none, a plane through the points next to the first cell
+ * stands for it: that plane goes on past the cells it was fitted to, so a point off the
+ * line, or in a cell the hull is not in, is not the hull, and the cells are followed. */
 static f32 on_measured_hull(const bc_hull_shape_t *h, int cell, bc_vec3_t from,
                             bc_vec3_t way, f32 first, f32 step)
 {
-    f32 met = meets_hull(h, cell, from, way, first);
+    f32 met;
+    if (first_crossing(h, from, way, first, step, &met)) return met;
+    met = meets_hull(h, cell, from, way, first);
     if (!(met >= 0.0f && met <= 1.0f) ||
         !filled_or_gap(h, cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, met)))))
         met = fminf(fmaxf(follow_hull(h, cell, from, way, first, step), 0.0f), 1.0f);
