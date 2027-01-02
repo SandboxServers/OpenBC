@@ -36,8 +36,8 @@ IDs" above for how these are allocated.
 | Event Type | Name | Meaning |
 |-----------|------|---------|
 | `0x008000DF` | ADD_TO_REPAIR_LIST | Subsystem damaged, added to repair queue |
-| `0x00800074` | REPAIR_COMPLETED | Subsystem condition reached max (repair finished) |
-| `0x00800075` | REPAIR_CANNOT_BE_COMPLETED | Subsystem destroyed while in repair queue (condition reached 0.0) |
+
+The other two repair events, REPAIR_COMPLETED (`0x00800074`) and REPAIR_CANNOT_BE_COMPLETED (`0x00800075`), are of class `0x010C`, 21 bytes (below).
 
 ### 2. CharEvent (factory_id = 0x00000105)
 
@@ -64,16 +64,7 @@ analysis of CharEvent usage.
 
 ### 3. ObjPtrEvent (factory_id = 0x0000010C)
 
-Extends TGEvent (0x0101) with a single int32 third object reference — a network object ID
-for a third party (e.g. the weapon subsystem that fired). This is the highest-volume
-event class during combat, accounting for ~45% of all PythonEvent messages.
-
-> **2026-05-29 open question**: The +4-byte int32 extension documented here is the
-> majority-source value (matches packet captures and the canonical
-> `../tgobjptrevent-wire-format.md`), but a mid-batch RE memo briefly reported a
-> +1-byte extension. Not blocking — OpenBC does not currently emit the
-> REPAIR_COMPLETED / REPAIR_CANNOT_BE_COMPLETED events that would exercise this path.
-> Flag for follow-up RE before relying on the exact on-wire size.
+Extends TGEvent (0x0101) with a single int32 third object reference — a network object ID. In `0x06` it carries the repair events: the source is the repair system, the destination the ship, and the third object the system concerned.
 
 ```
 Offset  Size  Type    Field            Notes
@@ -92,24 +83,17 @@ The `obj_ptr` field carries a network object ID resolved via the same hash table
 `source_obj_id` and `dest_obj_id`. It is NOT a char byte like CharEvent (+1 byte) —
 it is a full 4-byte int32.
 
-**Network-forwarded event types** (cross the wire via opcode 0x06/0x0D or 0x09):
+**Event types of this class that cross the wire**:
 
 | Event Type | Name | obj_ptr Contains | Opcode |
 |-----------|------|-----------------|--------|
-| `0x0080007C` | WEAPON_FIRED | Target ID or 0 | 0x06 |
-| `0x00800081` | PHASER_STARTED_FIRING | Target ID | 0x06 |
-| `0x00800083` | PHASER_STOPPED_FIRING | Target ID | 0x06 |
-| `0x0080007D` | TRACTOR_BEAM_STARTED_FIRING | Target ID | 0x06 |
-| `0x0080007F` | TRACTOR_BEAM_STOPPED_FIRING | Target ID | 0x06 |
-| `0x00800058` | TARGET_WAS_CHANGED | **Previous** target ID (not the new one) | 0x0D |
+| `0x00800074` | REPAIR_COMPLETED | The repaired system | 0x06 |
+| `0x00800075` | REPAIR_CANNOT_BE_COMPLETED | The system | 0x06 |
+| `0x00800058` | TARGET_WAS_CHANGED | **Previous** target ID (not the new one) | 0x0D (from a client; our server keeps it) |
 | `0x00800076` | REPAIR_INCREASE_PRIORITY | Subsystem ID | 0x11 |
-| `0x008000DC` | STOP_FIRING_AT_TARGET_NOTIFY | Target ID or 0 | 0x09 (host-only) |
+| `0x008000DC` | STOP_FIRING_AT_TARGET_NOTIFY | Target ID or 0 | 0x09 |
 
-**Correction (Feb 2026)**: TARGET_WAS_CHANGED was previously listed as "local-only, never
-sent over the network." A 2-player client-side trace captured 15 instances of 0x0D carrying
-ObjPtrEvent relayed from the other player, confirming this event IS sent over the network
-via opcode 0x0D. Weapon events (WEAPON_FIRED, PHASER_*, TRACTOR_*) are observed exclusively
-on opcode 0x06, not 0x0D.
+The original's host sends `0x06` for four events only: the three repair events and a ship exploding. Weapon, phaser and tractor events don't travel in it (the original's handlers, and 273 recordings of the original: [RX-HOST_EVENT](../../validation/pages/checks/RX-HOST_EVENT.md)). An older analysis said they did.
 
 **Local-only event types** (never sent over the network, documented for completeness):
 
@@ -119,19 +103,6 @@ on opcode 0x06, not 0x0D.
 | `0x0080006B` | SUBSYSTEM_HIT | Subsystem's own ID |
 | `0x00800085` | TRACTOR_TARGET_DOCKED | Docked ship ID |
 | `0x00800088` | SENSORS_SHIP_IDENTIFIED | Identified ship ID |
-
-### Dual-Fire Pattern
-
-Weapon fire functions create **two** ObjPtrEvent messages simultaneously:
-
-- **Phaser fire**: PHASER_STARTED_FIRING (0x81) + WEAPON_FIRED (0x7C)
-- **Tractor fire**: TRACTOR_BEAM_STARTED_FIRING (0x7D) + WEAPON_FIRED (0x7C)
-- **Torpedo fire**: WEAPON_FIRED (0x7C) only
-
-A complete phaser or tractor cycle (fire → stop) therefore generates **4 ObjPtrEvent
-messages**: start-specific + WEAPON_FIRED on fire, stopped-specific + STOP_AT_TARGET
-on stop. This dual-fire pattern explains why ObjPtrEvent accounts for ~45% of all
-combat PythonEvent traffic.
 
 ### Class Hierarchy
 
@@ -157,8 +128,8 @@ Offset  Size  Type    Field              Notes
 0       1     u8      opcode             0x06
 1       4     i32     factory_id         0x00008129
 5       4     i32     event_type         Always 0x0080004E (OBJECT_EXPLODING)
-9       4     i32     source_obj_id      Object that is exploding
-13      4     i32     dest_obj_id        Target (typically NULL or sentinel)
+9       4     i32     source_obj_id      0
+13      4     i32     dest_obj_id        The ship that is exploding
 17      4     i32     firing_player_id   Connection ID of the killer
 21      4     f32     lifetime           Explosion effect duration (seconds)
 ```

@@ -69,14 +69,14 @@ is in [message reconciliation](coverage.md), and what stays [not known](coverage
 | 0x1D | VerifyObject | S->C | reliable | -- | A ship has entered the game: ask (0x1E) if you lack it |
 | 0x1E | RequestObject | C->S | reliable | -- | Request missing object data |
 | 0x1F | EnterSet | S->C | reliable | 1 | Enter game set |
-| 0x28 | Checksum done (unknown) | S->C | reliable | 3 | Sent after the file checks, before Settings. What else it means is unknown |
+| 0x28 | No files left to send | S->C | reliable | 3 | Sent after the file checks, before Settings, and after our own file |
 | 0x29 | Hole in a hull (Explosion) | S->C | reliable | 60 | Draws a hole; changes no health. Sent to a player who joins, and after a warp. It is not the message of a ship's death |
 | 0x2A | NewPlayerInGame | C->S/S->C | reliable | 3 | Player join handshake |
 
 **Notes:**
 - Opcodes 0x04 and 0x05 are dead -- never observed on wire in any trace
 - Opcodes 0x20-0x27 are handled by a separate checksum/file dispatcher (see [../wire-formats/checksum-handshake-protocol/](../wire-formats/checksum-handshake-protocol/))
-- Opcode 0x28 is sent after all 5 checksum rounds pass; its meaning beyond that is unknown
+- Opcode 0x28 is sent after all 5 checksum rounds pass; it says that no files are left to send
 - StateUpdate (0x1C) accounts for ~97% of all game messages by volume
 
 ### Python Script Messages (0x2C - 0x41)
