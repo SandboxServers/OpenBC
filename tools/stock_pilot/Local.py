@@ -58,7 +58,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
+WORDS = ("browse", "bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "overlap", "dialog", "nones",
          "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire", "census")
 g_dOrders = {}
@@ -470,14 +470,20 @@ def Join():
     elif g_iJoin == 1:
         pMenus.g_pClientButton.SendActivationEvent()
         Joined("join")
+    elif g_iJoin == 2 and Order("browse", "") == "net":
+        pMenus.g_pClientInternetButton.SendActivationEvent()
+        Joined("internet")
     elif g_iJoin == 2:
         pMenus.g_pClientLanButton.SendActivationEvent()
         Joined("lan")
     elif g_iJoin == 3:
-        if not pMenus.g_pClientLanButton.IsChosen() or pMenus.g_pClientInternetButton.IsChosen():
+        bNet = Order("browse", "") == "net"
+        if not bNet and (not pMenus.g_pClientLanButton.IsChosen() or pMenus.g_pClientInternetButton.IsChosen()):
             return
         pMenus.g_pClientStartQueryButton.SendActivationEvent()
         Joined("search")
+    elif g_iJoin == 4 and Order("browse", ""):
+        Browse(pMenus)
     elif g_iJoin == 4:
         pButton = App.STButton_Cast(pMenus.g_pClientGamesNameMenu.GetNthChild(0))
         if pButton is None or App.IsNull(pButton):
@@ -491,6 +497,41 @@ def Join():
         Info(pMenus)
         pMenus.g_pClientStartButton.SendActivationEvent()
         Joined("start")
+
+
+# The order "browse": the server list is written down as it changes; Refresh is
+# pressed 20, 40 and 80 seconds after the first search. "net" takes the Internet list.
+g_iBrowse = 0
+g_iCount = -1
+def Browse(pMenus):
+    global g_iBrowse, g_iCount
+    g_iBrowse = g_iBrowse + 1
+    pList = pMenus.g_pClientGamesNameMenu
+    if pList.GetNumChildren() != g_iCount:
+        g_iCount = pList.GetNumChildren()
+        sNames = ""
+        for i in range(g_iCount):
+            pButton = App.STButton_Cast(pList.GetNthChild(i))
+            if pButton is not None and not App.IsNull(pButton):
+                kName = App.TGString()
+                pButton.GetName(kName)
+                sNames = sNames + "[" + kName.GetCString() + "]"
+        Log("count", g_iBrowse, g_iCount, sNames)
+    if g_iBrowse % 100 == 0:
+        sNames = ""
+        for i in range(pList.GetNumChildren()):
+            pButton = App.STButton_Cast(pList.GetNthChild(i))
+            if pButton is not None and not App.IsNull(pButton):
+                kName = App.TGString()
+                pButton.GetName(kName)
+                sNames = sNames + "[" + kName.GetCString() + "]"
+        Log("listed", g_iBrowse / 10, sNames)
+    if g_iBrowse in (200, 400, 800):
+        pStart = pMenus.g_pClientStartQueryButton
+        pStop = pMenus.g_pClientStopQueryButton
+        Log("refresh", g_iBrowse / 10, pStart.IsEnabled(), pStop.IsEnabled())
+        pStart.SendActivationEvent()
+        Log("pressed", pList.GetNumChildren())
 
 
 # The mission's menu script once the ship selection is up, else None.
