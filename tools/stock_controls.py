@@ -648,6 +648,21 @@ def look_when_still(name, game, folder, over, nap=1.0):
             where_it_stands(game, folder)
 
 
+def memory_of(sides, folder):
+    """What each player's game takes now. Put into memory.tsv at once: steps.json comes at
+    the end, and a long flight somebody stops never gets there."""
+    taken = {n: stock_lab.job_memory(g.let_go.job) if getattr(g, "let_go", None)
+             else f"no job: {type(g).__name__}" for n, g in sides.items()}
+    try:
+        with open(os.path.join(folder, "memory.tsv"), "a", encoding="utf-8") as out:
+            for n, m in taken.items():
+                row = [m["commit"], m["working"]] if isinstance(m, dict) else [m]
+                out.write("\t".join(map(str, [f"{time.time():.1f}", n, *row])) + "\n")
+    except OSError as error:        # the scene goes on
+        print(f"memory.tsv cannot be written: {error!r}")
+    return taken
+
+
 def games_crashed(left, games, sides=(), fell=None):
     """Crash reports of a run: of the games gone before it ended (left) and of those
     still there, and one for each watched game (sides, asked of fell by name) that fell
@@ -1109,7 +1124,7 @@ def run(a):
             for name, game in sides.items():
                 if game.role != "dedi" and getattr(game, "process", None):
                     stock_crash.watch(game.process.pid, "stbc.exe", a.out, name)
-        for name, game in sides.items() if setup.get("still") else ():
+        for name, game in sides.items() if setup.get("still") or setup.get("memory") else ():
             threading.Thread(target=look_when_still, args=(name, game, a.out, scene_over),
                              daemon=True).start()
 
@@ -1462,9 +1477,7 @@ def run(a):
                 if step[n]["state"] == "round over" and (step[n]["silent"] or 0.0) > SILENCE:
                     step[n]["heard"] = heard(g)
             if setup.get("memory") and os.name == "nt":
-                step["memory"] = {
-                    n: stock_lab.job_memory(g.let_go.job) if getattr(g, "let_go", None)
-                    else f"no job: {type(g).__name__}" for n, g in sides.items()}
+                step["memory"] = memory_of(sides, a.out)
             done.append(step)
             print(f"{what}: {answer}")
         # a watched game that fell wrote no report: the debugger had the fault first
