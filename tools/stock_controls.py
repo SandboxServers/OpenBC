@@ -933,13 +933,13 @@ def run(a):
         return bots[-1]
 
     def crowd(count, seconds, ship, at, team=None, name="Gamma", address="127.0.0.3"):
-        """Bots, the name and on, that leave by themselves."""
+        """Bots, the name and on, that leave by themselves. A team of "-" is none."""
         crowds.append(None)
         program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or PORT)}",
                 "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
                 "--from", address, "--name", name, "--count", str(count),
-                *(["--team", str(team)] if team is not None else []),
+                *(["--team", str(team)] if team not in (None, "-") else []),
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 

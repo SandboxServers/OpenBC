@@ -30,3 +30,16 @@ deaths are the same on every screen, and Beta shows itself dead within 0.1 s of 
 | Ships on Beta's screen after waking | the original still shows "Alpha - D1", ours does not | DIFF-13 |
 
 Reliable messages sent to Beta more than once: 1 in each of ours, 0 in the original's.
+
+## Version 2, written before its flights
+
+Version 1 stands as failed. Version 2: scene `netfulljoin` version 2 (the late bot has no team),
+a server build with the stop-firing mend (#521, f18ad5a3), three new pairs. The readings of
+version 1, with these left out of the comparison by name, as decided differences:
+
+- DIFF-13: the `0x14` that takes the destroyed ship off the screens, and on the original's
+  screens the wreck "Alpha - D1".
+- DIFF-17: the "mission started" events (`06`, event `0x00800015`) that follow a new ship.
+
+StopFiring (`0x08`) is judged: to Beta, as many in each of ours as in most of the original's runs.
+Reported: whether the original's host also passes on a dying player's own StopFiring.
