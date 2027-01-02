@@ -52,7 +52,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Ship roster](categories/ship-roster.md) |  | 1 |  |  |  | 15 |  | 16 |
 | [Projectile inventory](categories/projectile-inventory.md) |  | 2 |  |  |  | 13 |  | 15 |
 | [System inventory](categories/system-inventory.md) |  |  |  |  |  | 9 |  | 9 |
-| [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 19 |  |  | 9 |  | 32 |
-| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 23 | 2 |  | 14 |  | 45 |
+| [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 19 | 1 |  | 8 |  | 32 |
+| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 23 | 3 |  | 13 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 2 | 4 | 6 |
-| **All** |  | 30 | 82 | 9 | 1 | 198 | 30 | 350 |
+| **All** |  | 30 | 82 | 11 | 1 | 196 | 30 | 350 |

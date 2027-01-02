@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Reference dispatcher |  | 4 | 19 |  |  | 9 |  | 32 |
+| Reference dispatcher |  | 4 | 19 | 1 |  | 8 |  | 32 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -31,9 +31,9 @@
 | [RX-TORPEDO_TYPE_CHANGED](../checks/RX-TORPEDO_TYPE_CHANGED.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
 | [RX-VERIFY_ENTER_SET](../checks/RX-VERIFY_ENTER_SET.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
 | [RX-VERIFY_EXITED_WARP](../checks/RX-VERIFY_EXITED_WARP.md) | To renew | Measured: the messages of both servers compared | Both servers tell everybody when a ship comes out of warp, the same way. |
+| [RX-CREATE_OBJECT](../checks/RX-CREATE_OBJECT.md) | Different | Recorded notes, no paired runs | A joiner is sent the shots in flight as by the original, but a pulse bolt without its orientation. |
 | [RX-CLIENT_COLLISION](../checks/RX-CLIENT_COLLISION.md) | In progress | Recorded notes, no paired runs | Both servers keep collision reports to themselves. Their effect is checked separately. |
 | [RX-COLLISION_ENABLED](../checks/RX-COLLISION_ENABLED.md) | In progress | Recorded notes, no paired runs | The original tells players when its host switches collisions during a game; our server has no such switch. |
-| [RX-CREATE_OBJECT](../checks/RX-CREATE_OBJECT.md) | In progress | Recorded notes, no paired runs | Ship creation messages look alike. What a newcomer gets is not yet compared field by field. |
 | [RX-CREATE_PLAYER_OBJECT](../checks/RX-CREATE_PLAYER_OBJECT.md) | In progress | Recorded notes, no paired runs | A player's ship creation is passed on alike. What a newcomer gets is not yet compared field by field. |
 | [RX-DAMAGE_VOLUME](../checks/RX-DAMAGE_VOLUME.md) | In progress | Recorded notes, no paired runs | Both send hull holes to newcomers alike. The hole values are not compared one by one. |
 | [RX-DELETE_OBJECT_FROM_GAME](../checks/RX-DELETE_OBJECT_FROM_GAME.md) | In progress | Recorded notes, no paired runs | Both remove the starbase alike on restart; ours also removes wrecks in a freed seat, on purpose. |
