@@ -6,7 +6,8 @@
 Finds the running program at that path and writes into the folder hang.txt, for each
 of its threads where it executes, five times half a second apart, and which addresses
 on its stack lie in a module, each as module+offset; what its message boxes say; and
-hang.dmp, a minidump (hang-2.dmp and on for a further game). The
+hang.dmp, a minidump (hang-2.dmp and on for a further game; behind a "Runtime Error" box
+with all the program's memory). The
 game is a 32-bit program. Nothing is changed in it: a thread is held only while read.
 """
 import ctypes
@@ -230,7 +231,8 @@ def report(exe, folder, started=None):
             mods = modules(h)
             out.write(f"process {pid} {os.path.basename(exe)}, {len(mods)} modules\n")
             out.write(f"console:\n{console(pid)}\n")
-            for said in boxes(pid):
+            saying = boxes(pid)
+            for said in saying:
                 out.write(f"box: {said}\n")
             for tid in threads(pid):
                 seen = []
@@ -252,7 +254,10 @@ def report(exe, folder, started=None):
             dump = dump_name(folder)
             out.write(f"dump: {dump}\n")
             f = k.CreateFileW(os.path.join(folder, dump), 0x40000000, 0, None, 2, 0x80, None)
-            dbg.MiniDumpWriteDump(h, pid, wintypes.HANDLE(f), 0x1000, None, None, None)
+            # behind a runtime error all the memory: what was asked of a freed thing is there
+            full = any(said.startswith("Runtime Error") for said in saying)
+            dbg.MiniDumpWriteDump(h, pid, wintypes.HANDLE(f), 0x1002 if full else 0x1000,
+                                  None, None, None)
             k.CloseHandle(wintypes.HANDLE(f))
             k.CloseHandle(h)
         out.write(f"{count} found\n")
