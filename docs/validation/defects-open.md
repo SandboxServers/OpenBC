@@ -1,40 +1,27 @@
 # AUDIT-07: the original's open defects, and the reference's disputed or incomplete functions
 
-**In one line:** of the original's 63 marked defects, six were left open by AUDIT-03, plus one
-nebula defect found 2027-01-01; each is judged below for whether it reaches play on our server,
-how we treat it, and which check covers it. The reference's own side — the functions it marks
-`// PARKED` (67) or `// DRAFT` (5) at the pinned 778bb718 — is **not yet closed**: the 30 PARKED
-visible in my local copy are all byte-fidelity/codegen notes, but that copy is the wrong revision
-(30 PARKED, 0 DRAFT) and the 5 DRAFT marks are unread, so Part B is pending the pinned revision.
+**In one line:** the six marked defects of the original that AUDIT-03 left open, and one nebula
+defect found on 1 January 2027, are judged below, seven rows; the 72 functions the reference marks
+unfinished at 778bb718 are all byte-matching notes, with no behaviour among them.
 
 This closes [AUDIT-07](pages/checks/AUDIT-07.md), split from AUDIT-03 on 2026-12-28. The rule
 for a row (from the check page): keep the **references**, any **contradictory traces**, the
 **stock version**, the **outcome**, and an **explicit decision** for each item; anything that is
-a real difference gets a **named check**. Harmful detail, if any, is held in
-`B:/openbc/security/` and a row here says only that — there is none in this audit (every item is
-either a defect of the *original* that we do not copy, a client-side matter, or already guarded
-by merged work; none exposes an unfixed weakness of our server).
+a real difference gets a **named check**.
 
-## Revisions read, and what I relied on
+## Revisions read, and what was relied on
 
 - **Defects list:** `docs/validation/original-defects.md` (the AUDIT-03 summary of the 63), read
   at `origin/main` 49bb8e65.
-- **Function index:** `docs/validation/source-index.csv`, same revision; it states it was taken
-  from the reference at decomp **778bb718**.
-- **Reference source:** read the local copy at `B:/openbc/decomp-dbae32c` (src only; it has no
-  git metadata locally, so its exact id is not confirmed from the tree). This is **not** the
-  pinned 778bb718, and I did not fetch 778bb718 online (an operational hold, not a rule bar —
-  `docs/contribute/clean-room.md` permits reading the reference at its named commit). It has only
-  30 PARKED, 0 DRAFT and no `AGENTS.md`, against 67/5 at the pinned revision — so Part B needs
-  778bb718 staged locally, or its PARKED+DRAFT marks supplied, before it can close (see the Part B
-  blocker).
-- **Reliance on the summary:** for all **63** defects I relied on `original-defects.md` for the
-  original's behaviour and its traces (that re-derivation was AUDIT-03's work, not repeated
-  here). For the **six** Open rows I additionally read **our own** code and, where noted, the
-  local reference, to state our treatment. So: 63 taken from the summary; 6 of them also checked
-  against our code.
+- **Function index:** `docs/validation/source-index.csv`, same revision; it was taken from the
+  reference at **778bb718**.
+- **Reference source:** revision `778bb718cd1e3850c5301c3af0ae8d32cd72e02c`. Evidence engineering
+  fetched it and listed its marks; security read and classified all 72.
+- **Reliance on the summary:** the original's behaviour and traces for all 63 defects are taken
+  from `original-defects.md` (that was AUDIT-03's work, not repeated here). For the seven rows of
+  Part A our own code was read as well.
 
-## Part A — the six Open marked defects
+## Part A — six open marked defects, and one found since
 
 The first six are the rows of `original-defects.md` whose "Ours" column says Open; row 7 is a
 nebula defect found 2027-01-01 (modded play), recorded here at the orchestrator's request. Stock
@@ -48,7 +35,7 @@ version is BC 1.1 throughout (the reference is the 1.1 retail build, commit 778b
 | 4 | "A damaging nebula hurts only ships inside when it was made, once" — the "once" is a summary error | `Nebula::Update` calls `UpdateObjectsInside` then `DamageObjectsInside` (Nebula.cpp#L846, commit 778bb718) **every tick**; `ShipClass::EnvironmentDamageHandler` (ShipClass.cpp#L3870, event `ET_ENVIRONMENT_DAMAGE`) applies it | The source refreshes who is inside each tick *before* damaging, and original flights drain ships that flew in later (modded play) — continuous by current membership, not once | **Matches for players' ships.** Ours does the same each tick: `bc_world_step` → `bc_world_burn` (membership by `in_nebula` at the current position) → `bc_combat_apply_burn`, shields/hull per `dt`; late entrants are burned on both. **Exception:** our computer ships and the Mission 5 starbase take **no** nebula damage today (Multi6; `main.c:1770`) — a missing-coverage gap, not measured on an original, being closed in `pr/computer-ships-world` | **Matches for players; known gap for computer ships/starbase** (a coverage gap, not a copy of the defect; fixed by `pr/computer-ships-world`). `original-defects.md` line 20's "once" is a summary error (modded play's docs PR) | CONTACT-06 (three pairs, a minute in one nebula, the same); computer-ship case tracked by `pr/computer-ships-world` |
 | 5 | Another player's ship leaving warp, which the game no longer holds: it asks for a fresh copy, and the copy loses its number ~1 s later | WarpEngineSubsystem.cpp; MultiplayerGame `ReceiveVerifyExitedWarpMessage` | "The same" on both — 37 of 37, incl. the original's own 3; mostly follows a round that ended during a warp | Yes, when a round ends mid-warp. We pass the owner's own updates (MOTION-09), so we do not run the bad last-warp step; the open part is whether our **server** should hold **both** exit-warp messages back for a round already over | **Open, owner's** — a server-side hold of the verify-exited-warp for an over round is possible but not built; low, needs a round to end during a warp | MOTION-09 (warp motion) + propose a warp-ends-after-round check |
 | 6 | Leaving a game with a time limit can freeze a windowed client (`MissionShared.Terminate` ticks a countdown after its pane is gone; full-screen it prints and goes on) | MissionShared.py#L302; MissionMenusShared.py#L1250; scenes `queue*`, `leave*` | Natural leaving froze 6 of 108 on the one machine it showed; with a tick queued before leaving, every time, both servers | Yes, client-side, on leaving a timed game windowed. **Mitigated:** a player file (the clock part) takes the timer off first and does not redraw a gone clock (next version; a game that already ran an older file needs a restart). **Without the file it stays open** — a client bug we cannot fix server-side for fileless players | **Open for fileless players** — client-side; mitigated by the file | The leaving-freeze scenes (`queue*`, `leave*`, [leaving-freeze.md](leaving-freeze.md)) + the file's regression |
-| 7 | A nebula's shield-drain value is left uninitialised by the constructor (found 2027-01-01, modded play; recorded here at the orchestrator's request) | `Nebula::Nebula` (Nebula.cpp#L582, commit 778bb718) sets `damage`=0 (L587) but never the second field `hullDamage` (Nebula.h#L144); only `SetupDamage` (L619) sets both; `DamageObjectsInside` (L846) damages unless BOTH are exactly 0; `EnvironmentDamageHandler` (ShipClass.cpp#L3870) applies them. Despite the name, `hullDamage` is the shield drain over all six facings; `damage` (the zeroed one) is the hull; both per second (× frame step), no contact value — so an unset value drains shields and spares the hull | Original, by flight (the leftover is whatever memory held): Orion's Badlands — no shields on any ship inside, 482/482 and 102/102 ship-seconds one era, 63/71 another, 0/286 a third; plain Multi5 — shields up 42/42; Remastered Badlands/Briar Patch/Mutara — no drain, 1 flight each. Read from source; the value has not been read in a running game | Reachable **with mods on the original** (Badlands strips shields, by flight); **by chance benign in plain** (Multi5's unset value reads harmless). On **ours: not copied** — a nebula without a set value does nothing (`load_nebula` defaults a missing `shield_damage`/`hull_damage` to 0); maps that set values are carried and match (Multi6 `system-6.json` 1.0/1.0; Vesuvi4 `stations-Vesuvi-1.json` 20.0/150.0). Separate, not this defect: our computer ships take no environment damage at all today (`main.c:1770`) — a gap of ours, reported separately by modded play | **Deliberate difference** — we do not reproduce the uninitialised-memory read; DIFF-51 in `deliberate-differences`, awaiting the owner. the owner's decision pending only if exact parity is ever wanted | CONTACT-06 (set-value nebula damage matches; an unset value → 0 on ours) + the `deliberate-differences` entry |
+| 7 | A nebula's shield-drain value is left uninitialised by the constructor (found 2027-01-01, modded play; recorded here at the orchestrator's request) | `Nebula::Nebula` (Nebula.cpp#L582, commit 778bb718) sets `damage`=0 (L587) but never the second field `hullDamage` (Nebula.h#L144); only `SetupDamage` (L619) sets both; `DamageObjectsInside` (L846) damages unless BOTH are exactly 0; `EnvironmentDamageHandler` (ShipClass.cpp#L3870) applies them. Despite the name, `hullDamage` is the shield drain over all six facings; `damage` (the zeroed one) is the hull; both per second (× frame step), no contact value — so an unset value drains shields and spares the hull | Original, by flight (the leftover is whatever memory held): Orion's Badlands — no shields on any ship inside, 482/482 and 102/102 ship-seconds one era, 63/71 another, 0/286 a third; plain Multi5 — shields up 42/42; Remastered Badlands/Briar Patch/Mutara — no drain, 1 flight each. Read from source; the value has not been read in a running game | Reachable **with mods on the original** (Badlands strips shields, by flight); **by chance benign in plain** (Multi5's unset value reads harmless). On **ours: not copied** — a nebula without a set value does nothing (`load_nebula` defaults a missing `shield_damage`/`hull_damage` to 0); maps that set values are carried and match (Multi6 `system-6.json` 1.0/1.0; Vesuvi4 `stations-Vesuvi-1.json` 20.0/150.0). Separate, not this defect: our computer ships take no environment damage at all today (`main.c:1770`) — a gap of ours, reported separately by modded play | **Deliberate difference** — we do not reproduce the uninitialised-memory read; DIFF-51 in `deliberate-differences`, awaiting the owner. | CONTACT-06 (set-value nebula damage matches; an unset value → 0 on ours) + the `deliberate-differences` entry |
 
 ## Part B — the reference's PARKED / DRAFT functions: **72 read at 778bb718, all byte-fidelity — no behaviour finding**
 
@@ -158,26 +145,13 @@ save/load only; `C` = client-only. *(DRAFT)* marks the 5 draft rows.
 
 **Decision (all 72):** no behavioural deviation — each is retail-compiler byte-matching internal to
 the reference reconstruction, which OpenBC does not attempt. Nothing to inventory against play, no
-check raised. This is the reference's *only* uncertainty axis: the token searches below (run on the
-local copy) corroborate that it carries no `disputed` / `incomplete` / `not implemented` /
-behaviour-unproven marks at all.
+check raised.
 
-**Corroborating token searches** (case-insensitive, over `*.cpp *.h *.md *.txt` of the local
-reference copy `B:/openbc/decomp-dbae32c`; PARKED/DRAFT counts there differ from 778bb718 because
-it is a different revision — the authoritative 67/5 are read above):
-
-| Token | Hits | What they are |
-|---|---|---|
-| `// PARKED:` / `// DRAFT:` | 30 / 0 (local) | the annotation axis; **authoritative 67 / 5 read and classified above at 778bb718** |
-| `disputed` / `incomplete` / `partial reconstruction` | 0 | — |
-| `not implemented` / `unimplemented` / `behaviour unproven` | 0 | — |
-| `FIXME` / `XXX` / `HACK` / `best guess` | 0 | — |
-| `not reconstructed` | 1 | `ProximityManager.h` query list — a decomp-completeness note, not a behaviour dispute; our proximity handling is our own event/near code |
-| `placeholder` | 5 | invented struct-member **names** |
-| `TODO` | 12 | "TODO identity: slot N" — which struct slot is what (byte layout) |
-| `stub` | 12 | compiler/EH and SWIG-registration stubs (retail-codegen matching) |
-| `unproven` | 16 | field/parameter **types** unproven (byte layout) |
-| `to the byte` | 1 | a byte-exactness note on `CreateBoxShape` |
+**Other marks, searched at the same revision** (`src/*.cpp` and `*.h`, case-insensitive): no
+`disputed`, `not implemented` or `behaviour unproven`; `incomplete` three times, none about a
+game function (two container headers and a Python build setting); `TODO` 89 lines, notes of which
+field or structure is what; `not reconstructed` once, a note on one query list
+(`ProximityManager.h`) that our server does not build on.
 
 The footer of `original-defects.md` ("about 380 functions not proven to the byte; 314 compared by
 running both") is this same byte-fidelity axis, not a behaviour-defect list.
