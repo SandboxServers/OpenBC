@@ -558,6 +558,9 @@ def Nones():
         return
     g_iNones = g_iNones + 1
     import sys
+    # An error the game itself caught and printed, as from a mod's handler.
+    if hasattr(sys, "last_type") and g_iNones % 5 == 0:
+        Log("lasterror", str(sys.last_type), str(sys.last_value))
     iEvery = 100
     if sys.getrefcount(None) < 1500:      # low: the last step is to be read
         iEvery = 5

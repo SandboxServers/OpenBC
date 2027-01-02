@@ -1141,6 +1141,8 @@ def run(a):
                             if os.path.exists(path(f"hang.{end}")):
                                 os.replace(path(f"hang.{end}"), path(f"{tag}.{end}"))
                         time.sleep(10)
+                    if setup.get("stop_when_stuck"):
+                        raise SystemExit("the game stopped at a round's end")
             elif what == "until the round is on":   # the server starts it by itself
                 began = game_clock.now()
                 on = alpha.wait(lambda f, after=began: round_is_on(f, after), 120)
