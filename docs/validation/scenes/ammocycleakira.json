@@ -1,0 +1,277 @@
+[
+ {
+  "version": 1,
+  "about": "ORD-01 on an Akira, which has three torpedo types (the third holds none): as ammocycle, with the change to the third type. Rule set before flying: hull and shields within the tolerances, and at the end of every step the torpedoes left of each type, the type chosen and the number of tubes ready within the original's range; three drawn pairs.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "apart": 10,
+    "ship": 1,
+    "at": "0 0 0",
+    "team": 0,
+    "often": 1,
+    "shots": 1
+   },
+   "Beta": {
+    "apart": 10,
+    "ship": 1,
+    "at": "0 40 0",
+    "team": 0,
+    "shots": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 3.0,
+   "shield": 5.0
+  },
+  "tolerance_from": "A first guess, to be set from repeats of the original.",
+  "steps": [
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Alpha target=Beta"
+    ]
+   },
+   {
+    "do": "spread 2",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 0.5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 45,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 0.5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "ammo 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 0.5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 60,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 0.5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "ammo 2",
+    "watch": 3,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 0.5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "ammo 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 0.5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 5,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "ammo 1",
+    "watch": 2,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 0.5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 60,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 0.5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 5,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "ammo 0",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "ammo 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "ammo 0",
+    "watch": 20,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 0.5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 45,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   }
+  ]
+ }
+]

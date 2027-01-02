@@ -1,0 +1,94 @@
+[
+ {
+  "version": 1,
+  "about": "BEAM-05: a Vor'cha holds its phasers on a Sovereign and turns away from it and back, both ways. Rule set before flying: on both screens, each time Alpha's beam banks go from firing to not firing and back (the banks rows, once a tick) falls within 1 s of the original's range after the order before it, the number of such changes is within the original's range, and hull and shields after the release are within the tolerances; three drawn pairs.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 7,
+    "at": "0 0 0",
+    "team": 0,
+    "banks": 1,
+    "often": 1
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 20 0",
+    "team": 0,
+    "banks": 1,
+    "often": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 2.0,
+   "shield": 4.0
+  },
+  "tolerance_from": "As holdthrough's.",
+  "steps": [
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Alpha target=Beta"
+    ]
+   },
+   {
+    "do": "fire primary 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "turn 0 0 100",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "turn 0 0 -100",
+    "watch": 16,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "turn 0 0 100",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "turn 0 0 0",
+    "watch": 4,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 20,
+    "answer": "waited",
+    "look": "hurt",
+    "events": []
+   }
+  ]
+ }
+]
