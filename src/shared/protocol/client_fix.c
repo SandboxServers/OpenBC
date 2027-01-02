@@ -291,6 +291,62 @@ static const char *const systems[] = {
     "    sys.OpenBC_note(\"systems\")",
 };
 
+/* Where the server runs a mod's script whose menu asks each ship that is deleted what it
+ * is. The game announces one that is gone already, too: as a round ends it goes through its
+ * list of ships while it takes them out, and comes to the last one again. */
+static const char *const menus[] = {
+    "",
+    "# BC Remastered's AI Deathmatch. At the end of a round the game tells the mod's",
+    "# menu of ships, and can tell it of one that is gone already. The menu asks that",
+    "# one what it is, and a game in a window then stops at an error console. Such a",
+    "# notice is passed over; every other goes to the mod as before. Without the mod",
+    "# this does nothing.",
+    "_sNothing = \"\"\"",
+    "def myObjectDestroyedHandler(pObject, pEvent, fOld = myObjectDestroyedHandler):",
+    "    if pEvent.GetDestination() is None:",
+    "        return None",
+    "    return fOld(pObject, pEvent)",
+    "\"\"\"",
+    "",
+    "def _Guard():",
+    "    import sys",
+    "    pMenus = sys.modules.get(\"Multiplayer.Episode.Mission4.Mission4Menus\")",
+    "    if pMenus is None:",
+    "        return",
+    "    dModule = pMenus.__dict__",
+    "    if dModule.has_key(\"myObjectDestroyedHandler\"):",
+    "        if not dModule.has_key(\"OpenBC_nothing\"):",
+    "            exec _sNothing in dModule",
+    "            dModule[\"OpenBC_nothing\"] = 1",
+    "",
+    "import sys",
+    "sys.OpenBC_guard = _Guard",
+    "",
+    "# The mod's menu is not loaded yet when this file is. It starts to listen right",
+    "# after your ship is made, so that is when it is looked for.",
+    "_sMade = \"\"\"",
+    "def CreateShip(iType, fOld = CreateShip):",
+    "    try:",
+    "        import sys",
+    "        sys.OpenBC_guard()",
+    "    except:",
+    "        import sys",
+    "        sys.OpenBC_note(\"menus\")",
+    "    return fOld(iType)",
+    "\"\"\"",
+    "",
+    "try:",
+    "    import sys",
+    "    __import__(\"Multiplayer.MissionMenusShared\")",
+    "    dModule = sys.modules[\"Multiplayer.MissionMenusShared\"].__dict__",
+    "    if not dModule.has_key(\"OpenBC_made\"):",
+    "        exec _sMade in dModule",
+    "        dModule[\"OpenBC_made\"] = 1",
+    "except:",
+    "    import sys",
+    "    sys.OpenBC_note(\"menus\")",
+};
+
 /* Adds the lines to buf at `at`, -1 when they do not fit */
 static int add_lines(u8 *buf, int buf_size, int at, const char *const *lines, size_t count)
 {
@@ -823,6 +879,9 @@ u32 bc_client_fix_earlier(u32 content)
         /* with the cure for the distance check in every file */
         { 0xB60E8234u, 1 }, { 0xAC9BC19Bu, 3 }, { 0xA5E79751u, 5 }, { 0x84E21020u, 7 },
         { 0x834E8192u, 9 }, { 0x947883F1u, 11 }, { 0xC16EE120u, 13 }, { 0x972D7D64u, 15 },
+        /* with the guard for a mod's menu */
+        { 0xAC46A90Au, 17 }, { 0x09E05AE2u, 19 }, { 0x53614E9Bu, 21 }, { 0x27873F81u, 23 },
+        { 0xA36048BDu, 25 }, { 0x6D480EF8u, 27 }, { 0x3E661B0Au, 29 }, { 0x87B26C7Bu, 31 },
     };
     for (size_t i = 0; i < sizeof(sent) / sizeof(sent[0]); i++)
         if (sent[i].content == content) return sent[i].parts;
@@ -832,12 +891,13 @@ u32 bc_client_fix_earlier(u32 content)
 int bc_client_fix_text(u32 parts, u8 *buf, int buf_size)
 {
     int at = 0;
-    if (parts & (BC_FIX_CLOCK | BC_FIX_SYSTEMS | BC_FIX_STATIONS)) ADD(header_v3);
+    if (parts & ~BC_FIX_TORPEDO) ADD(header_v3);
     else ADD(header_v2);
     ADD(torpedo);
     ADD(leaving);
     if (parts & BC_FIX_CLOCK) ADD(clock);
     if (parts & BC_FIX_SYSTEMS) ADD(systems);
     if (parts & BC_FIX_STATIONS) ADD(stations);
+    if (parts & BC_FIX_MENUS) ADD(menus);
     return at;
 }
