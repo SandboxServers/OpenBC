@@ -25,4 +25,5 @@ fights-m0 RB1-3 (rockjoin, d9c16759), undrawn: three matched.
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-rockjoin-VG1-CONTACT-07"></a>rockjoin-VG1-CONTACT-07<br><a id="run-rockjoin-VG2-CONTACT-07"></a>rockjoin-VG2-CONTACT-07<br><a id="run-rockjoin-VG3-CONTACT-07"></a>rockjoin-VG3-CONTACT-07 | 2027-01-02 | asteroid on joining, screening | rockjoin 1 4835e56b | original 1.1 dedicated server 81d884e1922c | af0b9d44 | Matched | matched, screening |
 | <a id="run-rockjoin-RB1-CONTACT-07"></a>rockjoin-RB1-CONTACT-07<br><a id="run-rockjoin-RB2-CONTACT-07"></a>rockjoin-RB2-CONTACT-07<br><a id="run-rockjoin-RB3-CONTACT-07"></a>rockjoin-RB3-CONTACT-07 | 2027-01-01 | join midway and hit a fixed asteroid | rockjoin 1 4835e56b | original 1.1 dedicated server 81d884e1922c | d9c16759 | Matched | the newcomer's ship is destroyed against the asteroid with the same death on the score list, all three matched |

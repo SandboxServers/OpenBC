@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**132 of 350 checks are closed.** 1966 runs are on record.
+**132 of 350 checks are closed.** 2017 runs are on record.
 
 ## By milestone
 
@@ -431,23 +431,23 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| torpedokillseatfar-IF2-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | two pairs: the Shuttle dies on ours and lives on the original; one could not be graded |
-| torpedokillseatfar-IF3-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | two pairs: the Shuttle dies on ours and lives on the original; one could not be graded |
-| joinboom-JF1-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Inconclusive | drawn; not the case the check asks for: both ships had died 10 to 20 s before the newcomer was listed (a drawn game joins slowly), so the screens agreeing shows nothing about joining during the explosions |
-| joinboom-JF2-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Inconclusive | drawn; not the case the check asks for: both ships had died 10 to 20 s before the newcomer was listed (a drawn game joins slowly), so the screens agreeing shows nothing about joining during the explosions |
-| joinboom-JF3-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Inconclusive | drawn; not the case the check asks for: both ships had died 10 to 20 s before the newcomer was listed (a drawn game joins slowly), so the screens agreeing shows nothing about joining during the explosions |
-| stopone-LB1-FIRE-02 | FIRE-02 | 2027-01-01 | d9c16759 | Inconclusive | drawn; one pair matched, one inconclusive, one to be confirmed (Beta's system 26 at 82.75 percent on ours, 76.86 or 80.0 on the original) |
-| stopone-LB2-FIRE-02 | FIRE-02 | 2027-01-01 | d9c16759 | Inconclusive | drawn; one pair matched, one inconclusive, one to be confirmed (Beta's system 26 at 82.75 percent on ours, 76.86 or 80.0 on the original) |
-| stopone-LB3-FIRE-02 | FIRE-02 | 2027-01-01 | d9c16759 | Inconclusive | drawn; one pair matched, one inconclusive, one to be confirmed (Beta's system 26 at 82.75 percent on ours, 76.86 or 80.0 on the original) |
-| seatgalaxy-RF1-INT-03 | INT-03 | 2027-01-01 | ebd431b4 | Inconclusive | kill and points to the player who left on all six, none to the newcomer (on the list 2 to 3 s before the death); points 208 and 209 ours, 207 and 209 original; the tool does not pass the one-point spread |
-| seatgalaxy-RF2-INT-03 | INT-03 | 2027-01-01 | ebd431b4 | Inconclusive | kill and points to the player who left on all six, none to the newcomer (on the list 2 to 3 s before the death); points 208 and 209 ours, 207 and 209 original; the tool does not pass the one-point spread |
-| seatgalaxy-RF3-INT-03 | INT-03 | 2027-01-01 | ebd431b4 | Inconclusive | kill and points to the player who left on all six, none to the newcomer (on the list 2 to 3 s before the death); points 208 and 209 ours, 207 and 209 original; the tool does not pass the one-point spread |
-| pileup-SB1-CONTACT-04 | CONTACT-04 | 2027-01-01 | ebd431b4 | Inconclusive | hull damage varies widely on the original itself; ours lost more in one pair, less in one; one graded different, two inconclusive |
-| pileup-SB2-CONTACT-04 | CONTACT-04 | 2027-01-01 | ebd431b4 | Inconclusive | hull damage varies widely on the original itself; ours lost more in one pair, less in one; one graded different, two inconclusive |
-| pileup-SB3-CONTACT-04 | CONTACT-04 | 2027-01-01 | ebd431b4 | Inconclusive | hull damage varies widely on the original itself; ours lost more in one pair, less in one; one graded different, two inconclusive |
-| ramwire-SA1-CONTACT-10 | CONTACT-10 | 2027-01-01 | ebd431b4 | Inconclusive | first positions after the contact report lie in the same ranges (rammer 23.4 to 23.5 original, 23.5 to 24.2 ours; rammed 30.0 to 32.1 and 30.0 to 31.7); the rule's comparison with the sender's own game is not done, the clocks do not line up |
-| ramwire-SA2-CONTACT-10 | CONTACT-10 | 2027-01-01 | ebd431b4 | Inconclusive | first positions after the contact report lie in the same ranges (rammer 23.4 to 23.5 original, 23.5 to 24.2 ours; rammed 30.0 to 32.1 and 30.0 to 31.7); the rule's comparison with the sender's own game is not done, the clocks do not line up |
-| ramwire-SA3-CONTACT-10 | CONTACT-10 | 2027-01-01 | ebd431b4 | Inconclusive | first positions after the contact report lie in the same ranges (rammer 23.4 to 23.5 original, 23.5 to 24.2 ours; rammed 30.0 to 32.1 and 30.0 to 31.7); the rule's comparison with the sender's own game is not done, the clocks do not line up |
-| cloakdry-TG1-INT-01 | INT-01 | 2027-01-01 | ebd431b4 | Inconclusive | two pairs match through cloak, dry battery, cloak falling and the torpedoes' damage; the first differs only in how soon the cloak shows one second after the order |
-| cloakdry-TG2-INT-01 | INT-01 | 2027-01-01 | ebd431b4 | Inconclusive | two pairs match through cloak, dry battery, cloak falling and the torpedoes' damage; the first differs only in how soon the cloak shows one second after the order |
-| cloakdry-TG3-INT-01 | INT-01 | 2027-01-01 | ebd431b4 | Inconclusive | two pairs match through cloak, dry battery, cloak falling and the torpedoes' damage; the first differs only in how soon the cloak shows one second after the order |
+| ramwire-VK2-CONTACT-10 | CONTACT-10 | 2027-01-02 | af0b9d44 | Inconclusive | paths after the ram differ within what the original's own runs nearly cover |
+| ramwire-VK3-CONTACT-10 | CONTACT-10 | 2027-01-02 | af0b9d44 | Inconclusive | paths after the ram differ within what the original's own runs nearly cover |
+| asteroidshot-VL1-CONTACT-11 | CONTACT-11 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
+| asteroidshot-VL2-CONTACT-11 | CONTACT-11 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
+| asteroidshot-VL3-CONTACT-11 | CONTACT-11 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
+| torpedokilldrop-VN1-JOIN-21 | JOIN-21 | 2027-01-02 | af0b9d44 | Inconclusive | points 401 ours, 404 or 407 original |
+| torpedokilldrop-VN2-JOIN-21 | JOIN-21 | 2027-01-02 | af0b9d44 | Inconclusive | points 401 ours, 404 or 407 original |
+| torpedokilldrop-VN3-JOIN-21 | JOIN-21 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
+| torpedokillteam-VO1-JOIN-21 | JOIN-21 | 2027-01-02 | af0b9d44 | Inconclusive | screening |
+| torpedokillteam-VO2-JOIN-21 | JOIN-21 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
+| torpedokillteam-VO3-JOIN-21 | JOIN-21 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
+| torpedokillseat-VP1-INT-03 | INT-03 | 2027-01-02 | af0b9d44 | Inconclusive | the Shuttle dies on ours and lives on the original: the known difference DIFF-67; this build is older than the change to it |
+| torpedokillseat-VP2-INT-03 | INT-03 | 2027-01-02 | af0b9d44 | Inconclusive | the Shuttle dies on ours and lives on the original: the known difference DIFF-67; this build is older than the change to it |
+| torpedokillseat-VP3-INT-03 | INT-03 | 2027-01-02 | af0b9d44 | Inconclusive | the Shuttle dies on ours and lives on the original: the known difference DIFF-67; this build is older than the change to it |
+| torpedofarstay-VQ1-INT-03 | INT-03 | 2027-01-02 | af0b9d44 | Inconclusive | the known difference DIFF-67, as above |
+| torpedofarstay-VQ2-INT-03 | INT-03 | 2027-01-02 | af0b9d44 | Inconclusive | the known difference DIFF-67, as above |
+| torpedofarstay-VQ3-INT-03 | INT-03 | 2027-01-02 | af0b9d44 | Inconclusive | the known difference DIFF-67, as above |
+| joinboom-VS1-INT-04 | INT-04 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
+| joinboom-VS2-INT-04 | INT-04 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
+| joinboom-VS3-INT-04 | INT-04 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
