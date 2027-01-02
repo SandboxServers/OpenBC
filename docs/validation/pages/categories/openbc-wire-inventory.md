@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| OpenBC wire inventory |  | 6 | 24 | 4 |  | 11 |  | 45 |
+| OpenBC wire inventory |  | 6 | 25 | 4 |  | 10 |  | 45 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -37,6 +37,7 @@
 | [TX-0x2C](../checks/TX-0x2C.md) | To renew | Measured: the messages of both servers compared | Chat reaches everybody, the sender included, as on the original. |
 | [TX-0x2D](../checks/TX-0x2D.md) | To renew | Measured: the messages of both servers compared | Team chat reaches the team, the sender included, as on the original. |
 | [TX-0x35](../checks/TX-0x35.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
+| [TX-0x40](../checks/TX-0x40.md) | To renew | Measured: the messages of both servers compared | Team scores reach everybody alike, with values as close as the original's own runs are to each other. |
 | [TX-0x41](../checks/TX-0x41.md) | To renew | Measured: the messages of both servers compared | A player's choice of team reaches everybody as on the original. |
 | [TX-0x02](../checks/TX-0x02.md) | Different | Recorded notes, no paired runs | A joiner is sent the shots in flight as by the original, but a pulse bolt without its orientation. |
 | [TX-0x06](../checks/TX-0x06.md) | Different | Recorded notes, no paired runs | The original still reports a part as beyond repair a few seconds after its ship has died; ours does not. |
@@ -52,4 +53,3 @@
 | [TX-0x37](../checks/TX-0x37.md) | In progress | Recorded notes, no paired runs | A joining player is sent the scores alike; the values for one same fight are checked elsewhere. |
 | [TX-0x39](../checks/TX-0x39.md) | In progress | Recorded notes, no paired runs | Restarting a game: the original restarts by itself and ours passes on a player's request, which is not tried on the original. |
 | [TX-0x3F](../checks/TX-0x3F.md) | In progress | Recorded notes, no paired runs | A joining player gets the score setup message alike; its values are checked elsewhere. |
-| [TX-0x40](../checks/TX-0x40.md) | In progress | Recorded notes, no paired runs | Team scores are sent alike; their values are checked elsewhere. |
