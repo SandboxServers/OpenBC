@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 238 of 350 checks are not closed.
+**This is not an all-clear:** 237 of 350 checks are not closed.
 
 0 are final and 30 are ready for the next release.
 
@@ -29,7 +29,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Evidence and instrumentation](categories/evidence-and-instrumentation.md) |  | 7 | 2 |  |  | 2 |  | 11 |
 | [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 8 |  |  | 5 |  | 13 |
 | [Admission and identity](categories/admission-and-identity.md) |  |  | 14 | 2 |  | 8 |  | 24 |
-| [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  |  |  | 1 | 10 |  | 11 |
+| [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  | 1 |  | 1 | 9 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  | 2 |  |  | 7 |  | 9 |
 | [Helm and host simulation](categories/helm-and-host-simulation.md) |  |  | 2 |  |  | 7 |  | 9 |
 | [What each observer receives](categories/what-each-observer-receives.md) |  |  | 1 |  |  | 6 |  | 7 |
@@ -44,7 +44,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Tractor beams](categories/tractor-beams.md) |  | 2 |  |  |  | 7 |  | 9 |
 | [Hit resolution and destructive geometry](categories/hit-resolution-and-destructive-geometry.md) |  | 1 |  | 1 |  | 3 | 3 | 8 |
 | [Ramming and environments](categories/ramming-and-environments.md) |  |  |  |  |  | 8 | 3 | 11 |
-| [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 3 |  |  | 14 |  | 17 |
+| [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 3 | 1 |  | 13 |  | 17 |
 | [Transport and endurance](categories/transport-and-endurance.md) |  |  | 3 | 3 |  | 7 | 1 | 14 |
 | [Dedicated policies and deployment](categories/dedicated-policies-and-deployment.md) |  |  |  |  |  | 3 | 4 | 7 |
 | [Full match acceptance](categories/full-match-acceptance.md) |  |  |  |  |  | 1 | 5 | 6 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 18 |  |  | 10 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 22 | 2 |  | 15 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 2 | 4 | 6 |
-| **All** |  | 30 | 82 | 9 | 1 | 203 | 25 | 350 |
+| **All** |  | 30 | 83 | 10 | 1 | 201 | 25 | 350 |
