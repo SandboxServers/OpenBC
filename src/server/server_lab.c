@@ -98,19 +98,25 @@ static bool all_hulls(const char *begins, size_t len, f32 to)
     return any;
 }
 
-/* Computer ships an order sent into warp, by slot: stepped here, as no mission flies them. */
-static bool g_warped[BC_SHIP_SLOTS];
+/* Computer ships an order sent into warp, by slot and number: stepped here until the arrival
+ * is over, as no mission flies them. */
+static i32 g_warped[BC_SHIP_SLOTS];
+
+bool bc_script_story_on(void);          /* server_script_story.c */
 
 static void step_warps(u32 now_ms)
 {
     static u32 before;
     const f32 dt = before && now_ms > before ? (f32)(now_ms - before) / 1000.0f : 0.0f;
     before = now_ms;
+    if (bc_script_story_on()) return;           /* a campaign mission steps its computer ships */
     for (int i = BC_BASE_SLOT; i < bc_ship_slots(); i++)
         if (g_warped[i]) {
-            bc_server_warp_step(i, dt);
             const bc_ship_state_t *ship = &g_peers.peers[i].ship;
-            g_warped[i] = ship->alive && ship->place == BC_PLACE_WARPING;
+            if (ship->object_id == g_warped[i]) bc_server_warp_step(i, dt);
+            if (ship->object_id != g_warped[i] || !ship->alive ||
+                (ship->place != BC_PLACE_WARPING && ship->arriving <= 0.0f))
+                g_warped[i] = 0;
         }
 }
 
@@ -134,19 +140,22 @@ static bool ship_order(const char *words)
     bc_vec3_t at;
     if (n < 6 || !point(xyz, &at)) return false;
     if (strcmp(what, "ship") == 0) {
-        const int species = atoi(third);
+        char *end;
+        const long species = strtol(third, &end, 10);
         const int place = region[0] ? bc_world_place(&g_world, region, (int)strlen(region)) : 0;
-        const int slot = species > 0 && place >= 0 ? bc_server_ships_call((u16)species, name) : -1;
+        const int slot = !*end && species > 0 && species <= UINT16_MAX && place >= 0 && place < BC_MAX_PLACES
+                       ? bc_server_ships_call((u16)species, name) : -1;
         if (slot <= BC_BASE_SLOT) return false;
         g_peers.peers[slot].ship.place = (u8)place;
         bc_server_ships_put(slot, at);
+        bc_server_ships_tell_new();
         return true;
     }
     const int slot = slot_of(name);
     if (slot < BC_BASE_SLOT) return false;
     const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
     if (!bc_server_warp_ship(slot, third, -1, at, ship->fwd, ship->up, 5.0f)) return false;
-    g_warped[slot] = true;
+    g_warped[slot] = ship->object_id;
     return true;
 }
 

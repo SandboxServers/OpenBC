@@ -98,7 +98,8 @@ TEST(a_lab_order_puts_a_computer_ship_in_and_warps_it)
     FILE *f = fopen(orders, "w");
     ASSERT(f);
     fputs("1 ship Runner 1 0 30 0\n2 warp Runner Systems.Biranu.Biranu1 5 25 0\n"
-          "3 warp Nobody Systems.Biranu.Biranu1 0 0 0\n", f);
+          "3 warp Nobody Systems.Biranu.Biranu1 0 0 0\n"
+          "4 ship Odd 1junk 0 0 0\n5 ship Big 65537 0 0 0\n", f);
     fclose(f);
     bc_lab_orders_start(orders);
     bc_lab_orders_tick(10000);
@@ -106,10 +107,12 @@ TEST(a_lab_order_puts_a_computer_ship_in_and_warps_it)
     const int slot = BC_BASE_SLOT + 1;
     ASSERT(g_peers.peers[slot].has_ship);
     ASSERT_EQ_INT(BC_PLACE_WARPING, g_peers.peers[slot].ship.place);
-    for (u32 t = 10100; t < 20000; t += 100) bc_lab_orders_tick(t);
+    for (u32 t = 10100; t < 25000; t += 100) bc_lab_orders_tick(t);
     ASSERT(g_peers.peers[slot].ship.place != BC_PLACE_WARPING);
     ASSERT(g_peers.peers[slot].ship.place != 0);
     ASSERT(fabsf(g_peers.peers[slot].ship.pos.y - 25.0f) < 1.0f);
+    ASSERT(g_peers.peers[slot].ship.arriving <= 0.0f);     /* it can be destroyed again */
+    ASSERT(!g_peers.peers[slot + 1].has_ship);             /* no species is 1junk or 65537 */
 }
 
 TEST_MAIN_BEGIN()
