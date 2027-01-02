@@ -1,11 +1,11 @@
-# HOST-08: The score and kill limits are told to clients and worded in the server list as by the original. That rounds end at them is shown by the round-end checks.
+# HOST-08: The score and kill limits are told to clients and worded in the server list as by the original. Still to show: a round ending at a limit of 2.
 
 [All checks](../README.md) > [Headless launch and discovery](../categories/headless-launch-and-discovery.md) > HOST-08
 
 > [!WARNING]
-> **To renew, not final.** This check matches the original in paired games, but we can't confirm it on the current build.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Measured in paired games.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-All four values byte for byte in three pairs each (s, k, u and q8 to q10): 20000, 2, -2 and -1, so the client is given the same to label. That the round ends at these limits is for the END checks. Mission5 with a limit of 7 kills and 10 minutes: all 102 browser answers the same, both say fraglimit 7 and timelimit 10, three pairs (fights-m1-mission5, q1 to q3) 2027-01-01 (dr1x to dr5x, drawn): the client's own wording read from the panel of the selected game, limit 2 in score mode (Score Limit: 20000, with Time Limit: 5) and in kill mode (Frag Limit: 2), and both unlimited (Score Limit: None, Frag Limit: None): the same whole text on both, three pairs each. That rounds end at these limits is END-07's.
+All four values byte for byte in three pairs each (s, k, u and q8 to q10): 20000, 2, -2 and -1, so the client is given the same to label. That the round ends at these limits is for the END checks. Mission5 with a limit of 7 kills and 10 minutes: all 102 browser answers the same, both say fraglimit 7 and timelimit 10, three pairs (fights-m1-mission5, q1 to q3) 2027-01-01 (dr1x to dr5x, drawn): the client's own wording read from the panel of the selected game, limit 2 in score mode (Score Limit: 20000, with Time Limit: 5) and in kill mode (Frag Limit: 2), and both unlimited (Score Limit: None, Frag Limit: None): the same whole text on both, three pairs each. That rounds end at these limits is END-07's. Still open: no run has ended a round at a limit of 2, by score or by kills.
 
 **Finding:** checked
 
