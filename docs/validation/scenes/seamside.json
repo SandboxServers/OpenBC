@@ -1,7 +1,7 @@
 [{
  "version": 1,
- "about": "SHIELD-01: which shield of a Galaxy, a tall ship, phasers and then torpedoes land on, from two places near a seam: -38 0 -12 and then 0 38 -14.",
- "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 3, "at": "0 0 0", "team": 0, "often": 1, "shots": 1}, "Beta": {"ship": 5, "at": "-38 0 -12", "team": 0, "shots": 1}, "Gamma": {"ship": 5, "at": "0 38 -14", "team": 0, "shots": 1}, "limits": {}},
+ "about": "SHIELD-01: which shield of a Galaxy, a tall ship, phasers and then torpedoes land on, from two places near a seam: -38 0 -3 and then 0 38 -14.",
+ "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 3, "at": "0 0 0", "team": 0, "often": 1, "shots": 1}, "Beta": {"ship": 5, "at": "-38 0 -3", "team": 0, "shots": 1}, "Gamma": {"ship": 5, "at": "0 38 -14", "team": 0, "shots": 1}, "limits": {}},
  "players": ["Alpha"],
  "tolerance": {"hull": 3.0, "shield": 5.0},
  "tolerance_from": "A first guess, to be set from repeats of the original.",
