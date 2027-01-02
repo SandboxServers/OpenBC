@@ -1,6 +1,6 @@
 [
  {
-  "version": 3,
+  "version": 4,
   "about": "INT-04: Alpha's and Beta's ships both destroy themselves 1 s after Gamma's game is told to join, so Gamma comes in while two wrecks are there. What each screen lists and the scores are held against the original. A run counts only if both die with Gamma still coming in or just in.",
   "setup": {
    "mission": "Mission1",
@@ -40,14 +40,14 @@
    {
     "do": "later 1 selfdestruct",
     "watch": 0,
-    "answer": "done",
+    "answer": "scheduled",
     "look": "",
     "events": []
    },
    {
     "do": "later 1 beta selfdestruct",
     "watch": 0,
-    "answer": "done",
+    "answer": "scheduled",
     "look": "",
     "events": []
    },
