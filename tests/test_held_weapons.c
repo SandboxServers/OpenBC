@@ -976,6 +976,38 @@ TEST(guided_torpedo_flies_on_after_its_guidance_ends)
     ASSERT(g_aim.x == 1.0f && g_aim.y == 2.0f && g_aim.z == 3.0f);
 }
 
+static bool still_target(i32 id, bc_vec3_t aim, bc_torpedo_target_t *out, void *user)
+{
+    (void)id; (void)aim;
+    *out = (bc_torpedo_target_t){ .point = *(const bc_vec3_t *)user };
+    return true;
+}
+
+/* One step of a torpedo flying along +Y at a target this far off its line, in radians. The
+ * original's single-precision arc cosine reads nought below about 0.00025. */
+static bool off_at_400(f32 off)
+{
+    static bc_torpedo_mgr_t mgr;
+    bc_projectile_def_t kind = {0};
+    kind.max_angular_accel = 0.5f;
+    kind.guidance_lifetime = 6.0f;
+    kind.lifetime = 30.0f;
+    bc_torpedo_mgr_init(&mgr);
+    g_ship_vel = g_ship_accel = (bc_vec3_t){ 0, 0, 0 };
+    const bc_vec3_t aim = { sinf(off) * 400.0f, cosf(off) * 400.0f, 0.0f };
+    bc_torpedo_target_t target = { .point = aim };
+    const int i = bc_torpedo_spawn(&mgr, &kind, 0, 1, (bc_vec3_t){ 0, 0, 0 }, &target,
+                                   (bc_vec3_t){ 0, 0, 0 }, (bc_vec3_t){ 0, 1, 0 }, 20.0f);
+    bc_torpedo_tick(&mgr, 1.0f / 64.0f, still_target, NULL, NULL, (void *)&aim);
+    return mgr.torpedoes[i].dir.x != 0.0f;
+}
+
+TEST(a_torpedo_stops_turning_where_the_original_does)
+{
+    ASSERT(!off_at_400(0.0002f));
+    ASSERT(off_at_400(0.0004f));
+}
+
 TEST(guided_torpedo_turns_to_its_target)
 {
     fly((bc_vec3_t){25, 60, 0}, 0.0f, 7.0f); /* 23 degrees off */
@@ -1082,6 +1114,7 @@ TEST_MAIN_BEGIN()
     RUN(torpedo_with_damage_left_flies_on);
     RUN(guided_torpedo_flies_on_after_its_guidance_ends);
     RUN(guided_torpedo_turns_to_its_target);
+    RUN(a_torpedo_stops_turning_where_the_original_does);
     RUN(a_brief_torpedo_is_steered_in_fine_steps);
     RUN(a_brief_torpedo_meets_what_is_on_its_way);
     RUN(no_torpedo_of_the_game_is_brief);

@@ -20,23 +20,32 @@ static bc_vec3_t lead(bc_vec3_t from, f32 speed, const bc_torpedo_target_t *targ
     return bc_vec3_normalize(bc_vec3_sub(there, from));
 }
 
-/* Turn a unit vector toward another by at most limit radians. */
+/* Turn a unit vector toward another by at most limit radians.
+ *
+ * The original measures the turn as the arc cosine of the two unit vectors' dot product in
+ * single precision. Near parallel that reads nought (below about 0.00025 rad) or moves in
+ * coarse steps, so a torpedo stops correcting a little off its aim: 0.1 units at 400 away,
+ * which decides whether it passes under a small ship. The volatile makes every platform
+ * round where the original does. */
 static bc_vec3_t turn_to(bc_vec3_t dir, bc_vec3_t want, f32 limit)
 {
-    f32 along = bc_vec3_dot(dir, want);
+    const volatile f32 along = (f32)((double)dir.x * want.x + (double)dir.y * want.y +
+                                     (double)dir.z * want.z);
+    if (along >= 1.0f) return dir;
+    f32 angle = along > -1.0f ? (f32)acos((double)along) : (f32)acos(-1.0);
     bc_vec3_t side = bc_vec3_sub(want, bc_vec3_scale(dir, along));
     f32 across = bc_vec3_len(side);
-    f32 angle = atan2f(across, along);
-    if (angle <= limit) return want;
+    if (angle > limit) angle = limit;
     if (across < 1e-6f) {       /* straight behind: any way round will do */
+        if (along > 0.0f) return dir;
         bc_vec3_t axis = fabsf(dir.z) < 0.9f ? (bc_vec3_t){ 0.0f, 0.0f, 1.0f }
                                              : (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
         side = bc_vec3_cross(dir, axis);
         across = bc_vec3_len(side);
     }
     return bc_vec3_normalize(bc_vec3_add(
-        bc_vec3_scale(dir, cosf(limit)),
-        bc_vec3_scale(side, sinf(limit) / across)));
+        bc_vec3_scale(dir, cosf(angle)),
+        bc_vec3_scale(side, sinf(angle) / across)));
 }
 
 static bool is_guided(const bc_projectile_def_t *kind)
