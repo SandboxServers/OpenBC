@@ -109,6 +109,7 @@ static const char CAMPAIGN[] =
     "\tMissionLib.SetMaxTorpsForPlayer('Photon', 10)\n"
     "\tif MissionLib.GetEpisode() == None or MissionLib.GetMission() == None: raise ValueError\n"
     "\tif MissionLib.IsInSameSet('Gone1'): raise ValueError\n"
+    "\tif not MissionLib.IsInSameSet('Hidden'): raise ValueError\n"
     "\tMissionLib.DeleteShipsFromWarpSetExceptForMe()\n"
     "\tbird = loadspacehelper.CreateShip('BirdOfPrey', yard, 'Hidden', 'Dock')\n"
     "\tbird.GetCloakingSubsystem().InstantCloak()\n"

@@ -237,9 +237,14 @@ py_val bc_script_preload_ship(py_vm *vm, py_val self, const py_val *arg, int n)
     const char *kind = text(arg, n, 0);
     int idx = 0;
     while (idx < g_registry.ship_count && !same_script(g_registry.ships[idx].name, kind)) idx++;
-    if (kind[0] && idx == g_registry.ship_count)
+    static char said[256];                          /* the ships already named, once each */
+    char tag[64];
+    snprintf(tag, sizeof(tag), "|%.60s|", kind);
+    if (kind[0] && idx == g_registry.ship_count && !strstr(said, tag)) {
+        if (strlen(said) + strlen(tag) < sizeof(said)) strcat(said, tag);
         LOG_WARN("script", "The ship data has no %.60s, which this mission wants: make it from your own game with "
                  "tools/mod_data.py, which does not yet make variants of another ship (docs/host/campaign.md)", kind);
+    }
     return py_none();
 }
 /* loadspacehelper.CreateShip(script, set, name, place, ...) */
