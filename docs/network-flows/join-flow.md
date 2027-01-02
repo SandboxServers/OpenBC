@@ -182,7 +182,7 @@ The server responds with:
    ```
    [0x35][player_limit:u8][system_index:u8][time_limit:u8][end_time:i32 if time_limit != 0xFF][frag_limit:u8]
    ```
-   The first payload byte is the player limit: 8, or the number of seats where that is more
+   The first payload byte is the player limit: the seats for players and computer captains
    ([rounds](../protocol/rounds.md)). It is not the number of players connected.
 
 2. **Score (0x37)**: Current scores for all players (zeros for new game)

@@ -718,8 +718,7 @@ TEST(full_join_flow_multi_client)
             }
 
             CHECK(got_mission);
-            /* Stock MissionInit advertises a fixed player limit byte (0x08). */
-            CHECK_EQ(mission_total_slots, BC_MISSION_INIT_PLAYER_LIMIT);
+            CHECK_EQ(mission_total_slots, 8);       /* the seats there are, by default */
         }
 
         cl->connected = true;
