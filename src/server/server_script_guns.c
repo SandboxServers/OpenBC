@@ -67,6 +67,8 @@ static void fill(int i, const bc_ship_class_t *cls, int kind, bool at_once)
         tube++;
     }
 }
+/* A weapon system of a new ship begins anywhere in its step: ships made together don't fire together. */
+static f32 step_begun(void) { return STEP_EVERY * (f32)bc_script_random(1000) / 1000.0f; }
 /* The ship's own, loaded if it is new; -1: it is not the server's. */
 static int guns_of(const bc_script_ship_t *s)
 {
@@ -78,6 +80,8 @@ static int guns_of(const bc_script_ship_t *s)
     memset(&g_guns[i], 0, sizeof(g_guns[i]));
     g_guns[i].ship = s->id;
     g_guns[i].torpedo_at = -TUBES_APART;
+    g_guns[i].tubes.since = step_begun();
+    g_guns[i].cannons.since = step_begun();
     for (int tube = 0; tube < BC_MAX_TORPEDO_TUBES; tube++) g_guns[i].tube[tube].fired = -1000.0f;
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) g_guns[i].cannon[bank].fired = -1000.0f;
     memcpy(g_guns[i].left, cls->torpedo_store, sizeof(g_guns[i].left));
