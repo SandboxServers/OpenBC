@@ -1,7 +1,7 @@
 [
  {
-  "version": 2,
-  "about": "INT-05: a Galaxy without shields, repairing a warp core all but destroyed and a hull at 2100, takes three torpedoes aimed at the core, whose damage is about what it has left: whether it lives, over many runs. Rule, set before the counted runs: 20 pairs; the number of runs the Galaxy lives, ours against the original, by Fisher's exact test, p below 0.01 is a difference.",
+  "version": 3,
+  "about": "INT-05: a Galaxy without shields, repairing a warp core all but destroyed and a hull at 2000, takes three torpedoes aimed at the core, whose damage is about what it has left: whether it lives, over many runs. Rule, set before the counted runs: 20 pairs; the number of runs the Galaxy lives, ours against the original, by Fisher's exact test, p below 0.01 is a difference.",
   "setup": {
    "mission": "Mission1",
    "map": 3,
@@ -79,7 +79,7 @@
     "events": []
    },
    {
-    "do": "host condition Alpha 2100 Hull",
+    "do": "host condition Alpha 2000 Hull",
     "watch": 1,
     "answer": "done",
     "look": "",
