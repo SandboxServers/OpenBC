@@ -156,10 +156,10 @@ TEST(only_the_quiet_seat_of_the_same_address_is_asked_for)
     g_peers.peers[g_two].last_recv_time = 5000;
     ASSERT_EQ_INT(-1, say(1, from_seat(g_two), 5500));
     /* the right number from another machine */
-    bc_addr_t far = g_at[1];
-    far.ip = htonl(0x7F000002);
+    bc_addr_t elsewhere = g_at[1];
+    elsewhere.ip = htonl(0x7F000002);
     bc_packet_t pkt = from_seat(g_one);
-    ASSERT_EQ_INT(-1, bc_rebind_packet(&far, &pkt, 5500));
+    ASSERT_EQ_INT(-1, bc_rebind_packet(&elsewhere, &pkt, 5500));
     /* a number nobody has */
     pkt.direction = 0x77;
     ASSERT_EQ_INT(-1, say(1, pkt, 5500));
