@@ -1,0 +1,113 @@
+[
+ {
+  "version": 1,
+  "about": "RUN-01: cold start, join by the LAN list, fight, die, return.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 7,
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "team": 0
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "points": 35
+  },
+  "tolerance_from": "docs/validation/run01-rule.md",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 5,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "chat hello from alpha",
+    "watch": 2,
+    "answer": "sent",
+    "look": "messages",
+    "events": []
+   },
+   {
+    "do": "beta target Alpha",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta attack nearest",
+    "watch": 15,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta hold nearest",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "do attack Beta Beta",
+    "watch": 3,
+    "answer": "lost",
+    "look": "scores lost",
+    "events": []
+   },
+   {
+    "do": "do hold",
+    "watch": 20,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "chat back again",
+    "watch": 2,
+    "answer": "sent",
+    "look": "messages",
+    "events": []
+   },
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "do attack Beta Beta",
+    "watch": 3,
+    "answer": "lost",
+    "look": "scores lost",
+    "events": []
+   },
+   {
+    "do": "do hold",
+    "watch": 5,
+    "answer": "ordered",
+    "look": "scores",
+    "events": []
+   }
+  ]
+ }
+]
