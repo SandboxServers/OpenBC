@@ -18,3 +18,12 @@ goodbyes follow the ordinary resend schedule. It is replaced; the rest stands.
 - Runs: the three scenes with 30 % loss, three pairs each, flown after this was committed.
 - Per client, the k-th gap between goodbyes is k seconds (within 0.3 s) on both servers, and the last goodbye is no
   later than 15.3 s after the first.
+
+## Added 2 January 2027 at evidence engineering's reading, before the runs that are judged
+
+Only runs flown after this was committed are judged, with and without loss.
+
+- Both: a goodbye has the next sequence number of its kind to that player, one more than the last the server sent
+  them in that sequence before it.
+- With loss: once an acknowledgement of the goodbye has got through to the server, no goodbye to that player leaves
+  more than 1 s later.
