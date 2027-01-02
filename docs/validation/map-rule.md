@@ -5,7 +5,8 @@ To be reviewed by evidence engineering and agreed by the orchestrator. It covers
 
 ## Flights and grade
 
-As in [the ship rule](hull-rule.md): three pairs, fixed, drawn, one build and one pilot named before
+As in [the ship rule](hull-rule.md): three pairs, fixed, drawn (unless evidence engineering has agreed in writing, before the first judged
+flight, that the part's readings are the same undrawn), one build and one pilot named before
 the first judged flight; each pair graded MATCHED by `stock_controls.py --compare` with the other two
 original runs as `--scatter` and the other two of ours as `--again`; the scene's tolerances settled
 from three unjudged original flights first; a reading that cannot be taken, and more pairs, as the
