@@ -56,7 +56,7 @@ is in [message reconciliation](coverage.md), and what stays [not known](coverage
 | 0x10 | StartWarp | C->S->others | reliable | 1 | Warp |
 | 0x11 | RepairListPriority | C->S->others | reliable | 0 | An engineer reorders the repair queue |
 | 0x12 | SetPhaserLevel | C->S->others | reliable | 0 | Phaser intensity |
-| 0x13 | Self-destruct (HostMsg) | C->S | reliable | 4 | A player asks to self-destruct; the server acts on it |
+| 0x13 | Self-destruct (HostMsg) | C->S | not guaranteed | 4 | A player asks to self-destruct; the server acts on it |
 | 0x14 | DestroyObject | S->C | reliable | 0 | Removes an object, as the starbase at a restart. **Not used for ship deaths**: 0 across 59 deaths |
 | 0x15 | CollisionEffect | C->S | reliable | 317 | Collision damage report (C->S only, server never relays) |
 | 0x16 | UICollisionSetting | S->C | reliable | -- | Not seen in any later recording; by the original's code its host sends it when the collision option is changed in its menu. A joiner gets the setting in 0x00 |
@@ -71,7 +71,7 @@ is in [message reconciliation](coverage.md), and what stays [not known](coverage
 | 0x1F | EnterSet | S->C | reliable | 1 | Enter game set |
 | 0x28 | No files left to send | S->C | reliable | 3 | Sent after the file checks, before Settings, and after our own file |
 | 0x29 | Hole in a hull (Explosion) | S->C | reliable | 60 | Draws a hole; changes no health. Sent to a player who joins, and after a warp. It is not the message of a ship's death |
-| 0x2A | NewPlayerInGame | C->S/S->C | reliable | 3 | Player join handshake |
+| 0x2A | NewPlayerInGame | C->S | reliable | 3 | Player join handshake |
 
 **Notes:**
 - Opcodes 0x04 and 0x05 are dead -- never observed on wire in any trace
@@ -96,7 +96,7 @@ These messages bypass the C++ opcode dispatcher. They are sent via Python `SendT
 | 0x39 | RESTART_GAME_MESSAGE | S->C | at restart | Game restart broadcast |
 | 0x3F | SCORE_INIT_MESSAGE | S->C | -- | Team modes only |
 | 0x40 | TEAM_SCORE_MESSAGE | S->C | -- | Team modes only |
-| 0x41 | TEAM_MESSAGE | S->C | -- | Team modes only |
+| 0x41 | TEAM_MESSAGE | C->S->all | -- | Team modes only |
 
 For detailed wire formats of script messages, see [../wire-formats/script-message-wire-format/](../wire-formats/script-message-wire-format/).
 
