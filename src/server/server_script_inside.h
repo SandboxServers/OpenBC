@@ -275,6 +275,7 @@ py_val bc_script_story_bridge(py_vm *vm, const char *name);   /* of Bridge.Bridg
 void   bc_script_mission_delete(bc_script_ship_t *s);
 /* pSet.DeleteObjectFromSet(name) in the region of that place */
 void   bc_script_story_delete_named(const char *name, int place);
+py_val bc_script_preload_ship(py_vm *vm, py_val self, const py_val *arg, int n);
 py_val bc_script_the_mission(py_vm *vm);          /* the episode is the same object here */
 const py_type *bc_script_story_stands(void *ctx, const char *full);     /* for py_host.stands */
 /* A ship warps, in a campaign mission: it has left its set; it is in its new one. */

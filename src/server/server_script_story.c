@@ -1234,7 +1234,7 @@ py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
 
 py_val bc_script_story_helper(py_vm *vm, const char *name)
 {
-    static const entry LIST[] = { { "PreloadShip", nothing_to_do } };    /* models are the players' */
+    static const entry LIST[] = { { "PreloadShip", bc_script_preload_ship } };
     py_val self = py_none();
     if (!g_s.on) return nothing();
     return FIND(LIST);
