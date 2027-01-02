@@ -2605,9 +2605,10 @@ static bool nearest_ship(int shooter_slot, i32 shooter_ship, u8 place, bc_vec3_t
 
 /* Damage one ship in a collision. points are contact points in that ship's own
  * frame. Nobody is credited: a client never says what its ship ran into, so a
- * stock server cannot tell either. Returns false if the ship cannot be hurt. */
-static bool apply_collision_to_ship(int victim_slot, f32 force,
-                                    const bc_vec3_t *points, int point_count)
+ * stock server cannot tell either. Returns false if the ship cannot be hurt. again: the
+ * same contact as a tick ago, which is not worth a line each time. */
+static bool apply_collision_to_ship(int victim_slot, f32 force, const bc_vec3_t *points,
+                                    int point_count, bool again)
 {
     bc_peer_t *victim = &g_peers.peers[victim_slot];
     const bc_ship_class_t *cls =
@@ -2622,15 +2623,16 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
 
     f32 dmg = bc_combat_apply_collision(&victim->ship, cls, force,
                                         points, point_count);
-    TEL("collision.damage", victim_slot, TEL_N("force", force),
-        TEL_N("contacts", point_count), TEL_N("damage", dmg),
-        TEL_N("hull", victim->ship.hull_hp));
+    if (!again)
+        TEL("collision.damage", victim_slot, TEL_N("force", force),
+            TEL_N("contacts", point_count), TEL_N("damage", dmg),
+            TEL_N("hull", victim->ship.hull_hp));
     if (dmg <= 0.0f) return false;
 
     /* A hole at each point of contact: the harder per point, the wider, 0.1 to 0.5. */
     f32 hard = cls->mass > 0.0f ? force / cls->mass / (f32)point_count : 0.0f;
     f32 wide = 0.1f + 0.4f * fminf(hard / 4.0f, 1.0f);
-    for (int p = 0; p < point_count; p++)
+    for (int p = 0; p < point_count && !again; p++)
         bc_holes_add(victim_slot, points[p], wide, 6000.0f);
 
     /* Health is shown through flag 0x20. 0x29 only draws the hole, which a client
@@ -2638,8 +2640,9 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     if (victim->ship.alive)
         generate_damage_events(victim_slot, hp_snap, cls);
 
-    LOG_INFO("combat", "Collision: %s took %.1f damage, %d contact(s) (hull=%.1f)",
-             peer_name(victim_slot), dmg, point_count, victim->ship.hull_hp);
+    if (!again)
+        LOG_INFO("combat", "Collision: %s took %.1f damage, %d contact(s) (hull=%.1f)",
+                 peer_name(victim_slot), dmg, point_count, victim->ship.hull_hp);
 
     if (wreck || victim->ship.alive) return true;
 
@@ -2648,12 +2651,12 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     return true;
 }
 
-void bc_ship_collided(int slot, f32 force, bc_vec3_t at)
+void bc_ship_collided(int slot, f32 force, bc_vec3_t at, bool again)
 {
     const bc_peer_t *peer = &g_peers.peers[slot];
     if (!isfinite(force) || !isfinite(bc_vec3_len(at))) return;
     const bc_vec3_t point = seen_from_ship(&peer->ship, at);
-    apply_collision_to_ship(slot, force, &point, 1);
+    apply_collision_to_ship(slot, force, &point, 1, again);
 }
 
 /* The hull goes, and with it the ship, to nobody: by its own player's wish, or because
@@ -2924,7 +2927,7 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
         points[i] = no_direction ? ahead : hull_point(cls, c);
     }
     return apply_collision_to_ship(target_slot, force, points,
-                                   count > 0 ? count : 1) ? NULL : "no damage";
+                                   count > 0 ? count : 1, false) ? NULL : "no damage";
 }
 
 /* A warp to another place of the map. The message names the region's script, as

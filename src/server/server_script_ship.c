@@ -194,8 +194,8 @@ void bc_script_ships_collide(f32 dt)
             if (ca->server_only) pa->ship.vel = pa->ship.spin = rest;       /* a station stays where it is */
             if (cb->server_only) pb->ship.vel = pb->ship.spin = rest;
             if (!before) LOG_INFO("script", "%s runs into %s", a->name, b->name);
-            if (!a->unhurt) bc_ship_collided(a->slot, hit.force_a, hit.at);
-            if (!b->unhurt) bc_ship_collided(b->slot, hit.force_b, hit.at);
+            if (!a->unhurt) bc_ship_collided(a->slot, hit.force_a, hit.at, before);
+            if (!b->unhurt) bc_ship_collided(b->slot, hit.force_b, hit.at, before);
         }
     }
 }
