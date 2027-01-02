@@ -498,3 +498,20 @@ int bc_build_event_forward(u8 *buf, int buf_size,
 
     return total;
 }
+
+int bc_build_start_warp(u8 *buf, int buf_size, i32 object_id, const char *module,
+                        bc_vec3_t out, f32 seconds)
+{
+    const size_t name = strlen(module);
+    if (name == 0 || name > 127) return 0;
+    bc_buffer_t b;
+    bc_buf_init(&b, buf, (size_t)buf_size);
+    const bool ok = bc_buf_write_u8(&b, BC_OP_START_WARP) &&
+        bc_buf_write_i32(&b, BC_FACTORY_START_WARP_EVENT) &&
+        bc_buf_write_i32(&b, BC_EVENT_START_WARP) &&
+        bc_buf_write_i32(&b, 0) && bc_buf_write_i32(&b, object_id) &&
+        bc_buf_write_u8(&b, (u8)name) && bc_buf_write_bytes(&b, (const u8 *)module, name) &&
+        bc_buf_write_f32(&b, out.x) && bc_buf_write_f32(&b, out.y) &&
+        bc_buf_write_f32(&b, out.z) && bc_buf_write_f32(&b, seconds);
+    return ok ? (int)b.pos : 0;
+}

@@ -2790,12 +2790,16 @@ static void tell_arrival(i32 ship_id, const char *region)
 #define ARRIVAL_FLOWN 8.0f
 #define ARRIVAL_LIMIT 20.0f
 
+/* False: the ship is gone. A script's ships are harmed as the players' are; stations of a
+ * game without one are left out: of them only Mission5's starbase can stand in something
+ * that harms it, Multi6's nebula (CONTACT-06, open). */
 bool bc_world_step(int slot, f32 dt)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
     bc_ship_state_t *ship = &peer->ship;
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
     if (!cls || !peer->has_ship || !ship->alive) return false;
+    if (slot >= BC_BASE_SLOT && !bc_script_mission_on()) return true;
     if (bc_ship_warp_tick(ship, dt)) {
         const char *region = bc_world_place_name(&g_world, ship->place);
         LOG_DEBUG("game", "slot=%d out of warp in %s", slot, region);
@@ -2955,6 +2959,53 @@ static void stop_beams_of_warp(int warper)
         if (n > 0) bc_send_to_all(msg, n, true);
         g_fired[i].system = 0;
     }
+}
+
+bool bc_server_beam(int slot, i32 system, i32 target_id)
+{
+    if (!g_warp_beam_guard) return true;
+    const int target = find_hit_ship(target_id);
+    if (ship_warping(slot) || (target >= 0 && ship_warping(target))) return false;
+    g_fired[slot].system = system;
+    g_fired[slot].at = target_id;
+    return true;
+}
+
+bool bc_server_warp_ship(int slot, const char *module, int to, bc_vec3_t at, bc_vec3_t fwd,
+                         bc_vec3_t up, f32 seconds)
+{
+    bc_peer_t *p = &g_peers.peers[slot];
+    if (slot < BC_BASE_SLOT || slot >= bc_ship_slots() || !p->has_ship || !p->ship.alive ||
+        ship_warping(slot)) return false;
+    const char *dot = strrchr(module, '.'), *region = dot ? dot + 1 : module;
+    if (to < 0) to = bc_world_visit(&g_world, region, (int)strlen(region));
+    u8 msg[192];
+    const int len = to < 0 || to == BC_PLACE_WARPING ? 0 : bc_build_start_warp(msg, sizeof(msg), p->ship.object_id, module, at, seconds);
+    if (len <= 0) return false;
+    stop_beams_of_warp(slot);                   /* before any game puts it into warp */
+    bc_ship_warp(&p->ship, (u8)to, seconds);
+    p->ship.told.pos = at;
+    p->ship.told.fwd = fwd;
+    p->ship.told.up = up;
+    p->ship.told.speed = 0.0f;
+    p->ship.speed = 0.0f;
+    bc_send_to_all(msg, len, true);
+    LOG_DEBUG("game", "slot=%d warps to %s", slot, region);
+    return true;
+}
+
+bool bc_server_warp_step(int slot, f32 dt)
+{
+    bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    if (!g_peers.peers[slot].has_ship || !ship->alive) return false;
+    const bool on_the_way = ship->place == BC_PLACE_WARPING;
+    if (bc_ship_warp_tick(ship, dt)) {
+        LOG_DEBUG("game", "slot=%d out of warp in %s", slot,
+                  bc_world_place_name(&g_world, ship->place));
+        tell_arrival(ship->object_id, bc_world_place_name(&g_world, ship->place));
+        bc_show_unseen(slot);
+    }
+    return on_the_way;
 }
 
 static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)

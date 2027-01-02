@@ -231,7 +231,8 @@ FN(create_ship)
 {
     IDLE;
     const char *kind = text(arg, n, 0), *name = text(arg, n, 2);
-    if (n > 1 && bc_script_story_elsewhere(arg[1])) return py_none();    /* a story's other region */
+    const int place = n > 1 ? bc_script_story_place_of(arg[1]) : -2;
+    if (place == -1) return py_none();      /* a story's region the server has no place for */
     int idx = 0;
     while (idx < g_registry.ship_count && !same_script(g_registry.ships[idx].name, kind)) idx++;
     if (idx == g_registry.ship_count) return py_raise(vm, "ImportError", "No module named ships.%.60s", kind);
@@ -243,6 +244,7 @@ FN(create_ship)
     bc_script_ship_t *s = slot >= 0 ? new_ship(slot) : NULL;
     if (!s) return py_raise(vm, "RuntimeError", "there is no room for another ship");
     if (name[0]) snprintf(s->name, sizeof(s->name), "%s", name);
+    if (place >= 0) g_peers.peers[slot].ship.place = (u8)place;     /* before anybody is told */
     bc_vec3_t pos, fwd, up;
     if (n > 3 && bc_script_story_place(bc_script_story_region_of(arg[1]), text(arg, n, 3), &pos, &fwd, &up)) {
         bc_server_ships_put(slot, pos);
@@ -1431,7 +1433,12 @@ void bc_script_mission_tick(void)
     after_a_call();
 }
 
-bool bc_script_mission_flies(int slot, f32 dt) { return g_m.begun && bc_script_helm_step(slot, dt); }
+bool bc_script_mission_flies(int slot, f32 dt)
+{
+    if (!g_m.begun) return false;
+    if (bc_script_story_on() && bc_server_warp_step(slot, dt)) return true;    /* nobody steers it */
+    return bc_script_helm_step(slot, dt);
+}
 
 bool bc_script_mission_may_ask(int slot) { return !g_m.begun || may_ask(slot); }
 

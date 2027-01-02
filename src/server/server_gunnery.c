@@ -1,4 +1,5 @@
 #include "server_gunnery.h"
+#include "server_script_inside.h"
 
 #include "openbc/combat.h"
 #include "openbc/telemetry.h"
@@ -177,6 +178,12 @@ static void tell_targets(int slot, const char *why, i32 target_id, int targets)
         TEL_N("targets", targets));
 }
 
+/* In a campaign mission computer ships warp: no game may be told of a beam from or at one. */
+static bool may_beam(int slot, i32 system, i32 target_id)
+{
+    return !bc_script_story_on() || bc_server_beam(slot, system, target_id);
+}
+
 void bc_gunnery_add(bc_gunnery_t *g, int slot, i32 target_id)
 {
     for (int i = 0; i < g->count; i++)
@@ -191,7 +198,7 @@ void bc_gunnery_add(bc_gunnery_t *g, int slot, i32 target_id)
     u8 msg[32];
     int len = system < 0 ? 0
             : bc_build_start_firing(msg, sizeof(msg), system, target_id);
-    if (len > 0) bc_send_to_all(msg, len, true);
+    if (len > 0 && may_beam(slot, system, target_id)) bc_send_to_all(msg, len, true);
 }
 
 void bc_gunnery_aim(bc_gunnery_t *g, int slot, i32 target_id, bc_vec3_t at)
@@ -216,7 +223,7 @@ void bc_gunnery_aim(bc_gunnery_t *g, int slot, i32 target_id, bc_vec3_t at)
     u8 msg[32];
     const int len = bc_build_start_firing_at(msg, sizeof(msg), system, target_id,
                                              bc_hull_point_of(cls, at));
-    if (len > 0) bc_send_to_all(msg, len, true);
+    if (len > 0 && may_beam(slot, system, target_id)) bc_send_to_all(msg, len, true);
 }
 
 void bc_gunnery_drop(bc_gunnery_t *g, int slot, i32 target_id)
@@ -248,13 +255,23 @@ void bc_gunnery_stop(bc_gunnery_t *g, int slot)
     if (len > 0) bc_send_to_all(msg, len, true);
 }
 
+/* In a campaign mission a computer ship's beam ends where one of the two warps away; forgotten
+ * here, so that the order which comes again starts it again. */
+static bool left_behind(int slot, i32 target_id)
+{
+    for (int i = 1; bc_script_story_on() && i < bc_ship_slots(); i++)
+        if (g_peers.peers[i].has_ship && g_peers.peers[i].ship.object_id == target_id)
+            return !bc_same_place(&g_peers.peers[slot].ship, &g_peers.peers[i].ship);
+    return false;
+}
+
 void bc_gunnery_tick(bc_gunnery_t *g, int slot, f32 dt)
 {
     /* A cannon cools down whether there is anybody to fire at or not. */
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) g->cool[bank] -= dt;
     int kept = 0;
     for (int i = 0; i < g->count; i++)
-        if (can_be_aimed_at(g->targets[i])) {
+        if (can_be_aimed_at(g->targets[i]) && !left_behind(slot, g->targets[i])) {
             g->targets[kept] = g->targets[i];
             g->points[kept] = g->points[i];
             g->told[kept++] = g->told[i];

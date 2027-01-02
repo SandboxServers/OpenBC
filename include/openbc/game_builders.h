@@ -264,6 +264,11 @@ int bc_build_state_update(u8 *buf, int buf_size,
  * 17 bytes total. weapon_id is the system that lets go: phasers or tractor beams. */
 int bc_build_stop_firing(u8 *buf, int buf_size, i32 weapon_id);
 
+/* StartWarp (0x10): the ship warps to the set of this module ("Systems.Biranu.Biranu1"),
+ * to arrive at `out`, `seconds` later. 0: too long a name, or no room. */
+int bc_build_start_warp(u8 *buf, int buf_size, i32 object_id, const char *module,
+                        bc_vec3_t out, f32 seconds);
+
 /* StartFiring (0x07) of a weapon system at a ship, aimed at its middle. */
 int bc_build_start_firing(u8 *buf, int buf_size, i32 weapon_id, i32 target_id);
 /* The same at a point of its hull */

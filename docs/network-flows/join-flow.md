@@ -208,7 +208,8 @@ The server responds with:
    Total: 18 bytes (1 opcode + 17 payload).
 
    At join time, `event_code` carries a "new player" notification (`0x008000F1`).
-   At disconnect time, the same opcode carries a "remove player" notification (`0x00060005`).
+   It is sent at a join only: nothing of this kind goes out when a player leaves
+   ([disconnect flow](disconnect-flow.md)).
    The `factory_class_id` is always `0x00000866` (base event class).
 
    **This message is critical for the scoreboard.** The engine's internal player list
