@@ -49,6 +49,9 @@ typedef struct {
     const char *(*pass_over)(void *ctx, bool on);
     void  (*say)(void *ctx, const char *line);  /* what a script prints */
     void  *ctx;
+    /* What the host answers itself for the module of this full name: no file of it is read.
+     * NULL: none. May be NULL */
+    const py_type *(*stands)(void *ctx, const char *full);
     u32    steps;                               /* a call may take, 0: 10 million */
     size_t memory;                              /* of all together, 0: 64 MB */
 } py_host;

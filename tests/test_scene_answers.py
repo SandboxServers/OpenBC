@@ -13,7 +13,7 @@ HARNESS = {"join": {"joined", "not let in"}, "leave": {"left"}, "drop": {"gone"}
            "crowd": {"started"}, "captains": {"started"},
            "query": {"answered"}, "order": {"ordered"},
            "ship": {"ordered"}, "team": {"ordered"}, "knock": {"knocked"}, "wait": {"waited"}, "stall": {"stalled"}, "kill": {"killed"}, "return": {"got in", "not let in"},
-           "later": {"scheduled"},
+           "later": {"scheduled"}, "when": {"scheduled"},
            "server": {"restarted"}, "picture": {"taken"},
            "snap": {"taken"}}
 SENT = {"rejoin", "chat", "teamchat", "restart", "quit"}   # the pilot's "sent", else "done"
@@ -29,6 +29,8 @@ def possible(do):
         return {"ended"}
     if words[0] == "do":                    # "do WHAT TARGET SHIP": until SHIP is lost
         return {"lost"} if len(words) > 3 else {"ordered"}
+    if words == ["server", "stop"]:
+        return {"stopping"}
     if words[0] in HARNESS:
         return HARNESS[words[0]]
     if words[:2] == ["host", "boot"]:       # the harness answers once the player is gone
@@ -37,7 +39,7 @@ def possible(do):
         words = words[1:]
     elif words[0] in ("beta", "gamma"):
         words = words[1:]
-    if words[0] == "warpbutton":            # greyed out, where that is what the scene shows
+    if words[0] in ("warpbutton", "dockbutton"):            # greyed out, where that is what the scene shows
         return {"done", "disabled"}
     return {"sent"} if words[0] in SENT else {"done"}
 

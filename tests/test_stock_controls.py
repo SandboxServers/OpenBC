@@ -1036,6 +1036,47 @@ def test_quiet_round():
     assert stock_controls.heard(Game(True)) and not stock_controls.heard(Game(False))
 
 
+def test_a_join_that_is_missed_does_not_count():
+    """INT-04: deaths long before the newcomer is there say nothing about joining
+    during them, and what the newcomer's own screen shows is compared."""
+    scene = {"setup": {"dies_as_joins": {"ships": ["Alpha", "Beta"], "before": 2, "after": 3}}}
+
+    def run(died, scores="2:0", wreck="0", listed=True):
+        d = tempfile.mkdtemp()
+        rows = [["0", "100.0", "players", "2:Alpha,3:Beta,4:Gamma" if listed else "2:Alpha,3:Beta"]]
+        for name, ident in (("Alpha", "1"), ("Beta", "2")):
+            rows.append(["0", str(100.0 + died), "ship", name, ident] + ["0"] * 9 + ["1", "0"])
+        gamma = [["0", "101.0", "ship", "Gamma", "3"] + ["0"] * 10,
+                 ["0", "101.0", "ship", "Alpha", "1"] + ["0"] * 9 + [wreck, "0"]]
+        for who, lines in (("alpha", rows), ("gamma", gamma)):
+            with open(os.path.join(d, who + ".log"), "w", encoding="utf-8") as f:
+                f.write("".join("\t".join(r) + "\n" for r in lines))
+        return d, [{"gamma": {"scores": scores, "players": "x"}}]
+
+    folders = [run(1.0), run(-14.0), run(9.0), run(1.0, listed=False)]
+    try:
+        assert stock_controls.join_missed(folders[0][0], scene) is None
+        assert "outside the join" in stock_controls.join_missed(folders[1][0], scene)
+        assert "outside the join" in stock_controls.join_missed(folders[2][0], scene)
+        assert "did not get in" in stock_controls.join_missed(folders[3][0], scene)
+        assert stock_controls.join_missed(folders[1][0], {"setup": {}}) is None
+    finally:
+        for d, _ in folders:
+            shutil.rmtree(d)
+
+    same = [run(1.0), run(1.0, wreck="1"), run(1.0)]
+    other = run(1.0, scores="2:1")
+    try:
+        for ours, differs in ((same[2], []), (same[1], []),
+                              (other, ["scores: original 2:0 | ours 2:1"])):
+            runs, names = zip((same[0][1], same[0][0]), (same[1][1], same[1][0]),
+                              (ours[1], ours[0]))
+            assert stock_controls.newcomer_differs(runs, names, scene) == differs, differs
+    finally:
+        for d, _ in same + [other]:
+            shutil.rmtree(d)
+
+
 def test_a_later_order_that_fails():
     """An order that fails in the timer's thread, never comes due, or is not read by the
     pilot fails its step: the scene must not pass with "scheduled" when nothing was done."""
@@ -1291,7 +1332,11 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
             with open(os.path.join(twins[-1], "steps.json"), "a", encoding="utf-8") as f:
                 f.write("\n" * (len(runs) + n))     # a flight of its own, not a copy
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+        # The made-up records hold no moment of a join; test_a_join_that_is_missed_does_not_count
+        # is where that is asked for.
+        with contextlib.redirect_stdout(out), \
+                mock.patch.object(stock_controls, "join_missed", lambda *_: None), \
+                mock.patch.object(stock_controls, "newcomer_differs", lambda *_: []):
             verdict = stock_controls.compare(paths[0], paths[1], paths[2:],
                                              None if about else name, calibrate, twins)
         if said is not None:
@@ -1697,6 +1742,7 @@ class Game:
     """A copy of the game that does nothing but report."""
     clock = 0.0
     crashes, last = lambda self: 0, stock_controls.stock_lab.StockGame.last
+    keep_reports = lambda self, path: False         # it writes none
 
     def __init__(self, role, **orders):
         self.role, self.orders, self.window, self.lines = role, orders, self, []
@@ -1994,6 +2040,7 @@ def checks(verdicts, by_scene):
     test_shared_addresses()
     test_switching_that_fails_ends_the_run()
     test_watch_join()
+    test_a_join_that_is_missed_does_not_count()
     test_a_later_order_that_fails()
     test_a_scene_that_fails_takes_its_later_orders_back()
     test_an_answer_is_waited_for_reading_each_line_once()
@@ -2157,6 +2204,21 @@ def checks(verdicts, by_scene):
             over.set()
             stock_controls.look_when_still("alpha", game, data, over, 0.0)
             check("and not after the scene", look.call_count, stock_controls.LOOKS)
+        sizes = iter([{"commit": 5, "working": 3}, "no list: 5", {"commit": 7, "working": 4}])
+        with mock.patch.object(stock_controls.stock_lab, "job_memory", side_effect=lambda job: next(sizes)):
+            sides = {"alpha": mock.Mock(), "beta": mock.Mock()}
+            first = stock_controls.memory_of(sides, data)
+            stock_controls.memory_of({"alpha": mock.Mock(), "gamma": object()}, data)
+        with open(os.path.join(data, "memory.tsv"), encoding="utf-8") as f:
+            rows = [line.rstrip("\n").split("\t")[1:] for line in f]
+        check("each look at the games' memory is on disk at once", rows,
+              [["alpha", "5", "3"], ["beta", "no list: 5"], ["alpha", "7", "4"],
+               ["gamma", "no job: object"]])
+        check("and the step has it as before", first,
+              {"alpha": {"commit": 5, "working": 3}, "beta": "no list: 5"})
+        with mock.patch.object(stock_controls.stock_lab, "job_memory", return_value="x"):
+            check("a folder that is gone ends no flight",
+                  stock_controls.memory_of({"alpha": mock.Mock()}, os.path.join(data, "gone")), {"alpha": "x"})
         # 7 starts 8 starts 9; 10 is the same program in another copy's folder
         family = [(8, 7, "play.exe"), (9, 8, "Game.exe"), (10, 1, "game.exe"), (7, 1, "python.exe")]
         check("a game is found by who started it",

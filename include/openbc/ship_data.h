@@ -177,9 +177,8 @@ typedef struct {
     f32     shield_recharge[BC_MAX_SHIELD_FACINGS];
     bool    phasers_single;         /* one bank fires at a time */
     bool    pulses_single;          /* one cannon a weapon update */
-    bool    pulses_unaimed;         /* a script's ship fires them wherever they point */
-    bool    torpedoes_unaimed;
-    bool    aiming_not_said;        /* older data: both are taken for aimed */
+    bool    pulses_unaimed;         /* a script's ship fires them wherever they point; torpedoes it always aims */
+    bool    aiming_not_said;        /* older data: they are taken for aimed */
     bool    can_cloak;
     bool    has_tractor;
     u8      torpedo_tubes;

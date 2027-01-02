@@ -33,6 +33,18 @@ bc_script_ship_t *bc_script_ship_named(const char *name)
 py_val bc_script_place_is_free(py_vm *vm, const py_val *arg, int n, int place)
 { (void)vm; (void)arg; (void)n; (void)place; return py_int(1); }
 void bc_script_ship_left(const bc_script_ship_t *ship) { (void)ship; }
+py_val bc_script_for_the_eye(py_vm *vm) { (void)vm; return py_none(); }
+py_val bc_script_set_share(py_vm *vm, py_val self, const py_val *arg, int n)
+{ (void)vm; (void)self; (void)arg; (void)n; return py_none(); }
+void bc_script_mission_news(const char *kind, i32 ship_id) { (void)kind; (void)ship_id; }
+bc_ship_state_t *bc_script_ship_state(const bc_script_ship_t *s, const bc_ship_class_t **cls)
+{ (void)s; *cls = NULL; return NULL; }
+void bc_script_mission_delete(bc_script_ship_t *s) { (void)s; }
+py_val bc_script_preload_ship(py_vm *vm, py_val self, const py_val *arg, int n)
+{ (void)vm; (void)self; (void)arg; (void)n; return py_none(); }
+py_val bc_script_the_mission(py_vm *vm) { (void)vm; return py_none(); }
+py_val bc_script_damage_ship(py_vm *vm, py_val self, const py_val *arg, int n)
+{ (void)vm; (void)self; (void)arg; (void)n; return py_none(); }
 py_val bc_script_space(py_vm *vm) { (void)vm; return py_none(); }
 void bc_script_ship_arrived(const bc_script_ship_t *ship) { (void)ship; }
 static char g_warped[160];

@@ -228,7 +228,7 @@ static py_val ship_attr(py_vm *vm, py_val self, const char *name)
         { "CallNextHandler", no_answer },
     };
     py_val v = FIND(LIST);
-    if (!v.kind) v = bc_script_story_ship(vm, name);
+    if (!v.kind) v = bc_script_story_ship(vm, self, name);
     if (!v.kind) v = bc_script_mission_ship_attr(vm, self, name);
     if (!v.kind) v = bc_script_helm_attr(vm, self, name);
     return v.kind ? v : bc_script_parts_attr(vm, self, name);
@@ -280,8 +280,16 @@ FN(set_object)
         return py_none();
     return s ? bc_script_a_ship(vm, s) : py_none();
 }
+FN(set_delete)
+{
+    IDLE;
+    if (n) bc_script_story_delete_named(py_text(arg[0]), bc_script_story_players_place());
+    return py_none();
+}
 static py_val set_attr(py_vm *vm, py_val self, const char *name)
 {
+    if (bc_script_story_on() && !strcmp(name, "DeleteObjectFromSet"))
+        return py_native(vm, "DeleteObjectFromSet", set_delete, self);
     static const entry LIST[] = { { "IsLocationEmptyTG", set_is_empty }, { "GetName", set_name },
                                   { "GetProximityManager", set_space }, { "GetObject", set_object } };
     const py_val v = FIND(LIST);
