@@ -66,3 +66,13 @@ and that pulse shots go out as message `0x1A`, not `0x19`.
 - A run counts if Alpha sends its warp message and Beta sends a fire message (`0x19` for torpedoes,
   `0x1A` for pulse shots) within 4 s after it.
 - **Torpedoes: 30 runs a side. Pulse: 20 a side.** Flying stops at that number whatever comes out.
+- The judged flights fly build `2bf2e6d0` (this mend with main merged in), in
+  `B:/openbc/farm/warphit-judged`; the crash scenes again in `B:/openbc/farm/warpgap-judged`.
+
+### The one warp stay with the player's own fire on
+
+`ka1-warpgap2` (build `142c87df`, cut short by its time limit): Beta, a Vor'cha, had the fire keys
+held by its standing order to attack. Its game sent StopFiring 1 s before StartWarp and no
+StartFiring after it, so no phaser beam was on; it sent pulse shots while in the warp set, and
+neither game stopped. The reading "own beam on" there comes from the system's `IsFiring`, which is
+the held trigger. The mend changes nothing a game is sent about firing.
