@@ -60,7 +60,7 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("browse", "bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "overlap", "dialog", "nones",
-         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire", "census",
+         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire", "bodies", "census",
          "stream")
 g_dOrders = {}
 g_iLine = 0
@@ -2730,6 +2730,8 @@ def Report():
     Scores()
     Players()
     Places(pShip)
+    if Order("bodies", "0") == "1":
+        Bodies()
     for pOther in Ships(pShip):
         Gear(pOther)
         Tubes(pOther)
