@@ -339,7 +339,7 @@ def round_of(a, commit):
         f.write(own_pilot)
 
     ended = fly(records, a.slots, lambda x: farm.hand_in(a.state, x),
-                lambda: wire.read_json(os.path.join(a.state, "queue.json"), {}))
+                lambda: wire.read_queue(a.state))
     def judge():
         return subprocess.run([sys.executable, "-B", "tools/evidence", "judge", out,
                                "--json", plan_file, "--shared", a.shared],
@@ -350,7 +350,7 @@ def round_of(a, commit):
     if more:
         print(len(more), "more runs to confirm what one run cannot say")
         ended.update(fly(more, a.slots, lambda x: farm.hand_in(a.state, x),
-                         lambda: wire.read_json(os.path.join(a.state, "queue.json"), {})))
+                         lambda: wire.read_queue(a.state)))
         records += more
         judged = judge()
     summary = {"commit": commit, "slots": a.slots, "runs": len(records), "not flown": skipped,

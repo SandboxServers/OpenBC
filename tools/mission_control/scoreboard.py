@@ -5,7 +5,7 @@ are fetched with scp from the hosts the configuration names. Our server's log ha
 and hit; the original has no such log, so of its sessions only ships and losses are known."""
 import collections, contextlib, fnmatch, glob, io, json, os, re, subprocess, threading, time, zipfile
 
-from .flights import modded
+from .flights import modded, read_queue
 
 SHIPS = {'BirdOfPrey': 'Bird of Prey', 'CardFreighter': 'Cardassian Freighter',
          'CardHybrid': 'Cardassian Hybrid', 'KessokHeavy': 'Kessok Heavy',
@@ -369,8 +369,7 @@ class Scoreboard:
         return self.lives[home][1]
 
     def sessions(self):
-        with open(os.path.join(self.config.farm, 'queue.json'), encoding='utf-8') as f:
-            q = json.load(f)
+        q = read_queue(self.config.farm) or {}
         for ident, r in q.items():
             if r['job'].get('runner') == 'campaign' and r['worker'] in self.config.campaign_hosts \
                     and not modded(job={'mod': r['job'].get('mod') or r.get('mod'), 'owner': r.get('owner')}):

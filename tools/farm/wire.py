@@ -280,6 +280,38 @@ def read_json(path, default=None):
             time.sleep(0.05)
 
 
+# The queue on disk is two files. queue.json holds what is queued, flying or just ended;
+# ended.jsonl what is settled, a job a line, appended to and never rewritten, so that the
+# file written every few seconds stays small. In both, the later word of a job counts, and
+# queue.json has the last.
+ARCHIVE = "ended.jsonl"
+
+
+def read_archive(state):
+    """[(id, record, the record's text)] of ended.jsonl, oldest first. A line cut short by
+    a stop is passed over: its job is still in queue.json then."""
+    try:
+        with open(os.path.join(state, ARCHIVE), "rb") as f:
+            lines = f.read().split(b"\n")
+    except FileNotFoundError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            ident, text = line.decode("utf-8").split("\t", 1)
+            out.append((ident, json.loads(text), text))
+        except (ValueError, UnicodeDecodeError):
+            continue
+    return out
+
+
+def read_queue(state):
+    """{id: record} of every job, for whoever looks. queue.json first: a job leaves it only
+    once it is in the archive."""
+    queue = read_json(os.path.join(state, "queue.json"), {})
+    return {**{ident: record for ident, record, _ in read_archive(state)}, **queue}
+
+
 def trust_path(state, name, kind):
     """One file for a machine and a kind of fight ("1", "4", "drawn"): farm.py qualify
     writes it while the scheduler runs, and neither overwrites what the other wrote."""

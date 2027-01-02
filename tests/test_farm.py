@@ -42,6 +42,9 @@ import quiet                    # noqa: E402
 import wire         # noqa: E402
 import worker       # noqa: E402
 
+# The tests read the files right after what they did: no waiting to write them.
+scheduler.QUEUE_WAIT = scheduler.STATUS_WAIT = 0
+
 KEY = bytes(range(32))
 def mark(scene, version=1):
     text = json.dumps({"version": version}, sort_keys=True).encode()
@@ -365,7 +368,7 @@ class Round:
         return out
 
     def queue(self):
-        return wire.read_json(os.path.join(self.state, "queue.json"), {})
+        return wire.read_queue(self.state)
 
     def until(self, w, test, seconds=240):    # as long as a full processor may need
         end = time.time() + seconds
@@ -935,6 +938,93 @@ def test_restart_keeps_leases():
         f = scheduler.Farm(tmp, log=lambda _: None)
         f.expire()
         assert f.queue["j1-0"]["state"] == "leased"
+
+
+def test_settled_jobs_go_to_the_archive():
+    def record(state, ended=None, **more):
+        return {"job": dict(JOB), "name": "a", "state": state, "worker": None, "heard": 0,
+                "lost": 0, "had": [], "note": "", "pin": None,
+                **({"ended": ended} if ended else {}), **more}
+
+    with tempfile.TemporaryDirectory() as tmp:
+        now = time.time()
+        old = now - 2 * scheduler.SETTLE
+        jobs = {"old-0": record("done", old), "old-1": record("failed", old, note="cancelled"),
+                "new-0": record("done", now), "wait-0": record("queued")}
+        wire.write_json(os.path.join(tmp, "queue.json"), jobs)
+        f = scheduler.Farm(tmp, log=lambda _: None)
+        f.save_queue(at_once=True)
+        live = wire.read_json(os.path.join(tmp, "queue.json"))
+        assert sorted(live) == ["new-0", "wait-0"]
+        archive = os.path.join(tmp, wire.ARCHIVE)
+        size = os.path.getsize(archive)
+        assert [i for i, _, _ in wire.read_archive(tmp)] == ["old-0", "old-1"]
+        assert sorted(wire.read_queue(tmp)) == sorted(jobs)
+        f.save_queue(at_once=True)
+        assert os.path.getsize(archive) == size, "said once"
+        # One of the archive that is queued again is in queue.json, whose word counts.
+        f.queue["old-1"].update(state="queued", note="")
+        f.save_queue(at_once=True)
+        assert wire.read_queue(tmp)["old-1"]["state"] == "queued"
+        f.queue["old-1"].update(state="done", ended=int(old))
+        f.save_queue(at_once=True)
+        assert wire.read_queue(tmp)["old-1"]["state"] == "done"
+        # A stop in the middle of a line loses nothing, and the next line stands alone.
+        with open(archive, "ab") as out:
+            out.write(b"old-9\t{\"job\"")
+        g = scheduler.Farm(tmp, log=lambda _: None)
+        assert sorted(g.queue) == sorted(jobs) and g.queue["old-1"]["state"] == "done"
+        g.queue["new-0"]["ended"] = int(old)
+        g.save_queue(at_once=True)
+        assert "new-0" in [i for i, _, _ in wire.read_archive(tmp)]
+        assert sorted(wire.read_queue(tmp)) == sorted(jobs)
+
+
+def test_changes_to_the_queue_wait():
+    with tempfile.TemporaryDirectory() as tmp:
+        f = scheduler.Farm(tmp, log=lambda _: None)
+        path = os.path.join(tmp, "queue.json")
+        scheduler.QUEUE_WAIT = 1000
+        try:
+            f.saved = time.time()
+            f.queue["a-0"] = {"job": dict(JOB), "state": "queued"}
+            f.save_queue()
+            f.flush_queue()
+            assert not os.path.exists(path)
+            f.saved = time.time() - 2000
+            f.flush_queue()
+            assert list(wire.read_json(path)) == ["a-0"]
+            f.queue["a-1"] = {"job": dict(JOB), "state": "queued"}
+            f.save_queue(at_once=True)
+            assert len(wire.read_json(path)) == 2
+        finally:
+            scheduler.QUEUE_WAIT = 0
+
+
+def test_a_worker_back_after_a_gap_keeps_its_flights():
+    """After a gap longer than the lease, with the scheduler started again or not."""
+    def poll(f):
+        return f.poll("w", {"running": ["j1-0"], "free": 0})["cancel"]
+
+    for restart in (False, True):
+        with tempfile.TemporaryDirectory() as tmp:
+            wire.write_json(os.path.join(tmp, "queue.json"), {"j1-0": {
+                "job": dict(JOB), "name": "a", "state": "leased", "worker": "w", "heard": 0,
+                "lost": 0, "had": ["w"], "note": "", "pin": None}})
+            f = scheduler.Farm(tmp, log=lambda _: None)
+            if restart:
+                f.save_queue(at_once=True)
+                f = scheduler.Farm(tmp, log=lambda _: None)
+            f.expire(time.time() + scheduler.LEASE + 1)
+            assert f.queue["j1-0"]["state"] == "queued" and f.queue["j1-0"]["lost"] == 1
+            assert poll(f) == []
+            r = f.queue["j1-0"]
+            assert (r["state"], r["worker"], r["lost"], r["note"]) == ("leased", "w", 0, "")
+            # Not when another has it since, or it was called off.
+            r.update(worker="x", had=["w", "x"], heard=time.time())
+            assert poll(f) == ["j1-0"]
+            r.update(state="queued", worker=None, note="cancelled")
+            assert poll(f) == ["j1-0"]
 
 
 def test_cut_line():

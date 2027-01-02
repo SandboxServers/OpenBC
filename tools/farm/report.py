@@ -181,7 +181,7 @@ def figures(rows, key):
 def gather(state, since, now=None):
     now = now or time.time()
     machines = wire.read_json(os.path.join(state, "machines.json"), {})
-    queue = wire.read_json(os.path.join(state, "queue.json"), {})
+    queue = wire.read_queue(state)
     scrub = scrubber(machines)
     fights = fights_of(queue, now - since)
     out = {}
