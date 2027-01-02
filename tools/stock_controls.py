@@ -1135,6 +1135,9 @@ def run(a):
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "over" if over else "never over"
                 if not over:     # its threads, twice, before anything ends it
+                    subprocess.run([sys.executable, os.path.join(ROOT, "tools", "stock_console.py"),
+                                    str(alpha.process.pid), path("game_console.txt")],
+                                   creationflags=0x08000000, timeout=60)    # no window of its own
                     for tag in ("freeze1", "freeze2"):
                         where_it_stands(alpha, a.out)
                         for end in ("txt", "dmp"):
