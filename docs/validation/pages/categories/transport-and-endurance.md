@@ -4,11 +4,12 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Transport and endurance |  |  | 3 | 3 |  | 7 | 1 | 14 |
+| Transport and endurance |  |  | 4 | 3 |  | 6 | 1 | 14 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
 | [NET-06](../checks/NET-06.md) | To renew | Measured: counted over many runs | Duels over a slow, losing line with a short cut play like the original: nobody drops, no death goes unseen, and both games are back as quickly. |
+| [NET-09](../checks/NET-09.md) | To renew | Measured in paired games | A player whose router changes their port mid-match plays on, as on the original. |
 | [NET-11](../checks/NET-11.md) | To renew | Measured: the messages of both servers compared | An idle player's line is kept the same way: one small message every five seconds, each way. |
 | [NET-13](../checks/NET-13.md) | To renew | Measured: the messages of both servers compared | The two unused message types never appear in any recorded game traffic. |
 | [NET-03](../checks/NET-03.md) | Different | Recorded notes, no paired runs | No ship in play goes missing over a bad line. A player who joins is not sent the dead ships of earlier lives that the original still sends. |
@@ -18,7 +19,6 @@
 | [NET-02](../checks/NET-02.md) | In progress | Recorded notes, no paired runs | With lost, doubled and reordered packets ours does as the original. A wrap of the message numbers has not been reached. |
 | [NET-05](../checks/NET-05.md) | In progress | Recorded notes, no paired runs | Two deaths and a join while one player stands still end alike on both. Flown undrawn only, and the queue's peak was not measured. |
 | [NET-08](../checks/NET-08.md) | In progress | Measured in paired games, not complete | Dropped after 45 s on both. A client whose game stood still 60 s is told 'timed out' by both; ours left it standing 15 s first, now mended. |
-| [NET-09](../checks/NET-09.md) | In progress | Measured in paired games, not complete | A player whose port changes mid-match plays on, as on the original; screens drawn are still to show it. |
 | [NET-10](../checks/NET-10.md) | In progress | Measured in paired games, not complete | Stopping the server during a game looks alike. In the lobby, at the results and with packet loss it is untried. |
 | [NET-12](../checks/NET-12.md) | In progress | Recorded notes, no paired runs | The four repair and explosion messages have the same shape and receivers; how many copies go out is not settled. |
 | [NET-07](../checks/NET-07.md) | Open | Not looked at | Soak multiple rounds through wrap, long empty interval, mass reconnect and shutdown |
