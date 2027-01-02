@@ -360,6 +360,17 @@ static const char FLY[] =
     "\tmission.PutOff('a', 2, 5)\n"
     "def Many():\n"
     "\tfor i in range(3000): App.TGSequence_Create()\n"
+    "def Sides():\n"
+    "\tship('Raider 1').SetNetPlayerID(-1)\n"
+    "\tship('Raider 2').SetNetPlayerID(-2)\n"
+    "def Listens():\n"
+    "\timport MissionLib\n"
+    "\tApp.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_OBJECT_COLLISION, MissionLib.GetMission(), __name__ + '.Met')\n"
+    "def Met(it, event):\n"
+    "\ta, b = App.ShipClass_Cast(event.GetSource()), App.ShipClass_Cast(event.GetDestination())\n"
+    "\tlog.append('%s into %s, %d point, %d' % (a.GetName(), b.GetName(), event.GetNumPoints(), event.GetCollisionForce() > 0 and event.GetPoint(0).x > 4000))\n"
+    "\tb.GetHull().SetCondition(b.GetHull().GetCondition() - 100.0)\n"
+    "def Breaks(): ship('Raider 1').DestroySystem(ship('Raider 1').GetHull())\n"
     "def Goes(): \n"
     "\ts = ship('Raider 1')\n"
     "\ts.SetAI(plain(s, 'Go', 'Depot'))\n"
@@ -2128,6 +2139,30 @@ TEST(a_mission_calls_itself_later)
     SAYS("Multiplayer.Episode.Waves.Waves", "seen", "told a+, told a++");
 }
 
+/* Ships of a side: on the original a mod's own script says what comes of it, not the host */
+TEST(a_script_hears_of_ships_of_a_side_that_meet)
+{
+    f32 lost[2], fastest;
+    ASSERT(raider() && bc_script_ship_named("Raider 2"));
+    ASSERT(runs("Fly", "Sides") && meet(20.0f, 8.0f, lost, &fastest));
+    ASSERT(lost[0] == 0.0f && lost[1] == 0.0f && fastest < 0.0f);       /* pushed apart, and no more */
+    LOGS("");
+    ASSERT(runs("Fly", "Listens") && meet(20.0f, 8.0f, lost, &fastest));
+    printf("(hull %.0f and %.0f) ", lost[0], lost[1]);
+    LOGS("Raider 2 into Raider 1, 1 point, 1, Raider 1 into Raider 2, 1 point, 1");
+    g_collision_dmg = false;
+    const bool met = meet(20.0f, 8.0f, lost, &fastest);
+    g_collision_dmg = true;
+    ASSERT(met && fastest == 8.0f);                 /* and with collisions off they pass */
+    LOGS("");
+
+    /* What the script does to a ship counts when its call is over */
+    const int slot = bc_script_ship_named("Raider 1")->slot;
+    ASSERT(g_peers.peers[slot].ship.alive && runs("Fly", "Breaks"));
+    bc_script_mission_tick();
+    ASSERT(!g_peers.peers[slot].ship.alive && g_peers.peers[bc_script_ship_named("Raider 2")->slot].ship.alive);
+}
+
 /* One that is destroyed by it is lost to nobody */
 TEST(a_script_ship_lost_by_running_into_another_is_nobodys_kill)
 {
@@ -3317,6 +3352,7 @@ TEST_MAIN_BEGIN()
     RUN(ships_of_a_script_that_meet_are_hurt);
     RUN(a_ship_nobody_steers_yet_drifts_off_when_hit);
     RUN(a_mission_calls_itself_later);
+    RUN(a_script_hears_of_ships_of_a_side_that_meet);
     RUN(a_script_ship_lost_by_running_into_another_is_nobodys_kill);
     RUN(a_scripts_ship_is_harmed_by_a_nebula_and_a_planet);
     RUN(a_free_place_is_free_of_planets_too);
