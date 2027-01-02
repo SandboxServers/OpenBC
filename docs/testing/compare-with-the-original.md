@@ -69,6 +69,7 @@ repository's `data` folder if there's none.
 | `server.tsv` and the other `.tsv` files | ship tracks: where every ship was, and its health |
 | `sent.tsv` | every message the players sent to our server |
 | `steps.json` | each step, the pilot's answer and what each screen had |
+| `memory.tsv` | in a scene that measures memory: time, game, bytes of the page file, bytes in memory, written at each step |
 | `run.json` | scene, builds, and marks of the data, pilot, clock helper, game scripts and game program |
 
 The marks in `run.json` are how a comparison knows that two runs are alike. To reproduce a recorded result, compare
