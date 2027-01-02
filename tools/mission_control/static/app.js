@@ -365,7 +365,7 @@ function sincePanel() {
 }
 // A closed check can still hang on the proof of the test pilot it was flown with: said wherever the number is.
 function pilotWaits(r) {
-  return r.waiting ? `<p><b>${r.waiting}</b> of these ${r.waiting === 1 ? 'is' : 'are'} not final yet. ${r.waiting === 1 ? 'It was' : 'They were'} tested with a newer version of our test pilot, and we are still making sure that the pilot itself doesn’t change the result. If it does, ${r.waiting === 1 ? 'it opens' : 'they open'} again.</p>` : '';
+  return r.waiting ? `<p><b>${r.waiting}</b> of the ${r.closed} ${r.waiting === 1 ? 'is' : 'are'} not final yet. ${r.waiting === 1 ? 'It was' : 'They were'} tested with a newer version of our test pilot, and we are still making sure that the pilot itself doesn’t change the result. If it does, ${r.waiting === 1 ? 'it opens' : 'they open'} again.</p>` : '';
 }
 function progressPanel(full) {
   const r = S.records;
