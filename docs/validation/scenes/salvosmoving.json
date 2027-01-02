@@ -1,7 +1,7 @@
 [
  {
-  "version": 2,
-  "about": "ORD-04: a Sovereign fires its torpedoes while it flies (without a target, then at a ship ahead), and at a ship crossing ahead from the left. Rule, set before flying: 3 runs a side; without a target the way and speed of the torpedoes within 5 degrees and 5 % of the original's; at the crossing ship the way at launch within 5 degrees, and the share of torpedoes that take a shield or hull off it within what the original's runs give, widened by one torpedo. Version 2: the trigger held 3 s of game time by the shooter's own game, as the held time of version 1 was not controlled. Added 1 January before the drawn pairs (skew: group fire, twos and fours, skews the tubes' shots): the same tubes fire in the same order as in the original's runs; each launch point off its line of flight, in the shooter's frame, within the original's range widened by 0.05; the time between the launches of one order within the original's range widened by 0.1 s; speed within 5 % of the original's; and no torpedo takes shield or hull off the ship it came from.",
+  "version": 3,
+  "about": "ORD-04: a Sovereign fires its torpedoes while it flies (without a target, then at a ship ahead), and at a ship crossing ahead from the left. Rule, set before flying: 3 runs a side; without a target the way and speed of the torpedoes within 5 degrees and 5 % of the original's; at the crossing ship the way at launch within 5 degrees, and the share of torpedoes that take a shield or hull off it within what the original's runs give, widened by one torpedo. Version 2: the trigger held 3 s of game time by the shooter's own game, as the held time of version 1 was not controlled. Added 1 January before the drawn pairs (skew: group fire, twos and fours, skews the tubes' shots): the same tubes fire in the same order as in the original's runs; each launch point off its line of flight, in the shooter's frame, within the original's range widened by 0.05; the time between the launches of one order within the original's range widened by 0.1 s; speed within 5 % of the original's; and no torpedo takes shield or hull off the ship it came from. Version 3: Beta stands 60 to the side, as Alpha flew into it after the first volley.",
   "setup": {
    "mission": "Mission1",
    "map": 3,
@@ -16,7 +16,7 @@
    "Beta": {
     "apart": 10,
     "ship": 5,
-    "at": "0 60 0",
+    "at": "60 60 0",
     "team": 0,
     "shots": 1
    },
