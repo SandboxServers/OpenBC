@@ -92,7 +92,8 @@ The ones players may not fly are Mission5's starbase and the stations and outpos
 | `sensor_range` | How far the sensors reach. |
 | `phaser_banks`, `torpedo_tubes`, `pulse_weapons`, `tractor_beams` | How many of each. |
 | `phasers_single`, `pulses_single`, `can_cloak`, `has_tractor` | What the ship can do. |
-| `pulses_aimed`, `torpedoes_aimed` | Whether a ship flown by a script fires them only with the target ahead of one of them. Older data has neither: both are aimed then. |
+| `pulses_aimed` | Whether a ship flown by a script fires its cannons only with the target ahead of one of them. Older data lacks it: they are aimed then. |
+| `torpedoes_aimed` | What the ship's own file says, not used: the game aims every ship's torpedoes, and so does the server. |
 | `torpedo_types`, `torpedo_store` | Torpedo types carried, and how many of each. |
 | `max_repair_points`, `num_repair_teams` | Repair crews. |
 

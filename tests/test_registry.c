@@ -1560,15 +1560,15 @@ TEST(a_mods_timings_come_from_its_data)
     bc_registry_free(&reg);
 }
 
-/* Data made before they were known says nothing of it, or nonsense: both are aimed, as they were. */
-TEST(older_data_has_every_weapon_aimed)
+/* Data made before it was known says nothing of it, or nonsense: the cannons are aimed, as they were. */
+TEST(older_data_has_the_cannons_aimed)
 {
-    static const struct { const char *says; bool bolts, torpedoes, not_said; } DATA[] = {
-        { "", false, false, true },
-        { ",\"pulses_aimed\":false", true, false, true },
-        { ",\"pulses_aimed\":0,\"torpedoes_aimed\":\"no\"", false, false, true },
-        { ",\"pulses_aimed\":true,\"torpedoes_aimed\":true", false, false, false },
-        { ",\"pulses_aimed\":true,\"torpedoes_aimed\":false", false, true, false },
+    static const struct { const char *says; bool bolts, not_said; } DATA[] = {
+        { "", false, true },
+        { ",\"pulses_aimed\":false", true, false },
+        { ",\"pulses_aimed\":0", false, true },
+        { ",\"pulses_aimed\":true", false, false },
+        { ",\"torpedoes_aimed\":false", false, true },
     };
     const char *path = "test_registry_aimed.json";
     static bc_game_registry_t reg;
@@ -1580,8 +1580,7 @@ TEST(older_data_has_every_weapon_aimed)
         fclose(f);
         if (!bc_registry_load(&reg, path)) continue;
         const bc_ship_class_t *cls = &reg.ships[0];
-        right += cls->pulses_unaimed == DATA[i].bolts && cls->torpedoes_unaimed == DATA[i].torpedoes &&
-                 cls->aiming_not_said == DATA[i].not_said;
+        right += cls->pulses_unaimed == DATA[i].bolts && cls->aiming_not_said == DATA[i].not_said;
         bc_registry_free(&reg);
     }
     remove(path);
@@ -1727,7 +1726,7 @@ TEST_MAIN_BEGIN()
     RUN(a_disabled_cloak_drops_and_no_shields_while_cloaked);
     RUN(a_number_is_another_ship_in_another_mod);
     RUN(a_mods_timings_come_from_its_data);
-    RUN(older_data_has_every_weapon_aimed);
+    RUN(older_data_has_the_cannons_aimed);
     RUN(tubes_that_hold_too_many_are_counted_to_255);
     RUN(a_part_of_itself_is_refused);
     RUN(engines_with_every_pod_gone_are_off);
