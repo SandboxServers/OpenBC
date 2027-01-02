@@ -1883,7 +1883,7 @@ Not long ago we wrote that a mission doesn't follow you when you warp. You left,
 
 Now it hears that you've gone and where you've arrived. Ships it makes "where the players are" appear where the players are. That sounds like the least you could ask of it. It took a while.
 
-It works in our tests, with a stand-in for a captain. No real mission has been flown with it yet, and captains who go somewhere else than the leader are still on their own.
+One real mission has been flown this way, by our computer captains. They warped twelve times, and the mission went on. No person has flown it yet, and no original game. Captains who go somewhere else than the leader are still on their own.
 
 ## pr 546 547 550 551 | merged | 2027-01-02T07:00Z | Say what you mean
 = For hosts: the server now refuses a misspelled friendly-fire setting, and it says so if it checks only some of a player's files.
