@@ -18,7 +18,7 @@ BeamFire. Phasers only use StartFiring, 0x07, and StopFiring, 0x08.)
 
 ## What the host does
 
-It passes every shot on, whatever its own idea of the ship's state, and then flies the bolt
+It passes a shot on whatever its own idea of the ship's charge (it drops one from a weapon the ship does not have, and floods), and then flies the bolt
 itself. Its own copy does the damage.
 
 - The bolt is the one in the weapon's script (`SetModuleName`): `projectile` in our
