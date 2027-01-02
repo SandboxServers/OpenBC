@@ -263,7 +263,7 @@ FN(create_ship)
     const bc_script_ship_t *has = name[0] ? bc_script_ship_named(name) : NULL;
     if (has && has->player <= 0) return py_none();
     /* A story's station may be one the map already has: that one is the mission's then. */
-    for (int i = 0; bc_script_story_on() && name[0] && i < g_world.ship_count; i++) {
+    for (int i = 0; bc_script_story_on() && name[0] && i < g_world.ship_count && BC_BASE_SLOT + 1 + i < bc_ship_slots(); i++) {
         const int at = BC_BASE_SLOT + 1 + i;
         const bc_peer_t *p = &g_peers.peers[at];
         if (strcmp(g_world.ships[i].name, name) || g_world.ships[i].species != g_registry.ships[idx].species_id ||
