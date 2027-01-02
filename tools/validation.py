@@ -339,6 +339,13 @@ def rule_files():
     return out
 
 
+def difference_problems(text):
+    """deliberate-differences.md: a difference's number stands once, in one table."""
+    seen = collections.Counter(re.findall(r"^\| *(DIFF-\d+) *\|", text, re.MULTILINE))
+    return [f"deliberate-differences.md: {name} is used {n} times"
+            for name, n in sorted(seen.items()) if n > 1]
+
+
 def rule_problems(files, checks, runs, closures=(), root=ROOT):
     """What is wrong with the rules, one line each. The reference is not needed."""
     out = []
@@ -653,6 +660,8 @@ def main():
         return 1
     wrong = problems(checks, runs, closures=closures)
     wrong += rule_problems(rules, checks, runs, closures)
+    with open(os.path.join(HOME, "deliberate-differences.md"), encoding="utf-8") as f:
+        wrong += difference_problems(f.read())
     wrong += release_problems(validation_pages.table("releases.csv"), checks)
     wrong += [f"scene {name}: in scenes.json and in scenes/{name}.json" for name in scenes.TWICE]
     pages = {"STATUS.md": status_page(checks, runs, closures, rules),
