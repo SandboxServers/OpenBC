@@ -275,6 +275,8 @@ py_val bc_script_story_bridge(py_vm *vm, const char *name);   /* of Bridge.Bridg
 void   bc_script_mission_delete(bc_script_ship_t *s);
 /* pSet.DeleteObjectFromSet(name) in the region of that place */
 void   bc_script_story_delete_named(const char *name, int place);
+py_val bc_script_preload_ship(py_vm *vm, py_val self, const py_val *arg, int n);
+py_val bc_script_the_mission(py_vm *vm);          /* the episode is the same object here */
 const py_type *bc_script_story_stands(void *ctx, const char *full);     /* for py_host.stands */
 /* A ship warps, in a campaign mission: it has left its set; it is in its new one. */
 void   bc_script_ship_left(const bc_script_ship_t *ship);
@@ -291,7 +293,7 @@ bool   bc_script_story_place(const char *region, const char *name,
                              bc_vec3_t *pos, bc_vec3_t *fwd, bc_vec3_t *up);
 /* A rule of the single player's the mission goes on without, said once: the written list */
 enum { STORY_FRIENDLY_FIRE, STORY_WARP, STORY_VIEWSCREEN, STORY_INVINCIBLE, STORY_SPLASH, STORY_PRIORITY,
-       STORY_SENSORS, STORY_FIRING, STORY_ORDERS, STORY_STOCK, STORY_SAVING };
+       STORY_SENSORS, STORY_FIRING, STORY_ORDERS, STORY_STOCK, STORY_SAVING, STORY_LOADS };
 void   bc_script_story_left_out(int what);
 extern bool bc_story_try;                           /* --story-try */
 /* A mission asks to be told of these events. false: never raised here, and not left out */
