@@ -271,7 +271,7 @@ py_val bc_script_for_the_eye(py_vm *vm);            /* takes anything, does noth
 py_val bc_script_damage_ship(py_vm *vm, py_val self, const py_val *arg, int n);
 py_val bc_script_set_share(py_vm *vm, py_val self, const py_val *arg, int n);
 py_val bc_script_story_bridge(py_vm *vm, const char *name);   /* of Bridge.BridgeUtils */
-/* the ship goes, without a wreck; never a player's */
+/* the ship goes, without a wreck; the caller sees to it that it's no player's */
 void   bc_script_mission_delete(bc_script_ship_t *s);
 /* pSet.DeleteObjectFromSet(name) in the region of that place */
 void   bc_script_story_delete_named(const char *name, int place);
