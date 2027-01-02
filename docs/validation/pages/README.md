@@ -53,6 +53,6 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Projectile inventory](categories/projectile-inventory.md) |  | 2 |  |  |  | 13 |  | 15 |
 | [System inventory](categories/system-inventory.md) |  |  |  |  |  | 9 |  | 9 |
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 18 |  |  | 10 |  | 32 |
-| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 22 | 1 |  | 16 |  | 45 |
+| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 22 | 2 |  | 15 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 2 | 4 | 6 |
-| **All** |  | 30 | 80 | 8 | 1 | 201 | 30 | 350 |
+| **All** |  | 30 | 80 | 9 | 1 | 200 | 30 | 350 |
