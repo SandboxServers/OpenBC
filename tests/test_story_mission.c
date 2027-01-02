@@ -133,6 +133,14 @@ static const char WARPS[] =
     "def InCloud(ship, event):\n"
     "\timport loadspacehelper\n"
     "\tloadspacehelper.CreateShip('Galor', ship.GetContainingSet(), 'Cloud', 'Dock')\n"
+    "\tdoomed = loadspacehelper.CreateShip('Galor', ship.GetContainingSet(), 'Doomed', 'LoneAt')\n"
+    "\tdoomed.AddPythonFuncHandlerForInstance(App.ET_ENTERED_NEBULA, __name__ + '.Gone')\n"
+    "\tdoomed.AddPythonFuncHandlerForInstance(App.ET_ENVIRONMENT_DAMAGE, __name__ + '.Wrongly')\n"
+    "def Gone(ship, event):\n"
+    "\tApp.MultiplayerGame_Cast(App.Game_GetCurrentGame()).DeleteObjectFromGame(ship)\n"
+    "def Wrongly(ship, event):\n"
+    "\timport loadspacehelper\n"
+    "\tloadspacehelper.CreateShip('Galor', MissionLib.GetPlayerSet(), 'Ghost', 'Dock')\n"
     "def Burnt(ship, event):\n"
     "\timport loadspacehelper\n"
     "\tloadspacehelper.CreateShip('Galor', ship.GetContainingSet(), 'Singed', 'Dock')\n"
@@ -574,6 +582,13 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     time_goes(0.5f);
     ASSERT(slot_of("Cloud"));
     ASSERT(slot_of("Singed"));
+    /* One that goes the moment it hears of the nebula does not go on to burn there. */
+    const int doomed = slot_of("Doomed");
+    ASSERT(doomed);
+    cloud->centre[0] = g_peers.peers[doomed].ship.pos;
+    time_goes(1.5f);
+    ASSERT_EQ_INT(0, slot_of("Doomed"));
+    ASSERT_EQ_INT(0, slot_of("Ghost"));
     g_world.nebula_count--;
     /* Who joins is told the map as with no script, and nothing of the story stops at it. */
     forget();

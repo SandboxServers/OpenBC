@@ -585,26 +585,39 @@ static void goes_with(int place)
     snprintf(g_s.region, sizeof(g_s.region), "%s",
              place ? bc_world_place_name(&g_world, (u8)place) : g_s.home);
 }
+/* A deleted ship's row is let go while its seat still says alive. */
+static bool in_the_game(const bc_script_ship_t *s)
+{
+    return (s->state == HERE || s->state == BURNING) && g_peers.peers[s->slot].has_ship && still_there(s);
+}
+/* The mission hears news at once, and may do anything on it: also take that very ship out. */
+static bool news(const bc_script_ship_t *s, const char *kind)
+{
+    const i32 id = s->id;
+    bc_script_mission_news(kind, id);
+    return s->id == id && in_the_game(s);
+}
+
 /* A nebula entered or left, and what burns: the server's own world says, as its damage does. */
 static void follow_surroundings(void)
 {
     for (int i = 0; !g_s.starting && i < BC_SCRIPT_SHIPS; i++) {
         bc_script_ship_t *s = &g_script_ships[i];
         const bc_ship_class_t *cls;
-        if (!still_there(s)) continue;
+        if (!in_the_game(s)) continue;
         const bc_ship_state_t *ship = bc_script_ship_state(s, &cls);
         if (!ship || !cls) continue;
         const bool in = bc_world_in_nebula(&g_world, ship->place, ship->pos, cls->radius);
         if (in != s->in_cloud) {
             s->in_cloud = in;
-            bc_script_mission_news(in ? "ET_ENTERED_NEBULA" : "ET_EXITED_NEBULA", s->id);
+            if (!news(s, in ? "ET_ENTERED_NEBULA" : "ET_EXITED_NEBULA")) continue;
         }
         if (g_game_time - s->burnt_at < 1.0f && g_game_time >= s->burnt_at) continue;
         for (int w = 0; w < bc_world_sources(&g_world); w++) {
             f32 shields, hull;
             if (!bc_world_burn(&g_world, w, ship, cls, &shields, &hull)) continue;
             s->burnt_at = g_game_time;
-            bc_script_mission_news("ET_ENVIRONMENT_DAMAGE", s->id);
+            news(s, "ET_ENVIRONMENT_DAMAGE");
             break;
         }
     }
@@ -622,8 +635,7 @@ static void follow_warps(void)
         const bool warping = p->ship.place == BC_PLACE_WARPING;
         if (warping && !s->in_warp) {
             s->in_warp = true;
-            bc_script_mission_news("ET_START_WARP_NOTIFY", s->id);
-            bc_script_ship_left(s);
+            if (news(s, "ET_START_WARP_NOTIFY")) bc_script_ship_left(s);
         } else if (!warping) {
             /* the players' region goes where the lead's ship goes, also to another lead's */
             const bool arrived = s->in_warp || (s == lead && p->ship.place != g_s.place);
