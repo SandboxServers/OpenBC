@@ -5144,6 +5144,9 @@ TEST(who_came_with_an_older_file_is_told_to_restart)
         bc_handle_file_received(2);
         says_it_has_parts(2, BC_FIX_TORPEDO | g_required_parts);
         g_peers.peers[2].state = PEER_IN_GAME;
+        /* As at a real join: a line still owed to the seat from an earlier test would
+         * go out between the ticks below on a slow run. */
+        bc_shots_join(2);
         bc_client_fix_tick(bc_ms_now());
         ASSERT(!last_says(2, "quit your game"));        /* no ship yet */
         g_peers.peers[2].has_ship = true;
