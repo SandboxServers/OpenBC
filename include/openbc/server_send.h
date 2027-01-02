@@ -33,6 +33,10 @@ void bc_keep_line_alive(int slot, u32 now);
 /* Flush a peer's outbox with optional SEND trace logging. */
 void bc_flush_peer(int slot);
 
+/* Sends what is queued, with the acknowledgements due to be said again. Those do not
+ * count as speaking: a line with nothing else gets its "nothing" as before. */
+void bc_flush_with_acks(int slot, u32 now_ms);
+
 /* Relay a message to all connected peers except the sender.
  * Uses reliable delivery for guaranteed opcodes, unreliable otherwise. */
 void bc_relay_to_others(int sender_slot, const u8 *payload, int payload_len,
