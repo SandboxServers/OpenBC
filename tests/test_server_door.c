@@ -1809,6 +1809,55 @@ done:
     bc_net_shutdown();
 }
 
+/* What the command line says beats the file, and what only the file says holds: asked
+ * as a browser asks. The list counts one seat less than --max (the host's), and a
+ * kill limit of a points game in points. */
+TEST(the_command_line_beats_the_file)
+{
+    bc_test_server_t srv;
+    char buf[1024] = { 0 };
+    bc_socket_t s;
+    bool opened = false;
+    memset(&srv, 0, sizeof(srv));
+    FILE *f = fopen("test_door_both.toml", "w");
+    ASSERT(f != NULL);
+    fputs("[server]\nport = 1\nname = \"FromFile\"\nmax_players = 4\n"
+          "[game]\ntime_limit = 5\nfrag_limit = 3\n", f);
+    fclose(f);
+    CHECK(bc_net_init());
+    g_test_server_args[0] = "--config";
+    g_test_server_args[1] = "test_door_both.toml";
+    g_test_server_args[2] = "-n";
+    g_test_server_args[3] = "FromLine";
+    g_test_server_args[4] = "--max";
+    g_test_server_args[5] = "6";
+    CHECK(test_server_start(&srv, SD_PORT, SD_MANIFEST));    /* -p beats port = 1 */
+    CHECK(bc_socket_open(&s, 0));
+    opened = true;
+    {
+        const bc_addr_t at = { htonl(0x7F000001), htons(SD_PORT) };
+        const u8 query[] = "\\status\\";
+        bc_addr_t from;
+        int got = 0;
+        for (int i = 0; i < 50 && got <= 0; i++) {
+            bc_socket_send(&s, &at, query, sizeof(query) - 1);
+            Sleep(100);
+            got = bc_socket_recv(&s, &from, (u8 *)buf, sizeof(buf) - 1);
+        }
+        CHECK(got > 0);
+    }
+    CHECK(strstr(buf, "\\hostname\\FromLine\\") != NULL);
+    CHECK(strstr(buf, "\\maxplayers\\5\\") != NULL);
+    CHECK(strstr(buf, "\\timelimit\\5\\") != NULL);
+    CHECK(strstr(buf, "\\fraglimit\\30000\\") != NULL);
+done:
+    if (opened) bc_socket_close(&s);
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    test_server_stop(&srv);
+    remove("test_door_both.toml");
+    bc_net_shutdown();
+}
+
 TEST(a_wrong_number_in_the_file_is_refused)
 {
     FILE *f = fopen("test_door_bad.toml", "w");
@@ -1869,6 +1918,7 @@ TEST_MAIN_BEGIN()
     RUN(a_taken_port_ends_the_server_with_exit_code_1);
     RUN(a_lan_port_that_is_none_is_refused);
     RUN(no_lan_and_the_lan_port_as_game_port_are_refused);
+    RUN(the_command_line_beats_the_file);
     RUN(a_wrong_number_in_the_file_is_refused);
     RUN(a_file_that_is_not_there_or_cannot_be_read_is_refused);
     RUN(a_setting_that_is_no_number_or_out_of_range_is_refused);

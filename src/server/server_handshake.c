@@ -181,7 +181,10 @@ void bc_try_restore_reconnect_score(int slot, const char *name)
     tell_score_of(slot);
 
     if (g_team_mode) {
-        for (int team = 0; team < 2; team++) {
+        i32 teams[2] = { 0, 1 };
+        bc_script_score_order(teams, 2);
+        for (int t = 0; t < 2; t++) {
+            const int team = teams[t];
             u8 team_buf[16];
             int tlen = bc_build_team_score(team_buf, sizeof(team_buf),
                                             (u8)team,
