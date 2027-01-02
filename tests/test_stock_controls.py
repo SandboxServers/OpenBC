@@ -2158,6 +2158,21 @@ def checks(verdicts, by_scene):
             over.set()
             stock_controls.look_when_still("alpha", game, data, over, 0.0)
             check("and not after the scene", look.call_count, stock_controls.LOOKS)
+        sizes = iter([{"commit": 5, "working": 3}, "no list: 5", {"commit": 7, "working": 4}])
+        with mock.patch.object(stock_controls.stock_lab, "job_memory", side_effect=lambda job: next(sizes)):
+            sides = {"alpha": mock.Mock(), "beta": mock.Mock()}
+            first = stock_controls.memory_of(sides, data)
+            stock_controls.memory_of({"alpha": mock.Mock(), "gamma": object()}, data)
+        with open(os.path.join(data, "memory.tsv"), encoding="utf-8") as f:
+            rows = [line.rstrip("\n").split("\t")[1:] for line in f]
+        check("each look at the games' memory is on disk at once", rows,
+              [["alpha", "5", "3"], ["beta", "no list: 5"], ["alpha", "7", "4"],
+               ["gamma", "no job: object"]])
+        check("and the step has it as before", first,
+              {"alpha": {"commit": 5, "working": 3}, "beta": "no list: 5"})
+        with mock.patch.object(stock_controls.stock_lab, "job_memory", return_value="x"):
+            check("a folder that is gone ends no flight",
+                  stock_controls.memory_of({"alpha": mock.Mock()}, os.path.join(data, "gone")), {"alpha": "x"})
         # 7 starts 8 starts 9; 10 is the same program in another copy's folder
         family = [(8, 7, "play.exe"), (9, 8, "Game.exe"), (10, 1, "game.exe"), (7, 1, "python.exe")]
         check("a game is found by who started it",
