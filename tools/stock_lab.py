@@ -577,21 +577,19 @@ class StockGame:
             found = self.held()
             if found and min(found) > self.next:
                 time.sleep(0.05)        # read again: a file half written looks like a gap
-                found = self.held() or found
+                found = {**found, **self.held()}    # the file may have moved on since
             if found and min(found) > self.next:
                 self.dropped += min(found) - self.next
                 self.next = min(found)      # more came than the file holds
                 self.missed = True
-            new = []
             while self.next in found:
                 fine_time(found[self.next])
-                new.append(found[self.next])
+                self.lines.append(found[self.next])     # kept, whatever a write raises
                 self.log.write("\t".join(found[self.next]) + "\n")
                 self.track_line(found[self.next])
                 self.next += 1
             self.log.flush()
             self.track.flush()
-            self.lines += new
 
     def held(self):
         """{number: fields} of the lines the pilot's file holds now."""

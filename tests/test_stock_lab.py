@@ -71,22 +71,26 @@ def read_while_nobody_waits(folder):
 
     g = game(folder)
     g.keep_reading()
-    handed = []
-    for last in range(10, 130, 10):
-        write(g, last)
-        time.sleep(0.5)
-        if last % 40 == 10:
-            handed += g.poll()
-    handed += g.poll()
-    g.stop.set()
-    g.reader.join()
-    said = [int(line[3]) for line in g.lines]
-    whole = said == list(range(120)) and handed == g.lines and g.dropped == 0
-    write(g, 200)
-    g.poll()
-    ok = whole and g.dropped == 60 and g.missed
-    g.log.close()
-    g.track.close()
+    try:
+        handed = []
+        for last in range(10, 130, 10):
+            write(g, last)
+            time.sleep(0.5)
+            if last % 40 == 10:
+                handed += g.poll()
+        handed += g.poll()
+        g.stop.set()
+        g.reader.join()
+        said = [int(line[3]) for line in g.lines]
+        whole = said == list(range(120)) and handed == g.lines and g.dropped == 0
+        write(g, 200)
+        g.poll()
+        ok = whole and g.dropped == 60 and g.missed
+    finally:
+        g.stop.set()
+        g.reader.join()
+        g.log.close()
+        g.track.close()
     with open(g.log.name, encoding="utf-8") as f:
         ok = ok and len(f.read().splitlines()) == 140
     return ok
@@ -105,14 +109,16 @@ def reader_tells_what_it_raised(folder):
 
     g.held = held
     g.keep_reading()
-    for n in range(3):
-        with open(os.path.join(g.folder, "pilot.cfg"), "w", encoding="latin-1") as f:
-            f.write("x" * (n + 1))
-        time.sleep(0.5)
-    g.stop.set()
-    g.reader.join()
-    g.log.close()
-    g.track.close()
+    try:
+        for n in range(3):
+            with open(os.path.join(g.folder, "pilot.cfg"), "w", encoding="latin-1") as f:
+                f.write("x" * (n + 1))
+            time.sleep(0.5)
+    finally:
+        g.stop.set()
+        g.reader.join()
+        g.log.close()
+        g.track.close()
     return len(calls) > 1 and "foresaw" in (g.reader_failed or "")
 
 
