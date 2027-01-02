@@ -17,4 +17,6 @@
 
 Seen 1 January, scene repairtold, three drawn pairs on c24bc48a (repair08-drawn): the first torpedo lowers the same eight systems by alike amounts; the second lowers parts 6, 7 and 8 by 51.8 on ours and about 37 on the original (part 9 by 54 and 46), 3 of 3 each. Cause not shown; combat damage is changing where a line meets the hull (#496). Flown again on that mend.
 
+**Finding:** seen
+
 **Test or tool:** tests/test_combat_damage.c
