@@ -54,5 +54,5 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [System inventory](categories/system-inventory.md) |  |  |  |  |  | 9 |  | 9 |
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 18 |  |  | 10 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 22 | 2 |  | 15 |  | 45 |
-| [Interactions](categories/interactions.md) |  |  |  |  |  | 2 | 4 | 6 |
-| **All** |  | 30 | 83 | 9 | 1 | 202 | 25 | 350 |
+| [Interactions](categories/interactions.md) |  |  |  |  |  | 3 | 3 | 6 |
+| **All** |  | 30 | 83 | 9 | 1 | 203 | 24 | 350 |

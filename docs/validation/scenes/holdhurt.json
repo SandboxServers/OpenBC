@@ -1,0 +1,134 @@
+[
+ {
+  "version": 2,
+  "about": "FIRE-05: a Vor'cha holds phasers and cannons while banks are destroyed and repaired, the target is let go and taken again, and then its own ship destroys itself; what is fired after each, and after the new ship is there.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 7,
+    "at": "0 0 0",
+    "team": 0,
+    "banks": 1
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 20 0",
+    "team": 0
+   },
+   "limits": {},
+   "record": true
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 2.0,
+   "shield": 4.0
+  },
+  "tolerance_from": "As controls.",
+  "steps": [
+   {
+    "do": "target Beta",
+    "watch": 3,
+    "answer": "done",
+    "look": "gear hurt",
+    "events": [
+     "Alpha target=Beta"
+    ]
+   },
+   {
+    "do": "fire primary 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "fire tertiary 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 0 Disruptor",
+    "watch": 4,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 0 Port_Cannon",
+    "watch": 4,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 6,
+    "answer": "waited",
+    "look": "gear hurt",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 400 Disruptor",
+    "watch": 4,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 400 Port_Cannon",
+    "watch": 6,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "target none",
+    "watch": 5,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "target Beta",
+    "watch": 6,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 15,
+    "answer": "waited",
+    "look": "gear hurt",
+    "events": []
+   },
+   {
+    "do": "fire primary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "fire tertiary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   }
+  ]
+ }
+]
