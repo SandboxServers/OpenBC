@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 222 of 350 checks are not closed.
+**This is not an all-clear:** 220 of 350 checks are not closed.
 
 0 are final and 30 are ready for the next release.
 
@@ -27,7 +27,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
 | [Evidence and instrumentation](categories/evidence-and-instrumentation.md) |  | 7 | 2 |  |  | 2 |  | 11 |
-| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 9 |  |  | 4 |  | 13 |
+| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 10 |  |  | 3 |  | 13 |
 | [Admission and identity](categories/admission-and-identity.md) |  |  | 14 | 2 |  | 8 |  | 24 |
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  | 1 |  | 1 | 9 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  | 2 |  |  | 7 |  | 9 |
@@ -46,7 +46,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Ramming and environments](categories/ramming-and-environments.md) |  |  |  |  |  | 9 | 2 | 11 |
 | [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 3 |  |  | 14 |  | 17 |
 | [Transport and endurance](categories/transport-and-endurance.md) |  |  | 4 | 3 |  | 6 | 1 | 14 |
-| [Dedicated policies and deployment](categories/dedicated-policies-and-deployment.md) |  |  | 4 |  |  | 2 | 1 | 7 |
+| [Dedicated policies and deployment](categories/dedicated-policies-and-deployment.md) |  |  | 5 |  |  | 1 | 1 | 7 |
 | [Full match acceptance](categories/full-match-acceptance.md) |  |  |  |  |  | 1 | 5 | 6 |
 | [Coverage reconciliation](categories/coverage-reconciliation.md) |  | 3 | 2 |  |  |  | 2 | 7 |
 | [Ship roster](categories/ship-roster.md) |  | 1 |  |  |  | 15 |  | 16 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 21 | 1 |  | 6 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 28 | 3 |  | 8 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 3 | 3 | 6 |
-| **All** |  | 30 | 98 | 10 | 1 | 191 | 20 | 350 |
+| **All** |  | 30 | 100 | 10 | 1 | 189 | 20 | 350 |
