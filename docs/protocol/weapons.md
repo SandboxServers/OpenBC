@@ -19,14 +19,14 @@ forward, +Z up) and a distance as a part of the ship's radius (divided by 255).
 ```
 
 A client sends `0x07` when it opens fire and `0x08` when it lets go; in recordings, `0x07` comes as two equal
-messages in one packet. A new aim at the same target is another `0x07`. The server relays both reliably to the others, then holds the weapon on its own copy: it
+messages in one packet. A new aim at the same target is another `0x07`. The server relays both reliably to the others (with the warp beam guard, on by default, not a `0x07` whose shooter or target is in warp), then holds the weapon on its own copy: it
 charges and drains, and hits what the beam meets first, which can be another ship or a planet or rock. A phaser beam
 ends when the ship or the target cloaks or is gone (a burning wreck is still held), or the two are no longer in the same
 part of the map; switching the phaser system off releases it.
 
 `0x09` (stop firing at one target, class `0x010C`, 21 bytes) is relayed and nothing else. The server itself sends
 `0x07` and `0x08` for the beams of the ships it flies itself (the starbase, for one), and `0x08` when a player's tractor
-system stops working. For those ships it also sends the torpedo and pulse messages below.
+system stops working. When a ship starts to warp, it also sends `0x08` for the beams from it or at it to everyone in game, the owner included. For those ships it also sends the torpedo and pulse messages below.
 
 ## Torpedoes
 

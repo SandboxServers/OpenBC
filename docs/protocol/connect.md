@@ -102,7 +102,7 @@ Tests: `players_are_introduced_before_they_are_named`, `a_taken_name_is_told_as_
 ## Idle lines
 
 A line on which the server has sent nothing for 5 seconds gets the single byte `0x02`, which has no length and no
-body. It applies from the lobby on. Never send `00 02`: an original game reads it as a broken length and crashes
+body. It applies from the first file check on, to players waiting for a place too. Never send `00 02`: an original game reads it as a broken length and crashes
 (comment in [`bc_outbox_add_keepalive`](../../src/server/network/transport.c)). Identity isn't echoed again.
 
 A player who is silent for 45 seconds is dropped (60 before the first file answer where a mod is played). Any packet

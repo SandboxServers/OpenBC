@@ -90,8 +90,8 @@ A player who joins gets each torpedo and bolt that is on its way:
 The name is usually empty (length 0). Where the [torpedo fix](handshake.md#the-servers-own-file) is offered, or
 `--named-shots-after` is given, a player without it may get a name here.
 
-Their IDs come from the range of the 16th seat (`0x3FFFFFFF + 15 * 0x40000`), where nobody sits on a server of up to
-15 players. On a server of 16 they start `0x30000` into that range, or into the 15th for the player in the 16th seat
+Their IDs come from the range of the 16th seat (`0x3FFFFFFF + 15 * 0x40000`), where nobody sits while players and computer captains together have fewer than 16 seats.
+With 16 they start `0x30000` into that range, or into the 15th for the player in the 16th seat
 (`bc_late_torpedo_ids` in [game_builders.h](../../include/openbc/game_builders.h)). Test: `torpedo_object_as_the_original` in
 [`test_game_builders.c`](../../tests/test_game_builders.c).
 
