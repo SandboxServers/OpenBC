@@ -4,13 +4,13 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Torpedoes, pulse weapons and tracking |  |  | 1 |  |  | 7 | 2 | 10 |
+| Torpedoes, pulse weapons and tracking |  |  |  |  |  | 8 | 2 | 10 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [ORD-03](../checks/ORD-03.md) | To renew | Measured in paired games | Running out, broken and repaired tubes and low power behave the same as on the original. |
 | [ORD-01](../checks/ORD-01.md) | In progress | Measured in paired games, not complete | The chosen torpedo type is reported the same. Changing it during a reload, and other ships, are untried. |
 | [ORD-02](../checks/ORD-02.md) | In progress | Recorded notes, no paired runs | Single, twos, fours, tubes reloading: the same on Sovereign, Galaxy and Akira. |
+| [ORD-03](../checks/ORD-03.md) | In progress | Measured in paired games, not complete | Running out, broken and repaired tubes and low power looked the same as on the original; the proof needs more flights with screens drawn. |
 | [ORD-04](../checks/ORD-04.md) | In progress | Recorded notes, no paired runs | Fore, aft, no target, moving shooter, crossing target, no hit on own ship: the same. |
 | [ORD-05](../checks/ORD-05.md) | In progress | Recorded notes, no paired runs | Our own test shows torpedoes lead an accelerating target. Not compared with the original. |
 | [ORD-06](../checks/ORD-06.md) | In progress | Recorded notes, no paired runs | Read from the code only: ours stops homing when the target dies and the original does not. Not tried in a game. |

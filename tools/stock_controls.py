@@ -1058,6 +1058,9 @@ def run(a):
         faults = link_faults(a)
         if "other_version" in setup:    # the games at that address claim another version
             faults["version"] = setup["other_version"]
+        if "cut_one" in setup:          # [address, from, seconds]: nothing of theirs arrives
+            address, begins, seconds = setup["cut_one"]
+            faults["cut"] = (begins, seconds, address)
         if "rebind" in setup:           # that address's port as the server sees it, changed once
             faults["rebind"] = tuple(setup["rebind"])
         if a.link or a.tap or lose or faults:             # the players go through it, the server not
@@ -1065,7 +1068,7 @@ def run(a):
             links.append(slow_link.Link(
                 link, a.port, *(a.link or (0, 0)), lose=lose / 100,
                 seed=slow_link.SEEDS[getattr(a, "link_seed", 0)], **faults,
-                record=path("wire.tsv") if a.tap or "rebind" in setup else None).__enter__())
+                record=path("wire.tsv") if a.tap or "rebind" in setup or "cut_one" in setup else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
         if "enter" in setup and a.server == "ours":
             # Nobody comes until so many whole rounds are over, then so long after.

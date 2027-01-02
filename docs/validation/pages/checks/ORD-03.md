@@ -1,11 +1,11 @@
-# ORD-03: Running out, broken and repaired tubes and low power behave the same as on the original.
+# ORD-03: Running out, broken and repaired tubes and low power looked the same as on the original; the proof needs more flights with screens drawn.
 
 [All checks](../README.md) > [Torpedoes, pulse weapons and tracking](../categories/torpedoes-pulse-weapons-and-tracking.md) > ORD-03
 
 > [!WARNING]
-> **To renew, not final.** This check matches the original in paired games, but we can't confirm it on the current build.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Measured in paired games.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** 6 of the 9 runs listed here (scene deadtubes, exhaust) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-Three pairs each on d93e8ea4: fights-m0 OA1-3 (deadtubes) and EX1-3 (exhaust), 60 quantum torpedoes to none.
+fights-m0 OA1-3 and OD1-3 (deadtubes), EX1-3 (exhaust, undrawn) on d93e8ea4. Still needed: 3 drawn exhaust pairs and the deadtubes repeats, or a rule for reload timing agreed before new flights.
 
 **Test or tool:** tests/test_held_weapons.c
 

@@ -104,14 +104,18 @@ class Link:
             into.write(f"{game_clock.now():.3f}\t{way}\t{player[0]}:{player[1]}\t"
                        f"{data.hex()}\n")
 
-    def cutting(self):
-        """Whether the break is on."""
-        return bool(self.cut) and \
-            0 <= time.perf_counter() - self.began - self.cut[0] < self.cut[1]
+    def cutting(self, way=None, player=None):
+        """Whether the break is on for this packet. A third part of cut names the one
+        address whose packets to the server are lost, the rest going on."""
+        if not self.cut or not 0 <= time.perf_counter() - self.began - self.cut[0] < self.cut[1]:
+            return False
+        if len(self.cut) < 3:
+            return True
+        return way == "C>S" and player is not None and player[0] == self.cut[2]
 
-    def drops(self, way):
+    def drops(self, way, player=None):
         """Whether the next packet that way is lost."""
-        if self.cutting():
+        if self.cutting(way, player):
             return True
         if not self.lose:
             return False
@@ -128,7 +132,7 @@ class Link:
         return self.losing[way]
 
     def later(self, sock, data, to, way, player):
-        if self.drops(way):
+        if self.drops(way, player):
             self.lost += 1
             return
         twice = self.dup and self.random[way].random() < self.dup
@@ -183,7 +187,7 @@ class Link:
         """Send on what is due. What is still on its way when the break is on is lost."""
         while self.late and self.late[0][0] <= time.perf_counter():
             _, _, sock, data, to, way, player = heapq.heappop(self.late)
-            if self.cutting():
+            if self.cutting(way, player):
                 self.lost += 1
                 continue
             if self.delivered:
