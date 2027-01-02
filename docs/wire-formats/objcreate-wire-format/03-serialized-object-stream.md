@@ -33,5 +33,5 @@ slot = (object_id - 0x3FFFFFFF) >> 18
 | Class ID | Hex Bytes (LE) | Object Type | Notes |
 |----------|----------------|-------------|-------|
 | 0x00008008 | `08 80 00 00` | Ship / Station | Full spatial tracking (position, velocity) |
-| 0x00008009 | `09 80 00 00` | Torpedo / Projectile | No spatial tracking (uses dedicated fire messages) |
+| 0x00008009 | `09 80 00 00` | Torpedo / Projectile | Position, rotation and velocity at creation; a shot fired during play uses the fire messages |
 
