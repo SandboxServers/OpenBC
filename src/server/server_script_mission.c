@@ -76,6 +76,7 @@ static struct {
     bool waits;                                     /* a story, for its first captain */
     bool picks;                                     /* its host picks ships, see pick_ships() */
     bool adds;                                      /* its host adds them one by one, see add_ships() */
+    bool menu_asks;                                 /* see bc_script_mission_menu_asks() */
     char module[PATH_ROOM];                         /* Multiplayer.Episode.Mission6.Mission6 */
     char menus[PATH_ROOM + 8];
 
@@ -105,6 +106,7 @@ static struct {
 } g_m;
 
 bool bc_script_mission_on(void) { return g_m.on; }
+bool bc_script_mission_menu_asks(void) { return g_m.on && g_m.menu_asks; }
 
 /* The ships nobody flies on each side, for a mission whose host picks them. */
 static struct { int count; u16 species[BC_SCRIPT_PICKED]; bool asked; } g_picked[2];
@@ -1188,6 +1190,8 @@ static bool load(bool first, char *why, size_t room)
     }
     if (good) load_ship_list();
     good = good && py_import(g_m.vm, g_m.module, &m) && py_import(g_m.vm, g_m.menus, &m);
+    py_val asks;
+    g_m.menu_asks = good && py_get(g_m.vm, m, "myObjectDestroyedHandler", &asks);
     for (size_t i = 0; good && i < COUNT(NEEDED); i++) good = py_import(g_m.vm, NEEDED[i], &m);
     if (!good) {
         snprintf(why, room, "The script %s does not run here: %.300s", g_m.module, py_error(g_m.vm));
