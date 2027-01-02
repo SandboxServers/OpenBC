@@ -106,10 +106,15 @@ static const char CAMPAIGN[] =
     "\tyard.DeleteObjectFromSet('No Such Thing')\n"
     "\tif yard.GetObject('Gone1') != None or yard.GetObject('Gone2') != None: raise ValueError\n"
     "\tif MissionLib.IsPlayerWarping(): raise ValueError\n"
+    "\tloadspacehelper.CreateShip('Galor', here, 'Post', 'GuardStart')\n"
+    "\tif here.GetObject('Post') == None: raise ValueError\n"
     "\tMissionLib.SetMaxTorpsForPlayer('Photon', 10)\n"
     "\tif MissionLib.GetEpisode() == None or MissionLib.GetMission() == None: raise ValueError\n"
     "\tif MissionLib.IsInSameSet('Gone1'): raise ValueError\n"
     "\tif not MissionLib.IsInSameSet('Guard'): raise ValueError\n"
+    "\timport Bridge.BridgeUtils\n"
+    "\tofficer = Bridge.BridgeUtils.GetBridgeCharacter('XO')\n"
+    "\tif officer != None: officer.SetHidden(1)\n"
     "\tMissionLib.DeleteShipsFromWarpSetExceptForMe()\n"
     "\tbird = loadspacehelper.CreateShip('BirdOfPrey', yard, 'Hidden', 'Dock')\n"
     "\tbird.GetCloakingSubsystem().InstantCloak()\n"
@@ -275,8 +280,10 @@ static bool story_begins(void)
     /* the mode's file is named after the last part of the mission's name */
     const char *file = strcmp(g_mission, MISSION_NAME) ? FOLDER "/gamemodes/up.json"
                                                        : FOLDER "/gamemodes/story.json";
-    const bool ok = write_file(FOLDER "/maps/system-1.json",
-                               "{\"name\":\"Here\",\"bodies\":[],\"nebulae\":[],\"ships\":[]}") &&
+    const bool ok = write_file(FOLDER "/maps/system-1.json", strcmp(g_mission, CAMPAIGN_NAME)
+                   ? "{\"name\":\"Here\",\"bodies\":[],\"nebulae\":[],\"ships\":[]}"
+                   : "{\"name\":\"Here\",\"bodies\":[],\"nebulae\":[],\"ships\":[{\"name\":\"Post\",\"species\":10,"
+                     "\"position\":[800,800,0],\"forward\":[0,1,0],\"up\":[0,0,1]}]}") &&
         /* the mission's other region is on the map, so that a newcomer is told of ships there */
         write_file(FOLDER "/maps/system-1-1.json",
                    "{\"name\":\"Away\",\"bodies\":[],\"nebulae\":[],\"ships\":[]}") &&
@@ -528,6 +535,10 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     gets_ship(1);
     const int guard = slot_of("Guard");
     ASSERT(guard);
+    int posts = 0;                                      /* the map's station, not a second one */
+    for (int i = 1; i < bc_ship_slots(); i++)
+        posts += g_peers.peers[i].has_ship && !strcmp(g_peers.peers[i].name, "Post");
+    ASSERT_EQ_INT(1, posts);
     ASSERT(g_peers.peers[guard].ship.pos.x > 149.0f && g_peers.peers[guard].ship.pos.x < 151.0f);
     ASSERT(g_peers.peers[guard].ship.pos.y > 249.0f && g_peers.peers[guard].ship.pos.y < 251.0f);
     const int afar = slot_of("Elsewhere");              /* in its own region, not the players' */
