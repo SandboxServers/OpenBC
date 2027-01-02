@@ -60,13 +60,13 @@ The transport layer supports up to 256 message types (one byte). Seven are defin
 
 | Type | Purpose |
 |------|---------|
-| 0x00 | Game data message (carries application-layer payload) |
+| 0x00 | Small control data: who a peer is |
 | 0x01 | Acknowledgement (reliable delivery tracking) |
-| 0x02 | Connection request |
-| 0x03 | Connection acknowledgement |
+| 0x02 | Nothing to say: this one byte |
+| 0x03 | Connection request and its reply |
 | 0x04 | Boot / forced disconnect |
 | 0x05 | Graceful disconnect |
-| 0x32 | General-purpose data message (with fragment support) |
+| 0x32 | Every game message (with fragment support) |
 
 All other transport types are undefined. Packets with undefined transport types are
 silently dropped — no error, no crash.
@@ -75,7 +75,7 @@ silently dropped — no error, no crash.
 
 A registration function exists in the SWIG API (`TGNetwork_RegisterMessageType`) that
 allows adding custom transport types at runtime. Stock code never calls it. All game
-messages use the existing type 0x00 or 0x32 transports.
+messages use type 0x32.
 
 ### Packet Format
 
@@ -226,15 +226,14 @@ are per-handler.
 |--------|------|---------|-------|
 | 0x02 | ObjCreate | **Yes** | After local create |
 | 0x03 | ObjCreateTeam | **Yes** | After local create |
-| 0x04 | (dead) | **Yes** | ObjCreate-group default (jump-table); boot sent via TGBootPlayerMessage |
-| 0x05 | (dead) | **Yes** | ObjCreate-group default (jump-table) |
+| 0x04, 0x05 | (do not exist) | | No client handles them; a boot is a transport message |
 | 0x06 | PythonEvent | **No** | **LOCAL-ONLY** per the PythonEvent handler; no SendToGroup call |
 | 0x07 | StartFiring | **Yes** | via `GenericEventForward` |
 | 0x08 | StopFiring | **Yes** | via `GenericEventForward` |
 | 0x09 | StopFiringAtTarget | **Yes** | via `GenericEventForward` |
 | 0x0A | SubsysStatus | **Yes** | via `GenericEventForward` |
-| 0x0B | AddToRepairList | **Yes** | via `GenericEventForward` |
-| 0x0C | ClientEvent | **Yes** | via `GenericEventForward` |
+| 0x0B | AddToRepairList | **Yes** | The original would, but its game never sends it; ours drops it |
+| 0x0C | ClientEvent | **Yes** | As 0x0B |
 | 0x0D | PythonEvent2 | **No** | **LOCAL-ONLY** — same handler as 0x06 |
 | 0x0E | StartCloak | **Yes** | via `GenericEventForward` |
 | 0x0F | StopCloak | **Yes** | via `GenericEventForward` |
@@ -254,7 +253,7 @@ are per-handler.
 | 0x1E | RequestObj | case-by-case | Object recovery; see leaf #18 |
 | 0x1F | EnterSet | case-by-case | Object recovery; see leaf #18 |
 | 0x29 | Explosion | **Catch-up only** | Per Pass 1 (2026-05-29): host emits 0x29 ONLY from `RequestObj` (object recovery) and `NewPlayerInGame` (initial-join roster sync) — never per-tick combat. Per-tick explosion damage replicates via opcode 0x1C StateUpdate. The RECEIVE-side handler `Explosion_Net` is LOCAL-ONLY (no SendToGroup), but the host's TRANSMIT path is non-zero, gated to those two catch-up scenarios via `DamageableObject__SendExplosions_0x29`. |
-| 0x2A | NewPlayerInGame | **Yes** | Triggers join handshake; replayed/forwarded as part of join flow |
+| 0x2A | NewPlayerInGame | **No** | The client's "ready"; it starts the server's answers and is passed to nobody |
 
 **Implementation rule for OpenBC:** Implement relay **inside each handler**, after the
 local effect, gated on `is_multiplayer && transport_up`. Do **NOT** implement a single
@@ -290,13 +289,8 @@ Some messages are relayed entirely in Python on the host:
   dispatcher silently drops 0x2C (out-of-range), and the Python handler is the only
   forwarder.
 
-  > **OPEN QUESTION — chat 1:2 send/receive ratio.** A 2026-02-24 audit observed
-  > `0x2C CHAT_MESSAGE` at 5 client→server, 10 server→client, despite `NoMe` excluding the
-  > host (so each chat should reach one OTHER client per send, producing a 1:1 ratio in a
-  > 2-player session). The pre-v5 doc speculated this was a double-delivery from C++
-  > auto-relay + Python NoMe; with the correction landed (no C++ auto-relay for 0x2C),
-  > that hypothesis is **false** and the 1:2 ratio is genuinely unexplained. No current
-  > causal model.
+  > **Chat counts.** A line of chat comes back to its sender too, on the original and on our server, so a
+  > 2-player session shows two messages from the server for each one a client sends (an audit counted 5 and 10).
 
 - **TEAM_CHAT_MESSAGE (0x2D)**: Host's Python handler selectively forwards only to
   teammates via individual `SendTGMessage(player_id, copy)` calls, one per teammate. There
@@ -309,7 +303,7 @@ clients about a new peer joining (and a peer leaving). This is distinct from per
 game-data relay and Python script messaging: it does not forward arbitrary game data, only
 connect/disconnect events.
 
-**Connect path.** When the host receives a transport-type 0x02 connect message from a new
+**Connect path.** When the host receives a transport-type 0x03 connect message from a new
 peer, the connect handler:
 
 1. Parses the peer ID from the incoming TGConnectMessage.
@@ -536,7 +530,7 @@ A headless dedicated server reimplementation must:
    SendToGroup or before any Python script can call SendTGMessageToGroup.
 
 3. **Broadcast connect and disconnect events to existing clients on the host side.** When
-   a new peer's transport-type-0x02 connect message arrives, register the peer, post the
+   a new peer's transport-type-0x03 connect message arrives, register the peer, post the
    `ET_NEW_PEER_CONNECTED` event locally, AND send a copy of the connect event to all
    other already-connected peers. Apply the symmetric pattern for disconnect. This is
    mechanism #3 (connect-event broadcast) and is required, not optional.

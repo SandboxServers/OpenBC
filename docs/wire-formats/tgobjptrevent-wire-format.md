@@ -1,8 +1,8 @@
 # TGObjPtrEvent Wire Format — Specification
 
-> **Revision 2026-05-29 (cascade correction)**: "TGSubsystemEvent" was a fabricated class name propagated across earlier OpenBC docs. **Factory 0x0101 IS plain TGEvent** (the base class itself), not an intermediate "TGSubsystemEvent" subclass. The corrected 3-class hierarchy is **TGEvent (0x0101) → TGCharEvent (0x0105) / TGObjPtrEvent (0x010C)**. ADD_TO_REPAIR_LIST uses base TGEvent (factory 0x0101, **16-byte payload, 17 bytes total on-wire including the opcode byte**). Earlier "17 bytes payload" wording was counting the opcode byte. TGObjPtrEvent payload size (currently documented as +4 bytes / 20-byte payload / 21 bytes on-wire) **needs follow-up verification** — agent and memo sources disagree on whether the +size is 1 or 4 bytes; not blocking since OpenBC does not currently emit REPAIR_COMPLETED / REPAIR_CANNOT_BE_COMPLETED.
+> **Revision 2026-05-29 (cascade correction)**: "TGSubsystemEvent" was a fabricated class name propagated across earlier OpenBC docs. **Factory 0x0101 IS plain TGEvent** (the base class itself), not an intermediate "TGSubsystemEvent" subclass. The corrected 3-class hierarchy is **TGEvent (0x0101) → TGCharEvent (0x0105) / TGObjPtrEvent (0x010C)**. ADD_TO_REPAIR_LIST uses base TGEvent (factory 0x0101, **16-byte payload, 17 bytes total on-wire including the opcode byte**). Earlier "17 bytes payload" wording was counting the opcode byte. TGObjPtrEvent payload size (currently documented as +4 bytes / 20-byte payload / 21 bytes on-wire) **needs follow-up verification** — agent and memo sources disagree on whether the +size is 1 or 4 bytes; since measured as 21 bytes on a stock server; OpenBC sends REPAIR_COMPLETED / REPAIR_CANNOT_BE_COMPLETED.
 
-Wire format specification for TGObjPtrEvent, a TGEvent subclass that carries a third object reference as an int32 network ID. This event class accounts for approximately **45% of all PythonEvent messages** during combat.
+Wire format specification for TGObjPtrEvent, a TGEvent subclass that carries a third object reference as an int32 network ID. On the wire it carries the repair events in `0x06`, and `0x09`, `0x0D` and `0x11`. Weapon events of this class stay on the machine that raises them: the original's `0x06` carries only the three repair events and exploding ([RX-HOST_EVENT](../validation/pages/checks/RX-HOST_EVENT.md)).
 
 ---
 
@@ -110,7 +110,7 @@ The SWIG `SetObjPtr` and `GetObjPtr` functions are called **exclusively from Pyt
 | ET_PHASER_STOPPED_FIRING | Offset 0x83 | Phaser beam ends | Target ID |
 | ET_TRACTOR_BEAM_STARTED_FIRING | Offset 0x7D | Tractor beam begins | Target ID |
 | ET_REPAIR_INCREASE_PRIORITY | Offset 0x76 | Repair priority reorder (opcode 0x11) | Repair target subsystem ID |
-| ET_STOP_FIRING_AT_TARGET_NOTIFY | Offset 0xDC | Stop firing notification (opcode 0x09, host-only) | Target ship ID or 0 |
+| ET_STOP_FIRING_AT_TARGET_NOTIFY | Offset 0xDC | Stop firing notification (opcode 0x09) | Target ship ID or 0 |
 
 ### Local-Only Events (never sent over network)
 
@@ -138,9 +138,9 @@ This dual-fire pattern means every phaser/tractor firing cycle generates at leas
 
 Uniquely, ET_TARGET_WAS_CHANGED stores the **previous** target's ID in objPtrID, not the new target. This allows handlers to clean up references to the old target before the new one is applied.
 
-### ET_STOP_FIRING_AT_TARGET_NOTIFY — Host-Only
+### ET_STOP_FIRING_AT_TARGET_NOTIFY
 
-Both phaser and tractor producers of this event gate on being the host before creating it. This event is only generated on the host, never on clients.
+The phaser and tractor systems raise it with no check for being the host, and a client sends `0x09` ([events](../protocol/events.md)).
 
 ---
 
@@ -159,16 +159,17 @@ Python scripts create TGObjPtrEvents for 27+ additional event types, all **local
 
 ---
 
-## Why 45% of Combat PythonEvents
+## An older count
 
 In a 33.5-minute 3-player battle (59 kills, 84 collisions):
 - **1,718 of 3,825 PythonEvents** used factory 0x010C (TGObjPtrEvent)
-- The dual-fire pattern is the primary driver: each phaser cycle produces start + weapon_fired + stopped events
-- With 2,283 StartFiring events and 897 TorpedoFire events in that session, the weapon event volume directly explains the 1,718 TGObjPtrEvent count
+- An older analysis explained the count by weapon events in `0x06`. They don't travel in it, so what made up the count is not known
 
 ---
 
 ## Decoded Packet Example
+
+The layout, filled in with a weapon event. It is not a recording: weapon events are not sent in `0x06`.
 
 ```
 06                    opcode = 0x06 (PythonEvent)
@@ -188,8 +189,8 @@ An OpenBC implementation SHALL:
 1. **Register factory ID 0x010C** in the TGStreamedObject factory for PythonEvent deserialization
 2. **Serialize/deserialize the int32 objPtrID** as the last field after the base TGEvent fields
 3. **Preserve the IsA chain**: 0x010C → 0x0101 (TGEvent) → 0x02 (TGObject) — a 3-class hierarchy, not 4
-4. **Support the dual-fire pattern**: weapon fire must emit both type-specific and generic ET_WEAPON_FIRED events
-5. **Gate ET_STOP_FIRING_AT_TARGET_NOTIFY** to host-only generation
+4. **Send no weapon events in `0x06`**
+5. **Take `0x09` from clients**: its event is not raised by the host alone
 6. **Store previous target ID** (not new) in ET_TARGET_WAS_CHANGED events
 7. **Forward network events** through the PythonEvent path (opcode 0x06 server→client, 0x0D client→server) or GenericEventForward path (opcodes 0x09, 0x11) as appropriate
 

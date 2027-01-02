@@ -117,7 +117,7 @@ in the folder you start it in.
 | `--tick-report` | off | Logs once a minute how long the server's ticks took. |
 | `--track <path>` | off | Records every ship's position and health. |
 | `--record <path>` | off | Writes down what players send, for `openbc-replay`. |
-| `--lab-orders <path>` | off | For tests: sets ships' health and ends rounds as the file says. Needs `--no-master`. |
+| `--lab-orders <path>` | off | For tests: sets ships' health, ends rounds and puts in or warps computer ships as the file says. Needs `--no-master`. |
 
 ### Telemetry
 
