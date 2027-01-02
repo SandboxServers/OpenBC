@@ -22,10 +22,10 @@ Both must agree with the rule below; a row says which recordings it was judged f
 | What | Why |
 |---|---|
 | Object numbers and player numbers | Compared as whose they are |
-| A ship's place, facing and speed in 0x02 and 0x03 | Measured at the moment of sending; held by SPAWN-01 and SPAWN-02 |
+| A ship's place, facing and speed in 0x02 and 0x03, only for the ships, moments and scenes SPAWN-01 and SPAWN-02 read | Held by those two rows while they stay closed; anything they never saw (a torpedo or station create, a create with speed) is compared field by field |
 | The end time in 0x35 | The server's own clock |
 | The 0x06 event 0x800015 that ours sends when combat music begins again | Decided (DIFF-17) |
-| A count, or the points in 0x36, 0x37, 0x3F and 0x40, by no more than the original's own runs of the same scene differ among themselves | It follows from timing and damage dealt |
+| A count, or the points in 0x36, 0x37, 0x3F and 0x40, by no more than the original's own runs of the same scene differ among themselves | It follows from timing and damage dealt. Only with that spread shown from at least 3 original runs of the scene, and stated in the row |
 
 Any other difference makes the row Different; an explanation does not pass it. State updates (0x1C)
 are not judged by these tools.
