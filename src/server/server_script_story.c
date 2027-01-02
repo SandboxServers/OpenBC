@@ -886,6 +886,16 @@ FN(delete_me)
     if (s->player <= 0 && n && py_true(vm, arg[0])) bc_script_mission_delete(s);
     return py_none();
 }
+/* MissionLib.SetMaxTorpsForPlayer: a player's own game holds their load */
+FN(torpedo_limit) { IDLE; bc_script_story_left_out(STORY_LOADS); return py_none(); }
+FN(the_episode) { IDLE; return bc_script_the_mission(vm); }
+/* MissionLib.IsInSameSet(name): a ship of that name is where the players are */
+FN(in_same_set)
+{
+    IDLE;
+    const bc_script_ship_t *s = n ? bc_script_ship_named(py_text(arg[0])) : NULL;
+    return py_int(s && s->state == HERE && bc_script_story_in_players(g_peers.peers[s->slot].ship.place));
+}
 FN(player_warping)
 {
     IDLE;
@@ -1211,6 +1221,8 @@ py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
         { "ViewscreenWatchObject", watch_on_viewscreen }, { "GetPlayerSet", players_set },
         { "MakeEnginesInvincible", protect_engines }, { "DamageShip", bc_script_damage_ship },
         { "SetConditionPercentage", bc_script_set_share }, { "IsPlayerWarping", player_warping },
+        { "SetMaxTorpsForPlayer", torpedo_limit }, { "GetEpisode", the_episode }, { "GetMission", the_episode },
+        { "IsInSameSet", in_same_set },
         /* no set here holds ships on their way: there is nothing to clear out of one */
         { "DeleteShipsFromWarpSetExceptForMe", nothing_to_do },
         { "ReplaceBridgeTexture", nothing_to_do },
@@ -1276,6 +1288,7 @@ static const char *const LEFT_OUT[] = {     /* in STORY_...'s order; docs/host/c
     "the bridge menus' orders to the crew (you cannot hail or ask anybody)",
     "the starbase's limited stock of torpedoes (it does not run out)",
     "saving the game (a mission that stops is begun again from its start)",
+    "the mission's torpedo limits (captains carry the full load)",
 };
 void bc_script_story_left_out(int what)
 {

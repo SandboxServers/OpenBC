@@ -543,6 +543,7 @@ FN(game_delete)
     return py_none();
 }
 FN(game_mission) { IDLE; return py_host_obj(vm, &MISSION, 0, 0); }
+py_val bc_script_the_mission(py_vm *vm) { return py_host_obj(vm, &MISSION, 0, 0); }
 static py_val game_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
