@@ -76,3 +76,18 @@ held by its standing order to attack. Its game sent StopFiring 1 s before StartW
 StartFiring after it, so no phaser beam was on; it sent pulse shots while in the warp set, and
 neither game stopped. The reading "own beam on" there comes from the system's `IsFiring`, which is
 the held trigger. The mend changes nothing a game is sent about firing.
+
+## Judged flights: torpedoes fail, pulse shots pass (1 January 2027, `2bf2e6d0`)
+
+| Scene | Flown a side | Original: hit of counting | Ours: hit of counting | Reading |
+|---|---|---|---|---|
+| `warphitpulse` | 20 | 11 of 12 | 12 of 12 | pass |
+| `warphittorp` | 30 | 7 of 19 | 21 of 22 | **fail**: the original is hit in fewer than 8, and ours differs (it is hit far more often) |
+
+Why, read from the same recordings: on the original's server the warping ship starts to move away
+between 1 and 2 s after the warp message (median distance 0 at 1 s, 386 units at 2 s). Ours holds
+it in place until about 3 s, and a torpedo launched within 3.5 s keeps the old place. The 3.5 s is
+when the original moves the ship to the warp set, not when it stops being reachable.
+
+The twelve crash scenes (`warpgap-judged`) ran all their steps with no game crash. Two of 94 warp
+stays had the player's own fire on: held fire keys, pulse shots only, no StartFiring in the warp set.
