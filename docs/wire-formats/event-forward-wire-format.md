@@ -89,7 +89,7 @@ Offset  Size  Type    Field                    Notes
 **Notes on newly documented factories** (verified from 2-player stock dedi trace, Feb 2026):
 - **0x0104**: Used exclusively by SubsysStatus (0x0A). Same wire layout as CharEvent (0x0105)
   — 18 bytes, with one extra byte beyond the base event. Sibling class, different factory ID.
-- **0x0866**: Used exclusively by DeletePlayerUI (0x17). 18 bytes total, extra byte is the player number.
+- **0x0866**: Used exclusively by PlayerJoined (0x17). 18 bytes total, extra byte is the player number.
 - **0x8128**: Used exclusively by StartFiring (0x07). 25 bytes total (17 base + 8 extra). Content
   of the 8 extra bytes: the target's object ID, then the point aimed at. StartFiring often comes as a **pair**
   (two identical reliable messages in the same datagram).
@@ -218,10 +218,10 @@ For anti-cheat purposes, the server can rate-limit these messages per source shi
 |--------------|---------|--------|-------|
 | 0x07-0x12, 0x1B | GenericEventForward | Yes (N-1 relay) | This document |
 | 0x06 | PythonEvent | Host-generated | Host creates and sends directly to clients |
-| 0x0D | PythonEvent2 | C→S only, NOT relayed | Client targeting updates, absorbed by server |
+| 0x0D | TargetChanged | C→S only, NOT relayed | Client targeting updates, absorbed by server |
 | 0x19 | TorpedoFire | Yes (N-1 relay) | Separate handler, same relay pattern |
 | 0x1A | PulseFire | Yes (N-1 relay) | Separate handler, same relay pattern |
-| 0x13 | HostMsg | C→S only | Not relayed — server processes locally |
+| 0x13 | SelfDestruct | C→S only | Not relayed — server processes locally |
 | 0x15 | CollisionEffect | C→S only | Not relayed — server applies damage, generates 0x06 events |
 
 **Verified (Feb 2026 stock dedi server trace)**: 0x0D (31 C→S, 0 S→C), 0x15 (2 C→S, 0 S→C),
