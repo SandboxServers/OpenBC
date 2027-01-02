@@ -21,6 +21,14 @@ restart) lies in that box, or is accounted for by the stepping, and clear of eve
 **Tolerances settled** (1 January 2027, before any judged flight): three unjudged original flights per
 map (`tol-maptour`, version 3) differ from each other in no reading, so the scenes' tolerances stand.
 
+**The first round is set aside** (2 January 2027, agreed by evidence engineering). Pair 1 of all nine maps
+(`mapj1`, pilot 9169b6c08aa0) was flown with a pilot that loses lines of a game's own record (mostly at
+`leave`, in games of both servers), fixed by #528. The reason is the lost lines, not what the runs showed;
+the runs stay on file as Invalid, and a difference seen in an intact one is said with the result: before
+grading against scatter runs, maps 2, 4, 5, 7, 8 and 9 showed the other player's view of a jumped ship
+off its path, and map 6 shields read 99.67 to 99.73 on the original against 100 on ours. All 54 flights
+are flown again with the map branch's pilot 8b4b18e401a9.
+
 ## Parts of the check
 
 A thing that happens on neither server proves nothing: each part below has to happen in the
