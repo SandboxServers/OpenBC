@@ -414,6 +414,19 @@ class Escape:
         return 1
 
 
+# What the panel of the selected game says: its system, its limits, as the player reads it.
+def Info(pMenus):
+    try:
+        kText = App.TGString()
+        pMenus.g_pClientGameInfoPara.GetString(kText)
+        sText = kText.GetCString()
+        for sBreak in ("\r", "\n", "\t"):
+            sText = string.join(string.split(sText, sBreak), "|")
+        Log("info", sText)
+    except:
+        Log("info", "?")
+
+
 # What the game found says in the other columns of its row, as the player reads it.
 def Listed(pMenus):
     lCells = []
@@ -471,6 +484,7 @@ def Join():
         pButton.SendActivationEvent()
         Joined("found", kName.GetCString())
     elif g_iJoin == 5:
+        Info(pMenus)
         pMenus.g_pClientStartButton.SendActivationEvent()
         Joined("start")
 
