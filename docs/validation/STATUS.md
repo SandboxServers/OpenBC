@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**132 of 352 checks are closed.** 2029 runs are on record. 9 of the closed ones wait for the proof of a test pilot. 2 more wait for a renewal to be flown again.
+**132 of 353 checks are closed.** 2029 runs are on record. 9 of the closed ones wait for the proof of a test pilot. 2 more wait for a renewal to be flown again.
 
 ## By milestone
 
@@ -14,8 +14,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M3 Ship simulation | 40 | 1 | 33 | 5 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 5 | 68 | 3 |  | 1 |  | 6 |  |
 | M5 Multiplayer completeness | 37 |  | 32 | 1 | 1 |  | 1 |  | 2 |
-| M6 Release qualification | 37 | 8 | 14 | 1 | 9 | 5 |  |  |  |
-| **All** | **352** | **16** | **188** | **29** | **67** | **15** | **1** | **19** | **17** |
+| M6 Release qualification | 38 | 9 | 14 | 1 | 9 | 5 |  |  |  |
+| **All** | **353** | **17** | **188** | **29** | **67** | **15** | **1** | **19** | **17** |
 
 ## Seen on a build, not fixed
 
