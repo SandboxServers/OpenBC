@@ -50,62 +50,137 @@ version is BC 1.1 throughout (the reference is the 1.1 retail build, commit 778b
 | 6 | Leaving a game with a time limit can freeze a windowed client (`MissionShared.Terminate` ticks a countdown after its pane is gone; full-screen it prints and goes on) | MissionShared.py#L302; MissionMenusShared.py#L1250; scenes `queue*`, `leave*` | Natural leaving froze 6 of 108 on the one machine it showed; with a tick queued before leaving, every time, both servers | Yes, client-side, on leaving a timed game windowed. **Mitigated:** a player file (the clock part) takes the timer off first and does not redraw a gone clock (next version; a game that already ran an older file needs a restart). **Without the file it stays open** — a client bug we cannot fix server-side for fileless players | **Open for fileless players** — client-side; mitigated by the file | The leaving-freeze scenes (`queue*`, `leave*`, [leaving-freeze.md](../bugs/leaving-freeze.md)) + the file's regression |
 | 7 | A nebula's shield-drain value is left uninitialised by the constructor (found 2027-01-01, modded play; recorded here at the orchestrator's request) | `Nebula::Nebula` (Nebula.cpp#L582, commit 778bb718) sets `damage`=0 (L587) but never the second field `hullDamage` (Nebula.h#L144); only `SetupDamage` (L619) sets both; `DamageObjectsInside` (L846) damages unless BOTH are exactly 0; `EnvironmentDamageHandler` (ShipClass.cpp#L3870) applies them. Despite the name, `hullDamage` is the shield drain over all six facings; `damage` (the zeroed one) is the hull; both per second (× frame step), no contact value — so an unset value drains shields and spares the hull | Original, by flight (the leftover is whatever memory held): Orion's Badlands — no shields on any ship inside, 482/482 and 102/102 ship-seconds one era, 63/71 another, 0/286 a third; plain Multi5 — shields up 42/42; Remastered Badlands/Briar Patch/Mutara — no drain, 1 flight each. Read from source; the value has not been read in a running game | Reachable **with mods on the original** (Badlands strips shields, by flight); **by chance benign in plain** (Multi5's unset value reads harmless). On **ours: not copied** — a nebula without a set value does nothing (`load_nebula` defaults a missing `shield_damage`/`hull_damage` to 0); maps that set values are carried and match (Multi6 `system-6.json` 1.0/1.0; Vesuvi4 `stations-Vesuvi-1.json` 20.0/150.0). Separate, not this defect: our computer ships take no environment damage at all today (`main.c:1770`) — a gap of ours, reported separately by modded play | **Deliberate difference** — we do not reproduce the uninitialised-memory read; entry to be added to `deliberate-differences` (text supplied to evidence engineering). Steve's decision pending only if exact parity is ever wanted | CONTACT-06 (set-value nebula damage matches; an unset value → 0 on ours) + the `deliberate-differences` entry |
 
-## Part B — the reference's PARKED / DRAFT functions: **pending the pinned revision**
+## Part B — the reference's PARKED / DRAFT functions: **72 read at 778bb718, all byte-fidelity — no behaviour finding**
 
-**Correction (second read):** the reference marks unfinished functions with `// PARKED: <reason>`
-and `// DRAFT: <what is off>` (its `AGENTS.md`, lines 137–138). My first pass searched the wrong
-tokens and missed both. At the pinned `778bb718` there are **67 PARKED** and **5 DRAFT** (per
-evidence engineering). This part cannot close until all 72 are listed — function, file:line, the
-mark's reason, whether it runs on a dedicated server, whether it reaches play, and the decision.
+**Revision read:** `778bb718cd1e3850c5301c3af0ae8d32cd72e02c` (src). The 67 `// PARKED` and 5 `// DRAFT`
+marks were supplied on disk by evidence engineering (from that revision); I read all 72.
 
-**What the PARKED marks are, from the 30 visible in the local copy:** every one is a
-**byte-exactness / codegen** note on a function whose *behaviour* is already complete —
-register-allocation order, x87 operand order, frame-slot order, inline budget, exception-handling
-state, instruction schedule ("complete; register: …", "every instruction is retail's but one",
-"MATCH-PENDING"). None is a behaviour dispute, and most sit in client-only code (camera, UI,
-renderer, collision-mesh), so on the evidence so far PARKED is a byte-fidelity axis that does not
-change what our server does. **But** this is the wrong revision (see blocker) and I have **none**
-of the 5 DRAFT marks — `DRAFT` ("what is off") is the category that could carry a real behaviour
-note, so the finding is not safe to state until the 5 are read.
+**Finding:** every one of the 72 is a **codegen / byte-exactness residue** on a function whose
+*behaviour* is complete and matches retail — register allocation, x87 operand order, frame-slot
+order or size, inline budget, instruction schedule, exception-handling state, the C2 threading
+memo, or declaration-sensitive slot order. Many say so outright ("complete", "every instruction is
+retail's but one/two", "calls, branches and frame size are retail's"). `PARKED` is a
+settled-but-not-yet-byte-exact reconstruction; `DRAFT` is the same a shade less settled — the 5 are
+all register allocation / reload order / one inline-count, no behaviour among them. **None
+describes a behaviour difference or an unimplemented behaviour.**
 
-**Blocker — revision:** the pinned `778bb718` is not available locally. My copy
-`B:/openbc/decomp-dbae32c` has only **30 PARKED**, **0 DRAFT**, and no `AGENTS.md` — materially
-different from 67/5. I have **not** fetched the reference online — not because the rule forbids it
-(it does not: `docs/contribute/clean-room.md` permits reading the reference STBC-DECOMP at its
-named commit, the stricter clean-room rules having been removed 2026-12-27 in `c483f140`) but on
-an operational hold while the marks are supplied from disk. To finish Part B I need either a local
-`778bb718` checkout staged under `B:/openbc/` (as `dbae32c` was) or the raw PARKED+DRAFT marks from
-`778bb718` (function, file:line, reason); the reaches-play / dedicated-server / decision
-classification is then mine to do. (Any PARKED/DRAFT reason quoted into this doc must have its
-decompiler addresses/labels stripped — `test_no_addresses.py` / `make test-lab`.)
+**Why none reaches our play:** these marks measure the *reference's* C++ against retail's
+*compiled bytes* — a fidelity property internal to the decomp. OpenBC reimplements the behaviour in
+its own C and does not attempt retail byte-match, so not one of the 72 can describe something our
+server gets wrong. Of the 72, **~11 are logic a dedicated (headless) server runs an equivalent of**
+(AI step / appeal / fire, multiplayer checksum, file checksum, message un-serialise and break-up,
+the network receive loop, net-pulse create, tractor fire, splash damage); a few more are marginal
+(box/box collision test, two SWIG script bindings, the time-slice scheduler); three are
+single-player save/load; the remaining ~54 are **client-only** (camera, UI / LCARS, particles,
+rendering passes, visible-damage and voxel meshes, NetImmerse tessellation / morph / texture). The
+client/server split changes nothing here: the decision is uniform — **no behavioural content,
+nothing to carry into a check.**
 
-**Searches run** (case-insensitive, over `*.cpp *.h *.md *.txt` of the local reference copy at
-`B:/openbc/decomp-dbae32c`):
+Addresses and decompiler labels from the mark text are deliberately **not** reproduced below
+(`test_no_addresses.py` / `make test-lab`); each row gives the codegen class and a plain
+descriptor. `S` = a dedicated server runs equivalent logic; `S?` = marginal; `SP` = single-player
+save/load only; `C` = client-only. *(DRAFT)* marks the 5 draft rows.
+
+| # | Function (file:line) | Class | Where | What is parked (no addresses) |
+|---|---|---|---|---|
+| 1 | `AIManager::UpdateAI` (AIManager.cpp:318) | register | S | a constant's register and one web cut round the build branch |
+| 2 | `_wrap_TGNetGroup_Validate` (AppWrap.cpp:22915) | operand | S? | temporary-numbering in an inlined sorted-list delete (SWIG binding) |
+| 3 | `IdealControlledCameraMode::PlaceWithLimitedUpTurn` (CameraMode.cpp:1919) | frame+operand | C | a shared slot and two cross-product operand orders |
+| 4 | `DropAndWatchMode::Update` (CameraMode.cpp:3117) | inline | C | "complete" — inline sites for a point constructor |
+| 5 | `TorpCameraMode::GetIdealDirection` (CameraMode.cpp:3825) | EH state | C | a may-throw / nothrow choice on a point copy |
+| 6 | `MetaVolumePolygonizer::WalkVoxels` (DamagePolygonizer.cpp:548) | reload *(DRAFT)* | C | y/z reload order at a loop exit, one instruction apart; "the rest is exact" |
+| 7 | `MetaVolumePolygonizer::Refresh` (DamagePolygonizer.cpp:811) | operand | C | a base/index store order in a list-block constructor |
+| 8 | `MetaVolumePolygonizer::Polygonize` (DamagePolygonizer.cpp:1330) | register | C | a pop's register priority before the fans |
+| 9 | `MetaVolumePolygonizer::FloodGroup` (DamagePolygonizer.cpp:1554) | register | C | "complete" — x/y register homes when the next cell is popped |
+| 10 | `DamageVoxelGrid::Overlaps` (DamageVoxelGrid.cpp:81) | reload | C | reload order of five spilled values at a loop exit |
+| 11 | `DamageableObject::BreakOffPiece` (DamageableObject.cpp:661) | operand | C | one x87 product of the debris random vector |
+| 12 | `DamageableObject::ApplySplashDamage` (DamageableObject.cpp:1339) | frame | S | one frame slot for the shield's new value |
+| 13 | `DisruptorGraphic::DisruptorGraphic` (DisruptorGraphic.cpp:105) | schedule+operand | C | "complete" — one schedule shift and a ring-product operand order |
+| 14 | `EmitterController::EmitParticle` (EmitterController.cpp:534) | inline | C | an out-of-line Length call; residue is x87 operand order |
+| 15 | `SunEffect::CreateSphere` (FlareController.cpp:315) | control-flow | C | a fuzzy-arm assignment joined once vs per-outcome |
+| 16 | `GraphicsMenu::ChangeDisplayMode` (GraphicsMenu.cpp:691) | frame/decl | C | two spilled-local slot order, declaration-sensitive |
+| 17 | `GridClass::GetPlaneIntersection` (GridClass.cpp:572) | operand | C | which x is loaded first in two dot products |
+| 18 | `SaveTGAFile` (ImageUtils.cpp:75) | frame | C | 4 unexplained header padding bytes |
+| 19 | `DisableGlossMaps` (ModelHelpers.cpp:434) | threading memo | C | a back-edge bounds-check skip decided by name lengths |
+| 20 | `ModelMerge_Merge` (ModelMerge.cpp:140) | frame | C | homes of three welding-arm locals |
+| 21 | `MultiplayerGame::ChecksumCompleteHandler` (MultiplayerGame.cpp:1856) | register | S | order of three reloads after the rename block |
+| 22 | `Nebula::CreateOverlay` (Nebula.cpp:477) | inline | C | one property constructor out of line (visual overlay) |
+| 23 | `NetFile::GetFileChecksum` (NetFile.cpp:1365) | register | S | buffer kept in a slot vs folded through a register |
+| 24 | `VoxelPackedBsp::IsTriangleInside` (NiBinaryVoxelData.cpp:359) | schedule | C | one empty tuple before a constructor in three crossings |
+| 25 | `NiBinaryVoxelData::BuildBits` (NiBinaryVoxelData.cpp:848) | operand | C | an operand sort in the second-pass bit clears |
+| 26 | `NiBinaryVoxelData::CreateEdgeLines` (NiBinaryVoxelData.cpp:1310) | frame | C | a shared 12-byte temporary slot |
+| 27 | `OBBNode::BoxIntersectsBox` (OBBRoot.cpp:1299) | operand | S? | three x87 operand orders in a box/box test |
+| 28 | `_wrap_ObjectGroup_ForceToGroup` (ObjectGroup.cpp:707) | frame/decl | S? | two swapped slots, declaration-sensitive (SWIG binding) |
+| 29 | `OptimizedAvoidObstacles::CalculateDirectionAppeal` (OptimizedAvoidObstacles.cpp:683) | operand | S | one x87 product of the direction cross |
+| 30 | `OptimizedFireScript::OptimizedFireScript` (OptimizedFireScript.cpp:285) | register | S | base/index order in inlined list-block constructors |
+| 31 | `PhaserBeam::PhaserBeam` (PhaserGraphic.cpp:216) | operand | C | "complete" — five operand orders set by symbol keys |
+| 32 | `PhaserBeam::OnPreDisplay` (PhaserGraphic.cpp:421) | register/schedule | C | a store schedule and two index/side loads |
+| 33 | `PhaserGraphic::UpdateChargeUp` (PhaserGraphic.cpp:937) | EH state | C | no EH state for two forward temporaries |
+| 34 | `PlayerReticleWindow::PlayerReticleWindow` (PlayerReticleWindow.cpp:243) | inline | C | pooled-allocation expansion count |
+| 35 | `PlayerReticleWindow::PlaceOnTarget` (PlayerReticleWindow.cpp:432) | operand | C | two x87 operand pairs |
+| 36 | `PulseWeapon::CreateNetPulse` (PulseWeapon.cpp:803) | operand | S | one x87 fadd of the launch position's x |
+| 37 | `STMenu::Init` (STMenu.cpp:283) | control-flow | C | "complete" — two flag masks kept apart vs folded |
+| 38 | `STNumericBar::HandleMouse` (STNumericBar.cpp:822) | operand | C | an arrow-offset add order |
+| 39 | `SetClass::Render` (SetClass.cpp:1655) | register | C | base/index of one plane read |
+| 40 | `SetClass::UpdateEngineSounds` (SetClass.cpp:2651) | register *(DRAFT)* | C | "complete" — a name's register (engine sound) |
+| 41 | `SetClass::Serialize` (SetClass.cpp:2824) | register | SP | scratch-register choice in save serialise |
+| 42 | `ShipClass::CollisionEffectHandler` (ShipClass.cpp:2534) | register | C | a game-pointer spill vs register (collision effect) |
+| 43 | `ShipClass::SetupProperty` (ShipClassSetup.cpp:275) | inline | C | inline budget of pooled Creates (model properties) |
+| 44 | `SpaceCamera::UpdateSpaceDust` (SpaceCamera.cpp:517) | operand | C | several x87 operand orders |
+| 45 | `SpecularPass::Display` (SpecularPass.cpp:601) | operand | C | "complete" — one Dot operand order |
+| 46 | `MotionBlurPass::Display` (SpecularPass.cpp:833) | schedule/operand | C | one late load and one normal-address order |
+| 47 | `MotionBlurPass::CreateShape` (SpecularPass.cpp:1029) | inline | C | an alpha-property constructor inline choice |
+| 48 | `TGAnimationEntry::AddNode` (TGAnimationEntry.cpp:159) | schedule | C | a reload order tie after a cull call |
+| 49 | `TGAnimationEntry::BlendAnimation` (TGAnimationEntry.cpp:342) | register *(DRAFT)* | C | register homes in the blend branches; "calls and branches are retail's" |
+| 50 | `TGInputManager::Poll` (TGInputManager.cpp:1014) | control-flow | C | placement of the failed-Acquire block (input) |
+| 51 | `TGMessage::UnSerialize` (TGMessage.cpp:291) | register | S | a sequence-pointer reload and two swapped byte slots |
+| 52 | `TGMessage::BreakUpMessage` (TGMessage.cpp:496) | register | S | message-vs-part-size register priority |
+| 53 | `TGNetwork::ReceiveMessages` (TGNetwork.cpp:1264) | register | S | one register for the connect-address compare |
+| 54 | `TacWeaponsCtrl::CreateTorpedoesPane` (TacWeaponsCtrl.cpp:379) | inline | C | a toggle's operator= inline share (LCARS UI) |
+| 55 | `TimeSliceProcess::UpdatePriority` (TimeSliceProcess.cpp:315) | register *(DRAFT)* | S? | priority/index register swap (scheduler) |
+| 56 | `TractorBeamShape::OnPreDisplay` (TractorBeamGraphic.cpp:459) | operand | C | one x87 operand order (tractor graphic) |
+| 57 | `TractorBeamProjector::Fire` (TractorBeamProjector.cpp:431) | tail merge | S | a StopFiring tail kept apart vs merged |
+| 58 | `TriShapeOrientedParticles::UpdateQuads` (TriShapeParticles.cpp:582) | register | C | a reciprocal-load order |
+| 59 | `UtopiaModule::ProcessSave` (UtopiaModule.cpp:2839) | register | SP | a pointer kept in one register to the end (save) |
+| 60 | `UtopiaModule::ProcessInternalLoad` (UtopiaModule.cpp:3132) | frame | SP | a smart-pointer shared slot (load) |
+| 61 | `TriShapeInfo::TriShapeInfo` (VisibleDamageBuilder.cpp:135) | operand | C | one triangle-corner address order |
+| 62 | `MetaSurfacePolygonizer::SubdivideTri` (VisibleDamageBuilder.cpp:842) | inline/frame *(DRAFT)* | C | one constructor inlined vs called, and a larger frame |
+| 63 | `BinaryVoxelizer::VoxelBspNode::Clip` (Voxelizer.cpp:170) | schedule | C | a scheduling region cut one place early |
+| 64 | `BinaryVoxelizer::VoxelBspNode::IsSegmentInside` (Voxelizer.cpp:330) | inline | C | three point constructors inline vs out of line |
+| 65 | `BinaryVoxelizer::SetUp` (Voxelizer.cpp:1432) | schedule | C | a push placed between two multiplies |
+| 66 | `BinaryVoxelizer::Build` (Voxelizer.cpp:1629) | register/schedule | C | symbol numbers and six small schedules; "calls, branches, frame are retail's" |
+| 67 | `WarpFlash::CreateFlash` (WarpFlash.cpp:361) | inline/frame | C | a SetField expansion and a reduced loop counter (warp flash) |
+| 68 | `NiBezierCylinder::RefineStrip` (NiBezierCylinder.cpp:438) | register | C | identical to the debug build but for frame slots and store orders |
+| 69 | `NiBezierRectangle::Refine` (NiBezierRectangle.cpp:294) | register | C | identical to the debug build but for frame slots and store orders |
+| 70 | `NiBezierTriangle::Refine` (NiBezierTriangle.cpp:302) | register | C | one reload one place later; debug-build-identical otherwise |
+| 71 | `NiMorphController::CreateFromStream` (NiMorphController.cpp:552) | decl | C | declaration-count-sensitive frame slots |
+| 72 | `NiMultiTextureProperty::CreateClone` (NiMultiTextureProperty.cpp:106) | decl | C | declaration-sensitive register / order shift |
+
+**Decision (all 72):** no behavioural deviation — each is retail-compiler byte-matching internal to
+the reference reconstruction, which OpenBC does not attempt. Nothing to inventory against play, no
+check raised. This is the reference's *only* uncertainty axis: the token searches below (run on the
+local copy) corroborate that it carries no `disputed` / `incomplete` / `not implemented` /
+behaviour-unproven marks at all.
+
+**Corroborating token searches** (case-insensitive, over `*.cpp *.h *.md *.txt` of the local
+reference copy `B:/openbc/decomp-dbae32c`; PARKED/DRAFT counts there differ from 778bb718 because
+it is a different revision — the authoritative 67/5 are read above):
 
 | Token | Hits | What they are |
 |---|---|---|
-| `// PARKED:` | 30 | all byte-exactness/codegen notes (register / operand / frame-slot / inline / EH / schedule) on behaviourally-complete functions, mostly client-only — **full 778bb718 set (67) pending** |
-| `// DRAFT:` | 0 | none in this revision — **778bb718 has 5; not yet read** |
-| `disputed` | 0 | — |
-| `incomplete` | 0 | — |
-| `partial reconstruction` | 0 | — |
-| `not implemented` / `unimplemented` | 0 | — |
-| `behaviour unproven` / `behavior unproven` | 0 | — |
+| `// PARKED:` / `// DRAFT:` | 30 / 0 (local) | the annotation axis; **authoritative 67 / 5 read and classified above at 778bb718** |
+| `disputed` / `incomplete` / `partial reconstruction` | 0 | — |
+| `not implemented` / `unimplemented` / `behaviour unproven` | 0 | — |
 | `FIXME` / `XXX` / `HACK` / `best guess` | 0 | — |
-| `not reconstructed` | 1 | `ProximityManager.h`: "the queries (not reconstructed yet) fill it" — a decomp-completeness note on a query list, not a behaviour dispute; our proximity handling is our own event/near code, so the reference's unreconstructed internals do not reach our implementation |
-| `placeholder` | 5 | all invented struct-member **names** (`BridgeObjectClass`, `SetClass`, `TGGamepadEvent`, …) |
-| `TODO` | 12 | all "TODO identity: slot N / element type" — which struct slot is what (byte layout) |
-| `stub` | 12 | compiler/EH and SWIG-registration stubs, retail-codegen matching |
+| `not reconstructed` | 1 | `ProximityManager.h` query list — a decomp-completeness note, not a behaviour dispute; our proximity handling is our own event/near code |
+| `placeholder` | 5 | invented struct-member **names** |
+| `TODO` | 12 | "TODO identity: slot N" — which struct slot is what (byte layout) |
+| `stub` | 12 | compiler/EH and SWIG-registration stubs (retail-codegen matching) |
 | `unproven` | 16 | field/parameter **types** unproven (byte layout) |
-| `CONFIDENCE` | 19 | the `FuzzyLogic` rule-confidence API (a game feature), not an annotation scheme |
 | `to the byte` | 1 | a byte-exactness note on `CreateBoxShape` |
 
-The footer of `original-defects.md` ("about 380 functions not proven to the byte; 314 compared
-by running both") is this same byte-fidelity axis, not a behaviour-defect list.
-
-**Caveat:** searched the local `dbae32c` copy, not the pinned `778bb718` — see the revision
-blocker above. This table closes only when the PARKED (67) and DRAFT (5) rows are enumerated at
-778bb718.
+The footer of `original-defects.md` ("about 380 functions not proven to the byte; 314 compared by
+running both") is this same byte-fidelity axis, not a behaviour-defect list.
 
 ## Appendix — our own coverage gaps (NOT counted toward AUDIT-07)
 
