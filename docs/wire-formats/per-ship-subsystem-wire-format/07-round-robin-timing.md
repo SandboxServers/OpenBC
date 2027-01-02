@@ -1,22 +1,6 @@
 # Round-Robin Timing
 
 
-With the 10-byte per-tick budget at ~10 updates/second:
+Each state update carries the next few systems, up to a budget of 10 bytes, and goes on from there in the next one. A ship's [list](05-per-ship-subsystem-lists.md) takes several updates to go round.
 
-| Ship | Cycle Bytes | Ticks per Cycle | Full Cycle Time |
-|------|-------------|----------------|-----------------|
-| Shuttle | 29 | ~3 | ~0.3s |
-| Galor | 31 | ~4 | ~0.4s |
-| Bird of Prey | 32 | ~4 | ~0.4s |
-| Marauder | 35 | ~4 | ~0.4s |
-| Keldon, KessokLight | 39 | ~4 | ~0.4s |
-| KessokHeavy | 40 | ~4 | ~0.4s |
-| Vor'cha | 44 | ~5 | ~0.5s |
-| Ambassador | 45 | ~5 | ~0.5s |
-| Warbird | 46 | ~5 | ~0.5s |
-| Akira, Nebula, CardHybrid | 47 | ~5 | ~0.5s |
-| Sovereign, Enterprise | 49 | ~5 | ~0.5s |
-| Galaxy | 50 | ~5 | ~0.5s |
-
-All ships complete a full health sync cycle in under 1 second.
-
+How often a viewer gets an update depends on the distance between the two ships: every 0.1 s when near (0.125 s for some modem viewers), and no more than once a second when far. A viewer in another part of the map gets none. So a full round takes about half a second nearby and several seconds far away. The intervals are in [rates](../../protocol/state.md#rates).
