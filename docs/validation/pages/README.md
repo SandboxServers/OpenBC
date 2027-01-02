@@ -47,7 +47,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 3 |  |  | 14 |  | 17 |
 | [Transport and endurance](categories/transport-and-endurance.md) |  |  | 4 | 5 |  | 5 |  | 14 |
 | [Dedicated policies and deployment](categories/dedicated-policies-and-deployment.md) |  |  | 5 |  |  | 1 | 1 | 7 |
-| [Full match acceptance](categories/full-match-acceptance.md) |  |  |  |  |  | 1 | 5 | 6 |
+| [Full match acceptance](categories/full-match-acceptance.md) |  |  |  |  |  | 2 | 4 | 6 |
 | [Coverage reconciliation](categories/coverage-reconciliation.md) |  | 3 | 2 |  |  |  | 2 | 7 |
 | [Ship roster](categories/ship-roster.md) |  | 1 |  |  |  | 15 |  | 16 |
 | [Projectile inventory](categories/projectile-inventory.md) |  | 2 |  |  |  | 13 |  | 15 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 21 | 2 |  | 5 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 28 | 4 |  | 7 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 3 | 3 | 6 |
-| **All** |  | 31 | 100 | 14 | 1 | 187 | 17 | 350 |
+| **All** |  | 31 | 100 | 14 | 1 | 188 | 16 | 350 |
