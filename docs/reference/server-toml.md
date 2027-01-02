@@ -56,7 +56,7 @@
 | `shot_record_key_file` | `""` | a file | The key for the addresses in that folder, 16 to 256 bytes, the same for every server. Without it one is kept in the folder, where whoever reads the records can read it too. | `--shot-record-key-file` |
 | `clock_fix` | `false` | `true`, `false` | Offers that script with the part against the round clock running ever faster, as `--clock-fix` does. |
 | `friendly_fire` | `false` | `true`, `false` | No effect. Teammates can always be hurt. | `--friendly-fire` |
-| `friendly_fire_mode` | `"permissive"` | `permissive`, `warning`, `strict` | [What hurting teammates leads to](game-modes-and-scoring.md#friendly-fire). Any other word means `permissive`. | none |
+| `friendly_fire_mode` | `"permissive"` | `permissive`, `warning`, `strict` | [What hurting teammates leads to](game-modes-and-scoring.md#friendly-fire). Any other word stops the server at its start. | none |
 | `friendly_fire_tolerance` | `1000.0` | number | In `strict`, team damage that ends the round. 0 or less turns it off. | none |
 | `friendly_fire_warning_points` | `100.0` | number | In `warning` and `strict`, team damage that brings a warning. 0 or less turns it off. | none |
 | `difficulty` | `1` | 0 to 2 | Not used yet. | none |

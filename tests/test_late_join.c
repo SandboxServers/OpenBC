@@ -1714,7 +1714,6 @@ TEST(friendly_fire_modes_leave_the_score_as_it_is)
     ASSERT(mission5());
     const int idx = bc_registry_find_ship_index(&g_registry, 15);    /* a Shuttle */
     ASSERT(idx >= 0);
-    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
     static const bc_ff_mode_t modes[3] = { BC_FF_MODE_PERMISSIVE, BC_FF_MODE_WARNING,
                                            BC_FF_MODE_STRICT };
     int score[3], team[3];
@@ -1724,6 +1723,8 @@ TEST(friendly_fire_modes_leave_the_score_as_it_is)
         teams();
         memset(g_gone_scores, 0, sizeof(g_gone_scores));
         bc_ff_configure(modes[m], 500.0f, 100.0f);
+        /* each mission5() loads the ship data anew */
+        const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
         bc_peer_t *mate = &g_peers.peers[1];
         bc_ship_init(&mate->ship, cls, idx, 0x4000000e, 1, 0);
         bc_ship_assign_subsystem_ids(&mate->ship, cls);
@@ -1743,6 +1744,8 @@ TEST(friendly_fire_modes_leave_the_score_as_it_is)
     ASSERT(score[0] < 0);
     ASSERT_EQ_INT(score[1], score[0]);
     ASSERT_EQ_INT(team[1], team[0]);
+    ASSERT_EQ_INT(score[2], score[0]);
+    ASSERT_EQ_INT(team[2], team[0]);
     ASSERT(!over[0]);
     ASSERT(!over[1]);
     ASSERT(over[2]);
