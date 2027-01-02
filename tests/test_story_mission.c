@@ -116,6 +116,8 @@ static const char CAMPAIGN[] =
     "\tApp.CharacterClass_Cast(None)\n"
     "\tmark = App.PlacementObject_GetObjectBySetName('Yard', 'SystemMark')\n"
     "\tif mark == None: raise ValueError\n"
+    "\timport Systems.Made.Broken\n"
+    "\tif Systems.Made.Broken.GetSet() == None: raise ValueError\n"
     "\tif App.PlacementObject_GetObjectBySetName('Here', 'HereMark') == None: raise ValueError\n"
     "\tMissionLib.SetMaxTorpsForPlayer('Photon', 10)\n"
     "\tif MissionLib.GetEpisode() == None or MissionLib.GetMission() == None: raise ValueError\n"
@@ -223,6 +225,7 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
         !strcmp(path, "Systems/Made/__init__.py")) text = "x = 1\n";
     else if (!strcmp(path, "Systems/Made/Here.py"))
         text = "import App\ndef LoadPlacements():\n\tApp.Waypoint_Create('HereMark', 'Here', None)\n";
+    else if (!strcmp(path, "Systems/Made/Broken.py")) text = "def (\n";
     else if (!strcmp(path, "Systems/Made/Yard.py"))
         text = "import App\ndef LoadPlacements(sSetName):\n"
                "\tkThis = App.Waypoint_Create('SystemMark', sSetName, None)\n"

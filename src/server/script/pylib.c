@@ -719,11 +719,12 @@ static py_val load(py_vm *vm, const char *full, py_val parent)
     const py_type *ours = vm->host.stands ? vm->host.stands(vm->host.ctx, full) : NULL;
     if (ours) {
         /* Its file is read all the same, for py_run_file(): a server reads its scripts at
-         * the start, and none later. One that is missing or no good is not run either then. */
+         * the start, and none later. Only a story's host stands in for anything. One that is
+         * missing or no good stands in all the same, and is not run later. */
         snprintf(path, sizeof(path), "%.420s", full);
         for (char *p = path; *p; p++) if (*p == '.') *p = '/';
         (void)code_of(vm, path, file, sizeof(file));
-        if (vm->exc.kind) return NUL;
+        vm->exc = vm->exc_value = NUL;
         m = py_module(vm, full, ours);
         if (parent.kind) pyi_name(vm, MOD(parent)->dict, strrchr(full, '.') + 1, m);
         return m;
