@@ -934,6 +934,52 @@ def test_what_stops():
             assert stock_controls.broke(judged, again, "a", "b") == stock_controls.TO_CONFIRM
 
 
+def test_a_stopped_game_is_no_clean_run():
+    """A game that stood still is named like a crash, and the run is no match."""
+    ours = {"openbc_build": "a", "server": "ours", "games crashed": 0}
+    with tempfile.TemporaryDirectory() as folder:
+        runs = [record()(0), dict(record()(1), **ours)]
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            assert stock_controls.broke(runs, [], "a", folder) is None
+            assert stock_controls.broke([runs[0], dict(runs[1], **{"games hung": ["client"]})],
+                                        [], "a", folder) == stock_controls.TO_CONFIRM
+            with open(os.path.join(folder, "hang.txt"), "w", encoding="utf-8") as f:
+                f.write("beta has said nothing for 9 s\n")
+            assert stock_controls.broke(runs, [], "a", folder) == stock_controls.TO_CONFIRM
+        assert "STOPPED GAME (beta) on ours" in said.getvalue(), said.getvalue()
+        with open(os.path.join(folder, "hang.txt"), "w", encoding="utf-8") as f:
+            f.write("process 1 stbc.exe, 39 modules\n")        # a report that names no game
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert stock_controls.broke(runs, [], "a", folder) is None
+
+    # further runs: one of the same build that stopped confirms, one of another does not;
+    # a stop beside a crash is confirmed by a stop alone, and the original's are counted
+    with tempfile.TemporaryDirectory() as root:
+        def made(name, note, **about):
+            path = os.path.join(root, name)
+            os.mkdir(path)
+            with open(os.path.join(path, "run.json"), "w", encoding="utf-8") as f:
+                f.write(json.dumps(dict(record()(1), **dict(ours, **about))))
+            if note:
+                with open(os.path.join(path, "hang.txt"), "w", encoding="utf-8") as f:
+                    f.write(note)
+            return path
+        stop = "beta has said nothing for 9 s\n"
+        two = made("two", stop)
+        same, other = made("same", stop), made("other", stop, openbc_build="b")
+        original = made("original", "client was silent at the end\n", server="stock")
+        runs = [record()(0), dict(record()(1), **ours)]
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            assert stock_controls.broke(runs, [other], "a", two) == stock_controls.TO_CONFIRM
+            assert stock_controls.broke(runs, [other, same], "a", two,
+                                        originals=[original]) == DIFFERENT
+            crashed = [runs[0], dict(runs[1], **{"games crashed": 1})]
+            assert stock_controls.broke(crashed, [same], "a", two) == DIFFERENT
+        assert "on the original in 1 of 1" in said.getvalue(), said.getvalue()
+
+
 def test_capture():
     """A file among the programs switches the capture on, and a run with it is not held
     against one without."""
@@ -2289,6 +2335,7 @@ def checks(verdicts, by_scene):
     test_path_reading()
     test_confirm()
     test_what_stops()
+    test_a_stopped_game_is_no_clean_run()
     test_capture()
     test_player_name()
     test_quiet_round()

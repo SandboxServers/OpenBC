@@ -11,6 +11,7 @@ On a modded game, OpenBC runs only some of what a mod's weapons and missions do 
 | Extra damage or drains a weapon applies by script on the host | With `--scripts`: the hit scripts of Remastered's torpedoes, and [Orion Delta's seven](orion.md) with such scripts. Without it: not run |
 | What such a hit puts off: systems that come back after some seconds, damage again and again | With `--scripts`: the server calls the mod's function when its time has come |
 | Mission rules of the mod, waves and computer ships | Remastered's Wave Defense runs from the mod's own script with `--scripts`, its ships fly and fire, and AI Deathmatch too; others are not run; without a script the server has only a [starbase](../papers/matches/station.md), where the mission's data names one |
+| Computer ships that run into each other | With `--scripts`: pushed apart and hurt, as on the original. Where the mod numbers them like players' ships (BC Remastered), its own script decides the harm. Stations aren't moved or hurt |
 | Messages a mod invents | not passed on to other players |
 | Cloak and wreck-burning times | from the data's `timings` if `mod_data.py` could read them, else the stock ones |
 

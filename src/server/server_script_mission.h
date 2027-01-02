@@ -15,6 +15,10 @@
 /* Whether the mission is such a one. Everything below does nothing if not. */
 bool bc_script_mission_on(void);
 
+/* Its menu asks every ship that is deleted what it is, and fails on one that is gone
+ * already (BC_FIX_MENUS in client_fix.h). */
+bool bc_script_mission_menu_asks(void);
+
 /* Before the server starts, for a mission whose host picks the ships nobody flies: those of a
  * side (0 or 1) by name, "Galaxy,Warbird"; NULL or empty: the usual ones. False: why says it. */
 #define BC_SCRIPT_PICKED 16
