@@ -1514,7 +1514,8 @@ void bc_script_mission_tick(void)
 bool bc_script_mission_flies(int slot, f32 dt)
 {
     if (!g_m.begun) return false;
-    if (bc_script_story_on() && bc_server_warp_step(slot, dt)) return true;    /* nobody steers it */
+    /* nobody steers one in warp, and bc_world_step() brings it through */
+    if (bc_script_story_on() && g_peers.peers[slot].ship.place == BC_PLACE_WARPING) return true;
     return bc_script_helm_step(slot, dt);
 }
 

@@ -332,7 +332,10 @@ static void time_goes(f32 seconds)
         for (int s = 1; s < bc_ship_slots(); s++) {
             bc_peer_t *p = &g_peers.peers[s];
             bc_ship_dying_tick(&p->ship, bc_registry_get_ship(&g_registry, p->class_index), 0.1f);
-            if (s >= BC_BASE_SLOT && p->has_ship) bc_script_mission_flies(s, 0.1f);
+            if (s >= BC_BASE_SLOT && p->has_ship) {     /* as the server's own loop does */
+                bc_script_mission_flies(s, 0.1f);
+                bc_world_step(s, 0.1f);
+            }
         }
         bc_server_ships_tick(0.1f);
     }
@@ -578,7 +581,10 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     ASSERT(has_op(2, BC_OP_START_WARP));
     forget();
     ASSERT(!bc_send_ship_as_it_is(2, guard));
-    time_goes(8.0f);
+    const f32 left_at = g_game_time;
+    while (g_peers.peers[guard].ship.place == BC_PLACE_WARPING && g_game_time < left_at + 8.0f) time_goes(0.1f);
+    ASSERT(g_game_time - left_at > 4.0f);         /* ticked once a step, not twice */
+    time_goes(left_at + 8.0f - g_game_time);
     ASSERT(g_peers.peers[guard].ship.place != BC_PLACE_WARPING);
     ASSERT(!bc_same_place(&g_peers.peers[guard].ship, &g_peers.peers[1].ship));
     ASSERT(g_peers.peers[guard].ship.pos.x > 39.0f && g_peers.peers[guard].ship.pos.x < 41.0f);
