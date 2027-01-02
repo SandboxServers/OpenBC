@@ -7,6 +7,7 @@
 #include "openbc/transport.h"
 #include "openbc/inbox.h"
 #include "openbc/reliable.h"
+#include "openbc/ack_again.h"
 #include "openbc/ship_state.h"
 #include "openbc/token_bucket.h"
 
@@ -107,6 +108,7 @@ typedef struct {
     int                 respawn_class;  /* Ship class for respawn (-1 = none) */
     u32       state_sent_ms;        /* when the game's state was last sent */
     u16       data_checksum_seen;   /* the last its ship sent, to log it once */
+    bc_ack_again_t ack_again;       /* acknowledgements still to be repeated */
 } bc_peer_t;
 
 typedef struct {

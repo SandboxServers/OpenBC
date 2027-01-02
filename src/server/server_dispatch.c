@@ -4720,6 +4720,8 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
                     u16 conn_seq = (u16)(cm->payload[1] | (cm->payload[2] << 8));
                     bc_outbox_add_ack(&g_peers.peers[slot].outbox,
                                        conn_seq, 0x02);
+                    bc_ack_again_keep(&g_peers.peers[slot].ack_again, conn_seq, 0x02,
+                                      false, 0, bc_ms_now());
                 }
             }
             bc_flush_peer(slot);
@@ -4769,6 +4771,8 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
             tmsg->payload_len >= 3 && (tmsg->payload[0] & 0x80)) {
             u16 below32_seq = (u16)(tmsg->payload[1] | (tmsg->payload[2] << 8));
             bc_outbox_add_ack(&g_peers.peers[slot].outbox, below32_seq, 0x02);
+            bc_ack_again_keep(&g_peers.peers[slot].ack_again, below32_seq, 0x02,
+                              false, 0, bc_ms_now());
         }
 
         if (tmsg->type == BC_TRANSPORT_DISCONNECT) {
@@ -4811,10 +4815,13 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
                          slot, (unsigned)tmsg->seq, (unsigned)peer->inbox.next);
                 continue;
             }
-            if ((tmsg->flags & BC_RELIABLE_FLAG_FRAGMENT) && tmsg->payload_len >= 1)
+            bool fragment = (tmsg->flags & BC_RELIABLE_FLAG_FRAGMENT) && tmsg->payload_len >= 1;
+            if (fragment)
                 bc_outbox_add_fragment_ack(&peer->outbox, tmsg->seq, tmsg->payload[0]);
             else
                 bc_outbox_add_ack(&peer->outbox, tmsg->seq, 0x00);
+            bc_ack_again_keep(&peer->ack_again, tmsg->seq, 0x00, fragment,
+                              fragment ? tmsg->payload[0] : 0, bc_ms_now());
 
             bc_transport_msg_t whole = *tmsg;
             whole.flags = 0x80;

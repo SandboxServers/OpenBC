@@ -193,6 +193,16 @@ void bc_keep_line_alive(int slot, u32 now)
     g_sent_at[slot] = now;
 }
 
+void bc_flush_with_acks(int slot, u32 now_ms)
+{
+    bc_peer_t *peer = &g_peers.peers[slot];
+    bool other = bc_outbox_pending(&peer->outbox);
+    u32 spoke = g_sent_at[slot];
+    int again = bc_ack_again_put(&peer->ack_again, &peer->outbox, now_ms);
+    bc_flush_peer(slot);
+    if (again > 0 && !other) g_sent_at[slot] = spoke;
+}
+
 void bc_flush_peer(int slot)
 {
     bc_peer_t *peer = &g_peers.peers[slot];

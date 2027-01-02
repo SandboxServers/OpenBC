@@ -1948,7 +1948,7 @@ int main(int argc, char **argv)
              * acknowledged in time */
             for (int i = 1; i < BC_MAX_PLAYERS; i++) {
                 if (g_peers.peers[i].state == PEER_EMPTY) continue;
-                bc_flush_peer(i);
+                bc_flush_with_acks(i, bc_ms_now());
                 bc_resend_overdue(i, now);
             }
             bc_door_tick(now);
