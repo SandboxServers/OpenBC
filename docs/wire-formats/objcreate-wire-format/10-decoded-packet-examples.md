@@ -14,8 +14,8 @@ Field decode:
 | Bytes | Field | Value |
 |-------|-------|-------|
 | `03` | opcode | 0x03 (ObjCreateTeam) |
-| `00` | owner_player_slot | 0 (host) |
-| `02` | team_id | 2 |
+| `00` | owner_player_slot | 0 (the first seat) |
+| `02` | player_number | 2 |
 | `08 80 00 00` | class_id | 0x00008008 (Ship) |
 | `FF FF FF 3F` | object_id | 0x3FFFFFFF (player 0 base) |
 | `01` | species_type | 1 (Akira) |
@@ -33,8 +33,8 @@ Field decode:
 | Bytes | Field | Value |
 |-------|-------|-------|
 | `03` | opcode | 0x03 (ObjCreateTeam) |
-| `00` | owner_player_slot | 0 (host) |
-| `02` | team_id | 2 |
+| `00` | owner_player_slot | 0 (the first seat) |
+| `02` | player_number | 2 |
 | `08 80 00 00` | class_id | 0x00008008 (Ship) |
 | `FF FF FF 3F` | object_id | 0x3FFFFFFF (player 0 base) |
 | `05` | species_type | 5 (Sovereign) |
@@ -43,5 +43,5 @@ Field decode:
 | `00 00 0C C2` | position_z | -35.0 |
 | ... | orientation, velocity, name, set, subsystems | (continues) |
 
-Both examples: same player (slot 0), same team (2), same object ID base — but different ship species and spawn positions. This is consistent with a player changing ship selection (the second creation replaces the first).
+Both examples: same player (slot 0), same player number (2), same object ID — but different ship species and spawn positions. A create for an ID that is still in the game is ignored, so the two come from different times: the player changed ship after the first one was gone.
 
