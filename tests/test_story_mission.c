@@ -118,6 +118,7 @@ static const char CAMPAIGN[] =
     "\tif mark == None: raise ValueError\n"
     "\timport Systems.Made.Broken\n"
     "\tif Systems.Made.Broken.GetSet() == None: raise ValueError\n"
+    "\tMissionLib.SetupSpaceSet('Systems.Made.Broken')\n"
     "\tif App.PlacementObject_GetObjectBySetName('Here', 'HereMark') == None: raise ValueError\n"
     "\tMissionLib.SetMaxTorpsForPlayer('Photon', 10)\n"
     "\tif MissionLib.GetEpisode() == None or MissionLib.GetMission() == None: raise ValueError\n"
