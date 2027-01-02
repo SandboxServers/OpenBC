@@ -23,9 +23,11 @@ by merged work; none exposes an unfixed weakness of our server).
   from the reference at decomp **778bb718**.
 - **Reference source:** read the local copy at `B:/openbc/decomp-dbae32c` (src only; it has no
   git metadata locally, so its exact id is not confirmed from the tree). This is **not** the
-  pinned 778bb718, and I did **not** fetch 778bb718 from GitHub. It has only 30 PARKED, 0 DRAFT
-  and no `AGENTS.md`, against 67/5 at the pinned revision — so Part B needs 778bb718 staged
-  locally, or its PARKED+DRAFT marks supplied, before it can close (see the Part B blocker).
+  pinned 778bb718, and I did not fetch 778bb718 online (an operational hold, not a rule bar —
+  `docs/contribute/clean-room.md` permits reading the reference at its named commit). It has only
+  30 PARKED, 0 DRAFT and no `AGENTS.md`, against 67/5 at the pinned revision — so Part B needs
+  778bb718 staged locally, or its PARKED+DRAFT marks supplied, before it can close (see the Part B
+  blocker).
 - **Reliance on the summary:** for all **63** defects I relied on `original-defects.md` for the
   original's behaviour and its traces (that re-derivation was AUDIT-03's work, not repeated
   here). For the **six** Open rows I additionally read **our own** code and, where noted, the
@@ -68,11 +70,14 @@ note, so the finding is not safe to state until the 5 are read.
 
 **Blocker — revision:** the pinned `778bb718` is not available locally. My copy
 `B:/openbc/decomp-dbae32c` has only **30 PARKED**, **0 DRAFT**, and no `AGENTS.md` — materially
-different from 67/5. I will **not** fetch the decomp repo online (the project `CLAUDE.md` in force
-forbids accessing/fetching BC source online; the rule-vs-memory conflict is flagged to the
-orchestrator/Steve). To finish Part B I need either a local `778bb718` checkout staged under
-`B:/openbc/` (as `dbae32c` was) or the raw PARKED+DRAFT marks from `778bb718` (function, file:line,
-reason); the reaches-play / dedicated-server / decision classification is then mine to do.
+different from 67/5. I have **not** fetched the reference online — not because the rule forbids it
+(it does not: `docs/contribute/clean-room.md` permits reading the reference STBC-DECOMP at its
+named commit, the stricter clean-room rules having been removed 2026-12-27 in `c483f140`) but on
+an operational hold while the marks are supplied from disk. To finish Part B I need either a local
+`778bb718` checkout staged under `B:/openbc/` (as `dbae32c` was) or the raw PARKED+DRAFT marks from
+`778bb718` (function, file:line, reason); the reaches-play / dedicated-server / decision
+classification is then mine to do. (Any PARKED/DRAFT reason quoted into this doc must have its
+decompiler addresses/labels stripped — `test_no_addresses.py` / `make test-lab`.)
 
 **Searches run** (case-insensitive, over `*.cpp *.h *.md *.txt` of the local reference copy at
 `B:/openbc/decomp-dbae32c`):
