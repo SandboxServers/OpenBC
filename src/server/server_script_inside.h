@@ -180,6 +180,9 @@ typedef struct { i32 id; bc_vec3_t pos, vel, accel; f32 radius; bool cloaked; } 
 void   bc_script_helm_clear(void);
 bool   bc_script_helm_step(int slot, f32 dt);       /* false: no script has flown it */
 bc_script_flight_t *bc_script_flight(const bc_script_ship_t *s);
+/* It has been pushed: if no script flies it yet, it drifts and slows down from now on, as one
+ * with its engines at zero, and does not go back to where it was. */
+void   bc_script_helm_pushed(const bc_script_ship_t *s);
 f32    bc_script_turn_toward(const bc_script_ship_t *s, bc_vec3_t direction);       /* the seconds it takes */
 void   bc_script_impulse(const bc_script_ship_t *s, f32 impulse, bc_vec3_t along, bool in_ship);
 void   bc_script_aim_at(py_vm *vm, const bc_script_ship_t *s, i32 target);

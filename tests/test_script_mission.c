@@ -2020,6 +2020,7 @@ static bool meet(f32 apart, f32 speed, f32 lost[2], f32 *fastest)
         const bc_script_ship_t *s = bc_script_ship_named(i ? "Raider 2" : "Raider 1");
         if (!s) return false;
         ship[i] = &g_peers.peers[s->slot].ship;
+        for (int k = 0; k < BC_MAX_SUBSYSTEMS; k++) ship[i]->subsystem_hp[k] = 1e6f;      /* nothing ends it */
         ship[i]->hull_hp = 1e6f;
         bc_ship_place(ship[i], 5000.0f, i ? apart : 0.0f, 0.0f);
     }
@@ -2072,6 +2073,27 @@ TEST(ships_of_a_script_that_meet_are_hurt)
     ASSERT(meet(20.0f, 8.0f, lost, &fastest));
     ASSERT(lost[0] == 0.0f && lost[1] == 0.0f && fastest == 8.0f);
     second->player = 0;
+}
+
+/* On the original a ship whose orders have not begun yet drifts off after a hit and slows down.
+ * It does not come back to where it stood, into the other once more. */
+TEST(a_ship_nobody_steers_yet_drifts_off_when_hit)
+{
+    f32 lost[2], fastest;
+    ASSERT(raider() && bc_script_ship_named("Raider 2"));
+    const bc_script_ship_t *const s[2] = { bc_script_ship_named("Raider 1"), bc_script_ship_named("Raider 2") };
+    for (int i = 0; i < 2; i++) bc_script_flight(s[i])->flown = false;
+    ASSERT(!bc_script_mission_flies(s[0]->slot, 0.033f));
+    ASSERT(meet(20.0f, 3.0f, lost, &fastest) && lost[0] == 0.0f);   /* not there yet */
+    ASSERT(meet(12.0f, 3.0f, lost, &fastest) && lost[0] > 500.0f);
+    bc_ship_state_t *ship = &g_peers.peers[s[0]->slot].ship, *other = &g_peers.peers[s[1]->slot].ship;
+    const f32 hull = ship->hull_hp, apart = bc_vec3_dist(ship->pos, other->pos), speed = bc_vec3_len(ship->vel);
+    for (int k = 0; k < 150; k++) {
+        ASSERT(bc_script_mission_flies(s[0]->slot, 1.0f / 30.0f) && bc_script_mission_flies(s[1]->slot, 1.0f / 30.0f));
+        bc_script_ships_collide(1.0f / 30.0f);
+    }
+    printf("(%.1f apart, then %.1f; speed %.1f, then %.1f) ", apart, bc_vec3_dist(ship->pos, other->pos), speed, bc_vec3_len(ship->vel));
+    ASSERT(ship->hull_hp == hull && bc_vec3_dist(ship->pos, other->pos) > apart && bc_vec3_len(ship->vel) < 0.5f * speed);
 }
 
 /* One that is destroyed by it is lost to nobody */
@@ -3238,6 +3260,7 @@ TEST_MAIN_BEGIN()
     RUN(players_are_told_that_a_ship_cloaks);
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
     RUN(ships_of_a_script_that_meet_are_hurt);
+    RUN(a_ship_nobody_steers_yet_drifts_off_when_hit);
     RUN(a_script_ship_lost_by_running_into_another_is_nobodys_kill);
     RUN(a_scripts_ship_is_harmed_by_a_nebula_and_a_planet);
     RUN(a_free_place_is_free_of_planets_too);

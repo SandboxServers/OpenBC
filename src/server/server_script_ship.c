@@ -191,8 +191,9 @@ void bc_script_ships_collide(f32 dt)
             const bool before = touching[i][j];
             const bc_vec3_t rest = { 0.0f, 0.0f, 0.0f };
             if (!bc_ships_collide(&pa->ship, ca, &pb->ship, cb, &touching[i][j], dt, &hit)) continue;
-            if (ca->server_only) pa->ship.vel = pa->ship.spin = rest;       /* a station stays where it is */
-            if (cb->server_only) pb->ship.vel = pb->ship.spin = rest;
+            /* a station stays where it is */
+            if (ca->server_only) pa->ship.vel = pa->ship.spin = rest; else bc_script_helm_pushed(a);
+            if (cb->server_only) pb->ship.vel = pb->ship.spin = rest; else bc_script_helm_pushed(b);
             if (!before) LOG_INFO("script", "%s runs into %s", a->name, b->name);
             if (!a->unhurt) bc_ship_collided(a->slot, hit.force_a, hit.at, before);
             if (!b->unhurt) bc_ship_collided(b->slot, hit.force_b, hit.at, before);
