@@ -4,6 +4,7 @@
 #include "openbc/collision.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
+#include "openbc/telemetry.h"
 #include "openbc/viewer_update.h"
 
 #include <string.h>
@@ -160,6 +161,16 @@ void bc_updates_drop_seat_wrecks(int slot)
         if (g_left[w].seat == slot) g_left[w].ship.dying_time = 0.0f;
 }
 
+/* msg.out carries the bytes but, without --telemetry-personal, not which ship they are
+ * of: this says that, and why it went now. */
+static void tell_update(int viewer, int owner, const u8 *msg, int len, f32 interval,
+                        bc_vec3_t from, bc_vec3_t at, bool wreck)
+{
+    TEL("view.update", viewer, TEL_OTHER(owner), TEL_N("flags", len > 9 ? msg[9] : 0),
+        TEL_N("len", len), TEL_N("interval", interval),
+        TEL_N("distance", bc_vec3_len(bc_vec3_sub(from, at))), TEL_N("wreck", wreck));
+}
+
 static void send_wreck_if_due(int viewer, int w, f32 base)
 {
     const bc_peer_t *v = &g_peers.peers[viewer];
@@ -181,7 +192,10 @@ static void send_wreck_if_due(int viewer, int w, f32 base)
     u8 msg[256];
     int n = bc_viewer_build_update(rec, &g_left[w].ship, cls, false, g_game_time,
                                    msg, (int)sizeof(msg));
-    if (n > 0) bc_queue_unreliable(viewer, msg, n);
+    if (n > 0) {
+        bc_queue_unreliable(viewer, msg, n);
+        tell_update(viewer, g_left[w].seat, msg, n, interval, v->ship.pos, g_left[w].ship.pos, true);
+    }
 }
 
 void bc_updates_bounce(f32 dt)
@@ -218,7 +232,10 @@ static void send_if_due(int viewer, int owner, f32 base)
     if (viewer != owner) {
         if (!same_star_system(v, p)) {
             /* Told all afresh when the two meet again: nothing was sent meanwhile. */
-            if (in_space(v) && !bc_same_place(&v->ship, &p->ship)) memset(rec, 0, sizeof(*rec));
+            if (in_space(v) && !bc_same_place(&v->ship, &p->ship)) {
+                if (rec->told) TEL("view.lost", viewer, TEL_OTHER(owner));
+                memset(rec, 0, sizeof(*rec));
+            }
             return;
         }
         interval = bc_viewer_interval(
@@ -227,7 +244,10 @@ static void send_if_due(int viewer, int owner, f32 base)
     if (!bc_viewer_due(rec, g_game_time, base, interval)) return;
     int len = bc_viewer_build_update(rec, &p->ship, cls, viewer == owner, g_game_time,
                                      msg, (int)sizeof(msg));
-    if (len > 0) bc_queue_unreliable(viewer, msg, len);
+    if (len > 0) {
+        bc_queue_unreliable(viewer, msg, len);
+        tell_update(viewer, owner, msg, len, interval, v->ship.pos, p->ship.pos, false);
+    }
 }
 
 /* The original also means to keep a player's target at the full rate, but its host

@@ -121,6 +121,8 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `mapship.dead` | server | one of them is destroyed | how long it burns, whether the round ends with it |
 | `mapship.removed` | server | one of them is taken away | whether it was still alive |
 | `mapship.built_twice` | server | a player's game built its own copy of one and is told to drop it | how many since the last such row (at most one a second for a seat), the last one's ship and name |
+| `view.update` | server | a viewer is sent an update of a ship (its bytes are on `msg.out`) | which ship, what it holds (flags), len, the interval in force, distance, whether a wreck |
+| `view.lost` | server | a ship a viewer was told of is in another place, and the viewer hears no more of it | which ship |
 | `module.load` | server | a module was loaded, or could not be | name, ok, API version |
 | `module.unload` | server | a module is shut down | name |
 | `module.event` | server | an event with handlers was fired | name, who sent it, handlers run, cancelled, relay held back, time taken |
