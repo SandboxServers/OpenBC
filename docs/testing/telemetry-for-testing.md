@@ -31,6 +31,10 @@ Put a file named `telemetry.on` in the `data` folder beside your programs (`<bin
 
 Keep the settings file outside the repository.
 
+On the test farm a run's rows stay in its files. The store takes them only if the folder you submit with `--bin` also
+holds `data/telemetry.store` (empty). That goes for both lines of the table. `data/telemetry.off` only stops the farm
+from switching telemetry on by itself: a `telemetry.on` beside it still records.
+
 ## Follow one shot to its damage
 
 A torpedo or pulse has its own number, `shot`, on its launch, flight, hit and damage. `proc` and `seq` name one event,
