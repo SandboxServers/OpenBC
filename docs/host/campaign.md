@@ -24,7 +24,7 @@ A mission goes on without these. The server's log names each one when it happens
 | Left out | What you miss |
 |---|---|
 | friendly fire limits | Nobody is warned for shooting friends, and it never loses the mission. |
-| warping to other regions | You stay where the map is. What the mission keeps elsewhere does not happen. |
+| warping to other regions | You stay where the map is. Ships the computer flies do warp between regions, but what the mission keeps elsewhere does not happen. Start the server with `--all-systems --torpedo-fix` so the regions are real places: without it, a player who joins later never sees a ship that has left. |
 | the viewscreen | A caller is heard and not seen. |
 | a ship's explosion, as the mission sets it | The explosion hurts those near it as any other does. |
 | which targets the mission wants its ships to prefer | Enemy and allied ships may go after another target than in the original. |

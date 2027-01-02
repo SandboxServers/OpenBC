@@ -754,10 +754,10 @@ static bool find_target(i32 id, bc_vec3_t aim, bc_torpedo_target_t *out, void *u
 }
 
 /* A ship of radius 3 */
-static bool meet(int slot, u8 place, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
+static bool meet(int slot, i32 own, u8 place, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
                  void *user)
 {
-    (void)slot; (void)place; (void)from;
+    (void)slot; (void)own; (void)place; (void)from;
     *id = 2;
     *point = to;
     return bc_vec3_dist(to, ship_at((bc_vec3_t *)user)) < 3.0f;
@@ -804,12 +804,12 @@ static f32 fly(bc_vec3_t at, f32 lifetime, f32 guidance)
  * side: how far aside of the ship's middle, for this length of a tick. */
 static f32 g_aside, g_longest;
 
-static bool meet_line(int slot, u8 place, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
+static bool meet_line(int slot, i32 own, u8 place, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
                       void *user)
 {
     bc_vec3_t ship = *(bc_vec3_t *)user, way = bc_vec3_sub(to, from);
     f32 long_ = bc_vec3_len(way);
-    (void)slot;
+    (void)slot; (void)own; (void)place;
     if (long_ > g_longest) g_longest = long_;
     for (int i = 0; i <= 200; i++) {
         *point = bc_vec3_add(from, bc_vec3_scale(way, (f32)i / 200.0f));

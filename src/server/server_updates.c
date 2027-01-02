@@ -125,6 +125,13 @@ void bc_updates_keep_wreck(int slot)
     }
 }
 
+bc_ship_state_t *bc_updates_left_wreck(int w, int *class_index)
+{
+    if (w < 0 || w >= LEFT_WRECKS || g_left[w].ship.dying_time <= 0.0f) return NULL;
+    *class_index = g_left[w].class_index;
+    return &g_left[w].ship;
+}
+
 void bc_updates_wrecks_tick(f32 dt)
 {
     for (int w = 0; w < LEFT_WRECKS; w++) {
