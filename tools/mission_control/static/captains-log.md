@@ -1704,3 +1704,60 @@ Then we looked at how the computer ships shoot, and found three things that were
 Then again, it was also too polite. Its launchers don't have to be aimed, but ours waited for a good angle anyway, and fired about a third less than the original's. Now it doesn't wait.
 
 > All three have been flown since. The bolts come one after the other, and the beams are mostly right. The Cube may now fire a little too often; three flights are too few to say. And in a fight of three ships, ours still does more damage than the original. The guns weren't all of it, and we haven't found the rest.
+
+## pr 422 423 | merged | 2027-01-01T14:57Z | You can't die in there
+= A ship in warp can't be destroyed, and now that holds for the whole trip. Just like on the original.
+
+You press Warp with almost nothing left of your hull. Somebody is still shooting at you. On the original there's a moment, about a second after you've given the order, from which you're going to make it. Shots still land. They still hurt. But they stop at one percent.
+
+We had that rule for the last two seconds of the trip, when you come out at the other end. The original has it from the first flash to the last. We went through its recordings to be sure: fourteen hits on a ship that had no business being alive, and it stayed alive.
+
+So now ours does the same. In the first second you can still be caught. After that, sit back and enjoy the lights.
+
+> And no, you can't blow yourself up in there either. On the original, it's the same.
+
+## pr 428 | merged | 2027-01-01T15:59Z | Both of us came back
+= When two players drop out and return at the same moment, each now sees the other's points.
+
+If you come back to our server, your points come back with you. If two of you came back together, one saw everybody's score and the other saw a friend with nothing. The server had told everybody while one of them was still standing in the doorway.
+
+Now it says it again once you're inside.
+
+> The original keeps no points for people who leave. This is one of ours, so there was nothing to compare it with.
+
+## milestone hundred | 2027-01-01T17:11Z | One hundred
+= A hundred of our 347 questions about the original game now have an answer.
+
+The hundredth was this one: when you're being shot at while you shoot, who decides what your ship looks like? You, the server, or whoever is watching? We hurt a ship in every way we could think of and read what each side told the others. It's the same on both servers.
+
+On the evening of 27 December it was six.
+
+The next two came the same day. Engines: whole, boosted, starved, damaged, dead, and with somebody's tractor beam on you, ours fly like the original's. And whoever joins late sees your ship as you see it, whether it's hurt, or already on its way somewhere else.
+
+> An answer doesn't always mean "the same". Some of the hundred are differences we've decided to keep, and some are things we've decided not to do. They all say which.
+
+## pr 426 432 436 442 444 447 449 | merged | 2027-01-01T20:31Z | Friend or foe?
+= For people who play BC Remastered or Orion Delta: you can tell which side a computer ship is on, and you see it cloak. Experimental, and the host has to turn the mod's scripts on.
+
+In BC Remastered's AI Deathmatch, every computer ship was grey. In the list, over the ship, everywhere. Which one is trying to kill you? You found out.
+
+On the original, enemies are red and friends are blue. The mod tells the server which side each ship is on, and ours kept that to itself. Now it passes it on.
+
+It also kept quiet about cloaking. A Bird of Prey would vanish for the server and for the other computer ships, and hang there in plain sight for you. You could shoot at it as much as you liked. Nothing happened. Now it fades away in front of you, and some seconds later it's back. Mind your stern.
+
+Computer ships have also learned to look for the weak spot. Ours took the average of all six shields. The original goes by the weakest one.
+
+And a server with these mods needs about 130 megabytes less memory, and doesn't ask for more while nobody is there.
+
+> The weak spot is the original's rule, but it didn't make the big three-ship fight more alike. Ours still deals more damage there. We're still looking.
+
+## pr 420 421 424 425 427 429 430 431 433 434 435 437 438 439 440 441 443 445 446 450 451 | merged | 2027-01-01T21:41Z | The rules come first
+= Twenty-one changes you won't see in the game. Most of them are about asking better questions.
+
+It's easy to look at a result and then decide what would have counted as good. So we don't. For each of today's questions, somebody wrote down the rule first, and only then did the ships take off. When a flight missed its rule, it stayed missed, even when we'd have liked it otherwise.
+
+That's harder than it sounds. One of our scenes was meant to show a damaged ship and only ever scratched its shields. Another tested engines before the power had reached them. One wanted two ships to appear on the same spot, and our pilot politely moved one of them aside. All three were written again.
+
+The fifteen ships flew once more as well, this time with a longer look at each. The big differences in their shields, which had worried us, were gone. Eleven of them now show nothing we couldn't also find on the original. Four still have something small. None is ticked off yet: the rule for that was written today, and it only counts for flights after it.
+
+> The server also stands up a little better to nonsense.
