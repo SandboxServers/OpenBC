@@ -54,3 +54,20 @@ new ship and two phaser repairs fewer in the window).
 
 No dying game sent its own StopFiring in any of the six runs, so whether the original's host passes
 it on besides its own was not seen. The tractor case was not flown.
+
+## The queue's peak: the rule, before the flights
+
+The row also asks for the queue's peak. Three new pairs of `netfulljoin` version 2, **drawn**, with
+the packet record, on main. `python tools/wire_queue.py RUN` reads each run: from the freeze's start
+to 10 s after waking, the most reliable messages to a player still waiting for its acknowledgement,
+those never acknowledged, those sent again, and the most object creations waiting at once. `0x14`
+(DIFF-13) and "mission started" (DIFF-17) are left out by name.
+
+| Reading | Pass: ours, in every counting run |
+|---|---|
+| The frozen player (Beta): peak waiting | no more than the original's largest of three, plus 5 |
+| The healthy player (Alpha): peak waiting | no more than the original's largest of three, plus 5 |
+| Never acknowledged, either player | none |
+| Version 1's readings of names, scores and ships, as in version 2 | as there |
+
+Reported, not judged: messages sent again and object creations waiting at once.
