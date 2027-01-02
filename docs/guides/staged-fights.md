@@ -206,9 +206,7 @@ either server with nobody but itself (see [tools](../../tools/README.md)).
 
 ## Ways to crash an original game
 
-Both happened in these fights, and both would hit a player's client as well:
+Neither of these is valid to an original game, a player's included. A server must never send them:
 
-- A message of type 0x00 that is only `00 02`. The game takes three bytes of header
-  off the length, copies -1 bytes and stops. When idle, send the single byte `0x02`.
-- A TorpedoFire whose tube number is not a torpedo tube of that ship. The game does
-  not check. Part numbers have to be the original's.
+- A message of type 0x00 that is only `00 02`. When idle, send the single byte `0x02`.
+- A TorpedoFire whose tube number is not a torpedo tube of that ship. Part numbers have to be the original's.

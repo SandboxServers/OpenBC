@@ -1,0 +1,89 @@
+[
+ {
+  "version": 1,
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "about": "NET-09: Beta's packets leave from another port 70 s after the test link opens, as when a router changes it. Does play go on for it? Where the server answers is in wire.tsv.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "-100 0 0",
+    "team": 0
+   },
+   "rebind": [
+    "127.0.0.2",
+    70
+   ],
+   "limits": {}
+  },
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fly 20",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fly 0",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 20,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alive",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]

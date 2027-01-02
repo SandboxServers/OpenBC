@@ -550,11 +550,14 @@ def own_settings(setup, data):
     said = ""
     if "captain_ships" in setup:
         said += f"[server]\ncaptain_ships = {json.dumps(setup['captain_ships'])}\n"
+    game = ""
     if "computer_ships" in setup:       # the numbers of the ships nobody flies, by side
-        said += "[game]\n" + "".join(
+        game += "".join(
             f"team{side}_ships = {json.dumps(ship_names(numbers, data))}\n"
             for side, numbers in enumerate(setup["computer_ships"], 1))
-    return said
+    if not setup.get("collisions", True):
+        game += "collision_damage = false\n"
+    return said + (f"[game]\n{game}" if game else "")
 
 
 def inside(folder, name):
@@ -612,6 +615,20 @@ def silent(games, over=HUNG):
         if g.role != "dedi" and g.process and g.process.poll() is None and still > over:
             found.append(g.role)
     return found
+
+
+def look_at_silent(games, hung, folder):
+    """Each game that has hung is looked into while it still runs, not only the first
+    player's: the one that stopped is often another."""
+    for g in games:
+        if g.role in hung and g.process and g.process.poll() is None:
+            with one_look:      # a look begun while the scene ran is finished first
+                try:
+                    with open(os.path.join(folder, "hang.txt"), "a", encoding="utf-8") as out:
+                        out.write(f"{g.role} was silent at the end\n")
+                except OSError as error:    # the games still have to be closed
+                    print(f"hang.txt cannot be written: {error!r}")
+                where_it_stands(g, folder)
 
 
 def look_when_still(name, game, folder, over, nap=1.0):
@@ -933,13 +950,13 @@ def run(a):
         return bots[-1]
 
     def crowd(count, seconds, ship, at, team=None, name="Gamma", address="127.0.0.3"):
-        """Bots, the name and on, that leave by themselves."""
+        """Bots, the name and on, that leave by themselves. A team of "-" is none."""
         crowds.append(None)
         program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or PORT)}",
                 "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
                 "--from", address, "--name", name, "--count", str(count),
-                *(["--team", str(team)] if team is not None else []),
+                *(["--team", str(team)] if team not in (None, "-") else []),
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
@@ -1044,7 +1061,10 @@ def run(a):
         else:
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, system,
                                         mission=mission, **limits, **computer_ships(setup),
-                                        **({"seats": setup["seats"]} if "seats" in setup else {})))
+                                        **({"seats": setup["seats"]} if "seats" in setup else {}),
+                                        # the host's own switch, as on its options screen
+                                        **({} if setup.get("collisions", True)
+                                           else {"settings": {b"Collisions|": b"0"}})))
             if not dedi.state("hosting", 75):
                 where_it_stands(dedi, a.out)
                 raise SystemExit("the original server did not start")
@@ -1052,12 +1072,17 @@ def run(a):
         faults = link_faults(a)
         if "other_version" in setup:    # the games at that address claim another version
             faults["version"] = setup["other_version"]
+        if "cut_one" in setup:          # [address, from, seconds]: nothing of theirs arrives
+            address, begins, seconds = setup["cut_one"]
+            faults["cut"] = (begins, seconds, address)
+        if "rebind" in setup:           # that address's port as the server sees it, changed once
+            faults["rebind"] = tuple(setup["rebind"])
         if a.link or a.tap or lose or faults:             # the players go through it, the server not
             link = a.port + 500
             links.append(slow_link.Link(
                 link, a.port, *(a.link or (0, 0)), lose=lose / 100,
                 seed=slow_link.SEEDS[getattr(a, "link_seed", 0)], **faults,
-                record=path("wire.tsv") if a.tap else None).__enter__())
+                record=path("wire.tsv") if a.tap or "rebind" in setup or "cut_one" in setup else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
         if "enter" in setup and a.server == "ours":
             # Nobody comes until so many whole rounds are over, then so long after.
@@ -1356,6 +1381,12 @@ def run(a):
                         float(f[1]) > after)
                     answer = "lost" if alpha.wait(lost, 150) else "never lost"
                     alpha.order(do="hold", target="Beta")   # the next ship is left alone
+            elif words[0] == "later" and words[2] == "crowd":   # later SECONDS crowd ...
+                pending.append((step, join_later(
+                    float(words[1]) / game_clock.SPEED,
+                    lambda w=words[3:]: crowd(int(w[0]), int(w[1]),
+                                              *(w[2:] or ["galaxy", "300,0,0"])))))
+                answer = "scheduled"
             elif words[0] == "later":       # later SECONDS WHAT: Alpha's, during a later step
                 pending.append((step, order_later(
                     alpha, float(words[1]) / game_clock.SPEED, " ".join(words[2:]))))
@@ -1439,6 +1470,7 @@ def run(a):
                 or any(g.role == "dedi" and g.process.poll() is not None for g in games))
             about["games crashed"] = games_crashed(left, games, sides, fell)
             about["games hung"] = silent(games)
+            look_at_silent(games, about["games hung"], a.out)
         # First the orders still to come: none may reach a game that is closing.
         stopped = tear_down(pending, games, programs, links)
         how = [p.how for p in programs if getattr(p, "how", None)]
@@ -1912,8 +1944,8 @@ def happened(event, before, s, side):
     if what in ("here", "gone"):
         return (number(s, name) is not None) == (what == "here")
     own, words = side == name.lower(), what.split()
-    ship = s["ships"][name]
-    old = before["ships"][name] if before else None
+    ship = s["ships"].get(name)     # a third player's ship is not read, only its score
+    old = before["ships"].get(name) if before else None
     if words[0] in ("hears", "misses"):
         return not own or (words[1] in [m[0] for m in s["messages"]]) == (words[0] == "hears")
     if what == "alive":
@@ -2109,6 +2141,24 @@ def order_later(game, seconds, what):
     return timer, due, errors, (game, what, given)
 
 
+def join_later(seconds, join):
+    """Bots that come in after so many seconds, beside the steps that follow, as while a
+    game stands still. No pilot answers it; order_later()'s shape, for settle_later()."""
+    errors, due = [], threading.Event()
+
+    def give():
+        due.set()
+        try:
+            join()
+        except Exception as e:          # it would end the timer's thread and no more
+            errors.append(str(e) or type(e).__name__)
+
+    timer = threading.Timer(seconds, give)
+    timer.daemon = True
+    timer.start()
+    return timer, due, errors, (None, "join", [])
+
+
 def answer_to(number, what):
     """A reader of a pilot's lines, one after another: gives what it said of order NUMBER
     at the line that says it, else None. The pilot reads its orders once a second, so a
@@ -2158,7 +2208,7 @@ def settle_later(pending):
             timer.cancel()
             errors.append("the scene ended before it was due")
         timer.join()
-        if not errors:
+        if not errors and game is not None:
             said = answered(game, given[0], what)
             if said != "done":
                 errors.append("the pilot never answered it" if said is None

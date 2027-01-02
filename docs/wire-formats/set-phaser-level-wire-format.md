@@ -27,7 +27,7 @@ Offset  Size  Type    Field                    Notes
 1       4     i32     event_class_id           Always 0x00000105 (char event class)
 5       4     i32     event_code               Always 0x008000E0 (set phaser level event)
 9       4     i32     source_object_id         Ship that changed phaser level (BC object ID)
-13      4     i32     related_object_id        Always 0 or -1 (unused for this event)
+13      4     i32     related_object_id        The phaser system
 17      1     u8      phaser_level             Power level: 0, 1, or 2
 ```
 
@@ -102,7 +102,7 @@ Total: 18 bytes.
 12                    opcode = 0x12 (SetPhaserLevel)
 05 01 00 00           event_class_id = 0x00000105
 E0 00 80 00           event_code = 0x008000E0
-FF FF 03 40           source_obj = 0x400003FF (Player 1 base)
+FF FF 03 40           source_obj = 0x4003FFFF (Player 1 base)
 00 00 00 00           related_obj = NULL
 00                    phaser_level = 0 (LOW)
 ```
@@ -234,7 +234,7 @@ A server only needs to:
 2. Store the level on the appropriate ship's phaser system state
 3. Relay the raw message to all other connected peers
 
-No validation is required beyond the standard relay — the phaser level is purely
+The original checks nothing beyond the standard relay (our server drops a level above 2, and a message whose phaser system is not the sender's) — the phaser level is purely
 informational for remote clients, and the host does not need to enforce level boundaries.
 
 ### Full Implementation

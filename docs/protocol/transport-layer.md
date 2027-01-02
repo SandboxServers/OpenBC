@@ -22,7 +22,7 @@ The receive loop reads `peer_id`, then `msg_count`, then iterates `msg_count` ti
 
 ### Encryption Boundary
 
-The cipher operates on `buffer+1` with `length-1`. **Byte 0 (peer_id) is never encrypted.** The first PRNG XOR byte happens to be 0x00 (due to the key schedule), so byte 0 would survive unchanged regardless, but the engine explicitly skips it.
+The cipher operates on `buffer+1` with `length-1`. **Byte 0 (peer_id) is never encrypted.** The engine skips it.
 
 ---
 
@@ -32,7 +32,7 @@ Seven message types are registered in the factory table:
 
 | Type | Name | Purpose |
 |------|------|---------|
-| 0x00 | DataMessage | Small control data (keepalive, peer info). 14-bit length, NO fragment support |
+| 0x00 | DataMessage | Small control data (who a peer is). 14-bit length, NO fragment support |
 | 0x01 | HeaderMessage (ACK) | Acknowledgment for reliable delivery |
 | 0x02 | DoNothingMessage | Sent when nothing else was for 5 s. **This one byte only: no length, no flags** |
 | 0x03 | ConnectMessage | Connection request and the reply with the slot assignment |
@@ -149,12 +149,11 @@ Offset  Size  Field
 
 Total size: 4 bytes (normal ACK) or 5 bytes (fragment ACK).
 
-### Types 0x02-0x05 — Connection Management
+### Types 0x03-0x05 — Connection Management
 
-These share the same `[type:1][flags_len:2 LE][seq:2][payload...]` format as type 0x00 (14-bit length, no fragment support). Payload content varies by type:
+These share the same `[type:1][flags_len:2 LE][seq:2][payload...]` format as type 0x00 (14-bit length, no fragment support). Type 0x02 has none of it: it is one byte. Who a peer is (`[slot:1][IP:4][name:UTF-16LE+null]`) travels in type 0x00. Payload content by type:
 
-- **0x02 (Connect)**: `[slot:1][IP:4][name:UTF-16LE+null]` — peer identity
-- **0x03 (ConnectAck)**: `[assigned_slot:1]` — slot assignment response
+- **0x03 (Connect)**: the request, and the reply with the slot assigned
 - **0x04 (Boot)**: `[reason:1][player_id:1]` — see [protocol-reference.md](protocol-reference.md) Section 6.13
 - **0x05 (Disconnect)**: `[player_id:1][IP:4]` — who leaves. ID 1 is the host: the game is over for everybody
 
@@ -239,7 +238,7 @@ There is **no "more fragments follow" flag**. The receiver detects completion by
 
 ## 6. Observed Fragmentation in Checksum Exchange
 
-### Round 2 (ships/*.pyc — ~410 bytes, fragmented into 3 chunks)
+### Round 2 (ships/*.pyc — about 830 bytes, fragmented into 3 chunks)
 
 ```
 Fragment 0:  flags_len_hi=0xA1 (reliable + fragment + length bit 8)
@@ -272,7 +271,7 @@ flags_len = 0x801B → low byte = 0x1B = 27 → correct!
 flags_len = 0x8111 → low byte = 0x11 = 17 → WRONG (should be 273)
 ```
 
-The breakpoint is 256 bytes. Messages under 256 bytes work with a u8 length parser. Messages at 256+ bytes require the full u16 LE parser. In practice, the only messages that exceed 256 bytes are large checksum responses (round 2 with many ship files, or round 0xFF).
+The breakpoint is 256 bytes. Messages under 256 bytes work with a u8 length parser. Messages at 256+ bytes require the full u16 LE parser. The large checksum answers exceed 256 bytes, and so can a long chat line or any part of a split message.
 
 ---
 
@@ -322,7 +321,7 @@ for i in range(msg_count):
                 payload_start += 1
         payload_len = total_len - (payload_start - pos)
         size = total_len
-    else:  // types 0x00, 0x02-0x05
+    else:  // types 0x00, 0x03-0x05 (0x02 is the one byte alone)
         flags_len = u16_le(packet[pos+1..pos+3])
         reliable  = (flags_len >> 15) & 1
         ordered   = (flags_len >> 14) & 1

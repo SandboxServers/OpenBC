@@ -31,6 +31,19 @@ import stock_controls                                       # noqa: E402
 import stock_lab                                            # noqa: E402
 
 ROOT = stock_controls.ROOT
+# A round's limits, as stock_lab's original and our command line take them: 5 minutes with
+# 2 in score, 2 kills, and kills with none. Without one: no time limit, score with none.
+LIMITS = {"none": {}, "score": {"time": 5, "frags": 2},
+          "kills": {"frags": 2, "points": 0}, "nokills": {"points": 0}}
+
+
+def limit_words(limits):
+    """Those limits for our server's command line."""
+    return [*(["--time-limit", str(limits["time"])] if "time" in limits else []),
+            *(["--frag-limit", str(limits["frags"])] if "frags" in limits else []),
+            *(["--kill-limit"] if limits.get("points") == 0 else [])]
+
+
 STEPS = ("menu", "join", "lan", "search", "found", "start", "in", "ship")
 SHIP = 3            # the species the player takes, unless --ship says another
 PASSWORD, WRONG = "openbc", "notit"             # test words, no one's secret
@@ -176,9 +189,11 @@ def run(a):
                      *stock_lab.server_words(
                          ["-p", str(listen), "--no-master", "--bind", "127.0.0.1",
                           "--data", os.path.abspath(data), "--log-file", path(log),
-                          "-n", "Cold join", "-m",
+                          "-n", "Cold join", "--system", "3",
+                          "-m",
                           f"Multiplayer.Episode.Mission{a.mission}.Mission{a.mission}", "-v",
-                          *(["--password", PASSWORD] if a.password else [])],
+                          *(["--password", PASSWORD] if a.password else []),
+                          *limit_words(LIMITS[a.limits])],
                          a.ours)],
                     cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL))
             time.sleep(1)
@@ -186,7 +201,8 @@ def run(a):
         with listening_on(listen):
             dedi = start(stock_lab.dedi(a.lab, path(log), a.launcher,
                                         mission=f"Mission{a.mission}",
-                                        password=PASSWORD if a.password else None))
+                                        password=PASSWORD if a.password else None,
+                                        **LIMITS[a.limits]))
         if not dedi.state("hosting", 40):
             raise SystemExit("the original server did not start")
         return dedi
@@ -235,7 +251,9 @@ def run(a):
             game.poll()
         done, shown = reached(player.lines)
         listed = [f[3:6] for f in player.lines if f[2] == "listed"]    # mission, ping, players
+        info = [f[3] for f in player.lines if f[2] == "info" and len(f) > 3]    # the panel
         result = dict(server=a.server, mission=a.mission, reached=done, shown=shown, listed=listed,
+                      info=info, limits=a.limits,
                       flew=bool(flew), again=again, after_leaving=after,
                       crashes=player.crashes(),
                       missing=[s for s in STEPS if s not in done],
@@ -289,6 +307,8 @@ def main():
                     help="end the server and start it again before the search")
     ap.add_argument("--password", choices=("right", "wrong"),
                     help="the server asks for a test word; the client gives it, or another")
+    ap.add_argument("--limits", choices=tuple(LIMITS), default="none",
+                    help="the round's limits on either server")
     ap.add_argument("--seconds", type=float, default=90)
     ap.add_argument("--minimize", action="store_true")
     ap.add_argument("--again-wait", type=float, default=0.0,

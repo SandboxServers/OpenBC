@@ -1,4 +1,5 @@
 #include "server_lab.h"
+#include "server_ships.h"
 
 #include "openbc/game_builders.h"
 #include "openbc/telemetry.h"
@@ -91,10 +92,71 @@ static bool all_hulls(const char *begins, size_t len, f32 to)
         const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
         const int part = cls ? bc_ship_hull_index(cls) : -1;
         if (part < 0) continue;
-        bc_set_condition(i, part, to);
+        bc_set_condition(i, part, to, "lab order");
         any = true;
     }
     return any;
+}
+
+/* Computer ships an order sent into warp, by slot and number: stepped here until the arrival
+ * is over, as no mission flies them. */
+static i32 g_warped[BC_SHIP_SLOTS];
+
+bool bc_script_story_on(void);          /* server_script_story.c */
+
+static void step_warps(u32 now_ms)
+{
+    static u32 before;
+    const f32 dt = before && now_ms > before ? (f32)(now_ms - before) / 1000.0f : 0.0f;
+    before = now_ms;
+    if (bc_script_story_on()) return;           /* a campaign mission steps its computer ships */
+    for (int i = BC_BASE_SLOT; i < bc_ship_slots(); i++)
+        if (g_warped[i]) {
+            const bc_ship_state_t *ship = &g_peers.peers[i].ship;
+            if (ship->object_id == g_warped[i]) bc_server_warp_step(i, dt);
+            if (ship->object_id != g_warped[i] || !ship->alive ||
+                (ship->place != BC_PLACE_WARPING && ship->arriving <= 0.0f))
+                g_warped[i] = 0;
+        }
+}
+
+static bool point(char words[3][24], bc_vec3_t *at)
+{
+    char *end[3];
+    at->x = strtof(words[0], &end[0]);
+    at->y = strtof(words[1], &end[1]);
+    at->z = strtof(words[2], &end[2]);
+    return !*end[0] && !*end[1] && !*end[2] && isfinite(bc_vec3_len(*at)) &&
+           bc_vec3_len(*at) < BC_POS_LIMIT;
+}
+
+/* "ship NAME SPECIES X Y Z [REGION]": a computer ship, standing there.
+ * "warp NAME Systems.Folder.Region X Y Z": it warps there, as a campaign mission's would. */
+static bool ship_order(const char *words)
+{
+    char what[16], name[34], third[48], xyz[3][24], region[48] = "";
+    const int n = sscanf(words, "%15s %33s %47s %23s %23s %23s %47s", what, name, third,
+                         xyz[0], xyz[1], xyz[2], region);
+    bc_vec3_t at;
+    if (n < 6 || !point(xyz, &at)) return false;
+    if (strcmp(what, "ship") == 0) {
+        char *end;
+        const long species = strtol(third, &end, 10);
+        const int place = region[0] ? bc_world_place(&g_world, region, (int)strlen(region)) : 0;
+        const int slot = !*end && species > 0 && species <= UINT16_MAX && place >= 0 && place < BC_MAX_PLACES
+                       ? bc_server_ships_call((u16)species, name) : -1;
+        if (slot <= BC_BASE_SLOT) return false;
+        g_peers.peers[slot].ship.place = (u8)place;
+        bc_server_ships_put(slot, at);
+        bc_server_ships_tell_new();
+        return true;
+    }
+    const int slot = slot_of(name);
+    if (slot < BC_BASE_SLOT) return false;
+    const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    if (!bc_server_warp_ship(slot, third, -1, at, ship->fwd, ship->up, 5.0f)) return false;
+    g_warped[slot] = ship->object_id;
+    return true;
 }
 
 static bool do_order(const char *words)
@@ -104,6 +166,7 @@ static bool do_order(const char *words)
         bc_end_round(BC_END_REASON_TIME_UP, "lab");
         return true;
     }
+    if (strncmp(words, "ship ", 5) == 0 || strncmp(words, "warp ", 5) == 0) return ship_order(words);
     int n = sscanf(words, "%15s %33s %23s %47s %1s", what, ship, value, system, more);
     if (n == 2 && strcmp(what, "boot") == 0)      /* a player is put out */
         return bc_boot_by_name(ship);
@@ -140,13 +203,15 @@ static bool do_order(const char *words)
         if (ss && named(ss->name, wanted)) part = group ? system_of_part(cls, i) : i;
     }
     if (part < 0) return false;
-    bc_set_condition(slot, part, to);
+    bc_set_condition(slot, part, to, "lab order");
     return true;
 }
 
 void bc_lab_orders_tick(u32 now_ms)
 {
-    if (!g_file || now_ms - g_read_ms < ORDERS_MS) return;
+    if (!g_file) return;
+    step_warps(now_ms);
+    if (now_ms - g_read_ms < ORDERS_MS) return;
     g_read_ms = now_ms;
     FILE *f = fopen(g_file, "r");
     if (!f) return;

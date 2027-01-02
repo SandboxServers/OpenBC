@@ -173,7 +173,7 @@ TEST(explosion_14_bytes)
                                   150.0f, 45.0f);
 
     ASSERT(len == 14); /* 1+4+5+2+2 */
-    ASSERT_EQ(buf[0], BC_OP_EXPLOSION);
+    ASSERT_EQ(buf[0], BC_OP_HULL_HOLE);
 }
 
 TEST(explosion_roundtrip)

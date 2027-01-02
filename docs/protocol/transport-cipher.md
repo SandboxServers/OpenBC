@@ -10,7 +10,7 @@ The cipher is **not** a simple repeating XOR. It is a PRNG-based stream cipher w
 
 Key properties:
 - **Key**: `"AlbyRules!"` (10 ASCII bytes: `0x41 0x6C 0x62 0x79 0x52 0x75 0x6C 0x65 0x73 0x21`)
-- **Byte 0 is unencrypted**: The first byte of each UDP packet (the direction flag: `0x01`, `0x02`, or `0xFF`) is transmitted in cleartext. Encryption begins at byte 1.
+- **Byte 0 is unencrypted**: The first byte of each UDP packet (who sends: `0x01` the server, `0x02` and up a client's number, `0xFF` not yet assigned) is transmitted in cleartext. Encryption begins at byte 1.
 - **Per-packet reset**: The cipher state is initialized fresh for each packet
 - **Encrypt/decrypt are NOT symmetric**: They differ in when plaintext feedback is applied
 
@@ -37,13 +37,13 @@ byte_state          -- sign-extended input byte
 
 For each payload byte, a full 5-round key schedule runs:
 
-1. **Derive 5 key words** from consecutive byte pairs in `key_string`:
+1. **Derive the 5 key words** from consecutive byte pairs in `key_string`, each as its round comes. From the second on, a pair is XORed with the previous key word as that word's round left it (the round changes it), so the words cannot all be derived first:
    ```
    key_word[0] = key_string[0] * 256 + key_string[1]
+   (round 0, which advances key_word[0])
    key_word[1] = (key_string[2] * 256 + key_string[3]) XOR key_word[0]
-   key_word[2] = (key_string[4] * 256 + key_string[5]) XOR key_word[1]
-   key_word[3] = (key_string[6] * 256 + key_string[7]) XOR key_word[2]
-   key_word[4] = (key_string[8] * 256 + key_string[9]) XOR key_word[3]
+   (round 1)
+   ... and so on to key_word[4]
    ```
 
 2. **Run 5 PRNG rounds** (one per key word), accumulating outputs:
@@ -136,7 +136,7 @@ Decrypt a packet:
   2. Call decrypt_payload(data + 1, len - 1)
 ```
 
-GameSpy packets (identified by first byte = `\` = 0x5C after decryption attempt) are never encrypted. The transport layer distinguishes game traffic from GameSpy traffic before applying the cipher.
+GameSpy packets (identified by a first byte of `\` = 0x5C as received) are never encrypted. The transport layer distinguishes game traffic from GameSpy traffic before applying the cipher.
 
 ---
 

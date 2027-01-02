@@ -57,9 +57,9 @@ int bc_gameinit_build(u8 *buf, int buf_size);
 
 /* Build the MissionInit payload (opcode 0x35).
  * Sent to each client after NewPlayerInGame to tell them which star system
- * to load, along with current connected player count and match rules.
+ * to load, along with the player limit and the match rules.
  *   system_index          - star system (1-9, see SpeciesToSystem.py)
- *   current_player_count  - currently connected human players (dynamic u8)
+ *   current_player_count  - the player limit it shows (u8), not how many are there
  *   time_limit            - time limit in minutes (-1 = no limit)
  *   end_time              - absolute game clock second when round ends
  *   frag_limit            - frag/kill limit (-1 = no limit)
@@ -92,12 +92,12 @@ int bc_ui_collision_build(u8 *buf, int buf_size, bool collision_enabled);
  * Returns bytes written, or -1 on error. */
 int bc_file_refusal_build(u8 *buf, int buf_size, u8 opcode, const char *text);
 
-/* Build a DeletePlayerUI payload (opcode 0x17).
+/* Build the player event (opcode 0x17).
  * 18-byte event structure:
  *   [0x17][factory=0x866:i32][event_code:i32][src:i32][tgt:i32][wire_peer:u8]
  *
  * Join (new player):  event_code=BC_EVENT_NEW_PLAYER, src=0, tgt=ship_id
- * Disconnect:         event_code=BC_EVENT_PLAYER_REMOVED, src=0, tgt=ship_id
+ * Nothing is sent so for a leaver: that is 0x18.
  *
  * wire_peer_id is the wire slot (peer_slot + 1), matching GetNetID().
  * Returns bytes written (18), or -1 on error. */

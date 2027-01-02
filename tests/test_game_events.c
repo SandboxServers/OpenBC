@@ -35,6 +35,38 @@ TEST(object_id_out_of_range)
     ASSERT_EQ_INT(bc_object_id_to_slot(0x3FFFFFFF + BC_MAX_PLAYERS * 0x40000), -1);
 }
 
+TEST(object_id_extremes_are_well_defined)
+{
+    /* The mapping is defined for every i32, with no overflow in the arithmetic. */
+    ASSERT_EQ_INT(bc_object_id_to_slot(INT32_MIN), -1);
+    ASSERT_EQ_INT(bc_object_id_to_slot(INT32_MAX), -1);
+    ASSERT_EQ_INT(bc_object_id_to_slot(-1), -1);
+    ASSERT_EQ_INT(bc_object_id_to_slot(0x3FFFFFFF), 0);    /* the base id is slot 0 */
+    ASSERT_EQ_INT(bc_object_id_to_slot(0x40000000), 0);    /* base + 1 is still slot 0 */
+    /* The last seat the server hands out and the one past it. */
+    ASSERT_EQ_INT(bc_object_id_to_slot(0x3FFFFFFF + (BC_MAX_PLAYERS - 2) * 0x40000), BC_MAX_PLAYERS - 2);
+    ASSERT_EQ_INT(bc_object_id_to_slot(0x3FFFFFFF + (BC_MAX_PLAYERS - 1) * 0x40000), -1);
+}
+
+/* === CompressedVector encoders: a magnitude that is not a number === */
+
+TEST(direction_encode_non_finite_writes_zeros)
+{
+    u8 raw[8];
+    bc_buffer_t b;
+    const f32 nan = NAN, inf = INFINITY;
+
+    /* CV3: a NaN component yields the zero-vector answer (0,0,0), not a junk byte. */
+    bc_buf_init(&b, raw, sizeof(raw));
+    ASSERT(bc_buf_write_cv3(&b, nan, nan, nan));
+    ASSERT_EQ_INT(raw[0], 0); ASSERT_EQ_INT(raw[1], 0); ASSERT_EQ_INT(raw[2], 0);
+
+    /* CV4: an infinite magnitude does the same (direction bytes zeroed). */
+    bc_buf_init(&b, raw, sizeof(raw));
+    ASSERT(bc_buf_write_cv4(&b, inf, 0.0f, 0.0f));
+    ASSERT_EQ_INT(raw[0], 0); ASSERT_EQ_INT(raw[1], 0); ASSERT_EQ_INT(raw[2], 0);
+}
+
 /* === TorpedoFire parser === */
 
 /* As a stock client sent them, with and without a target. Byte 5 is the player
@@ -205,7 +237,7 @@ static int build_explosion(u8 *buf, int buf_size)
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
-    bc_buf_write_u8(&b, BC_OP_EXPLOSION);
+    bc_buf_write_u8(&b, BC_OP_HULL_HOLE);
     bc_buf_write_i32(&b, 0x3FFFFFFF + 0x40000); /* object_id (slot 1) */
     bc_buf_write_cv4(&b, 10.0f, 20.0f, 30.0f);  /* impact position */
     bc_buf_write_cf16(&b, 45.0f);                /* radius */
@@ -376,7 +408,7 @@ TEST(chat_truncated)
 TEST(host_msg_happy_path)
 {
     /* Single-byte wire message: just the opcode */
-    u8 buf[1] = { BC_OP_HOST_MSG };
+    u8 buf[1] = { BC_OP_SELF_DESTRUCT };
     ASSERT(bc_parse_host_msg(buf, 1));
 }
 
@@ -390,14 +422,14 @@ TEST(host_msg_wrong_opcode)
 TEST(host_msg_empty)
 {
     /* Zero-length payload must be rejected */
-    u8 buf[1] = { BC_OP_HOST_MSG };
+    u8 buf[1] = { BC_OP_SELF_DESTRUCT };
     ASSERT(!bc_parse_host_msg(buf, 0));
 }
 
 TEST(host_msg_extra_bytes)
 {
     /* Extra trailing bytes are tolerated (not an error -- forward compat) */
-    u8 buf[4] = { BC_OP_HOST_MSG, 0x00, 0x00, 0x00 };
+    u8 buf[4] = { BC_OP_SELF_DESTRUCT, 0x00, 0x00, 0x00 };
     ASSERT(bc_parse_host_msg(buf, 4));
 }
 
@@ -572,6 +604,8 @@ TEST_MAIN_BEGIN()
     RUN(object_id_slot0);
     RUN(object_id_slot1);
     RUN(object_id_out_of_range);
+    RUN(object_id_extremes_are_well_defined);
+    RUN(direction_encode_non_finite_writes_zeros);
 
     /* TorpedoFire */
     RUN(torpedo_no_target);

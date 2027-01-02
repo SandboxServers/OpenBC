@@ -121,6 +121,9 @@ typedef struct {
 #define BC_SOLID_MAX_CELLS (1 << 18)
 #define BC_HULL_MAX_POINTS (1 << 17)
 struct bc_hull_model;
+/* How the hull lies at a point, worked out when a shot first asks and kept. state: 0 not
+ * asked yet, 1 the direction stands, 2 too few points around to tell. */
+typedef struct { i16 way[3]; i16 state; } bc_hull_lie_t;
 typedef struct {
     bool      known;
     bc_vec3_t low, high;
@@ -131,6 +134,7 @@ typedef struct {
      * cells before each 64. None if points is 0. */
     int       points;
     u16       point[BC_HULL_MAX_POINTS];
+    bc_hull_lie_t *lies;            /* one a point; NULL: worked out every time */
     u32       points_before[BC_HULL_MAX_CELLS / 64 + 1];
     /* The box the shield bubble is made from, the collision model's on the original:
      * measured apart, as parts too thin for the survey of the hull reach past it */

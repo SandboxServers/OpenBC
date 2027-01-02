@@ -323,6 +323,64 @@ TEST(docking_forgets_a_contact_in_either_slot_order)
     }
 }
 
+/* The original's ship is still there to be shot until its host moves it to the warp set,
+ * 3.5 s after the warp begins; a beam is not, see stop_beams_of_warp(). */
+TEST(shots_reach_a_ship_for_the_first_seconds_of_its_warp)
+{
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = 0;
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, 0), 0, bc_make_ship_id(0), 1, 0);
+    p->has_ship = true;
+    const bc_vec3_t from = { 0.0f, -50.0f, 0.0f }, to = { 0.0f, 50.0f, 0.0f };
+    i32 met = -1;
+    bc_vec3_t point;
+
+    bc_ship_warp(&p->ship, 1, 5.0f);
+    ASSERT(bc_torpedo_meet(2, -1, 0, from, to, &met, &point, NULL));
+    ASSERT_EQ_INT(p->ship.object_id, met);
+    bc_ship_warp_tick(&p->ship, BC_WARP_GONE_AFTER - 0.1f);
+    ASSERT(bc_torpedo_meet(2, -1, 0, from, to, &met, &point, NULL));
+    bc_ship_warp(&p->ship, 1, 5.0f);                /* said again: no fresh time */
+    bc_ship_warp_tick(&p->ship, 0.2f);
+    ASSERT(!bc_torpedo_meet(2, -1, 0, from, to, &met, &point, NULL));
+}
+
+/* The original's tractor beam takes the nearest ship on its line in the set
+ * (TractorBeamProjector::FindHitObject), and a warping ship is still there until it
+ * flies off: until then it stands in another's beam. */
+TEST(a_warping_ship_stands_in_a_tractor_beam_for_its_first_seconds)
+{
+    one_ship();
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    int species = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, species);
+    for (int slot = 1; slot <= 3; slot++) {
+        bc_peer_t *p = &g_peers.peers[slot];
+        p->class_index = species;
+        bc_ship_init(&p->ship, cls, species, 0x3fffffff + (slot - 1) * 0x40000, (u8)slot, 0);
+        p->state = PEER_IN_GAME;
+        p->has_ship = true;
+    }
+    bc_ship_state_t *holder = &g_peers.peers[1].ship, *held = &g_peers.peers[3].ship;
+    bc_ship_place(&g_peers.peers[2].ship, 0.0f, 20.0f, 0.0f);   /* the warper, between */
+    bc_ship_place(held, 0.0f, 40.0f, 0.0f);
+    holder->tractor_target_id = held->object_id;
+
+    bc_ship_warp(&g_peers.peers[2].ship, 1, 5.0f);
+    held->speed = 5.0f;
+    held->vel = (bc_vec3_t){ 5.0f, 0.0f, 0.0f };
+    bc_tractor_hold_step(1, 0.1f);
+    ASSERT(held->speed == 5.0f);
+    bc_ship_warp_tick(&g_peers.peers[2].ship, BC_WARP_GONE_AFTER + 0.1f);
+    bc_tractor_hold_step(1, 0.1f);
+    ASSERT(held->speed < 5.0f);
+    one_ship();
+}
+
 /* A warp as a stock client sends it: its own ship, the region's script, where to arrive
  * and the warp time. Until it is there the ship meets nothing; then it is in the other
  * place, where the planet of the place it left is not. */
@@ -768,7 +826,7 @@ static int announcements(int to, i32 number)
 {
     int n = 0;
     for (const bc_reliable_entry_t *e = g_peers.peers[to].reliable_out.first; e; e = e->next)
-        if (e->data[5] == BC_OP_DELETE_PLAYER_UI && e->data[e->len - 1] == (u8)number) n++;
+        if (e->data[5] == BC_OP_PLAYER_JOINED && e->data[e->len - 1] == (u8)number) n++;
     return n;
 }
 
@@ -1138,7 +1196,7 @@ static int sent(u8 opcode, int *first_forward)
 
 static int holes_sent(int *first_forward)
 {
-    return sent(BC_OP_EXPLOSION, first_forward);
+    return sent(BC_OP_HULL_HOLE, first_forward);
 }
 
 static void hit(f32 y)
@@ -2281,7 +2339,7 @@ TEST(a_client_cannot_touch_the_starbase)
     u8 gone[5] = { BC_OP_DESTROY_OBJ };
     memcpy(gone + 1, &id, 4);
     bc_handle_payload(1, gone, sizeof(gone));
-    u8 boom[14] = { BC_OP_EXPLOSION };
+    u8 boom[14] = { BC_OP_HULL_HOLE };
     memcpy(boom + 1, &id, 4);
     bc_handle_payload(1, boom, sizeof(boom));
     u8 shot[24] = { BC_OP_TORPEDO_FIRE };
@@ -3387,6 +3445,38 @@ static void says_ready(int slot)
     bc_handle_payload(slot, ready, (int)sizeof(ready));
 }
 
+/* A round that ends while a player loads is told them after their MissionInit: sooner,
+ * a stock game hangs. */
+TEST(a_player_who_loaded_through_a_rounds_end_hears_of_it_after_mission_init)
+{
+    bc_reliable_queue_t *q = a_player_loading();
+    bc_end_round(BC_END_REASON_TIME_UP, "test");
+    const int loading = told_of(2, BC_MSG_END_GAME);
+    says_ready(2);
+    const int told = told_of(2, BC_MSG_END_GAME);
+    const int init = place_of(2, BC_MSG_MISSION_INIT), end = place_of(2, BC_MSG_END_GAME);
+    says_ready(2);
+    const int again = told_of(2, BC_MSG_END_GAME);
+    wreck_done(q);
+    g_game_ended = false;
+    ASSERT_EQ(loading, 0);
+    ASSERT_EQ(told, 1);
+    ASSERT(init >= 0 && end > init);
+    ASSERT_EQ(again, 1);
+}
+
+/* With the next round begun before they are ready, the old one's end is not theirs. */
+TEST(a_player_who_loaded_through_an_end_and_a_restart_hears_neither)
+{
+    bc_reliable_queue_t *q = a_player_loading();
+    bc_restart_round("test");
+    says_ready(2);
+    const int ends_told = told_of(2, BC_MSG_END_GAME), inits = told_of(2, BC_MSG_MISSION_INIT);
+    wreck_done(q);
+    ASSERT_EQ(ends_told, 0);
+    ASSERT(inits > 0);
+}
+
 /* A ship stops a loading stock client in a window for good, so none goes there. */
 TEST(a_ship_that_appears_while_a_player_loads_reaches_them_once)
 {
@@ -3425,7 +3515,7 @@ TEST(a_ship_that_comes_and_goes_while_a_player_loads_leaves_nothing)
 {
     bc_reliable_queue_t *q = a_player_loading();
     seat_one_flies(bc_make_ship_id(0));
-    u8 destruct = BC_OP_HOST_MSG;
+    u8 destruct = BC_OP_SELF_DESTRUCT;
     bc_handle_payload(1, &destruct, 1);
     const bool gone = !g_peers.peers[1].has_ship;
     says_ready(2);
@@ -5928,7 +6018,7 @@ static void ram(bc_ship_state_t *ship, const bc_ship_class_t *cls)
 
 static void self_destructs(int slot)
 {
-    u8 msg[1] = { BC_OP_HOST_MSG };
+    u8 msg[1] = { BC_OP_SELF_DESTRUCT };
     bc_handle_payload(slot, msg, 1);
 }
 
@@ -5974,6 +6064,46 @@ TEST(a_warping_ship_is_not_destroyed_by_shots_or_a_collision)
     strike(ship, cls);
     ASSERT(!ship->alive);
     memset(&g_world, 0, sizeof(g_world));
+}
+
+/* A ship that is lost is told to stop its phasers before its explosion, once, to
+ * everybody; the dying game's own StopFiring after that goes no further. */
+TEST(a_lost_ship_stops_firing_once)
+{
+    one_ship();
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    int species = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, species);
+    for (int slot = 1; slot <= 2; slot++) {
+        bc_peer_t *p = &g_peers.peers[slot];
+        p->class_index = species;
+        bc_ship_init(&p->ship, cls, species, 0x3fffffff + (slot - 1) * 0x40000, (u8)slot, 0);
+        bc_ship_assign_subsystem_ids(&p->ship, cls);
+        p->state = PEER_IN_GAME;
+        p->has_ship = true;
+        bc_reliable_clear(&p->reliable_out);
+    }
+    i32 group = -1;
+    for (int i = 0; group < 0 && i < BC_MAX_SUBSYSTEMS; i++) {
+        const i32 id = g_peers.peers[1].ship.subsys_obj_id[i];
+        if (id > 0 && bc_combat_is_phaser_group(&g_peers.peers[1].ship, cls, id)) group = id;
+    }
+    ASSERT(group > 0);
+    u8 start[64], stop[32];
+    const int n = bc_build_start_firing(start, sizeof(start), group, 0x40040000);
+    const int m = bc_build_stop_firing(stop, sizeof(stop), group);
+    ASSERT(n > 0 && m > 0);
+    bc_handle_payload(1, start, n);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    self_destructs(1);
+    ASSERT_EQ_INT(1, told_of(1, BC_OP_STOP_FIRING));
+    ASSERT_EQ_INT(1, told_of(2, BC_OP_STOP_FIRING));
+    bc_handle_payload(1, stop, m);              /* its own, which crossed ours */
+    ASSERT_EQ_INT(1, told_of(2, BC_OP_STOP_FIRING));
+    bc_handle_payload(1, stop, m);              /* any later one goes on as ever */
+    ASSERT_EQ_INT(2, told_of(2, BC_OP_STOP_FIRING));
+    for (int slot = 1; slot <= 2; slot++) bc_reliable_clear(&g_peers.peers[slot].reliable_out);
+    one_ship();
 }
 
 TEST(self_destruct_in_a_warp_does_not_kill)
@@ -6107,6 +6237,8 @@ TEST_MAIN_BEGIN()
     RUN(shots_meet_the_wreck_somebody_left);
     RUN(docking_forgets_a_contact_in_either_slot_order);
     RUN(a_warp_takes_the_ship_to_another_place);
+    RUN(shots_reach_a_ship_for_the_first_seconds_of_its_warp);
+    RUN(a_warping_ship_stands_in_a_tractor_beam_for_its_first_seconds);
     RUN(a_ship_is_not_destroyed_while_it_arrives_from_warp);
     RUN(with_every_map_a_body_takes_no_ship_still_flying_in);
     RUN(without_every_map_only_the_originals_two_seconds_hold);
@@ -6175,6 +6307,8 @@ TEST_MAIN_BEGIN()
     RUN(an_old_number_taken_again_is_no_longer_removed);
     RUN(a_seats_first_number_is_never_let_go);
     RUN(a_ship_that_appears_while_a_player_loads_reaches_them_once);
+    RUN(a_player_who_loaded_through_a_rounds_end_hears_of_it_after_mission_init);
+    RUN(a_player_who_loaded_through_an_end_and_a_restart_hears_neither);
     RUN(a_ship_replaced_while_a_player_loads_is_not_told);
     RUN(a_ship_that_comes_and_goes_while_a_player_loads_leaves_nothing);
     RUN(a_restart_removes_no_ship);
@@ -6241,6 +6375,7 @@ TEST_MAIN_BEGIN()
     RUN(no_order_to_fire_from_or_at_a_warping_ship_goes_on);
     RUN(without_the_guard_fire_orders_go_on_as_on_the_original);
     RUN(a_warping_ship_is_not_destroyed_by_shots_or_a_collision);
+    RUN(a_lost_ship_stops_firing_once);
     RUN(self_destruct_in_a_warp_does_not_kill);
     RUN(a_ship_can_die_again_when_its_arrival_is_over);
     RUN(who_leaves_in_a_warp_still_loses_the_ship);

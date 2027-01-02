@@ -408,6 +408,10 @@ def main():
                              ("a column too few", "a,b\n1\n", 1)):
         found = validation.misshapen("t.csv", list(csv.DictReader(io.StringIO(text))))
         results.append((name, len(found) == want, found))
+    for name, text, want in (("differences numbered once", "| DIFF-1 | a |\n| DIFF-2 | b |\n", 0),
+                             ("a difference number used twice", "| DIFF-1 | a |\n| DIFF-1 | b |\n", 1)):
+        found = validation.difference_problems(text)
+        results.append((name, len(found) == want, found))
     page = validation.status_page(
         [{**check("Deviation"), "id": "X-77", "action": "a", "milestone": "M1", "finding": "seen",
           "build": "abc", "evidence": "e", "issue": ""}], [])
