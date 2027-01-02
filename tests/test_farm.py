@@ -1027,6 +1027,15 @@ def test_a_worker_back_after_a_gap_keeps_its_flights():
             assert poll(f) == ["j1-0"]
 
 
+def test_a_windowless_worker_gives_its_runner_a_console():
+    with tempfile.TemporaryDirectory() as tmp:
+        windowless = os.path.join(tmp, "pythonw.exe")
+        assert worker.with_console([windowless, "x"]) == [windowless, "x"], "no python.exe"
+        open(os.path.join(tmp, "python.exe"), "w").close()
+        assert worker.with_console([windowless, "x"]) == [os.path.join(tmp, "python.exe"), "x"]
+        assert worker.with_console([os.path.join(tmp, "python3"), "x"])[0].endswith("python3")
+
+
 def test_cut_line():
     """Half a download, then the line breaks and the cache is tidied: only the rest is
     fetched the next time."""
