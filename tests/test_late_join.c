@@ -1693,7 +1693,12 @@ TEST(a_leavers_torpedo_on_a_team_mate_costs_and_counts_no_kill)
     leavers_torpedo(1, 300.0f);
     const f32 hurt = g_gone_damage[1][GONE_NUMBER];
     bc_ship_set_hull_hp(&mate->ship, cls, 1.0f);
+    g_peers.peers[2].state = PEER_IN_GAME;
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
     leavers_torpedo(1, 1000000.0f);
+    int told[4], tells = 0;     /* the team of each team score, as sent */
+    for (const bc_reliable_entry_t *e = g_peers.peers[2].reliable_out.first; e; e = e->next)
+        if (e->data[5] == BC_MSG_TEAM_SCORE && tells < 4) told[tells++] = e->data[6];
     const bool lost = !mate->ship.alive;
     const int kills = g_gone_scores[GONE_NUMBER].kills;
     const int score = g_gone_scores[GONE_NUMBER].score;
@@ -1702,6 +1707,9 @@ TEST(a_leavers_torpedo_on_a_team_mate_costs_and_counts_no_kill)
     mission1();
     ASSERT(hurt < 0.0f);
     ASSERT(lost);
+    ASSERT_EQ_INT(tells, 2);
+    ASSERT_EQ_INT(told[0], 1);      /* as the original's script orders them */
+    ASSERT_EQ_INT(told[1], 0);
     ASSERT_EQ_INT(kills, 0);
     ASSERT_EQ_INT(team, 0);
     ASSERT(score < 0);
