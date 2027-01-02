@@ -1,7 +1,7 @@
 [
  {
-  "version": 3,
-  "about": "ORD-07: torpedoes and phasers launched close to the hull of the ship shot at, dead ahead at 8 units and a little to the side (closer than that the two ships collide). Rule, set 1 January before the drawn-or-undrawn pairs: 3 runs a side; at every step the same ships lose shield or hull as in the original's runs, the same shield faces, and each amount lies within the original's range widened by the tolerance below. Changed 1 January after the first pairs, the rule unchanged: each torpedo volley is a tap of 0.1 s of game time, one torpedo, as a held trigger let out a different number from run to run.",
+  "version": 4,
+  "about": "ORD-07: torpedoes and phasers launched close to the hull of the ship shot at, dead ahead at 8 units and a little to the side (closer than that the two ships collide). Rule, set 1 January before the drawn-or-undrawn pairs: 3 runs a side; at every step the same ships lose shield or hull as in the original's runs, the same shield faces, and each amount lies within the original's range widened by the tolerance below. Changed 1 January after the first pairs, the rule unchanged: each torpedo volley is a tap of 0.1 s of game time, one torpedo, as a held trigger let out a different number from run to run. Changed 1 January before the fourth pairs, after the third showed a tap of 0.1 s launching none or one: the press is 0.3 s, and an amount is compared only between runs that had launched the same number of torpedoes by that step (the shooter's own count); a number only one server had is reported and not judged. Every step that launches must be launched by at least two runs a side.",
   "setup": {
    "mission": "Mission1",
    "map": 3,
@@ -56,7 +56,7 @@
     "events": []
    },
    {
-    "do": "volley torpedoes 0.1",
+    "do": "volley torpedoes 0.3",
     "watch": 7,
     "answer": "done",
     "look": "hurt",
@@ -84,7 +84,7 @@
     "events": []
    },
    {
-    "do": "volley torpedoes 0.1",
+    "do": "volley torpedoes 0.3",
     "watch": 7,
     "answer": "done",
     "look": "hurt",
