@@ -1,0 +1,122 @@
+[
+ {
+  "version": 1,
+  "about": "SPAWN-04, torpedoes in flight to a newcomer, drawn. Each game logs every shot it has in flight (id, place) and every weapon hit it raises. Rule, written before the flights: a told shot is one Alpha's game had in flight when the newcomer's game first showed it. Read for each join, by wall clock: how many shots are told; when each told shot is last seen in the newcomer's game against Alpha's (remaining life); and for each told shot whose end in Alpha's game meets a hit on Gamma, whether the newcomer's game raises a hit on Gamma within 1 s of it, and its damage and hull flag (first contact). Three drawn pairs, four joins each. Pass: ours in each reading within what the original's runs show; a reading the original's runs give no case of is reported as not read.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 7,
+    "at": "0 0 0",
+    "team": 0,
+    "shots": 1
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 100 0",
+    "team": 0,
+    "shots": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is measured: what the newcomer is sent is compared.",
+  "steps": [
+   {
+    "do": "crowd 1 200 galaxy 0,300,0",
+    "watch": 8,
+    "answer": "started",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "target Gamma",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alert 2",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 12,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Beta",
+    "watch": 3,
+    "answer": "left",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Beta",
+    "watch": 3,
+    "answer": "left",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Beta",
+    "watch": 3,
+    "answer": "left",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Beta",
+    "watch": 3,
+    "answer": "left",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ],
+  "menus": true
+ }
+]
