@@ -7,7 +7,7 @@ Rule: `net07-counts-rule.md`. Scene `netsoak`, 101 minutes a run, our server onl
 
 | In the empty stretches after waves 1 to 4 | Run 1 | Run 2 | Run 3 |
 |---|---|---|---|
-| Slots in use / ships (the one player who stays) | 2 / 1 in all four | 2 / 1 | 2 / 1 |
+| Slots in use (the server and the one player who stays) / ships | 2 / 1 in all four | 2 / 1 | 2 / 1 |
 | Messages waiting for an ACK | 0 | 0 | 0 |
 | Torpedoes flying | 0 | 0 | 0 |
 | Process handles | 99, 99, 99, 99 | 98, 98, 98, 98 | 105, 105, 105, 105 |
