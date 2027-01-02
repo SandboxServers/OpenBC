@@ -50,6 +50,7 @@ torpedo_fix = false         # See --torpedo-fix
 shot_record = ""            # See --shot-record
 shot_record_key_file = ""   # See --shot-record-key-file
 clock_fix = false           # See --clock-fix
+light_fix = false           # See --light-fix
 friendly_fire = false       # No effect: teammates can always be hurt, as in the original
 # What hurting teammates costs:
 #   "permissive" = no tracking, no warnings (default)

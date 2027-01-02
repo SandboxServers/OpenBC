@@ -86,6 +86,7 @@ typedef struct {
     char shot_record[200];      /* see --shot-record */
     char shot_record_key_file[260];
     bool clock_fix;             /* see --clock-fix */
+    bool light_fix;             /* see --light-fix */
     bool friendly_fire;
     /* Friendly-fire tracking (Issue #203). Independent of friendly_fire, which
      * gates whether FF damage applies at all; these control accumulation /

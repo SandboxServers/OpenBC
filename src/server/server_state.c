@@ -67,6 +67,7 @@ bool        g_all_systems = false;
 bool        g_stations = false;
 bool        g_torpedo_fix = false;
 bool        g_clock_fix = false;
+bool        g_light_fix = false;
 u32         g_required_parts = 0;
 bool        g_friendly_fire = false;
 int         g_named_shots_after = -1;

@@ -227,6 +227,9 @@ static void usage(const char *prog)
         "  --clock-fix        Offer it with the part against the round clock that\n"
         "                     runs ever faster, too. One question for both\n"
         "  --no-clock-fix     Do not (default)\n"
+        "  --light-fix        Offer it with the part against a crash a minute after a\n"
+        "                     ship that fired a torpedo has warped (experimental)\n"
+        "  --no-light-fix     Do not (default)\n"
         "  --no-warp-beam-guard  Beams on warping ships, as the original\n"
         "  --keep-wrecks      Leave a wreck on the others' screens even where it keeps\n"
         "                     them from seeing its player's or seat's next ship\n"
@@ -334,6 +337,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--no-fresh-music", false },
     { "--clock-fix", false },
     { "--no-clock-fix", false },
+    { "--light-fix", false },
+    { "--no-light-fix", false },
     { "--torpedo-fix", false },
     { "--no-torpedo-fix", false },
     { "--friendly-fire", false },
@@ -595,6 +600,7 @@ int main(int argc, char **argv)
     const char *shot_record = g_server_cfg.shot_record;
     const char *shot_record_key = g_server_cfg.shot_record_key_file;
     g_clock_fix      = g_server_cfg.clock_fix;
+    g_light_fix      = g_server_cfg.light_fix;
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -755,6 +761,10 @@ int main(int argc, char **argv)
             g_clock_fix = true;
         } else if (strcmp(argv[i], "--no-clock-fix") == 0) {
             g_clock_fix = false;
+        } else if (strcmp(argv[i], "--light-fix") == 0) {
+            g_light_fix = true;
+        } else if (strcmp(argv[i], "--no-light-fix") == 0) {
+            g_light_fix = false;
         } else if (strcmp(argv[i], "--named-shots-after") == 0 && i + 1 < argc) {
             long n;
             if (strcmp(argv[i + 1], "off") == 0) {

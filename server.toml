@@ -44,6 +44,7 @@ torpedo_fix       = false          # Offer players a fix for the crash in long b
 #                                  # count of shots goes with it (see --shot-record)
 # shot_record_key_file = ""        # The key its addresses are hashed with
 clock_fix         = false          # ... and one for the round clock running ever faster
+light_fix         = false          # ... and one for a crash a minute after a ship that fired has warped
 # Teammates can always be hurt, as in the original: there is no switch for it.
 # friendly_fire_mode = "permissive"  # permissive|warning|strict: what hurting them costs
 # friendly_fire_tolerance      = 1000.0

@@ -97,6 +97,7 @@ extern bool        g_warp_beam_guard;     /* see stop_beams_of_warp() */
 extern bool        g_fresh_music;     /* see start_music_afresh() */
 extern u32 g_warn_at[2];    /* shots at which the two warnings are said */
 extern bool        g_clock_fix;       /* offer the clock part of that file too */
+extern bool        g_light_fix;       /* and the part against a torpedo's light left on a ship */
 /* Parts a player's game must have, or it is not let in: for what the server cannot do
  * without, as the single-player systems. 0: the file is never a condition. */
 extern u32         g_required_parts;

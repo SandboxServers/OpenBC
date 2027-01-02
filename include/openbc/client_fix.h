@@ -25,7 +25,8 @@
 #define BC_FIX_SYSTEMS  4u      /* the single-player systems in the warp menu */
 #define BC_FIX_STATIONS 8u      /* Starbase 12 and Vesuvi, their stations the server's */
 #define BC_FIX_MENUS    16u     /* a mod's menu that asks what a ship is that is gone */
-#define BC_FIX_ALL      31u
+#define BC_FIX_LIGHT    32u     /* a torpedo's light that outlives it on a ship */
+#define BC_FIX_ALL      63u
 
 /* The system number a server with its own stations sends a game that holds the
  * stations part: that part acts in that game alone, and takes no other number. The
