@@ -1,0 +1,42 @@
+[{
+    "version": 1,
+    "about": "MODE-10: team chat in a free for all with three players, alive and dead. Rule, written before flying: 3 pairs; alike means every line reaches exactly the same screens (the sender's own included) as on the original.",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0
+        },
+        "Beta": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 40 0",
+            "team": 0
+        },
+        "Gamma": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 80 0",
+            "team": 0
+        },
+        "limits": {}
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {},
+    "tolerance_from": "nothing measured here has a tolerance",
+    "steps": [
+      {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "messages", "events": []},
+      {"do": "teamchat alpha side alive", "watch": 3, "answer": "done", "look": "messages", "events": []},
+      {"do": "beta teamchat beta side alive", "watch": 3, "answer": "done", "look": "messages", "events": []},
+      {"do": "selfdestruct", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "teamchat alpha side dead", "watch": 3, "answer": "done", "look": "messages", "events": []},
+      {"do": "beta teamchat beta to the dead", "watch": 3, "answer": "done", "look": "messages", "events": []},
+      {"do": "chat alpha all dead", "watch": 3, "answer": "done", "look": "messages", "events": []}
+    ]
+}]
