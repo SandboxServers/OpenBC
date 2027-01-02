@@ -35,6 +35,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | HOST-11 | Try blank, incorrect and correct password on each exposed route | Compare listing, result text, slot cleanup and subsequent successful join | [MultiplayerWindow.ConnectHandler](https://github.com/Belorisa/STBC-DECOMP/blob/778bb718cd1e3850c5301c3af0ae8d32cd72e02c/src/game/MultiplayerWindow.cpp#L707), [test_gamespy.c](../../tests/test_gamespy.c) | Matched |
 | HOST-12 | Boot in lobby and combat, then rejoin. Check whether bans exist on dedicated | Compare operator availability, reason, peer notification, persistence and cleanup | [MultiplayerWindow.BootPlayerHandler](https://github.com/Belorisa/STBC-DECOMP/blob/778bb718cd1e3850c5301c3af0ae8d32cd72e02c/src/game/MultiplayerWindow.cpp#L1172), [test_gamespy.c](../../tests/test_gamespy.c) | Deviation |
 | HOST-13 | Send a query with several keys, one with echo, one with secure and a key together, one unknown, and one whose answer passes 1350 bytes | Each key answered once in order, long answers in numbered parts, final only at the end, own rising queryid | [](https://github.com/Belorisa/STBC-DECOMP/blob/778bb718cd1e3850c5301c3af0ae8d32cd72e02c/src/game/GameSpyServerList.cpp#L428) | Proven |
+| HOST-14 | Press pause during a match, once as a player and once on the host | Nobody's pause stops the game: clock, movement, fire and damage go on for every captain, and what is sent stays alike on both servers |  | Open |
 
 ## Admission and identity
 
