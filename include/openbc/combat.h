@@ -114,6 +114,12 @@ f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
                                const bc_ship_state_t *target,
                                f32 dt, f32 *hits);
 
+/* The same for a ship that charges itself, as a player's own game and a computer captain
+ * do (bc_combat_charge_own_tick): it fires and charges nothing here. */
+f32 bc_combat_phaser_hold_own_tick(bc_ship_state_t *ship,
+                                   const bc_ship_class_t *cls,
+                                   const bc_ship_state_t *target, f32 dt);
+
 /* What an atmosphere or a nebula does: every shield facing loses shields and, if the
  * shields are off or one of them is down after that, the hull loses hull. Says whether
  * the hull was hurt. */
