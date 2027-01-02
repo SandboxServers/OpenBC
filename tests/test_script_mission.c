@@ -58,6 +58,18 @@ static const char FIRST_HALF[] =
     "hurt = {}\n"
     "teams = {}\n"
     "seen = []\n"
+    "def Tell(action, what, more):\n"
+    "\tseen.append('told ' + what)\n"
+    "\tif more: PutOff(what + '+', more - 1, 1)\n"
+    "\treturn 0\n"
+    "def Trips(action): return action.nothing + None\n"
+    "def PutOff(what, more, seconds):\n"
+    "\tline = App.TGSequence_Create()\n"
+    "\tline.AppendAction(App.TGScriptAction_Create('Actions.CameraScriptActions', 'Look', 1))\n"
+    "\tline.AppendAction(App.TGScriptAction_Create(__name__, 'Trips'))\n"
+    "\tline.AppendAction(App.TGScriptAction_Create(__name__, 'Tell', what, more), seconds)\n"
+    "\tline.SetAnythingElse(1)\n"
+    "\tline.Play()\n"
     "def Initialize(mission):\n"
     "\tglobal raiders, players\n"
     "\tshared.Start(mission)\n"
@@ -341,6 +353,13 @@ static const char FLY[] =
     "def Through(): ship('Raider 1').EnableCollisionsWith(ship('Raider 2'), 0)\n"
     "def Against(): ship('Raider 2').EnableCollisionsWith(ship('Raider 1'), 1)\n"
     "def Unhurt(): ship('Raider 1').DisableCollisionDamage(1)\n"
+    "def Later():\n"
+    "\timport Multiplayer.Episode.Waves.Waves\n"
+    "\tmission = Multiplayer.Episode.Waves.Waves\n"
+    "\tdel mission.seen[:]\n"
+    "\tmission.PutOff('a', 2, 5)\n"
+    "def Many():\n"
+    "\tfor i in range(3000): App.TGSequence_Create()\n"
     "def Goes(): \n"
     "\ts = ship('Raider 1')\n"
     "\ts.SetAI(plain(s, 'Go', 'Depot'))\n"
@@ -2096,6 +2115,19 @@ TEST(a_ship_nobody_steers_yet_drifts_off_when_hit)
     ASSERT(ship->hull_hp == hull && bc_vec3_dist(ship->pos, other->pos) > apart && bc_vec3_len(ship->vel) < 0.5f * speed);
 }
 
+/* A mission of a mode can have a function of its own called later. The camera's steps are not run. */
+TEST(a_mission_calls_itself_later)
+{
+    ASSERT(raider() && runs("Fly", "Later"));
+    time_goes(4.0f);
+    SAYS("Multiplayer.Episode.Waves.Waves", "seen", "");
+    time_goes(1.5f);                                /* a step that fails does not hold up the next */
+    SAYS("Multiplayer.Episode.Waves.Waves", "seen", "told a");
+    ASSERT(runs("Fly", "Many"));                    /* what nobody plays takes no room from the rest */
+    time_goes(3.0f);
+    SAYS("Multiplayer.Episode.Waves.Waves", "seen", "told a+, told a++");
+}
+
 /* One that is destroyed by it is lost to nobody */
 TEST(a_script_ship_lost_by_running_into_another_is_nobodys_kill)
 {
@@ -3284,6 +3316,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
     RUN(ships_of_a_script_that_meet_are_hurt);
     RUN(a_ship_nobody_steers_yet_drifts_off_when_hit);
+    RUN(a_mission_calls_itself_later);
     RUN(a_script_ship_lost_by_running_into_another_is_nobodys_kill);
     RUN(a_scripts_ship_is_harmed_by_a_nebula_and_a_planet);
     RUN(a_free_place_is_free_of_planets_too);
