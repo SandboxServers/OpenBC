@@ -180,11 +180,10 @@ The server responds with:
 
 1. **MISSION_INIT (0x35)**: Game configuration
    ```
-   [0x35][current_player_count:u8][system_index:u8][time_limit:u8][end_time:i32 if time_limit != 0xFF][frag_limit:u8]
+   [0x35][player_limit:u8][system_index:u8][time_limit:u8][end_time:i32 if time_limit != 0xFF][frag_limit:u8]
    ```
-   The first payload byte is `current_player_count` — the number of players currently
-   connected (dynamic, updates with each join), NOT a fixed player limit. Stock servers
-   send 0x01 for 2-player sessions and 0x03 for 3-player sessions.
+   The first payload byte is the player limit: 8, or the number of seats where that is more
+   ([rounds](../protocol/rounds.md)). It is not the number of players connected.
 
 2. **Score (0x37)**: Current scores for all players (zeros for new game)
    ```
@@ -222,7 +221,7 @@ The server responds with:
 ### Late-Join Data
 
 When a player joins an in-progress game, the server sends the full game state:
-- MissionInit (0x35) with current player count
+- MissionInit (0x35) with the player limit
 - Score message(s) (0x37), one per player, with current kills/deaths/score
 - Object replication: one message per already-existing game object
 - DeletePlayerUI (0x17) for the joining player (adds to engine player list)

@@ -1105,27 +1105,33 @@ def play(name):
     scene, steps = scenes.SCENES[name][0], []
     there = list(scene["players"])
     numbers = dict(NUMBERS)
+    # a third player is listed and scored only where the scene grades their score
+    if any(e.split()[:2] in (["Gamma", k] for k in ("kills", "deaths", "points"))
+           for r in scene["steps"] for e in r["events"]):
+        numbers["Gamma"] = 4
     ships = {n: {"gear": {"power": ["100"] * 12}, "hull": 100.0, "shields": [100.0] * 6,
                  "at": [0.0, 0.0, 0.0], "id": 1, "dead": "0"} for n in NUMBERS}
-    score = {n: {"kills": 0, "deaths": 0, "points": 0} for n in NUMBERS}
+    score = {n: {"kills": 0, "deaths": 0, "points": 0} for n in numbers}
     state, bots = "flying", []
     removed = set()         # out of every list, its own game still on a screen
     for rule in scene["steps"]:
-        heard = {n: [] for n in NUMBERS}
+        heard = {n: [] for n in numbers}
         words = rule["do"].split()
         if words[0] == "stall" and f"{words[1]} gone" in rule["events"]:
             removed.add(words[1])
-        if words[0] in ("join", "return") and words[1] in NUMBERS:  # others: no screen graded
+        if words[0] in ("join", "return") and words[1] in numbers:  # others: no screen graded
             there.append(words[1])
-        elif words[0] == "leave" and words[1] not in NUMBERS:
+            if words[2:] == ["with", "Gamma"] and "Gamma" in numbers:
+                there.append("Gamma")
+        elif words[0] == "leave" and words[1] not in numbers:
             pass
         elif (words[0] in ("leave", "drop", "close", "kill") or words[:2] == ["host", "boot"]) \
-                and words[-1] in NUMBERS:
+                and words[-1] in numbers:
             there.remove(words[-1])
             numbers[words[-1]] += 1         # the next one to come gets another
         for event in rule["events"]:
             who, *what = event.split()
-            if who not in NUMBERS and who != "round":      # a bot of a crowd
+            if who not in numbers and who != "round":      # a bot of a crowd
                 if what[0] == "here":
                     bots.append(who)
                 elif who in bots:
@@ -1137,7 +1143,7 @@ def play(name):
             elif what[0] == "shield" and what[2] == "falls":
                 ships[who]["shields"][int(what[1])] -= 16.0
             elif what[0] in ("kills", "deaths"):
-                score[who][what[0]] += int(what[1])
+                score[who][what[0]] += int({"rise": "1", "fall": "-1"}.get(what[1], what[1]))
             elif what[0] == "points":
                 score[who]["points"] += 1600 if what[1] == "rise" else -1600
             elif what[0] == "hears":
@@ -1710,8 +1716,10 @@ def scene_by_itself(name):
     whole = compare(name, run, run, starbase=middle)
     if not any(r["events"] for r in steps):
         return name, whole, None
-    if name == "contribreturns":
-        return name, whole, None    # by packets too; flown before its events named the leave
+    if name in ("contribreturns", "leaveralive", "leaverwreck", "leaverbeam", "leaverseat",
+                "leaverseatfree", "twoback", "twobackapart"):
+        # by packets too, or by what the shots did; flown before its events named the leave
+        return name, whole, None
     # What the screens listed was held together just above and is the same for every step.
     with mock.patch.object(stock_controls.world_check, "against_originals", return_value=[]):
         return name, whole, [

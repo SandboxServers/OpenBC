@@ -1912,8 +1912,8 @@ def happened(event, before, s, side):
     if what in ("here", "gone"):
         return (number(s, name) is not None) == (what == "here")
     own, words = side == name.lower(), what.split()
-    ship = s["ships"][name]
-    old = before["ships"][name] if before else None
+    ship = s["ships"].get(name)     # a third player's ship is not read, only its score
+    old = before["ships"].get(name) if before else None
     if words[0] in ("hears", "misses"):
         return not own or (words[1] in [m[0] for m in s["messages"]]) == (words[0] == "hears")
     if what == "alive":

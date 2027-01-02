@@ -36,13 +36,13 @@ All writes are little-endian (native x86):
 | Python Method | Size | Format |
 |---------------|------|--------|
 | `WriteChar(chr(N))` | 1 byte | uint8 |
-| `WriteBool(N)` | 1 byte | uint8 (0 or 1) |
+| `WriteBool(N)` | 1 bit | packed with up to four other booleans into one byte |
 | `WriteShort(N)` | 2 bytes | uint16 LE |
 | `WriteInt(N)` | 4 bytes | int32 LE |
 | `WriteLong(N)` | 4 bytes | int32 LE (same as WriteInt on 32-bit) |
 | `WriteFloat(N)` | 4 bytes | float32 LE (IEEE 754) |
 | `Write(buf, len)` | N bytes | Raw memcpy |
-| `WriteCString(s)` | 2+N bytes | [uint16 LE strlen][raw chars, no null] |
+| `WriteCString(s)` | 4+N bytes | [int32 LE strlen][raw chars, no null] |
 
 ---
 

@@ -1,0 +1,54 @@
+[{
+    "version": 1,
+    "about": "As twoback version 1, but the two come back one after the other, about two seconds apart, not at the same moment; same connect keys.",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0,
+            "often": 1,
+            "shots": 1
+        },
+        "Beta": {
+            "apart": 10,
+            "ship": 5,
+            "at": "35 90 0",
+            "team": 0,
+            "shots": 1
+        },
+        "Gamma": {
+            "apart": 10,
+            "ship": 5,
+            "at": "70 180 0",
+            "team": 0
+        },
+        "limits": {}
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {
+        "hull": 3.0,
+        "shield": 5.0
+    },
+    "tolerance_from": "A first guess, to be set from repeats of the original.",
+    "steps": [
+      {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "scores players", "events": []},
+      {"do": "beta selfdestruct", "watch": 20, "answer": "done", "look": "scores players", "events": ["Beta deaths rise"]},
+      {"do": "gamma selfdestruct", "watch": 20, "answer": "done", "look": "scores players", "events": ["Gamma deaths rise"]},
+      {"do": "gamma selfdestruct", "watch": 20, "answer": "done", "look": "scores players", "events": ["Gamma deaths rise"]},
+      {"do": "leave Beta", "watch": 3, "answer": "left", "look": "scores players", "events": []},
+      {"do": "leave Gamma", "watch": 3, "answer": "left", "look": "scores players", "events": []},
+      {"do": "wait", "watch": 20, "answer": "waited", "look": "scores players", "events": []},
+      {"do": "return Beta", "watch": 0, "answer": "got in", "look": "scores players", "events": []},
+      {"do": "join Gamma", "watch": 20, "answer": "joined", "look": "scores players", "events": []},
+      {"do": "wait", "watch": 20, "answer": "waited", "look": "scores players", "events": []},
+      {"do": "beta selfdestruct", "watch": 20, "answer": "done", "look": "scores players", "events": []},
+      {"do": "gamma selfdestruct", "watch": 20, "answer": "done", "look": "scores players", "events": []},
+      {"do": "wait", "watch": 10, "answer": "waited", "look": "scores players", "events": []}
+    ]
+}]
