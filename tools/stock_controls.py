@@ -1400,6 +1400,10 @@ def run(a):
                 answer = "knocked"
             elif words[0] == "wait":
                 answer = "waited"
+            elif words[0] == "stream":   # stream N: numbered chat from both games, N a fifth of a second
+                for side in sides.values():
+                    side.order(stream=words[1])
+                answer = "ordered"
             elif words[0] == "do":
                 alpha.order(do=words[1], target=words[2].replace("_", " ")
                             if len(words) == 3 else "Beta")

@@ -60,7 +60,8 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "overlap", "dialog", "nones",
-         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire", "census")
+         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire", "census",
+         "stream")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -324,8 +325,12 @@ def Message(pTopWindow, pEvent):
                 sText = "from %d: " % kStream.ReadLong()
                 for i in range(kStream.ReadShort()):
                     sText = sText + kStream.ReadChar()
-            Log("message", iType, sText)
-            if iType > App.MAX_MESSAGE_TYPES:
+            bStream = iType == App.MAX_MESSAGE_TYPES + 1 and string.find(sText, ": wrap ") > 0
+            if bStream:
+                Heard(sText)        # too many to write each one down
+            else:
+                Log("message", iType, sText)
+            if iType > App.MAX_MESSAGE_TYPES and not bStream:
                 # On disk before the game reads it: a game that hangs on a round's end
                 # saves nothing more.
                 SaveLog()
@@ -333,6 +338,53 @@ def Message(pTopWindow, pEvent):
     except:
         Error()
     pTopWindow.CallNextHandler(pEvent)
+
+
+# For the order "stream N": N numbered chat lines every second tick, and what of the
+# others' arrived: how many, the last, still missing, come late, come twice.
+g_iStreamed = 0
+g_dHeard = {}
+
+
+def Stream():
+    global g_iStreamed
+    for i in range(string.atoi(Order("stream", "0"))):
+        kStream = App.TGBufferStream()
+        kStream.OpenBuffer(64)
+        kStream.WriteChar(chr(App.MAX_MESSAGE_TYPES + 1))
+        kStream.WriteLong(App.g_kUtopiaModule.GetNetwork().GetLocalID())
+        sText = "wrap %d" % g_iStreamed
+        kStream.WriteShort(len(sText))
+        kStream.Write(sText, len(sText))
+        Send(kStream)
+        g_iStreamed = g_iStreamed + 1
+
+
+def Heard(sText):
+    lWords = string.split(sText)        # "from N: wrap M"
+    sFrom = lWords[1][:-1]
+    n = string.atoi(lWords[3])
+    if not g_dHeard.has_key(sFrom):
+        g_dHeard[sFrom] = [-1, 0, {}, 0, 0]
+    l = g_dHeard[sFrom]
+    l[1] = l[1] + 1
+    if n > l[0]:
+        for i in range(l[0] + 1, n):
+            l[2][i] = 1
+        l[0] = n
+    elif l[2].has_key(n):
+        del l[2][n]
+        l[3] = l[3] + 1
+    else:
+        l[4] = l[4] + 1
+
+
+def Streamed():
+    for sFrom in g_dHeard.keys():
+        l = g_dHeard[sFrom]
+        Log("heard", sFrom, l[1], l[0], len(l[2]), l[3], l[4])
+    if g_iStreamed:
+        Log("streamed", g_iStreamed)
 
 
 def AddTimer(pTopWindow, eType, fStart, fDuration):
@@ -378,6 +430,10 @@ def Tick(pObject, pEvent):
         if g_iTicks % 10 == 0:
             ReadOrders()
             Hush()
+        if g_iTicks % 2 == 0:
+            Stream()
+        if g_iTicks % 100 == 0:
+            Streamed()
         Pilot()
         if Order("bare", "0") == "1" and g_sState == "hosting":
             g_bDone = 1
