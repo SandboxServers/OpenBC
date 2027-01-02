@@ -6066,6 +6066,58 @@ TEST(a_warping_ship_is_not_destroyed_by_shots_or_a_collision)
     memset(&g_world, 0, sizeof(g_world));
 }
 
+/* One part of a ship's update, as its owner's game sends it at that game time. */
+static void says(int slot, f32 time, u8 dirty, const bc_buffer_t *fields)
+{
+    u8 msg[128];
+    const int n = bc_build_state_update(msg, sizeof(msg), g_peers.peers[slot].ship.object_id,
+                                        time, dirty, fields->data, (int)fields->pos);
+    if (n > 0) bc_handle_payload(slot, msg, n);
+}
+
+/* Speed and up have times of their own, as on the original. A whole position that is
+ * lost leaves the offsets after it counting from where the ship was last said to be,
+ * until the next one arrives. */
+TEST(late_speed_and_up_and_a_lost_whole_position)
+{
+    one_ship();
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    g_registry_loaded = true;
+    int species = bc_registry_find_ship_index(&g_registry, 5);
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = species;
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, species), species,
+                 0x3fffffff, 1, 0);
+    p->state = PEER_IN_GAME;
+    p->has_ship = true;
+    u8 raw[32];
+    bc_buffer_t b;
+
+#define SAYS(time, dirty, fields) \
+    do { bc_buf_init(&b, raw, sizeof(raw)); ASSERT(fields); says(1, time, dirty, &b); } while (0)
+#define WHOLE(x) (bc_buf_write_f32(&b, x) && bc_buf_write_f32(&b, 0.0f) && \
+                  bc_buf_write_f32(&b, 0.0f) && bc_buf_write_bit(&b, false))
+    SAYS(10.0f, 0x01, WHOLE(6.0f));
+    SAYS(10.0f, 0x10, bc_buf_write_cf16(&b, 4.0f));
+    SAYS(10.0f, 0x08, bc_buf_write_cv3(&b, 0.0f, 0.0f, 1.0f));
+    ASSERT(fabsf(p->ship.told.speed - 4.0f) < 0.1f);
+    SAYS(9.0f, 0x10, bc_buf_write_cf16(&b, 1.0f));
+    SAYS(9.0f, 0x08, bc_buf_write_cv3(&b, 1.0f, 0.0f, 0.0f));
+    ASSERT(fabsf(p->ship.told.speed - 4.0f) < 0.1f);
+    ASSERT(p->ship.told.up.z > 0.9f);
+
+    SAYS(10.4f, 0x02, bc_buf_write_cv4(&b, 2.0f, 0.0f, 0.0f));
+    ASSERT(fabsf(p->ship.told.pos.x - 8.0f) < 0.1f);
+    /* The whole position due at 11 s never comes. */
+    SAYS(12.5f, 0x02, bc_buf_write_cv4(&b, 1.0f, 0.0f, 0.0f));
+    ASSERT(fabsf(p->ship.told.pos.x - 9.0f) < 0.1f);
+    SAYS(13.0f, 0x01, WHOLE(20.0f));
+    ASSERT(fabsf(p->ship.told.pos.x - 20.0f) < 0.1f);
+#undef SAYS
+#undef WHOLE
+    one_ship();
+}
+
 /* A ship that is lost is told to stop its phasers before its explosion, once, to
  * everybody; the dying game's own StopFiring after that goes no further. */
 TEST(a_lost_ship_stops_firing_once)
@@ -6376,6 +6428,7 @@ TEST_MAIN_BEGIN()
     RUN(without_the_guard_fire_orders_go_on_as_on_the_original);
     RUN(a_warping_ship_is_not_destroyed_by_shots_or_a_collision);
     RUN(a_lost_ship_stops_firing_once);
+    RUN(late_speed_and_up_and_a_lost_whole_position);
     RUN(self_destruct_in_a_warp_does_not_kill);
     RUN(a_ship_can_die_again_when_its_arrival_is_over);
     RUN(who_leaves_in_a_warp_still_loses_the_ship);
