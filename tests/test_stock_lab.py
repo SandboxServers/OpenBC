@@ -33,6 +33,32 @@ def says(g, text):
     return [line[2] for line in g.poll()]
 
 
+REPORT = ("//=====================================================\n"
+          "Current Time: {0}\nException code: C0000005 ACCESS_VIOLATION\n"
+          "Fault address:  00000000\n\nCall stack:\nAddress   Frame\n\n")
+
+
+def crash_reports_are_kept(folder):
+    """A game's own crash reports come to its records, an earlier game's do not."""
+    g = game(folder)
+    g.log.close()
+    g.track.close()
+    report, kept = os.path.join(g.folder, "stbc.RPT"), os.path.join(folder, "alpha.rpt")
+    g.crashed_before = 0
+    none = g.keep_reports(kept) or os.path.exists(kept)
+    with open(report, "w", encoding="utf-8") as f:
+        f.write(REPORT.format("before"))
+    g.crashed_before = g.reports()
+    earlier = g.keep_reports(kept) or os.path.exists(kept)
+    with open(report, "a", encoding="utf-8") as f:
+        f.write(REPORT.format("now") + REPORT.format("again"))
+    if none or earlier or not g.keep_reports(kept):
+        return False
+    with open(kept, encoding="utf-8") as f:
+        own = f.read() == REPORT.format("now") + REPORT.format("again")
+    return own and not g.keep_reports(os.path.join(folder, "nowhere", "alpha.rpt"))
+
+
 def flying_though_the_word_is_lost(folder):
     """The one line that says "flying" leaves the file unread: the game's own ship
     does as well, but only then."""
@@ -432,6 +458,7 @@ def main():
     cases.append(("two order at once", two_at_once))
     cases.append(("a place that is no number is noted", place_lost))
     cases.append(("flying, though the word for it is lost", flying_though_the_word_is_lost))
+    cases.append(("a game's crash reports are kept", crash_reports_are_kept))
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

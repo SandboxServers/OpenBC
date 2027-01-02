@@ -1482,6 +1482,8 @@ def run(a):
             about["server ended"] = how[0]
         with open(path("steps.json"), "w", encoding="utf-8") as f:
             json.dump(done, f, indent=1)
+        for log, g in flown.items():        # what a game that closed wrote of it
+            g.keep_reports(path(log + ".rpt"))
         lost = {log: g.lost for log, g in flown.items() if g.lost}
         if lost:                    # by log: whose ship was at no place, and from when
             about["no number"] = lost

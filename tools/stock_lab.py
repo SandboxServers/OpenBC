@@ -430,6 +430,22 @@ class StockGame:
     def crashes(self):
         return self.reports() - self.crashed_before
 
+    def keep_reports(self, path):
+        """Copy this game's own crash reports to path, without those of earlier games in
+        the same folder (a game that ran there after it is in both files). True if it wrote any: where it went wrong is told only there, and
+        the folder is laid out anew for the next flight."""
+        try:
+            with open(os.path.join(self.folder, "stbc.RPT"), encoding="utf-8",
+                      errors="replace") as f:
+                blocks = re.split(r"^(?=//={10,})", f.read(), flags=re.M)
+            new = [b for b in blocks if "Exception code" in b][self.crashed_before:]
+            if new:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write("".join(new))
+            return bool(new)
+        except OSError:
+            return False        # a flight is not lost for it
+
     def order(self, **changes):
         """Give orders; the pilot reads them once a second."""
         with self.ordering:
