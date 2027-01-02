@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 243 of 350 checks are not closed.
+**This is not an all-clear:** 242 of 350 checks are not closed.
 
 0 are final and 30 are ready for the next release.
 
@@ -27,7 +27,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
 | [Evidence and instrumentation](categories/evidence-and-instrumentation.md) |  | 7 | 2 |  |  | 2 |  | 11 |
-| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 7 |  |  | 6 |  | 13 |
+| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 8 |  |  | 5 |  | 13 |
 | [Admission and identity](categories/admission-and-identity.md) |  |  | 14 | 2 |  | 7 | 1 | 24 |
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  |  |  | 1 | 10 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  | 2 |  |  | 7 |  | 9 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 16 |  |  | 12 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 21 | 1 |  | 17 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 2 | 4 | 6 |
-| **All** |  | 30 | 77 | 7 | 1 | 205 | 30 | 350 |
+| **All** |  | 30 | 78 | 7 | 1 | 204 | 30 | 350 |

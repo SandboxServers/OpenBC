@@ -1,0 +1,81 @@
+[
+ {
+  "version": 1,
+  "about": "The scene fragkills to a limit of two kills, as far as the next round: HOST-08.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "apart": 10,
+    "ship": 7,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "apart": 10,
+    "ship": 5,
+    "at": "0 15 0",
+    "team": 0
+   },
+   "limits": {
+    "frags": 2,
+    "points": 0
+   }
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "points": 35
+  },
+  "tolerance_from": "Set before flying: HOST-08's rule, the round ends at the limit on both.",
+  "steps": [
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Alpha target=Beta"
+    ]
+   },
+   {
+    "do": "fight until the round is over",
+    "watch": 3,
+    "answer": "over",
+    "look": "scores round messages",
+    "events": [
+     "round over",
+     "Alpha points rise"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 1,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "chat after the round",
+    "watch": 2,
+    "answer": "sent",
+    "look": "messages",
+    "events": [
+     "Alpha hears 44",
+     "Beta hears 44"
+    ]
+   },
+   {
+    "do": "restart",
+    "watch": 15,
+    "answer": "sent",
+    "look": "scores lost messages round",
+    "events": [
+     "round on"
+    ]
+   }
+  ]
+ }
+]
