@@ -38,8 +38,8 @@ Format: [sign:1][scale:3][mantissa:12]
 **Encoding**:
 1. If value < 0: set sign bit, negate value
 2. Find scale (0-7) such that value falls within the range for that scale octave. Each successive scale covers a range BASE * MULT^scale
-3. Compute mantissa: `truncate(value / range * 4096)`
-4. If scale overflows (>= 8): clamp to scale=7, mantissa=4096
+3. Compute mantissa: `truncate((value - lo) / (hi - lo) * 4095)`, at most `0xFFF`
+4. If scale overflows (>= 8): clamp to scale=7, mantissa=`0xFFF`
 5. Result: `(sign_flag * 8 + scale) * 0x1000 + mantissa`
 
 **Decoding**:
@@ -51,7 +51,7 @@ Format: [sign:1][scale:3][mantissa:12]
 6. result = (hi - lo) * mantissa / 4095.0 + lo
 7. If sign: result = -result
 
-**Precision note**: The encoder divides by 4096.0 while the decoder divides by 4095.0. This intentional asymmetry means round-trip encode/decode has less than 0.025% error.
+**Precision note**: Encoder and decoder both use 4095. Encoding truncates, so a value comes back slightly low.
 
 Observed decoded values from packet traces:
 - Speed: 5.130, 7.618, 7.598

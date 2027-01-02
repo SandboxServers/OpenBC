@@ -69,5 +69,5 @@ The smallest valid StateUpdate is 10 bytes (header only, no field data):
 1C [object_id:4] [game_time:4] 00
 ```
 
-With `dirty_flags = 0x00`, no conditional fields follow. This is a heartbeat — it confirms the object exists and is at the same game time, but reports no state changes. This is observed when the server's ship object has no subsystems loaded (the flag 0x20 is suppressed).
+With `dirty_flags = 0x00`, no conditional fields follow. This is a heartbeat — it confirms the object exists and is at the same game time, but reports no state changes. This is observed when the server's ship object has no subsystems loaded (the flag 0x20 is suppressed). Our server sends no update when there is nothing to say.
 

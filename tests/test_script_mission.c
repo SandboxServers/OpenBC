@@ -2007,6 +2007,120 @@ TEST(a_ship_keeps_clear_of_what_is_in_its_way)
     ASSERT(nearest[0] < 10.0f && nearest[1] > 25.0f);
 }
 
+/* Planets and nebulae do to a script's ship what they do to a player's, and its loss is
+ * nobody's kill. One that burns down is not lost again. */
+TEST(a_scripts_ship_is_harmed_by_a_nebula_and_a_planet)
+{
+    bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const int slot = bc_script_ship_named("Raider 1")->slot;
+    ASSERT(slot >= BC_BASE_SLOT);
+    bc_world_t *was = malloc(sizeof(*was));
+    ASSERT(was);
+    *was = g_world;
+    memset(&g_world, 0, sizeof(g_world));
+    gets_ship(1);
+
+    g_world.nebula_count = 1;
+    bc_nebula_t *n = &g_world.nebulae[0];
+    n->place = ship->place;
+    n->sphere_count = 1;
+    n->centre[0] = ship->pos;
+    n->radius[0] = 50.0f;
+    n->shield_damage = 20.0f;
+    f32 side[BC_MAX_SHIELD_FACINGS];
+    memcpy(side, ship->shield_hp, sizeof(side));
+    f32 hull = ship->hull_hp;
+    ASSERT(bc_world_step(slot, 1.0f));
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++)
+        ASSERT(fabsf(side[i] - ship->shield_hp[i] - 20.0f) < 0.01f);
+    ASSERT(ship->hull_hp == hull);
+    n->hull_damage = 5.0f;
+    ship->shield_hp[0] = 0.0f;
+    ASSERT(bc_world_step(slot, 1.0f) && fabsf(hull - ship->hull_hp - 5.0f) < 0.01f);
+
+    /* out of it again, nothing more */
+    n->centre[0].x += 5000.0f;
+    hull = ship->hull_hp;
+    ASSERT(bc_world_step(slot, 1.0f) && ship->hull_hp == hull);
+
+    bc_body_t *b = &g_world.bodies[0];
+    b->kind = BC_BODY_PLANET;
+    b->place = ship->place;
+    b->pos = ship->pos;
+    b->radius = 50.0f;
+    g_world.body_count = 1;
+    const i32 id = ship->object_id, kills = g_player_kills[1];
+    const int losses = (int)g_ship_losses[slot];
+    ASSERT(!bc_world_step(slot, 0.1f));
+    ASSERT(!g_peers.peers[slot].has_ship && ship->dying_time > 0.0f && bc_script_ship_by_id(id));
+    ASSERT_EQ_INT(losses + 1, (int)g_ship_losses[slot]);
+
+    const f32 burns = ship->dying_time;
+    g_world.body_count = 0;
+    n->centre[0] = ship->pos;
+    ASSERT(!bc_world_step(slot, 1.0f) && ship->dying_time == burns);
+    ASSERT_EQ_INT(losses + 1, (int)g_ship_losses[slot]);
+    ASSERT_EQ_INT((int)kills, (int)g_player_kills[1]);
+    g_world = *was;
+    free(was);
+}
+
+/* The depot's script looks along a line, 10 further each time, for a place with 30 around it. A
+ * sun there counts with its glow, one of another place not at all. */
+TEST(a_free_place_is_free_of_planets_too)
+{
+    f32 stands[3];
+    for (int sun = 0; sun < 3; sun++) {
+        ASSERT(begin(WAVES));
+        if (sun) g_world.bodies[g_world.body_count++] = (bc_body_t){ .kind = BC_BODY_SUN, .place = (u8)(sun - 1),
+            .pos = { stands[0], 0.0f, 0.0f }, .radius = 20.0f, .extent = 45.0f };
+        bc_server_ships_start();
+        ASSERT(g_peers.peers[BC_BASE_SLOT].has_ship);
+        stands[sun] = g_peers.peers[BC_BASE_SLOT].ship.pos.x;
+    }
+    ASSERT(fabsf(stands[1] - stands[0] - 80.0f) < 0.01f && stands[2] == stands[0]);
+}
+
+/* A sun that covers every place the script would take: the search has no end of its own, and the
+ * original hangs in it. Here it is ended, and the log says once that the ship may stand in the sun. */
+static int g_no_place_said;
+static void hears_no_place(bc_log_level_t level, const char *tag, const char *fmt, va_list args)
+{
+    (void)level; (void)args;
+    if (!strcmp(tag, "script") && strstr(fmt, "places in a row")) g_no_place_said++;
+}
+TEST(a_search_for_a_place_that_finds_none_is_ended)
+{
+    ASSERT(begin(WAVES));
+    g_world.bodies[g_world.body_count++] = (bc_body_t){ .kind = BC_BODY_SUN, .radius = 1e6f, .extent = 2e6f };
+    g_no_place_said = 0;
+    bc_log_set_hook(hears_no_place, LOG_WARN);
+    bc_server_ships_start();
+    bc_log_set_hook(NULL, LOG_WARN);
+    ASSERT_EQ_INT(1, g_no_place_said);
+    ASSERT(g_m.tick_steps <= BEGIN_STEPS + 1000);       /* the longest a start may take, and no more */
+    ASSERT(bc_script_mission_on());
+}
+
+/* Without a script's mission the server's own ships are left alone. */
+TEST(a_station_without_a_script_is_not_harmed)
+{
+    bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const int slot = bc_script_ship_named("Raider 1")->slot;
+    const int bodies = g_world.body_count;
+    const bc_body_t first = g_world.bodies[0];
+    g_world.bodies[0] = (bc_body_t){ .kind = BC_BODY_PLANET, .place = ship->place, .pos = ship->pos, .radius = 50.0f };
+    g_world.body_count = 1;
+    g_m.on = false;
+    ASSERT(bc_world_step(slot, 1.0f) && ship->alive);
+    g_m.on = true;
+    ASSERT(!bc_world_step(slot, 1.0f));
+    g_world.bodies[0] = first;
+    g_world.body_count = bodies;
+}
+
 /* What a ship's systems are given together, and one kind of them */
 static f32 given(const bc_ship_state_t *ship, const char *type)
 {
@@ -3038,6 +3152,10 @@ TEST_MAIN_BEGIN()
     RUN(shields_are_as_good_as_their_weakest_side);
     RUN(players_are_told_that_a_ship_cloaks);
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
+    RUN(a_scripts_ship_is_harmed_by_a_nebula_and_a_planet);
+    RUN(a_free_place_is_free_of_planets_too);
+    RUN(a_search_for_a_place_that_finds_none_is_ended);
+    RUN(a_station_without_a_script_is_not_harmed);
     RUN(a_ship_shares_out_its_power);
     RUN(a_ship_fires_as_its_order_says);
     RUN(cannons_fire_in_steps);

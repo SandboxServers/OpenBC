@@ -1,18 +1,16 @@
-# Explosion Event Wire Format
+# Hole in a hull (Opcode 0x29)
 
-> **What 0x29 does:** the original's name for it is the damage volume message. A client that
-> receives one only draws a hole in the named ship's hull: no health changes. The original
-> host sends one per hole to a player who joins late, after the objects (position and radius
-> in model units, 100 to a game unit; radius twice the weapon's blast, the last field half
-> the hit's damage, 6000 for a collision). The older description below calls it an explosion.
+> **0x29 draws a hole in a ship's hull.** The original's name for it is the damage volume message. A client that receives
+> one changes no health. It is not the message of a ship's death, although the code calls it `BC_OP_EXPLOSION`.
 
-This document describes the wire encoding of Explosion events (opcode `0x29`), including the CompressedFloat16 (CF16) format used for damage and radius fields.
+This document describes the wire encoding of the message, including the CompressedFloat16 (CF16) format used for its
+radius and last field. It was corrected on 1 January 2027: earlier versions described an explosion.
 
 ---
 
 ## 1. Explosion Packet (Opcode 0x29)
 
-Sent from server to all clients when an explosion occurs (ship death, torpedo impact, etc.).
+The host sends one for each hole to a player who joins late, after the objects, and after a warp.
 
 ```
 Offset  Size  Type    Field
@@ -24,16 +22,18 @@ Offset  Size  Type    Field
 +0      2     u16     damage            (CompressedFloat16)
 ```
 
-- **object_id**: The object that caused the explosion (e.g., the dying ship)
-- **impact_position**: 3D position of the explosion center, compressed as CV4
-- **radius**: Explosion damage radius, CF16 encoded
-- **damage**: Explosion damage value, CF16 encoded
+- **object_id**: The ship that has the hole
+- **impact_position**: Where the hole is, in model units (100 to a game unit), compressed as CV4
+- **radius**: Twice the weapon's blast, in model units, CF16 encoded
+- **damage**: Half the hit's damage, 6000 for a collision, CF16 encoded
 
 ### Direction
 
-Server → All Clients (never sent client → server).
+Server to one client (never sent client to server). What our server passes on from a client's 0x29: nothing, as the
+original passes none on.
 
-Explosion events are resent to newly joining players if still active.
+Not yet compared: the values of both servers' holes for the same damage
+([TX-0x29](../validation/pages/checks/TX-0x29.md)).
 
 ---
 
@@ -168,7 +168,8 @@ Below 1000, every integer value gets a unique CF16 encoding and survives `round(
 
 ### The Problem
 
-Mods (particularly BC Remastered) encode weapon type identifiers as specific damage float values in explosion events. After CF16 round-trip, the receiver must identify which weapon type caused the explosion.
+**Unproven:** this section has not been checked against a mod or a recording. It says that mods (particularly BC
+Remastered) encode weapon type identifiers as specific damage float values in this message. After CF16 round-trip, the receiver must identify which weapon type caused the explosion.
 
 ### BC Remastered Values
 
@@ -225,12 +226,12 @@ function identify_weapon(raw_cf16): return EXPECTED[raw_cf16]
 
 ## 5. Other CF16 Fields in the Protocol
 
-CF16 is used for several wire protocol fields beyond explosions:
+CF16 is used for several wire protocol fields besides this one:
 
 | Context | Field | Typical Range |
 |---------|-------|--------------|
-| Explosion (0x29) | damage | 0-5000 |
-| Explosion (0x29) | radius | 0-10000 |
+| Hole (0x29) | damage | 0-6000 |
+| Hole (0x29) | radius | 0-10000 |
 | StateUpdate | speed values | 0-100 |
 | CompressedVector | magnitude | 0-1000 |
 
@@ -240,6 +241,6 @@ All CF16 fields share the same scale table and precision characteristics documen
 
 ## Related Documents
 
-- **[protocol-reference.md](../protocol/protocol-reference.md)** -- Full wire protocol reference (Section 17: Explosion)
-- **[combat-system.md](../game-systems/combat-system.md)** -- How explosion damage feeds into the damage pipeline
+- **[protocol-reference.md](../protocol/protocol-reference.md)** -- Full wire protocol reference (Section 6.6)
+- **[combat-system.md](../game-systems/combat-system.md)** -- The damage pipeline
 - **[stateupdate-wire-format/](stateupdate-wire-format/)** -- StateUpdate fields that also use CF16
