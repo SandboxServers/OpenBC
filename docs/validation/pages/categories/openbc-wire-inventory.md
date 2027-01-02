@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| OpenBC wire inventory |  | 6 | 23 | 3 |  | 13 |  | 45 |
+| OpenBC wire inventory |  | 6 | 24 | 3 |  | 12 |  | 45 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -23,6 +23,7 @@
 | [TX-0x11](../checks/TX-0x11.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
 | [TX-0x12](../checks/TX-0x12.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
 | [TX-0x13](../checks/TX-0x13.md) | To renew | Measured: the messages of both servers compared | A self-destruct request is kept by both servers, and the sender's ship dies once: one death, no kill for anybody, on every screen. |
+| [TX-0x14](../checks/TX-0x14.md) | To renew | Recorded notes, no paired runs | Both remove the starbase alike at a restart; ours also takes a wreck off the other screens before the seat's new ship, on purpose (DIFF-13). |
 | [TX-0x17](../checks/TX-0x17.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
 | [TX-0x18](../checks/TX-0x18.md) | To renew | Measured: the messages of both servers compared | Players leaving are announced as by the original, after a fix to how ours wrote the name. |
 | [TX-0x19](../checks/TX-0x19.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
@@ -44,7 +45,6 @@
 | [TX-0x06](../checks/TX-0x06.md) | In progress | Recorded notes, no paired runs | Repair and death events look alike; ours sent a few to only one player, which is not explained. |
 | [TX-0x09](../checks/TX-0x09.md) | In progress | Recorded notes, no paired runs | This message never appeared in any recording; a run with docking is needed. |
 | [TX-0x0A](../checks/TX-0x0A.md) | In progress | Recorded notes, no paired runs | System switches are passed on alike. Switches the server makes itself are checked separately. |
-| [TX-0x14](../checks/TX-0x14.md) | In progress | Recorded notes, no paired runs | Both remove the starbase alike on restart; ours also removes wrecks in a freed seat, on purpose. |
 | [TX-0x15](../checks/TX-0x15.md) | In progress | Recorded notes, no paired runs | Both servers keep collision reports to themselves. Their effect is checked separately. |
 | [TX-0x16](../checks/TX-0x16.md) | In progress | Recorded notes, no paired runs | The original tells players when its host switches collisions during a game; our server has no such switch. |
 | [TX-0x1C](../checks/TX-0x1C.md) | In progress | Recorded notes, no paired runs | Not compared here; ship movement and power updates are covered by other checks. |
