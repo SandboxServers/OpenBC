@@ -842,8 +842,6 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
         return py_native_named(vm, "of the menus", a_thing, self);
     if (begins(name, "SPECIES_") || begins(name, "MWT_")) return py_int(0);  /* a picture's, a window's */
     if (finishes(name, "_Cast")) return py_native_named(vm, "a cast", same, self);
-    if (!strcmp(name, "TGSequence_Create") || !strcmp(name, "TGScriptAction_Create"))
-        return py_native_named(vm, "of a scene", a_thing, py_none());
     return FIND(LIST);
 }
 static const py_type APP = { "App", app_attr };

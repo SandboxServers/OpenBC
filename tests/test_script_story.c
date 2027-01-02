@@ -495,7 +495,10 @@ TEST(a_multiplayer_mission_has_none_of_it)
 {
     ASSERT(start("Multiplayer.Episode.Mission1.Mission1"));
     ASSERT(!bc_script_story_on());
-    ASSERT(bc_script_story_app(g_vm, "TGSequence_Create").kind == PY_NULL);
+    /* but its own functions called later */
+    ASSERT(bc_script_story_app(g_vm, "TGSequence_Create").kind != PY_NULL);
+    ASSERT(bc_script_story_app(g_vm, "CharacterAction_Create").kind == PY_NULL);
+    ASSERT(bc_script_story_app(g_vm, "WarpSequence_Create").kind == PY_NULL);
     ASSERT(bc_script_story_mission_lib(g_vm, "AddGoal").kind == PY_NULL);
     ASSERT(bc_script_story_manager(g_vm, "Load").kind == PY_NULL);
     stop();
