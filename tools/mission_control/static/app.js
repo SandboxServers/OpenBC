@@ -343,6 +343,17 @@ function wrongPanel() {
     + (total ? `<p>Of ${total.toLocaleString()} runs, ${many('INCONCLUSIVE')} settle nothing and ${many('NO COMPARISON')} had nothing to be compared with.</p>` : '')
     + `<p class="dim">On the newest build flown of each scene, which can be older than today's code. Added up ${age(causes.made)} ago.</p>`);
 }
+// What is older than it looks. Only what is old is named; one sentence where nothing is.
+function oldPanel() {
+  const a = S.ages, b = S.campaign_build, old = [], row = (what, why, to) => old.push(`<a class="dollrow" href="#${to}"><span class="grow">${what}<span class="why">${why}</span></span><span class="go">›</span></a>`);
+  if (!a) return '';
+  const lag = x => x.missing == null ? 'how far behind main is not known' : x.missing ? `${x.beside ? 'up to ' : ''}${plural(x.missing, 'server change')} of main not in it, the first ${age(x.since)} old` : 'nothing of main missing';
+  const late = a.flying.filter(x => x.missing !== 0);
+  if (late.length) row(`Long matches fly ${late.map(x => `<b>${esc(x.name)}</b>${a.flying.length > 1 ? ` (${x.machines})` : ''}`).join(', ')}`, late.map(x => (late.length > 1 ? esc(x.name) + ': ' : '') + lag(x)).join('; ') + (b && b.name && late.some(x => x.name !== b.name) ? `. Sessions that start now fly ${esc(b.name)}: ${lag(b)}` : ''), 'campaign');
+  if (causes && now() - causes.made > 86400) row(`The count of kept recordings is <b>${age(causes.made)}</b> old`, `“Still differs from the original” is made from it; no recording since ${esc(new Date(causes.made * 1000).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}))} is in it`, 'forensics');
+  if (a.pages && a.pages.newer) row('The written-out pages of the checks are behind their records', `made ${age(a.pages.made)} ago; the records changed in ${plural(a.pages.newer, 'merge')} since. This board reads the records themselves`, 'progress');
+  return panel('p-old', `Out of date${old.length ? ' · ' + old.length : ''}`, 'ages', old.join('') || '<p>Nothing known here is older than it looks.</p>');
+}
 function sincePanel() {
   if (me.signed_in && away) return handoverPanel();
   const f = S.flights, r = S.records, hours = 6, from = now() - hours * 3600;
@@ -545,7 +556,7 @@ const VIEW = {
   builds: buildsView,
   now: () => {
     const wide = window.matchMedia('(min-width: 1900px)').matches;
-    return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${wrongPanel()}${capPanel()}${pulsePanel()}${wide ? '' : codePanel() + progressPanel()}</div>
+    return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${oldPanel()}${wrongPanel()}${capPanel()}${pulsePanel()}${wide ? '' : codePanel() + progressPanel()}</div>
       <div class="col c2">${sessionPanel()}${wide ? airPanel() : logPanel(8)}</div>
       ${wide ? `<div class="col c3">${progressPanel()}${codePanel()}${logPanel(12)}</div>` : ''}</div>`;
   },
@@ -553,13 +564,14 @@ const VIEW = {
   tests: () => {
     const f = S.flights;
     if (!f) return panel('', 'Tests', 'flights', 'Not read yet.');
+    const ENDED = {bad: '▲ failed', cut: '◇ interrupted', refused: '⊘ refused', off: '– called off'};
     const queueRow = q => {
       const n = s => q.jobs.filter(j => j.state === s).length;
-      const rows = q.jobs.map(j => `<tr><td>${{run: '● flying', home: '◐ ended', late: '▲ overdue', wait: '○ waits', done: '✓ done', bad: '▲ broke'}[j.state]}</td><td class="full">${esc(j.name)}${modTag(j)}<div class="faint">${esc([j.about, j.build].filter(Boolean).join(' · '))}</div></td>
+      const rows = q.jobs.map(j => `<tr><td>${{run: '● flying', home: '◐ ended', late: '▲ overdue', wait: '○ waits', done: '✓ done', ...ENDED}[j.state]}</td><td class="full">${esc(j.name)}${modTag(j)}<div class="faint">${esc([j.about, j.build].filter(Boolean).join(' · '))}</div></td>
         <td class="num">${j.state === 'wait' ? '~' + dur(j.typical) : dur(j.elapsed)}${j.state === 'run' ? ` <span class="faint">of ~${dur(j.typical)}</span>` : ''}</td><td>${esc(j.machine || '')}</td>
-        <td>${q.where === 'farm' && (j.state === 'done' || j.state === 'bad') && j.id ? btn('fly again', 'again', {id: j.id}) : j.state === 'home' || j.state === 'late' ? homeOf(j) + (j.note ? `<div class="faint">${esc(j.note)}</div>` : '') : esc(j.note || '')}</td></tr>`).join('');
+        <td>${q.where === 'farm' && ['done', 'bad', 'cut', 'off'].includes(j.state) && j.id ? (j.why ? `<div class="faint">${esc(j.why)}</div>` : '') + btn('fly again', 'again', {id: j.id}) : j.state === 'refused' ? esc(j.why) : j.state === 'home' || j.state === 'late' ? homeOf(j) + (j.note ? `<div class="faint">${esc(j.note)}</div>` : '') : esc(j.note || '')}</td></tr>`).join('');
       const acts = q.where === 'farm' && q.owner ? `<div class="opts">${btn('first in line', 'priority', {what: q.owner, priority: 10}, `Put all of ${q.owner}'s queued fights ahead of the others?`)}${btn('normal priority', 'priority', {what: q.owner, priority: 0})}${btn('cancel all of ' + q.owner, 'cancel', {what: q.owner}, `Cancel every queued AND flying fight of "${q.owner}"? Runs in the air end and do not count.`, 'danger')}</div>` : '';
-      return det('q:' + q.id, 'sess', `<span class="g">${n('run') ? '●' : '○'}</span><span class="name one">${esc(q.mark || q.jobs[0]?.name || '')}</span><span class="strip"></span><span class="now dim">${esc((q.session || q.owner || 'nobody known').replace('OpenBC ', ''))} · ${q.where === 'farm' ? 'through the scheduler' : 'started directly'} · ${n('run')} flying, ${n('home') ? `${n('home')} ended and on the way, ` : ''}${n('late') ? `<span class="warn">${n('late')} overdue</span>, ` : ''}${n('wait')} waiting, ${n('done')} done${n('bad') ? `, <span class="bad">${n('bad')} broke</span>` : ''}</span><span class="age num">${age(q.since)}</span>`,
+      return det('q:' + q.id, 'sess', `<span class="g">${n('run') ? '●' : '○'}</span><span class="name one">${esc(q.mark || q.jobs[0]?.name || '')}</span><span class="strip"></span><span class="now dim">${esc((q.session || q.owner || 'nobody known').replace('OpenBC ', ''))} · ${q.where === 'farm' ? 'through the scheduler' : 'started directly'} · ${n('run')} flying, ${n('home') ? `${n('home')} ended and on the way, ` : ''}${n('late') ? `<span class="warn">${n('late')} overdue</span>, ` : ''}${n('wait')} waiting, ${n('done')} done${n('bad') ? `, <span class="bad">${n('bad')} failed</span>` : ''}${n('cut') ? `, ${n('cut')} interrupted` : ''}${n('refused') ? `, ${n('refused')} refused` : ''}${n('off') ? `, ${n('off')} called off` : ''}</span><span class="age num">${age(q.since)}</span>`,
         `<div class="scroll"><table><tbody>${rows}</tbody></table></div>${acts}`);
     };
     // What flies or broke stands open; what only waits is one line, however many queues it is.
@@ -571,14 +583,21 @@ const VIEW = {
     const flown = o => o ? `${o.trusted === true ? ' · trusted machine' : o.trusted === false ? ' · <span class="warn">machine not trusted yet</span>' : ''} · ${o.ours ? `our server${o.build ? ' ' + esc(o.build) : ''}` : 'the original’s server'}` : ' · recording not read';
     const d = f.day_outcomes, day = d ? `<p>${[[d.clean, 'clean'], [d.hang, 'hung'], [d.crash, 'crashed'], [d.missed, 'missed what they were for'], [d.broke, 'broke']].map(([n, w]) => `<b class="num">${n}</b> ${w}`).join(' · ')}${d.unread ? ` · <span class="dim">${d.unread} not read</span>` : ''} <span class="dim">in the last 24 hours</span></p>
       ${det('ended:words', 'fold', 'What these words mean', '<p><b>Hung:</b> a game stopped answering and stayed silent to the end. <b>Crashed:</b> a game or the server ended by itself. <b>Missed:</b> an order found no ship, so what the flight was for didn’t happen. <b>Broke:</b> the flight failed, and its recording doesn’t say why. A flight can hang or miss its aim and still count as done for the lab; that’s why it’s told here.</p><p class="dim">Flights from before the lab marked hangs itself are called hung only when three signs in their files agree.</p>')}` : '';
-    const ended = l => l.map(r => `<tr><td style="white-space:nowrap">${WORD[kind(r)]}</td><td class="full">${esc(r.name)}${modTag(r)}${kind(r) !== 'clean' && r.outcome?.why ? `<div>${esc(r.outcome.why)}</div>` : ''}<div class="faint">${esc(r.folder)}${flown(r.outcome)}</div></td><td class="num">${r.seconds == null ? 'length not known' : dur(r.seconds)}</td><td class="num">${age(r.end)} ago</td></tr>`).join('');
+    const ended = l => l.map(r => `<tr><td style="white-space:nowrap">${WORD[kind(r)]}</td><td class="full">${esc(r.name)}${modTag(r)}${kind(r) !== 'clean' && r.outcome?.why ? `<div>${esc(r.outcome.why)}</div>` : ''}${r.outcome?.asked ? `<div class="${r.outcome.asked.unmet.length ? 'warn' : 'faint'}">${r.outcome.asked.unmet.length ? 'asked for, didn’t happen: ' + r.outcome.asked.unmet.map(u => esc(u.what) + (u.wanted ? ` (${esc(u.wanted)}; was ${esc(u.happened)})` : '')).join('; ') : `asked for and happened: ${r.outcome.asked.met} of ${r.outcome.asked.of}`}${r.outcome.asked.unknown ? `; ${r.outcome.asked.unknown} can’t be told` : ''}</div>` : ''}<div class="faint">${esc(r.folder)}${flown(r.outcome)}</div></td><td class="num">${r.seconds == null ? 'length not known' : dur(r.seconds)}</td><td class="num">${age(r.end)} ago</td></tr>`).join('');
     const table = l => `<div class="scroll"><table><tbody>${ended(l)}</tbody></table></div>`, wrong = f.recent.filter(r => kind(r) !== 'clean'), good = f.recent.filter(r => kind(r) === 'clean').slice(0, 25);
     const recent = (wrong.length ? table(wrong.slice(0, 12)) : '<p class="quiet">Nothing went wrong lately.</p>')
       + (wrong.length > 12 ? det('ended:wrong', 'fold', `${wrong.length - 12} older ones that went wrong`, table(wrong.slice(12))) : '') + (good.length ? det('ended:good', 'fold', `The newest ${good.length} that ended well`, table(good)) : '');
+    // What became of everything handed in: only "failed" says something about a game, a server or the lab.
+    const dj = f.day_jobs, all = dj && Object.values(dj.count).some(Boolean), WHAT = [['done', 'flown'], ['bad', 'failed'], ['cut', 'interrupted'], ['refused', 'refused before the flight'], ['off', 'called off']];
+    const jobs = !all ? '' : panel('', 'What became of the jobs', 'flights', `<p>${WHAT.map(([k, w]) => `<b class="num${k === 'bad' && dj.count[k] ? ' bad' : ''}">${dj.count[k]}</b> ${w}`).join(' · ')} <span class="dim">in the last 24 hours, long matches included</span></p>
+      ${dj.why.some(x => x[0] !== 'off') ? det('jobs:why', 'fold', 'Why', `<table><tbody>${dj.why.filter(x => x[0] !== 'off').map(([k, w, n]) => `<tr><td style="white-space:nowrap">${ENDED[k]}</td><td class="full">${esc(w)}</td><td class="num">${n}</td></tr>`).join('')}</tbody></table><p class="dim">Interrupted, refused and called off say nothing about the game or the server, and count nowhere else on this page.</p>`) : ''}`);
+    // What a scene says must happen, beside what did. Not a fault by itself: on both servers it is the scene that misses its aim.
+    const ofBoth = ([no, n]) => n ? `${n - no} of ${n}` : '–', asks = f.asked || [], askRows = l => `<div class="scroll"><table><thead><tr><th>Asked for</th><th>Happened on ours</th><th>on the original</th></tr></thead><tbody>${l.map(a => `<tr><td class="full">${esc(a.what)}${a.wanted ? `, ${esc(a.wanted)}` : ''}${modTag(a)}<div class="faint">${esc(a.scene)}${a.step ? `, step ${a.step}` : ''}</div></td><td class="num">${ofBoth(a.ours)}</td><td class="num">${ofBoth(a.original)}</td></tr>`).join('')}</tbody></table></div>`;
+    const asked = !f.day_outcomes?.asked ? '' : panel('', 'Asked for, and did it happen?', 'recordings', `<p>In <b class="num">${f.day_outcomes.not_met}</b> of ${f.day_outcomes.asked} flights, something the scene says must happen didn’t. <span class="dim">Last 24 hours, flights whose scene says so.</span></p>${asks.length ? askRows(asks.slice(0, 6)) + (asks.length > 6 ? det('asked:more', 'fold', `${asks.length - 6} more`, askRows(asks.slice(6))) : '') : ''}`);
     const loose = f.loose.map(p => `<div class="row"><span class="grow">${esc(p.name)}${p.lab ? ' in lab ' + esc(p.lab) : ''} <span class="dim">${esc((p.session || 'no session known').replace('OpenBC ', ''))}</span></span><span class="num dim">since ${age(p.since)}</span></div>`).join('');
     const slots = me.signed_in ? Object.entries(f.slots).map(([k, s]) => `<div class="row"><span class="grow">${k} fights at once on this PC: <b>${s.limit}</b></span>${btn('−', 'slots', {kind: k, value: Math.max(0, s.limit - 1)}, `Lower ${k} fights at once to ${s.limit - 1}?`)}${btn('+', 'slots', {kind: k, value: s.limit + 1}, `Raise ${k} fights at once to ${s.limit + 1}? Too many spoil the measurements.`)}</div>`).join('') : '';
     return `<div class="grid2"><div class="stack">${capPanel()}${slots ? panel('', 'Limits', null, slots) : ''}${panel('', 'Queues', 'flights', queues || '<p class="quiet">Nothing is queued.</p>')}</div>
-      <div class="stack">${loose ? panel('', 'Game programs without a flight', 'flights', loose) : ''}${panel('', `How the flights ended · ${f.on_record} on record`, 'recordings', day + recent)}</div></div>`;
+      <div class="stack">${loose ? panel('', 'Game programs without a flight', 'flights', loose) : ''}${jobs}${asked}${panel('', `How the flights ended · ${f.on_record} on record`, 'recordings', day + recent)}</div></div>`;
   },
   fleet: () => {
     const c = S.campaign || {};

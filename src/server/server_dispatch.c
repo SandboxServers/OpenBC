@@ -164,6 +164,7 @@ static int bc_mission_init_total_slots(void)
 static const char *peer_name(int slot)
 {
     static char fallback[24];
+    if (slot >= BC_SHIP_SLOTS) return "a wreck left behind";
     if (slot < 0 || slot >= bc_ship_slots()) return "???";
     if (g_peers.peers[slot].name[0] != '\0')
         return g_peers.peers[slot].name;
@@ -202,6 +203,29 @@ int find_peer_by_object(i32 object_id)
 static bool is_wreck(const bc_peer_t *p)
 {
     return !p->has_ship && p->ship.dying_time > 0.0f;
+}
+
+/* What a shot can meet: a seat's ship or, numbered past the seats, a wreck somebody left
+ * behind. It stays in the way of shots, as on the original, and is hurt; nobody gets
+ * anything for that. NULL if there is no such ship. */
+static bc_ship_state_t *shot_ship(int slot, int *class_index)
+{
+    if (slot >= BC_SHIP_SLOTS) return bc_updates_left_wreck(slot - BC_SHIP_SLOTS, class_index);
+    if (slot < 0) return NULL;
+    *class_index = g_peers.peers[slot].class_index;
+    return &g_peers.peers[slot].ship;
+}
+
+static int find_shot_ship(i32 object_id)
+{
+    const int seat = find_hit_ship(object_id);
+    if (seat >= 0) return seat;
+    for (int w = 0; w < BC_MAX_PLAYERS; w++) {
+        int class_index;
+        const bc_ship_state_t *s = bc_updates_left_wreck(w, &class_index);
+        if (s && s->object_id == object_id) return BC_SHIP_SLOTS + w;
+    }
+    return -1;
 }
 
 /* The number must be the very ship's: a seat's next ship has another from the same
@@ -1799,6 +1823,32 @@ static const bc_projectile_def_t *peer_torpedo(const bc_peer_t *peer)
 
 typedef enum { WEAPON_PHASERS, WEAPON_TORPEDO } weapon_kind_t;
 
+/* What one hit does to a ship's shields, hull and systems. False if a shot traced to the
+ * ship's shape misses it after all. local_hit: where it was aimed, in the ship's frame. */
+static bool strike(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 damage,
+                   f32 damage_radius, bc_vec3_t from, bc_vec3_t *local_hit,
+                   weapon_kind_t kind, bool past_shields, const bc_vec3_t *step_end,
+                   bc_hits_t *hits, f32 *again)
+{
+    const bc_vec3_t from_dir = bc_vec3_sub(from, ship->pos);
+    if (cls->hull.known) {
+        const bc_vec3_t aim = bc_combat_ship_to_world(ship, *local_hit);
+        const bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(aim, from));
+        const bc_shot_t shot = {
+            from, step_end ? *step_end : bc_vec3_add(aim, bc_vec3_scale(way, SHOT_GOES_ON)),
+            damage,
+            damage_radius, kind == WEAPON_TORPEDO, past_shields,
+        };
+        return bc_combat_apply_shot(ship, cls, &shot, hits);
+    }
+    *local_hit = bc_combat_rough_hit(ship, cls, from, *local_hit);
+    if (kind == WEAPON_TORPEDO)
+        *again = bc_combat_apply_torpedo(ship, cls, damage, damage_radius, from_dir, *local_hit);
+    else
+        *again = bc_combat_apply_weapon(ship, cls, damage, damage_radius, from_dir, *local_hit);
+    return true;
+}
+
 /* step_end, for a torpedo: where its step from `from` ended. Returns the damage it
  * flies on with. */
 static f32 apply_weapon_damage(int shooter_slot, int target_slot,
@@ -1810,6 +1860,21 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     const char *weapon = kind == WEAPON_TORPEDO ? "torpedo" : "phasers";
     bool steady = kind == WEAPON_PHASERS;
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
+    if (target_slot >= BC_SHIP_SLOTS) {     /* hurt, and nothing else: nobody's ship */
+        int class_index;
+        bc_ship_state_t *wreck_ship = shot_ship(target_slot, &class_index);
+        const bc_ship_class_t *cls =
+            wreck_ship ? bc_registry_get_ship(&g_registry, class_index) : NULL;
+        bc_hits_t met = {0};
+        f32 twice = 0.0f;
+        if (!cls || damage <= 0.0f) return 0.0f;
+        if (!strike(wreck_ship, cls, damage, damage_radius, from, &local_hit, kind,
+                    past_shields, step_end, &met, &twice))
+            return step_end ? damage : 0.0f;
+        LOG_DEBUG("combat", "%s met a wreck left behind, through %.1f",
+                  weapon, met.hull);
+        return met.flies_on;
+    }
     bc_peer_t *target = &g_peers.peers[target_slot];
     /* Who hit: a player who has left has no seat, and seat 0 is the server's own. */
     const int hitter_slot = gone_number ? -1 : shooter_slot;
@@ -1833,22 +1898,12 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     f32 shield_before = total_shields(&target->ship);
     f32 hull_before = target->ship.hull_hp;
 
-    bc_vec3_t from_dir = bc_vec3_sub(from, target->ship.pos);
     f32 again = 0.0f;
     bc_hits_t hits = {0};
-    if (!target_cls->hull.known)
-        local_hit = bc_combat_rough_hit(&target->ship, target_cls, from, local_hit);
+    if (!strike(&target->ship, target_cls, damage, damage_radius, from, &local_hit, kind,
+                past_shields, step_end, &hits, &again))
+        return step_end ? damage : 0.0f;    /* a torpedo that met nothing flies on as it was */
     if (target_cls->hull.known) {
-        bc_vec3_t aim = bc_combat_ship_to_world(&target->ship, local_hit);
-        bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(aim, from));
-        bc_shot_t shot = {
-            from, step_end ? *step_end : bc_vec3_add(aim, bc_vec3_scale(way, SHOT_GOES_ON)),
-            damage,
-            damage_radius, kind == WEAPON_TORPEDO, past_shields,
-        };
-        /* A torpedo that meets nothing after all flies on as it was. */
-        if (!bc_combat_apply_shot(&target->ship, target_cls, &shot, &hits))
-            return step_end ? damage : 0.0f;
         /* As a client marks a hit on the hull: twice the blast, half the damage. */
         if (hits.hull > 0.0f)
             bc_holes_add(target_slot, hits.at, hits.radius * 2.0f,
@@ -1856,12 +1911,7 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
         /* and the second hit of a lost system's share is a hole of its own */
         if (hits.again > 0.0f)
             bc_holes_add(target_slot, hits.at, hits.again_radius * 2.0f, hits.again * 0.5f);
-    } else if (kind == WEAPON_TORPEDO)
-        again = bc_combat_apply_torpedo(&target->ship, target_cls, damage, damage_radius,
-                                        from_dir, local_hit);
-    else
-        again = bc_combat_apply_weapon(&target->ship, target_cls, damage, damage_radius,
-                                       from_dir, local_hit);
+    }
 
     /* Points are for the full strength of every hit, not for the health it cost: what
      * gets through a shield counts there and again at the hull, and so does what only
@@ -1988,9 +2038,10 @@ static void launch_torpedo(int shooter_slot, const bc_torpedo_event_t *ev)
     const bc_projectile_def_t *kind = peer_torpedo(shooter);
     if (!kind) return;
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, shooter->class_index);
-    const int target_slot = ev->has_target ? find_hit_ship(ev->target_id) : -1;
-    const bc_ship_class_t *target_cls = target_slot < 0 ? NULL
-        : bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index);
+    const int target_slot = ev->has_target ? find_shot_ship(ev->target_id) : -1;
+    int target_class = 0;
+    const bc_ship_class_t *target_cls = shot_ship(target_slot, &target_class)
+        ? bc_registry_get_ship(&g_registry, target_class) : NULL;
     bc_vec3_t aim = { 0.0f, 0.0f, 0.0f }, pos;
     if (target_cls) aim = hull_point(target_cls, &ev->aim);
 
@@ -2015,9 +2066,10 @@ bool bc_ship_fires_torpedo(int slot, int part, i32 target_id, bc_vec3_t aim)
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
     const bc_projectile_def_t *kind = peer_torpedo(peer);
     if (!cls || !kind || part < 0 || part >= cls->subsystem_count || !bc_torpedo_has_room(&g_torpedoes)) return false;
-    const int target_slot = target_id ? find_hit_ship(target_id) : -1;
-    const bc_ship_class_t *target_cls = target_slot < 0 ? NULL
-        : bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index);
+    const int target_slot = target_id ? find_shot_ship(target_id) : -1;
+    int target_class = 0;
+    const bc_ship_class_t *target_cls = shot_ship(target_slot, &target_class)
+        ? bc_registry_get_ship(&g_registry, target_class) : NULL;
     /* The ship's own speed adds to the shot's, and turns it. */
     const bc_vec3_t out = cls->subsystems[part].direction;
     const bc_vec3_t ahead = bc_vec3_sub(        /* the bow, where the data names none */
@@ -2050,8 +2102,8 @@ void bc_ship_tells_torpedo_type(int slot, int system, u8 kind)
     if (len > 0) bc_send_to_all(msg, len, true);
 }
 
-static bool nearest_ship(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
-                         i32 *out_id, bc_vec3_t *out_point);
+static bool nearest_ship(int shooter_slot, i32 shooter_ship, u8 place, bc_vec3_t from,
+                         bc_vec3_t to, i32 *out_id, bc_vec3_t *out_point);
 
 /* A point in the ship's own frame */
 static bc_vec3_t seen_from_ship(const bc_ship_state_t *ship, bc_vec3_t point)
@@ -2072,17 +2124,19 @@ static const char *g_beam_missed;
  * aim becomes the point on that ship. */
 static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3_t *aim)
 {
-    bc_vec3_t to = bc_combat_ship_to_world(&g_peers.peers[target_slot].ship, *aim);
+    int class_index;
+    const bc_ship_state_t *target = shot_ship(target_slot, &class_index);
+    bc_vec3_t to = bc_combat_ship_to_world(target, *aim);
     bc_vec3_t point = to, rock;
     i32 id;
     int slot = target_slot;
     const bc_ship_state_t *shooter = &g_peers.peers[shooter_slot].ship;
-    if (!bc_same_place(shooter, &g_peers.peers[target_slot].ship)) {
+    if (!bc_same_place(shooter, target)) {
         g_beam_missed = "in another place";
         return -1;
     }
-    if (nearest_ship(shooter_slot, shooter->place, from, to, &id, &point))
-        slot = find_hit_ship(id);
+    if (nearest_ship(shooter_slot, shooter->object_id, shooter->place, from, to, &id, &point))
+        slot = find_shot_ship(id);
     g_beam_missed = "reached";
     if (bc_world_stops(&g_world, shooter->place, from, point, true, &rock)) {
         g_beam_missed = "a body is in the way";
@@ -2093,7 +2147,7 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
         return -1;
     }
     if (slot >= 0 && slot != target_slot)
-        *aim = seen_from_ship(&g_peers.peers[slot].ship, point);
+        *aim = seen_from_ship(shot_ship(slot, &class_index), point);
     return slot;
 }
 
@@ -2111,23 +2165,25 @@ static void apply_phaser_hits(int shooter_slot, int target_slot,
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
         if (hits[bank] <= 0.0f) continue;
         bc_vec3_t aim = shooter->phaser_aim;
-        bc_vec3_t from = bc_combat_beam_start(shooter, cls, bank, bc_combat_ship_to_world(
-            &g_peers.peers[target_slot].ship, aim));
-        f32 aimed = bc_vec3_dist(from, bc_combat_ship_to_world(
-            &g_peers.peers[target_slot].ship, aim));
+        int class_index;
+        const bc_ship_state_t *target = shot_ship(target_slot, &class_index);
+        if (!target) break;
+        bc_vec3_t from = bc_combat_beam_start(shooter, cls, bank,
+                                              bc_combat_ship_to_world(target, aim));
+        f32 aimed = bc_vec3_dist(from, bc_combat_ship_to_world(target, aim));
         int slot = beam_meets(shooter_slot, target_slot, from, &aim);
         /* The distance is that to the ship the beam really hurts. */
         f32 damage = hits[bank];
+        const bc_ship_state_t *met = slot < 0 ? target : shot_ship(slot, &class_index);
         if (slot >= 0 && slot != target_slot)
             damage = bc_combat_phaser_carried(shooter, cls, bank, damage, aimed,
-                bc_vec3_dist(from, bc_combat_ship_to_world(&g_peers.peers[slot].ship, aim)));
+                bc_vec3_dist(from, bc_combat_ship_to_world(met, aim)));
         TEL("phaser.damage", shooter_slot, TEL_OTHER(slot), TEL_N("bank", bank),
             TEL_N("wanted", target_slot), TEL_N("damage", damage),
             TEL_N("from_x", from.x), TEL_N("from_y", from.y), TEL_N("from_z", from.z),
             TEL_N("aim_x", aim.x), TEL_N("aim_y", aim.y), TEL_N("aim_z", aim.z),
             TEL_N("missed", slot < 0), TEL_S("why", g_beam_missed),
-            TEL_N("range", bc_vec3_dist(from, bc_combat_ship_to_world(
-                &g_peers.peers[slot < 0 ? target_slot : slot].ship, aim))),
+            TEL_N("range", bc_vec3_dist(from, bc_combat_ship_to_world(met, aim))),
             TEL_N("max_range", BC_PHASER_MAX_RANGE),
             TEL_N("charge", shooter->phaser_charge[bank]), TEL_N("level", shooter->phaser_level));
         if (slot < 0) continue;
@@ -2142,9 +2198,9 @@ static void release_phasers(int shooter_slot)
 {
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     i32 target_id = shooter->ship.phaser_target_id;
-    int target_slot = target_id >= 0 ? find_hit_ship(target_id) : -1;
-    const bc_ship_state_t *target =
-        target_slot >= 0 ? &g_peers.peers[target_slot].ship : NULL;
+    int target_slot = target_id >= 0 ? find_shot_ship(target_id) : -1;
+    int target_class = 0;
+    const bc_ship_state_t *target = shot_ship(target_slot, &target_class);
     if (target && target->object_id != target_id) target = NULL;
 
     f32 hits[BC_MAX_PHASER_BANKS];
@@ -2153,7 +2209,7 @@ static void release_phasers(int shooter_slot)
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, shooter->class_index);
     if (target)
         bc_combat_phaser_reaches(&shooter->ship, cls, target,
-            bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index));
+            bc_registry_get_ship(&g_registry, target_class));
     bc_combat_phaser_release(&shooter->ship, cls, target, hits);
     if (target) apply_phaser_hits(shooter_slot, target_slot, hits, past);
 }
@@ -2210,7 +2266,9 @@ static bool tractor_blocked(bc_vec3_t from, bc_vec3_t to, void *user_data)
     const tractor_line_t *line = user_data;
     i32 met = 0;
     bc_vec3_t point;
-    bool other = bc_torpedo_meet(line->holder_slot, g_peers.peers[line->holder_slot].ship.place,
+    bool other = bc_torpedo_meet(line->holder_slot,
+                                 g_peers.peers[line->holder_slot].ship.object_id,
+                                 g_peers.peers[line->holder_slot].ship.place,
                                  from, to, &met, &point, NULL) &&
                  met != line->target_id;
     if (!other) met = 0;
@@ -2218,7 +2276,7 @@ static bool tractor_blocked(bc_vec3_t from, bc_vec3_t to, void *user_data)
         in_the_way[line->holder_slot] = met;
         if (other)
             LOG_INFO("combat", "%s's tractor beam meets %s first",
-                     peer_name(line->holder_slot), peer_name(find_hit_ship(met)));
+                     peer_name(line->holder_slot), peer_name(find_shot_ship(met)));
     }
     return other;
 }
@@ -2307,13 +2365,14 @@ static void note_start_firing(int peer_slot, const u8 *payload, int len)
     if (!cls || !bc_combat_is_phaser_group(&peer->ship, cls, ev.weapon_id))
         return;
 
-    int target_slot = find_hit_ship(ev.target_id);
+    int target_slot = find_shot_ship(ev.target_id);
     if (target_slot < 0 || target_slot == peer_slot) {
         release_phasers(peer_slot);
         return;
     }
-    const bc_ship_class_t *target_cls =
-        bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index);
+    int target_class = 0;
+    shot_ship(target_slot, &target_class);
+    const bc_ship_class_t *target_cls = bc_registry_get_ship(&g_registry, target_class);
     if (!target_cls) return;
 
     /* A new aim at the same ship comes as another StartFiring. */
@@ -2381,11 +2440,11 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
 
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, shooter->class_index);
-    int target_slot = find_hit_ship(shooter->ship.phaser_target_id);
-    const bc_ship_state_t *target =
-        target_slot >= 0 ? &g_peers.peers[target_slot].ship : NULL;
+    int target_slot = find_shot_ship(shooter->ship.phaser_target_id);
+    int target_class = 0;
+    const bc_ship_state_t *target = shot_ship(target_slot, &target_class);
     /* A dying ship is still held: the original's banks let go of what is gone, not dead. */
-    if (!cls || !target || (!target->alive && !is_wreck(&g_peers.peers[target_slot])) ||
+    if (!cls || !target || (!target->alive && target->dying_time <= 0.0f) ||
         target->object_id != shooter->ship.phaser_target_id ||
         !bc_cloak_can_fire(&shooter->ship)) {
         bc_combat_phaser_release(&shooter->ship, NULL, NULL, NULL);
@@ -2406,7 +2465,7 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
             bc_combat_bank_position(&shooter->ship, cls, bank), aim);
 
     bc_combat_phaser_reaches(&shooter->ship, cls, target,
-        bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index));
+        bc_registry_get_ship(&g_registry, target_class));
     f32 hits[BC_MAX_PHASER_BANKS];
     if (bc_combat_phaser_hold_tick(&shooter->ship, cls, target, dt, hits) > 0.0f)
         apply_phaser_hits(shooter_slot, target_slot, hits, NONE_PAST);
@@ -2418,12 +2477,12 @@ f32 bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
                    void *user_data)
 {
     (void)user_data;
-    int slot = find_hit_ship(ship_id);
-    if (slot < 0) return 0.0f;
-    const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    int slot = find_shot_ship(ship_id);
+    int class_index = 0;
+    const bc_ship_state_t *ship = shot_ship(slot, &class_index);
+    if (!ship) return 0.0f;
 
-    const bc_ship_class_t *cls =
-        bc_registry_get_ship(&g_registry, g_peers.peers[slot].class_index);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, class_index);
     bool traced = cls && cls->hull.known;
 
     /* With a hull shape the hit is judged along the step that made it, so what gets
@@ -2452,11 +2511,12 @@ bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
                        void *user_data)
 {
     (void)user_data;
-    int slot = find_hit_ship(target_id);
-    if (slot < 0) return false;
-    const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    int slot = find_shot_ship(target_id);
+    int class_index;
+    const bc_ship_state_t *ship = shot_ship(slot, &class_index);
+    if (!ship) return false;
     /* A respawned ship is not the one that was fired at. A dying one is homed on. */
-    bool there = is_wreck(&g_peers.peers[slot]) ||
+    bool there = slot >= BC_SHIP_SLOTS || is_wreck(&g_peers.peers[slot]) ||
                  (g_peers.peers[slot].has_ship && ship->alive);
     if (!there || ship->object_id != target_id)
         return false;
@@ -2469,11 +2529,11 @@ bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
 }
 
 /* A planet, a sun or a rock uses a torpedo up: it hits no ship then (id -1). */
-bool bc_torpedo_meet(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
+bool bc_torpedo_meet(int shooter_slot, i32 shooter_ship, u8 place, bc_vec3_t from, bc_vec3_t to,
                      i32 *out_id, bc_vec3_t *out_point, void *user_data)
 {
     (void)user_data;
-    bool met = nearest_ship(shooter_slot, place, from, to, out_id, out_point);
+    bool met = nearest_ship(shooter_slot, shooter_ship, place, from, to, out_id, out_point);
     if (!bc_world_stops(&g_world, place, from, met ? *out_point : to, false, out_point))
         return met;
     *out_id = -1;
@@ -2482,8 +2542,8 @@ bool bc_torpedo_meet(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
 
 /* The first ship on the way of a shot. It meets a ship at its shields, or at its hull
  * where they are down. A ship whose shape is not in the data is met as a ball. */
-static bool nearest_ship(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
-                         i32 *out_id, bc_vec3_t *out_point)
+static bool nearest_ship(int shooter_slot, i32 shooter_ship, u8 place, bc_vec3_t from,
+                         bc_vec3_t to, i32 *out_id, bc_vec3_t *out_point)
 {
     bc_vec3_t step = bc_vec3_sub(to, from);
     f32 len = bc_vec3_len(step);
@@ -2491,30 +2551,39 @@ static bool nearest_ship(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t t
     f32 nearest = len;
     bool met = false;
 
-    for (int i = 1; i < bc_ship_slots(); i++) {
-        const bc_peer_t *p = &g_peers.peers[i];
-        if (i == shooter_slot || (!is_wreck(p) && (!p->has_ship || !p->ship.alive))) continue;
-        if (!bc_places_meet(place, p->ship.place)) continue;
+    for (int i = 1; i < bc_ship_slots() + BC_MAX_PLAYERS; i++) {
+        const bc_ship_state_t *s;
+        int class_index;
+        if (i < bc_ship_slots()) {
+            const bc_peer_t *p = &g_peers.peers[i];
+            if (i == shooter_slot || (!is_wreck(p) && (!p->has_ship || !p->ship.alive))) continue;
+            s = &p->ship;
+            class_index = p->class_index;
+        } else {                            /* the wrecks somebody left behind */
+            s = bc_updates_left_wreck(i - bc_ship_slots(), &class_index);
+            if (!s) continue;
+        }
+        if (s->object_id == shooter_ship || !bc_places_meet(place, s->place)) continue;
         const bc_ship_class_t *cls =
-            bc_registry_get_ship(&g_registry, p->class_index);
+            bc_registry_get_ship(&g_registry, class_index);
         if (!cls) continue;
 
         if (cls->hull.known) {
             int facing;
             bc_vec3_t local;
-            if (bc_combat_strike(&p->ship, cls, from, to, &facing, &local) ==
+            if (bc_combat_strike(s, cls, from, to, &facing, &local) ==
                 BC_STRIKE_NONE) continue;
-            bc_vec3_t point = bc_combat_ship_to_world(&p->ship, local);
+            bc_vec3_t point = bc_combat_ship_to_world(s, local);
             f32 away = bc_vec3_dist(point, from);
             if (away > nearest) continue;
             nearest = away;
             met = true;
-            *out_id = p->ship.object_id;
+            *out_id = s->object_id;
             *out_point = point;
             continue;
         }
 
-        bc_vec3_t off = bc_vec3_sub(p->ship.pos, from);
+        bc_vec3_t off = bc_vec3_sub(s->pos, from);
         f32 r2 = cls->bounding_extent * cls->bounding_extent;
         f32 along = bc_vec3_dot(off, dir);
         f32 miss2 = bc_vec3_dot(off, off) - along * along;
@@ -2526,7 +2595,7 @@ static bool nearest_ship(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t t
         if (at > nearest) continue;
         nearest = at;
         met = true;
-        *out_id = p->ship.object_id;
+        *out_id = s->object_id;
         *out_point = bc_vec3_add(from, bc_vec3_scale(dir, at));
     }
     return met;
@@ -2884,6 +2953,53 @@ static void stop_beams_of_warp(int warper)
         if (n > 0) bc_send_to_all(msg, n, true);
         g_fired[i].system = 0;
     }
+}
+
+bool bc_server_beam(int slot, i32 system, i32 target_id)
+{
+    if (!g_warp_beam_guard) return true;
+    const int target = find_hit_ship(target_id);
+    if (ship_warping(slot) || (target >= 0 && ship_warping(target))) return false;
+    g_fired[slot].system = system;
+    g_fired[slot].at = target_id;
+    return true;
+}
+
+bool bc_server_warp_ship(int slot, const char *module, int to, bc_vec3_t at, bc_vec3_t fwd,
+                         bc_vec3_t up, f32 seconds)
+{
+    bc_peer_t *p = &g_peers.peers[slot];
+    if (slot < BC_BASE_SLOT || slot >= bc_ship_slots() || !p->has_ship || !p->ship.alive ||
+        ship_warping(slot)) return false;
+    const char *dot = strrchr(module, '.'), *region = dot ? dot + 1 : module;
+    if (to < 0) to = bc_world_visit(&g_world, region, (int)strlen(region));
+    u8 msg[192];
+    const int len = to < 0 || to == BC_PLACE_WARPING ? 0 : bc_build_start_warp(msg, sizeof(msg), p->ship.object_id, module, at, seconds);
+    if (len <= 0) return false;
+    stop_beams_of_warp(slot);                   /* before any game puts it into warp */
+    bc_ship_warp(&p->ship, (u8)to, seconds);
+    p->ship.told.pos = at;
+    p->ship.told.fwd = fwd;
+    p->ship.told.up = up;
+    p->ship.told.speed = 0.0f;
+    p->ship.speed = 0.0f;
+    bc_send_to_all(msg, len, true);
+    LOG_DEBUG("game", "slot=%d warps to %s", slot, region);
+    return true;
+}
+
+bool bc_server_warp_step(int slot, f32 dt)
+{
+    bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    if (!g_peers.peers[slot].has_ship || !ship->alive) return false;
+    const bool on_the_way = ship->place == BC_PLACE_WARPING;
+    if (bc_ship_warp_tick(ship, dt)) {
+        LOG_DEBUG("game", "slot=%d out of warp in %s", slot,
+                  bc_world_place_name(&g_world, ship->place));
+        tell_arrival(ship->object_id, bc_world_place_name(&g_world, ship->place));
+        bc_show_unseen(slot);
+    }
+    return on_the_way;
 }
 
 static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
