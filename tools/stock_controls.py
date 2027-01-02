@@ -997,6 +997,7 @@ def run(a):
     fell = None             # for a scene that watches for a crash: did that game fall?
     if setup.get("crash_stack"):
         fell = lambda name: stock_crash.fell(a.out, name)
+    stopped_on_purpose = False
     try:
         if a.server == "ours":
             # The scene's "host" steps: ours reads them from a file, as a bot seat does.
@@ -1226,6 +1227,13 @@ def run(a):
                     for who, game in sides.items():
                         photograph(who, game, f"{words[1]}{n}")
                 answer = "taken"
+            elif words == ["server", "stop"]:    # it is told to quit, players and all
+                if a.server == "ours":
+                    programs[0].send_signal(signal.CTRL_BREAK_EVENT)
+                else:
+                    dedi.act("quit", 2)
+                stopped_on_purpose = True
+                answer = "stopping"
             elif words == ["server", "again"] and a.server == "ours":
                 programs[0].kill()          # what it knew of the players goes with it
                 programs[0].wait(20)
@@ -1466,7 +1474,7 @@ def run(a):
         # Before anything is closed: what stopped by itself. A run in which no game ever
         # reached the server says nothing about it.
         if any(g.last("network") for g in games if g.role != "dedi"):
-            about["server stopped"] = bool(
+            about["server stopped"] = not stopped_on_purpose and bool(
                 programs and a.server == "ours" and programs[0].poll() is not None
                 or any(g.role == "dedi" and g.process.poll() is not None for g in games))
             about["games crashed"] = games_crashed(left, games, sides, fell)
