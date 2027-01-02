@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| OpenBC wire inventory |  | 6 | 22 | 2 |  | 15 |  | 45 |
+| OpenBC wire inventory |  | 6 | 23 | 2 |  | 14 |  | 45 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -32,6 +32,7 @@
 | [TX-0x1E](../checks/TX-0x1E.md) | To renew | Measured: the messages of both servers compared | A game that lacks a ship it is told of asks for it the same way on both servers, and gets it. |
 | [TX-0x1F](../checks/TX-0x1F.md) | To renew | Measured: the messages of both servers compared | Both servers tell everybody when a ship comes out of warp, with the same bytes, and the screens then agree. |
 | [TX-0x28](../checks/TX-0x28.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
+| [TX-0x2A](../checks/TX-0x2A.md) | To renew | Measured: the messages of both servers compared | A joining game says it is ready the same way on both, and neither server passes it on. |
 | [TX-0x2C](../checks/TX-0x2C.md) | To renew | Measured: the messages of both servers compared | Chat reaches everybody, the sender included, as on the original. |
 | [TX-0x2D](../checks/TX-0x2D.md) | To renew | Measured: the messages of both servers compared | Team chat reaches the team, the sender included, as on the original. |
 | [TX-0x35](../checks/TX-0x35.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
@@ -48,7 +49,6 @@
 | [TX-0x16](../checks/TX-0x16.md) | In progress | Recorded notes, no paired runs | The original tells players when its host switches collisions during a game; our server has no such switch. |
 | [TX-0x1C](../checks/TX-0x1C.md) | In progress | Recorded notes, no paired runs | Not compared here; ship movement and power updates are covered by other checks. |
 | [TX-0x29](../checks/TX-0x29.md) | In progress | Recorded notes, no paired runs | Both send hull holes to newcomers alike. The hole values are not compared one by one. |
-| [TX-0x2A](../checks/TX-0x2A.md) | In progress | Recorded notes, no paired runs | Both servers treat the ready message alike. What joining then does is checked separately. |
 | [TX-0x37](../checks/TX-0x37.md) | In progress | Recorded notes, no paired runs | A joining player is sent the scores alike; the values for one same fight are checked elsewhere. |
 | [TX-0x39](../checks/TX-0x39.md) | In progress | Recorded notes, no paired runs | Restarting a game: the original restarts by itself and ours passes on a player's request, which is not tried on the original. |
 | [TX-0x3F](../checks/TX-0x3F.md) | In progress | Recorded notes, no paired runs | A joining player gets the score setup message alike; its values are checked elsewhere. |
