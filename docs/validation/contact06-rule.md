@@ -22,3 +22,12 @@ stands where that mission puts it. Three pairs, build `d9db7bc3`, undrawn. The p
 - Two overlapping nebulae: the only damaging nebula a multiplayer map has is Multi6's one, so there is
   no damage to overlap. What an overlap does to sensors (Multi5) is not tested: one probe could not
   show it, as a watcher that has seen a ship keeps it.
+
+Corrected after the flights (2 January 2027): version 4 of `nebulainout` expected "done" of one
+`wait` step, which answers "waited". All six judged runs, ours and the original's, answered
+"waited"; they were judged by the hull per step, so the result stands. Only that expected answer
+was changed, so the runs' recorded scene hash (0ebe6d56) is of the text before.
+
+Version 1 of the scene, a probe that no result cites, was taken out of the file: the lab check
+grades a file's first version, and it put Beta in ship 29, which that check cannot imitate
+(git history has it, 872564fe).
