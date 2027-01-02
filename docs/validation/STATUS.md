@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**106 of 350 checks are closed.** 1882 runs are on record.
+**106 of 350 checks are closed.** 1885 runs are on record.
 
 ## By milestone
 
@@ -12,10 +12,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M1 Host compatibility | 37 | 1 | 13 | 13 |  | 2 |  |  | 8 |
 | M2 World consistency | 102 |  | 49 | 5 | 37 | 1 |  | 10 |  |
 | M3 Ship simulation | 40 | 1 | 33 | 5 |  |  |  | 1 |  |
-| M4 Combat simulation | 83 | 9 | 63 | 3 |  | 2 |  | 6 |  |
+| M4 Combat simulation | 83 | 8 | 64 | 3 |  | 2 |  | 6 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 37 | 21 | 13 |  | 3 |  |  |  |  |
-| **All** | **350** | **32** | **206** | **27** | **52** | **5** | **1** | **17** | **10** |
+| **All** | **350** | **31** | **207** | **27** | **52** | **5** | **1** | **17** | **10** |
 
 ## Seen on a build, not fixed
 
@@ -231,6 +231,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | CONTACT-01 | Toggle collision rule with allies, enemies, terrain and projectiles | fights-m0 CO1-3, 36 runs on d93e8ea4: enemies, team mates and an asteroid, rule on and off, alike. |  |
 | CONTACT-02 | Head-on, glancing, rear-end and unequal masses at low and high relative speed | fights-m0 KC1-3 (ramhead) and KD1-3 (ramglance) on d9c16759, undrawn: glancing 3 of 3 matched; head-on 1 matched, 2 inconclusive. Earlier runs as recorded. |  |
 | CONTACT-03 | Repeat single and multiple contacts, both clients reporting and one delayed | Repeated rams until both die, both clients reporting: deaths, kills and scores the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). Who reports a ram (29 Dec, programs of e72ec1a; scenes ramfast to ramcirclebot): between two original players on an original server a ram is often reported by the rammer alone once the rammed ship is turning: 21 of 70 at a circling ship, 4 of 31 and none of 9 with both ramming each other, 7 of 164 rear-end at half speed; none seen in single straight rams at full speed, head-on or chasing, also with 100 to 140 ms of delay. openbc-bot as the rammed ship: 31 of 74 at a circling ship on the original server and 25 of 72 on ours (two original players on ours: 26 of 75); in straight rams it reported whenever a player in its seat did. So the missed reports of the play of 29 Dec are what the original does. Not told apart: whether the bot misses a little more often than a player (42 against 30 in 100 on the original server could be chance). To do: deduplication, one client alone delayed |  |
+| CONTACT-07 | Traverse field, spawn near boundary, join midway and hit asteroid | fights-m0 RB1-3 (rockjoin, d9c16759), undrawn: three matched. |  |
 | CONTACT-08 | Repeat all map-specific hazards with shields down, cloaked and already damaged | fights-m0 NF, NG, NH 1-3 (rockcloaked, rockbare, rockhurt) on d9c16759, undrawn. |  |
 | CONTACT-09 | Ram the starbase of Mission5 with collisions on, at low and high speed | fights-m0 KB1-3 (baseram) on d9c16759, undrawn: starbase unchanged, same score. |  |
 | CONTACT-11 | On Multi1 and Multi6 fire beams and torpedoes at a ship behind one of the fixed asteroids, and at the asteroid | Each machine makes them from the same random seed and nothing is sent (Multi1.py:84, Multi6_S.py:45). CONTACT-07 is about asteroid fields, which these two maps do not use. Multi1, asteroid 27, three pairs (scene asteroidshot, fights-m0 RL1 to RL3, 31 December): with the rock between, phasers held and a torpedo ordered, the other ship loses nothing and the stock game launches no torpedo, on both servers; 15 off that line the same orders take the front shield to about 72 and launch four torpedoes, on both. To do: Multi6, firing at the asteroid itself, a torpedo already flying into one, and whether all 54 places are the same on every machine. | #218 |
@@ -405,9 +406,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| rockhurt-NH2-CONTACT-08 | CONTACT-08 | 2027-01-01 | d9c16759 | Matched | destroyed, same score, all three matched |
-| rockhurt-NH3-CONTACT-08 | CONTACT-08 | 2027-01-01 | d9c16759 | Matched | destroyed, same score, all three matched |
-| rockbare-NG1-CONTACT-08 | CONTACT-08 | 2027-01-01 | d9c16759 | Inconclusive | dies at the same place and second on both; the grader finds the path differing by 17 to 19 units in the window after the death |
 | rockbare-NG2-CONTACT-08 | CONTACT-08 | 2027-01-01 | d9c16759 | Inconclusive | dies at the same place and second on both; the grader finds the path differing by 17 to 19 units in the window after the death |
 | rockbare-NG3-CONTACT-08 | CONTACT-08 | 2027-01-01 | d9c16759 | Inconclusive | dies at the same place and second on both; the grader finds the path differing by 17 to 19 units in the window after the death |
 | joinboom-JG1-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Matched | same players, ships and scores on all screens, all three matched |
@@ -425,3 +423,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | aimmoving-RA1-FIRE-04 | FIRE-04 | 2027-01-01 | d9c16759 | Inconclusive | the target's shields alike within 1 point on all three; the grader finds one step unclear (the ship hurt on one side only, as in some games of the original) |
 | aimmoving-RA2-FIRE-04 | FIRE-04 | 2027-01-01 | d9c16759 | Inconclusive | the target's shields alike within 1 point on all three; the grader finds one step unclear (the ship hurt on one side only, as in some games of the original) |
 | aimmoving-RA3-FIRE-04 | FIRE-04 | 2027-01-01 | d9c16759 | Inconclusive | the target's shields alike within 1 point on all three; the grader finds one step unclear (the ship hurt on one side only, as in some games of the original) |
+| rockjoin-RB1-CONTACT-07 | CONTACT-07 | 2027-01-01 | d9c16759 | Matched | the newcomer's ship is destroyed against the asteroid with the same death on the score list, all three matched |
+| rockjoin-RB2-CONTACT-07 | CONTACT-07 | 2027-01-01 | d9c16759 | Matched | the newcomer's ship is destroyed against the asteroid with the same death on the score list, all three matched |
+| rockjoin-RB3-CONTACT-07 | CONTACT-07 | 2027-01-01 | d9c16759 | Matched | the newcomer's ship is destroyed against the asteroid with the same death on the score list, all three matched |

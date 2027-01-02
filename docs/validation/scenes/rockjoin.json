@@ -1,0 +1,68 @@
+[
+ {
+  "version": 1,
+  "about": "CONTACT-07: Beta joins a game already under way next to a fixed asteroid of Multi1 (18 36 -53) and flies into it.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 1,
+   "Alpha": {
+    "ship": 5,
+    "at": "-100 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "18 6 -53",
+    "team": 0,
+    "apart": 10
+   },
+   "collisions": true,
+   "limits": {}
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {
+   "hull": 3.0,
+   "shield": 5.0
+  },
+  "tolerance_from": "As the scene controls.",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 10,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fly 50",
+    "watch": 15,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fly 0",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]
