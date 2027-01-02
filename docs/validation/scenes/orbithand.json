@@ -1,0 +1,17 @@
+[{
+ "version": 1,
+ "about": "SENSE-07: the helm's Orbit Planet order from nearby until the ship circles, then taken back with the throttle, then All Stop from an orbit.",
+ "setup": {"mission": "Mission1", "map": 7, "Alpha": {"ship": 5, "at": "1750 0 800", "team": 0}, "Beta": {"ship": 5, "at": "1750 300 800", "team": 0}, "limits": {}},
+ "players": ["Alpha", "Beta"],
+ "tolerance": {"hull": 3.0, "shield": 5.0},
+ "tolerance_from": "A first guess, to be set from repeats of the original.",
+ "menus": true,
+ "steps": [
+  {"do": "wait", "watch": 6, "answer": "waited", "look": "place", "events": []},
+  {"do": "orbit Planet 2", "watch": 150, "answer": "done", "look": "place", "events": []},
+  {"do": "hand 20", "watch": 10, "answer": "done", "look": "place", "events": []},
+  {"do": "hand stop", "watch": 5, "answer": "done", "look": "place", "events": []},
+  {"do": "orbit Planet 2", "watch": 40, "answer": "done", "look": "place", "events": []},
+  {"do": "allstop", "watch": 15, "answer": "done", "look": "place", "events": []}
+ ]
+}]

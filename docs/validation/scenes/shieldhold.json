@@ -1,0 +1,24 @@
+[{
+ "version": 1,
+ "about": "SHIELD-03: weak phasers held for a minute on a Vorcha's right and upper shields at once, by two ships, then a minute without: how each facing falls and fills, and the others.",
+ "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "20 0 0", "team": 0}, "Gamma": {"ship": 5, "at": "0 0 20", "team": 0}, "limits": {}},
+ "players": ["Alpha"],
+ "tolerance": {"hull": 3.0, "shield": 5.0},
+ "tolerance_from": "A first guess, to be set from repeats of the original.",
+ "menus": true,
+ "steps": [
+  {"do": "join Beta", "watch": 8, "answer": "joined", "look": "place gear hurt", "events": []},
+  {"do": "join Gamma", "watch": 8, "answer": "joined", "look": "place gear hurt", "events": []},
+  {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "gamma target Alpha", "watch": 2, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "alert 2", "watch": 4, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "gamma face Alpha", "watch": 3, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "beta phasers 0", "watch": 1, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "gamma phasers 0", "watch": 1, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "beta fire primary 1", "watch": 0, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "gamma fire primary 1", "watch": 60, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "beta fire primary 0", "watch": 0, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "gamma fire primary 0", "watch": 60, "answer": "done", "look": "place gear hurt", "events": []}
+ ]
+}]
