@@ -13,7 +13,8 @@
 
 /* What a story mission has and a multiplayer mission does not: sequences, lines, goals and
  * cutscenes. A sequence is a list of ours, gone through by the server's clock. What it shows
- * is sent to the players, whose own game has the words, the voice and the camera. */
+ * is sent to the players, whose own game has the words, the voice and the camera.
+ * A mission of a multiplayer mode has of all this only one thing: it calls itself later. */
 
 enum { MANY_ACTIONS = 1024, MANY_NAMES = 64, MANY_DATABASES = 16, MANY_EVENTS = 64,
        MANY_ARGS = 6, STARTS_A_TICK = 32,
@@ -48,12 +49,14 @@ typedef struct { u32 action; py_val event; } waiting_event;
 static struct {
     bool on;
     py_vm *vm;
+    char own[96];                   /* the mission's module */
+    int used;                       /* so many of the actions are not free */
     u32 numbers, steps, queued;     /* queued: the last of those that play one after another */
     action actions[MANY_ACTIONS];
     char names[MANY_NAMES][32];
     char databases[MANY_DATABASES][96];
     waiting_event events[MANY_EVENTS];
-    bool broken;
+    bool broken, said;
     i32 lead;                       /* the player whose ship is "the player" */
     bool starting;                  /* its Initialize runs and has made no player yet */
     int mission_text;               /* the mission's own text file: one more than its number */
@@ -179,6 +182,7 @@ static action *arg_action(const py_val *arg, int n, int i)
     return i < n && py_host_type(arg[i]) == &ACTION ? self_of(arg[i]) : NULL;
 }
 
+static void away(u32 number);
 static action *new_action(kind_t kind)
 {
     for (u32 tried = 0; tried < MANY_ACTIONS; tried++) {
@@ -189,7 +193,19 @@ static action *new_action(kind_t kind)
         a->state = BUILT;
         a->kind = (u8)kind;
         a->number = number;
+        g_s.used++;
         return a;
+    }
+    /* A server of a mode runs for days: there, the oldest that was made and never played makes room. */
+    const action *oldest = NULL;
+    for (int i = 0; i < MANY_ACTIONS && !g_s.on; i++) {
+        const action *a = &g_s.actions[i];
+        if (a->state == BUILT && !a->parent && (!oldest || g_s.numbers - a->number > g_s.numbers - oldest->number))
+            oldest = a;
+    }
+    if (oldest) {
+        away(oldest->number);
+        return new_action(kind);
     }
     bc_script_story_failed("room for more actions that are not over");
     return NULL;
@@ -246,7 +262,7 @@ FN(completed)
 }
 FN(add_completed_event)
 {
-    const action *a = self_of(self);
+    const action *a = g_s.on ? self_of(self) : NULL;
     int i = 0;
     while (i < MANY_EVENTS && g_s.events[i].action) i++;
     if (a && n && i < MANY_EVENTS)
@@ -301,7 +317,8 @@ static py_val action_attr(py_vm *vm, py_val self, const char *name)
         { "GetObjID", object_id }, { "AddActionAfterWarp", after_warp },
         { "SetEventDestination", nothing_to_do },
     };
-    return FIND(LIST);
+    const py_val v = FIND(LIST);
+    return v.kind || g_s.on || name[0] == '_' ? v : py_native_named(vm, "of a scene", nothing_to_do, py_none());
 }
 
 FN(new_sequence) { IDLE; return handle_of(vm, new_action(A_SEQUENCE)); }
@@ -326,7 +343,9 @@ FN(new_script_action)
 {
     (void)self;
     action *a = new_action(A_SCRIPT);
-    if (a && n >= 2) {
+    /* Of a mode only its own functions: the others move a camera nobody looks through. */
+    if (a && !g_s.on && (n < 2 || strcmp(py_text(arg[0]), g_s.own))) a->kind = A_NOTHING;
+    else if (a && n >= 2) {
         a->module = arg[0];
         a->function = arg[1];
         for (int i = 2; i < n && a->count < MANY_ARGS; i++) a->args[a->count++] = arg[i];
@@ -550,7 +569,7 @@ static void start(action *a)
     } else if (a->kind == A_LINE) {
         tell(TELL_LINE, 3, a->database, a->line, a->speaker);
         a->at = g_game_time + LINE_TAKES;
-    } else if (a->kind == A_NOTHING || shown_not_run(a)) {
+    } else if (a->kind == A_NOTHING || (g_s.on && shown_not_run(a))) {
         a->state = DONE;
     } else {
         py_val module, function, result, given[1 + MANY_ARGS];
@@ -561,9 +580,14 @@ static void start(action *a)
                         py_get(g_s.vm, module, py_text(a->function), &function) &&
                         py_call(g_s.vm, function, given, 1 + a->count, &result);
         g_s.steps += py_steps(g_s.vm);
-        if (!ok) {
+        if (!ok && g_s.on) {
             bc_script_story_failed(py_error(g_s.vm));
             return;
+        }
+        if (!ok) {
+            if (!g_s.said) LOG_WARN("script", "What the mission put off failed (said once): %s", py_error(g_s.vm));
+            g_s.said = true;
+            result = py_none();
         }
         /* It may have ended all of this itself. */
         if (of_number(number) != a || a->state != RUNNING) return;
@@ -597,12 +621,13 @@ static void away(u32 number)
             away(g_s.actions[i].number);
     for (int i = 0; i < MANY_EVENTS; i++)           /* nobody is told of one that never was over */
         if (g_s.events[i].action == number) g_s.events[i].action = 0;
+    if (of_number(number)) g_s.used--;
     g_s.actions[number % MANY_ACTIONS].state = FREE_SLOT;
 }
 
 void bc_script_story_tick(void)
 {
-    if (!g_s.on || g_s.broken) return;
+    if (!g_s.used || g_s.broken) return;
     int starts = 0;
     g_s.steps = 0;
     for (bool moved = true; moved && !g_s.broken;) {
@@ -653,6 +678,7 @@ void bc_script_story_start(py_vm *vm, const char *mission)
     g_place_count = g_region_count = 0;
     g_s.vm = vm;
     g_s.on = strncmp(mission, "Multiplayer.", 12) != 0;
+    snprintf(g_s.own, sizeof(g_s.own), "%s", mission);
 }
 
 bool bc_script_story_on(void) { return g_s.on; }
@@ -666,7 +692,7 @@ u32 bc_script_story_steps(void)
 
 void bc_script_story_hold(py_vm *vm)
 {
-    for (int i = 0; g_s.on && i < MANY_ACTIONS; i++) {
+    for (int i = 0; g_s.used && i < MANY_ACTIONS; i++) {
         const action *a = &g_s.actions[i];
         if (a->state == FREE_SLOT || a->kind != A_SCRIPT) continue;
         if (a->module.kind) py_hold(vm, a->module);
@@ -701,6 +727,7 @@ static int place_of_region(const char *region)
     return place >= 0 && place < BC_MAX_PLACES && place != players_place() ? place : -1;
 }
 bool bc_script_story_in_players(int place) { return place == players_place(); }
+int bc_script_story_players_place(void) { return players_place(); }
 py_val bc_script_story_set_of(py_vm *vm, int place)
 {
     if (place == players_place()) return a_region(vm, bc_script_story_players_region());
@@ -715,11 +742,21 @@ FN(region_object)
     const bc_script_ship_t *s = n ? bc_script_ship_named(py_text(arg[0])) : NULL;
     return place >= 0 && s && g_peers.peers[s->slot].ship.place == place ? bc_script_a_ship(vm, s) : py_none();
 }
+/* pRegion.IsLocationEmptyTG(...): in a region the server has no place for, nothing is */
+FN(region_is_empty)
+{
+    IDLE;
+    const int place = place_of_region(g_regions[py_host_id(self) % MANY_REGIONS]);
+    return place < 0 ? py_int(1) : bc_script_place_is_free(vm, arg, n, place);
+}
 static py_val region_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "GetName", region_name } };
     const py_val own = FIND(LIST);
     py_val v;
+    if (!own.kind && !strcmp(name, "IsLocationEmptyTG") &&
+        strcmp(g_regions[py_host_id(self) % MANY_REGIONS], bc_script_story_players_region()))
+        return py_native(vm, "IsLocationEmptyTG", region_is_empty, self);
     if (own.kind || strcmp(g_regions[py_host_id(self) % MANY_REGIONS], bc_script_story_players_region()))
         return own.kind || strcmp(name, "GetObject") ? own : py_native(vm, "GetObject", region_object, self);
     /* The players' own, though not named as the map is: it has all the set has. */
@@ -905,7 +942,7 @@ py_val bc_script_story_app(py_vm *vm, const char *name)
         { "TGActionManager_KillActions", kill_actions }, { "WarpSequence_Create", new_warp },
     };
     py_val self = py_none();
-    if (!g_s.on) return nothing();
+    if (!g_s.on) return !strcmp(name, "TGSequence_Create") || !strcmp(name, "TGScriptAction_Create") ? FIND(LIST) : nothing();
     if (!strcmp(name, "CharacterAction")) return py_host_obj(vm, &CHARACTER_ACTION, 0, 0);
     if (!strcmp(name, "g_kTGActionManager")) return py_host_obj(vm, &ACTION_MANAGER, 0, 0);
     if (!strcmp(name, "Game")) return py_host_obj(vm, &DIFFICULTIES, 0, 0);

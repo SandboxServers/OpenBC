@@ -15,12 +15,12 @@ notifications, and forwarded script events in multiplayer.
 **Frequency**: ~251 per 15-minute 3-player combat session (~3,432 total in a 34-minute
 session — the most frequently sent game opcode)
 
-### Opcode 0x0D (PythonEvent2)
+### Opcode 0x0D (TargetChanged)
 
 Opcode 0x0D shares the same wire format and deserialization logic as 0x06. However, the
 two opcodes have **different routing semantics**:
 
-| Property | 0x06 (PythonEvent) | 0x0D (PythonEvent2) |
+| Property | 0x06 (PythonEvent) | 0x0D (TargetChanged) |
 |----------|-------------------|---------------------|
 | Primary origin | Host (repair events, explosions) | Clients (targeting, script events) |
 | Direction | Host → All clients | Client → Host only |

@@ -10,7 +10,7 @@ Offset  Size  Type           Field           Description
 +4      4     f32            position_y      World Y coordinate
 +8      4     f32            position_z      World Z coordinate
 +12     1     bitpacked      has_hash        Boolean: is integrity hash present?
-[if has_hash AND multiplayer:]
+[if has_hash:]
 +13     2     u16            subsys_hash     XOR-folded subsystem integrity hash
 ```
 

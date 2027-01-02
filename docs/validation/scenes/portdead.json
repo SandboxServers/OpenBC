@@ -1,0 +1,124 @@
+[
+ {
+  "version": 1,
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "about": "NET-09: Beta's port changes (45 s) while their ship is destroyed and they are at the ship menu. Can they choose a ship and play?",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "-100 0 0",
+    "team": 0
+   },
+   "rebind": [
+    "127.0.0.2",
+    45
+   ],
+   "limits": {}
+  },
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "ship Beta 0",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 15,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 15,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 15,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "ship Beta 5",
+    "watch": 15,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 15,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fly 20",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 20,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fly 0",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alive",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]

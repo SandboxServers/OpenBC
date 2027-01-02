@@ -989,7 +989,7 @@ static int run_networked_battle(void)
     printf("\n    Packets: %d sent, %d received\n", g_sent_count, g_recv_count);
     const u8 tracked_ops[] = {
         BC_OP_OBJ_CREATE_TEAM, BC_OP_STATE_UPDATE, BC_OP_PULSE_FIRE,
-        BC_OP_TORPEDO_FIRE, BC_OP_EXPLOSION, BC_OP_DESTROY_OBJ,
+        BC_OP_TORPEDO_FIRE, BC_OP_HULL_HOLE, BC_OP_DESTROY_OBJ,
         BC_OP_START_FIRING, BC_OP_STOP_FIRING,
         BC_OP_START_CLOAK, BC_OP_STOP_CLOAK, BC_OP_SUBSYS_STATUS,
     };
@@ -1064,7 +1064,7 @@ static int run_networked_battle(void)
     /* Explosion: [0x29][obj:i32][impact:cv4][damage:cf16][radius:cf16] = 14 bytes */
     validation_total++;
     if (g_captured_explosion_len > 0) {
-        if (g_captured_explosion[0] == BC_OP_EXPLOSION && g_captured_explosion_len == 14) {
+        if (g_captured_explosion[0] == BC_OP_HULL_HOLE && g_captured_explosion_len == 14) {
             printf("      Explosion: op=0x%02X len=%d (==14) PASS\n",
                    g_captured_explosion[0], g_captured_explosion_len);
             validation_pass++;

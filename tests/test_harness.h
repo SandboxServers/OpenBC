@@ -535,7 +535,7 @@ static bool tc_accept(bc_test_client_t *c, const bc_transport_msg_t *msg)
         return false;
     }
     if (msg->type == BC_TRANSPORT_RELIABLE && msg->payload_len >= 18 &&
-        msg->payload[0] == BC_OP_DELETE_PLAYER_UI && msg->payload[5] == 0xF1 &&
+        msg->payload[0] == BC_OP_PLAYER_JOINED && msg->payload[5] == 0xF1 &&
         (msg->payload[17] >= 16 || c->introductions[msg->payload[17]] == 0))
         c->strangers++;
     if (msg->type == BC_TRANSPORT_ACK || msg->payload_len <= 0) return false;

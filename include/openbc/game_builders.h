@@ -214,14 +214,14 @@ int bc_build_restart_game(u8 *buf, int buf_size);
 #define BC_EVENT_STOP_FIRING_NOTIFY 0x008000DA /* what StopFiring (0x08) carries on the wire */
 #define BC_EVENT_SET_PHASER_LEVEL   0x008000E0  /* SetPhaserLevel (0x12) pass-through */
 #define BC_EVENT_START_WARP         0x008000ED  /* StartWarp (0x10) receiver override */
-#define BC_EVENT_TORP_TYPE_CHANGE   0x008000FE  /* TorpTypeChange (0x1B) receiver override */
+#define BC_EVENT_TORP_TYPE_CHANGE   0x008000FE  /* TorpTypeChange (0x1B): the sender's notify number */
 
-/* DeletePlayerUI (0x17) factory and event codes.
+/* The player event (0x17): factory and event numbers.
  * Wire format: [0x17][factory:i32][event_code:i32][src:i32][tgt:i32][wire_peer:u8]
  * 18 bytes total. */
 #define BC_FACTORY_DELETE_PLAYER_UI  0x00000866
 #define BC_EVENT_NEW_PLAYER          0x008000F1  /* adds player to engine player list */
-#define BC_EVENT_PLAYER_REMOVED      0x00060005  /* removes player from engine player list */
+#define BC_EVENT_PLAYER_REMOVED      0x00060005  /* not sent for a leaver: that is 0x18 */
 
 /* SubsystemEvent: [0x06][factory=0x101:i32][event_type:i32][source:i32][dest:i32]
  * 17 bytes total. Used for ADD_TO_REPAIR_LIST, REPAIR_COMPLETED, etc. */

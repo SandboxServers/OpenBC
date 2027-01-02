@@ -58,6 +58,18 @@ static const char FIRST_HALF[] =
     "hurt = {}\n"
     "teams = {}\n"
     "seen = []\n"
+    "def Tell(action, what, more):\n"
+    "\tseen.append('told ' + what)\n"
+    "\tif more: PutOff(what + '+', more - 1, 1)\n"
+    "\treturn 0\n"
+    "def Trips(action): return action.nothing + None\n"
+    "def PutOff(what, more, seconds):\n"
+    "\tline = App.TGSequence_Create()\n"
+    "\tline.AppendAction(App.TGScriptAction_Create('Actions.CameraScriptActions', 'Look', 1))\n"
+    "\tline.AppendAction(App.TGScriptAction_Create(__name__, 'Trips'))\n"
+    "\tline.AppendAction(App.TGScriptAction_Create(__name__, 'Tell', what, more), seconds)\n"
+    "\tline.SetAnythingElse(1)\n"
+    "\tline.Play()\n"
     "def Initialize(mission):\n"
     "\tglobal raiders, players\n"
     "\tshared.Start(mission)\n"
@@ -336,6 +348,18 @@ static const char FLY[] =
     "\tfirst.SetPreprocessingMethod(what, 'Update')\n"
     "\tfirst.SetContainedAI(order)\n"
     "\treturn first\n"
+    "def Passes(): ship('Raider 1').SetCollisionsOn(0)\n"
+    "def Solid(): ship('Raider 1').SetCollisionsOn(1)\n"
+    "def Through(): ship('Raider 1').EnableCollisionsWith(ship('Raider 2'), 0)\n"
+    "def Against(): ship('Raider 2').EnableCollisionsWith(ship('Raider 1'), 1)\n"
+    "def Unhurt(): ship('Raider 1').DisableCollisionDamage(1)\n"
+    "def Later():\n"
+    "\timport Multiplayer.Episode.Waves.Waves\n"
+    "\tmission = Multiplayer.Episode.Waves.Waves\n"
+    "\tdel mission.seen[:]\n"
+    "\tmission.PutOff('a', 2, 5)\n"
+    "def Many():\n"
+    "\tfor i in range(3000): App.TGSequence_Create()\n"
     "def Goes(): \n"
     "\ts = ship('Raider 1')\n"
     "\ts.SetAI(plain(s, 'Go', 'Depot'))\n"
@@ -2007,6 +2031,121 @@ TEST(a_ship_keeps_clear_of_what_is_in_its_way)
     ASSERT(nearest[0] < 10.0f && nearest[1] > 25.0f);
 }
 
+/* Two of a script's ships, so far apart, flying at each other for two seconds: the hull each loses */
+static bool meet(f32 apart, f32 speed, f32 lost[2], f32 *fastest)
+{
+    bc_ship_state_t *ship[2];
+    for (int i = 0; i < 2; i++) {
+        const bc_script_ship_t *s = bc_script_ship_named(i ? "Raider 2" : "Raider 1");
+        if (!s) return false;
+        ship[i] = &g_peers.peers[s->slot].ship;
+        for (int k = 0; k < BC_MAX_SUBSYSTEMS; k++) ship[i]->subsystem_hp[k] = 1e6f;      /* nothing ends it */
+        ship[i]->hull_hp = 1e6f;
+        bc_ship_place(ship[i], 5000.0f, i ? apart : 0.0f, 0.0f);
+    }
+    bc_script_ships_collide(1.0f / 30.0f);          /* whatever touched before is forgotten, or rests */
+    ship[0]->vel.y = speed;
+    ship[1]->vel.y = -speed;
+    for (int k = 0; k < 60; k++) {
+        for (int i = 0; i < 2; i++) ship[i]->pos = bc_vec3_add(ship[i]->pos, bc_vec3_scale(ship[i]->vel, 1.0f / 30.0f));
+        bc_script_ships_collide(1.0f / 30.0f);
+    }
+    for (int i = 0; i < 2; i++) lost[i] = 1e6f - ship[i]->hull_hp;
+    *fastest = fmaxf(ship[0]->vel.y, -ship[1]->vel.y);
+    return true;
+}
+
+/* What no player reports the server does itself: two ships of a script that run into each other
+ * are pushed apart and hurt, unless the script says they pass or take no harm. */
+TEST(ships_of_a_script_that_meet_are_hurt)
+{
+    f32 lost[2], fastest;
+    ASSERT(raider() && bc_script_ship_named("Raider 2"));
+    ASSERT(meet(20.0f, 8.0f, lost, &fastest));
+    printf("(hull %.0f and %.0f, then %.1f) ", lost[0], lost[1], fastest);
+    ASSERT(lost[0] > 500.0f && lost[1] > 500.0f && fastest < 0.0f);     /* and they fly apart */
+    ASSERT(meet(1.0f, 0.0f, lost, &fastest));       /* made in one place: nothing while both rest */
+    ASSERT(lost[0] == 0.0f && lost[1] == 0.0f);
+    ASSERT(meet(1.0f, 0.5f, lost, &fastest));       /* and as soon as they move, again and again */
+    printf("(in each other %.0f) ", lost[0]);
+    ASSERT(lost[0] > 2000.0f && lost[1] > 2000.0f);
+
+    static const char *const SAYS_NO[][2] = { { "Passes", "Solid" }, { "Through", "Against" } };
+    for (int i = 0; i < 2; i++) {
+        ASSERT(runs("Fly", SAYS_NO[i][0]) && meet(20.0f, 8.0f, lost, &fastest));
+        ASSERT(lost[0] == 0.0f && lost[1] == 0.0f && fastest == 8.0f);
+        ASSERT(runs("Fly", SAYS_NO[i][1]) && meet(20.0f, 8.0f, lost, &fastest));
+        ASSERT(lost[0] > 500.0f && lost[1] > 500.0f);
+    }
+    ASSERT(runs("Fly", "Unhurt") && meet(20.0f, 8.0f, lost, &fastest));
+    ASSERT(lost[0] == 0.0f && lost[1] > 500.0f && fastest < 0.0f);
+
+    /* The server's setting is about players' ships */
+    g_collision_dmg = false;
+    const bool met = meet(20.0f, 8.0f, lost, &fastest);
+    g_collision_dmg = true;
+    ASSERT(met && lost[1] > 500.0f);
+
+    /* A player's ship in the way: that player's game tells of it, not this */
+    bc_script_ship_t *second = bc_script_ship_named("Raider 2");
+    second->player = 2;
+    ASSERT(meet(20.0f, 8.0f, lost, &fastest));
+    ASSERT(lost[0] == 0.0f && lost[1] == 0.0f && fastest == 8.0f);
+    second->player = 0;
+}
+
+/* On the original a ship whose orders have not begun yet drifts off after a hit and slows down.
+ * It does not come back to where it stood, into the other once more. */
+TEST(a_ship_nobody_steers_yet_drifts_off_when_hit)
+{
+    f32 lost[2], fastest;
+    ASSERT(raider() && bc_script_ship_named("Raider 2"));
+    const bc_script_ship_t *const s[2] = { bc_script_ship_named("Raider 1"), bc_script_ship_named("Raider 2") };
+    for (int i = 0; i < 2; i++) bc_script_flight(s[i])->flown = false;
+    ASSERT(!bc_script_mission_flies(s[0]->slot, 0.033f));
+    ASSERT(meet(20.0f, 3.0f, lost, &fastest) && lost[0] == 0.0f);   /* not there yet */
+    ASSERT(meet(12.0f, 3.0f, lost, &fastest) && lost[0] > 500.0f);
+    bc_ship_state_t *ship = &g_peers.peers[s[0]->slot].ship, *other = &g_peers.peers[s[1]->slot].ship;
+    const f32 hull = ship->hull_hp, apart = bc_vec3_dist(ship->pos, other->pos), speed = bc_vec3_len(ship->vel);
+    for (int k = 0; k < 150; k++) {
+        ASSERT(bc_script_mission_flies(s[0]->slot, 1.0f / 30.0f) && bc_script_mission_flies(s[1]->slot, 1.0f / 30.0f));
+        bc_script_ships_collide(1.0f / 30.0f);
+    }
+    printf("(%.1f apart, then %.1f; speed %.1f, then %.1f) ", apart, bc_vec3_dist(ship->pos, other->pos), speed, bc_vec3_len(ship->vel));
+    ASSERT(ship->hull_hp == hull && bc_vec3_dist(ship->pos, other->pos) > apart && bc_vec3_len(ship->vel) < 0.5f * speed);
+}
+
+/* A mission of a mode can have a function of its own called later. The camera's steps are not run. */
+TEST(a_mission_calls_itself_later)
+{
+    ASSERT(raider() && runs("Fly", "Later"));
+    time_goes(4.0f);
+    SAYS("Multiplayer.Episode.Waves.Waves", "seen", "");
+    time_goes(1.5f);                                /* a step that fails does not hold up the next */
+    SAYS("Multiplayer.Episode.Waves.Waves", "seen", "told a");
+    ASSERT(runs("Fly", "Many"));                    /* what nobody plays takes no room from the rest */
+    time_goes(3.0f);
+    SAYS("Multiplayer.Episode.Waves.Waves", "seen", "told a+, told a++");
+}
+
+/* One that is destroyed by it is lost to nobody */
+TEST(a_script_ship_lost_by_running_into_another_is_nobodys_kill)
+{
+    f32 lost[2], fastest;
+    ASSERT(raider() && bc_script_ship_named("Raider 2"));
+    const int slot = bc_script_ship_named("Raider 1")->slot;
+    ASSERT(meet(20.0f, 8.0f, lost, &fastest));
+    g_peers.peers[slot].ship.hull_hp = 10.0f;
+    bc_ship_state_t *ship = &g_peers.peers[slot].ship, *other = &g_peers.peers[bc_script_ship_named("Raider 2")->slot].ship;
+    bc_ship_place(ship, 5000.0f, 0.0f, 0.0f);
+    bc_ship_place(other, 5000.0f, 1.0f, 0.0f);
+    other->vel.y = -0.5f;
+    const i32 kills = g_peers.peers[1].kills + g_peers.peers[2].kills;
+    bc_script_ships_collide(1.0f / 30.0f);
+    ASSERT(!ship->alive && other->alive);
+    ASSERT_EQ_INT(kills, g_peers.peers[1].kills + g_peers.peers[2].kills);
+}
+
 /* Planets and nebulae do to a script's ship what they do to a player's, and its loss is
  * nobody's kill. One that burns down is not lost again. */
 TEST(a_scripts_ship_is_harmed_by_a_nebula_and_a_planet)
@@ -2372,6 +2511,29 @@ TEST(cannons_fire_in_steps)
             }
         }
     }
+}
+
+/* Where in its step a ship's weapon system begins is left to chance: how long the first bolt
+ * takes differs from ship to ship, and is never more than a step. */
+TEST(weapon_systems_begin_anywhere_in_their_step)
+{
+    f32 least = 1.0f, most = 0.0f;
+    for (int ships = 0; ships < 40; ships++) {
+        bc_ship_state_t *ship = hunter();
+        ASSERT(ship && runs("Fly", "Spares"));
+        time_goes(1.0f);
+        for (int k = 0; k < BC_MAX_PHASER_BANKS; k++) ship->phaser_charge[k] = 5.0f;
+        forget();
+        bc_script_guns_fire_at(bc_script_ship_named("Hunter"), BC_GUNS_CANNONS, g_peers.peers[1].ship.object_id,
+                               (bc_vec3_t){ 0.0f, 0.0f, 0.0f });
+        const f32 asked = g_game_time;
+        while (g_game_time - asked < 1.0f && !says_of(ship, BC_OP_PULSE_FIRE, NULL)) time_goes(0.05f);
+        const f32 waits = g_game_time - asked;
+        if (waits < least) least = waits;
+        if (waits > most) most = waits;
+    }
+    printf("(%.2f to %.2f s) ", least, most);
+    ASSERT(most < 0.45f && most - least > 0.12f);
 }
 
 /* Shots of each kind within three seconds, with the target this far off its nose */
@@ -3152,6 +3314,10 @@ TEST_MAIN_BEGIN()
     RUN(shields_are_as_good_as_their_weakest_side);
     RUN(players_are_told_that_a_ship_cloaks);
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
+    RUN(ships_of_a_script_that_meet_are_hurt);
+    RUN(a_ship_nobody_steers_yet_drifts_off_when_hit);
+    RUN(a_mission_calls_itself_later);
+    RUN(a_script_ship_lost_by_running_into_another_is_nobodys_kill);
     RUN(a_scripts_ship_is_harmed_by_a_nebula_and_a_planet);
     RUN(a_free_place_is_free_of_planets_too);
     RUN(a_search_for_a_place_that_finds_none_is_ended);
@@ -3159,6 +3325,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_shares_out_its_power);
     RUN(a_ship_fires_as_its_order_says);
     RUN(cannons_fire_in_steps);
+    RUN(weapon_systems_begin_anywhere_in_their_step);
     RUN(unaimed_weapons_wait_for_no_angle);
     RUN(a_quiet_mission_takes_no_more_memory);
     RUN(a_ships_shots_are_counted);

@@ -16,18 +16,18 @@ const char *bc_opcode_name(int opcode)
     case BC_OP_SUBSYS_STATUS:      return "SubsysStatus";
     case BC_OP_ADD_REPAIR_LIST:    return "AddToRepairList";
     case BC_OP_CLIENT_EVENT:       return "ClientEvent";
-    case BC_OP_PYTHON_EVENT2:      return "PythonEvent2";
+    case BC_OP_TARGET_CHANGED:      return "TargetChanged";
     case BC_OP_START_CLOAK:        return "StartCloak";
     case BC_OP_STOP_CLOAK:         return "StopCloak";
     case BC_OP_START_WARP:         return "StartWarp";
     case BC_OP_REPAIR_PRIORITY:    return "RepairPriority";
     case BC_OP_SET_PHASER_LEVEL:   return "SetPhaserLevel";
-    case BC_OP_HOST_MSG:           return "HostMsg";
+    case BC_OP_SELF_DESTRUCT:           return "SelfDestruct";
     case BC_OP_DESTROY_OBJ:        return "DestroyObj";
     case BC_OP_COLLISION_EFFECT:   return "CollisionEffect";
-    case BC_OP_UI_SETTINGS:        return "UISettings";
-    case BC_OP_DELETE_PLAYER_UI:   return "DeletePlayerUI";
-    case BC_OP_DELETE_PLAYER_ANIM: return "DeletePlayerAnim";
+    case BC_OP_COLLISION_SETTING:        return "CollisionSetting";
+    case BC_OP_PLAYER_JOINED:   return "PlayerJoined";
+    case BC_OP_PLAYER_LEFT: return "PlayerLeft";
     case BC_OP_TORPEDO_FIRE:       return "TorpedoFire";
     case BC_OP_PULSE_FIRE:          return "PulseFire";
     case BC_OP_TORP_TYPE_CHANGE:   return "TorpTypeChange";
@@ -35,7 +35,7 @@ const char *bc_opcode_name(int opcode)
     case BC_OP_VERIFY_OBJECT:      return "VerifyObject";
     case BC_OP_REQUEST_OBJ:        return "RequestObj";
     case BC_OP_ENTER_SET:          return "EnterSet";
-    case BC_OP_EXPLOSION:          return "Explosion";
+    case BC_OP_HULL_HOLE:          return "HullHole";
     case BC_OP_NEW_PLAYER_IN_GAME: return "NewPlayerInGame";
     /* NetFile / Checksum opcodes */
     case BC_OP_CHECKSUM_REQ:       return "ChecksumReq";
@@ -44,7 +44,7 @@ const char *bc_opcode_name(int opcode)
     case BC_OP_SYS_CHECKSUM_FAIL:  return "SysChecksumFail";
     case BC_OP_FILE_TRANSFER:      return "FileTransfer";
     case BC_OP_FILE_TRANSFER_ACK:  return "FileTransferACK";
-    case BC_OP_UNKNOWN_28:         return "PreSettings";
+    case BC_OP_NO_FILES_LEFT:         return "NoFilesLeft";
     /* Python messages */
     case BC_MSG_CHAT:              return "ChatMessage";
     case BC_MSG_TEAM_CHAT:         return "TeamChatMessage";
@@ -63,12 +63,11 @@ const char *bc_opcode_name(int opcode)
 const char *bc_transport_type_name(int type)
 {
     switch (type) {
-    case 0x00: return "Keepalive";
+    case 0x00: return "PeerInfo";
     case 0x01: return "ACK";
     case 0x03: return "Connect";
     case 0x04: return "Boot";
-    case 0x05: return "ConnectACK";
-    case 0x06: return "Disconnect";
+    case 0x05: return "Goodbye";
     case 0x32: return "Reliable";
     default:   return NULL;
     }

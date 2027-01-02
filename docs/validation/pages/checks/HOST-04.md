@@ -15,7 +15,7 @@
 
 ## Proof
 
-The original (lab copy, master 127.0.0.1): heartbeat at start and every 300 s, with port 0; it answers the browser without a master. Ours (tools/host_master.py in unshare -rn, a stand-in master away for the first 101 s): listed by the next retry 30 s after the master came, then every 300 s, 'statechanged' on a normal end, nothing after a kill, registered again at once on a restart, browser answered 140 of 140. Not measured: what the original sends on a normal shutdown
+The original (lab copy, master 127.0.0.1): heartbeat at start and every 300 s, with port 0; it answers the browser without a master. Ours (tools/host_master.py in unshare -rn, a stand-in master away for the first 101 s): listed by the next retry 30 s after the master came, then every 300 s, 'statechanged' on a normal end, nothing after a kill, registered again at once on a restart, browser answered 140 of 140. Read in the source (GameSpy::~GameSpy), not seen on the wire: a host that ends its game normally sends the master one heartbeat with statechanged 1 (heartbeat, port 0, gamename bcommander), the same form as ours, which names its game port, and then closes its query socket
 
 **Finding:** checked
 

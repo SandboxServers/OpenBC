@@ -1,0 +1,258 @@
+[
+ {
+  "version": 1,
+  "about": "DIFF-49: a healthy ship presses Warp and the other player, 20 behind, fires pulse shots at once. Do they hit it in the first seconds of the warp? No beams. Read as docs/validation/warp-reachable.md says.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 8,
+   "Alpha": {
+    "ship": 3,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 7,
+    "at": "0 -20 0",
+    "team": 0
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 3.0,
+   "shield": 5.0
+  },
+  "tolerance_from": "docs/validation/warp-reachable.md, set before flying.",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 0 Shield_Generator",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alert 0",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta alert 2",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta target Alpha",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta face Alpha",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "course Albirea2",
+    "watch": 4,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "warpbutton",
+    "watch": 0,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fire tertiary 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "beta fire tertiary 0",
+    "watch": 12,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   }
+  ]
+ },
+ {
+  "version": 2,
+  "about": "DIFF-49: a healthy ship presses Warp and the other player, 20 behind, fires pulse shots at once. Do they hit it in the first seconds of the warp? No beams. Read as docs/validation/warp-reachable.md says. Version 2: single shots every 1.5 s from 1.5 s after the button, because the warp message leaves 2 to 7 s after it.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 8,
+   "Alpha": {
+    "ship": 3,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 7,
+    "at": "0 -20 0",
+    "team": 0
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 3.0,
+   "shield": 5.0
+  },
+  "tolerance_from": "docs/validation/warp-reachable.md, set before flying.",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 0 Shield_Generator",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alert 0",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta alert 2",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta target Alpha",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta face Alpha",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "course Albirea2",
+    "watch": 4,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "warpbutton",
+    "watch": 1.5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fire tertiary 1",
+    "watch": 0.3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "beta fire tertiary 0",
+    "watch": 1.2,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "beta fire tertiary 1",
+    "watch": 0.3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "beta fire tertiary 0",
+    "watch": 1.2,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "beta fire tertiary 1",
+    "watch": 0.3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "beta fire tertiary 0",
+    "watch": 1.2,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "beta fire tertiary 1",
+    "watch": 0.3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "beta fire tertiary 0",
+    "watch": 1.2,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "beta fire tertiary 1",
+    "watch": 0.3,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   },
+   {
+    "do": "beta fire tertiary 0",
+    "watch": 8,
+    "answer": "done",
+    "look": "hurt",
+    "events": []
+   }
+  ]
+ }
+]
