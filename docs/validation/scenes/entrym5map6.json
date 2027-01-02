@@ -1,0 +1,30 @@
+[{
+    "version": 1,
+    "about": "MODE-01: entry into Mission5 on map 6 of the list. Rule, written before flying: one run a server; alike means both clients get in on both, are on the same set, and see the same two players.",
+    "setup": {
+        "mission": "Mission5",
+        "map": 6,
+        "Alpha": {
+            "apart": 10,
+            "ship": 3,
+            "at": "0 0 0",
+            "team": 0
+        },
+        "Beta": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 40 0",
+            "team": 1
+        },
+        "limits": {}
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {},
+    "tolerance_from": "nothing measured here has a tolerance",
+    "steps": [
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "players", "events": []}
+    ]
+}]
