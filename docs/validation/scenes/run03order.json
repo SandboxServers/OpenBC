@@ -1,7 +1,7 @@
 [
  {
   "version": 1,
-  "about": "RUN-03 order: six systems hurt, the last one moved up the repair queue.",
+  "about": "RUN-03 order: five systems hurt, the last one moved up the repair queue.",
   "setup": {
    "mission": "Mission1",
    "map": 3,
@@ -56,13 +56,6 @@
    },
    {
     "do": "host condition Alpha 800 Warp_Engines",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "host condition Alpha 800 Torpedoes",
     "watch": 1,
     "answer": "done",
     "look": "",
