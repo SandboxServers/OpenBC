@@ -176,7 +176,8 @@ def run(a):
                      *stock_lab.server_words(
                          ["-p", str(listen), "--no-master", "--bind", "127.0.0.1",
                           "--data", os.path.abspath(data), "--log-file", path(log),
-                          "-n", "Cold join", "-m",
+                          "-n", "Cold join", "--system", "3",
+                          "-m",
                           f"Multiplayer.Episode.Mission{a.mission}.Mission{a.mission}", "-v",
                           *(["--password", PASSWORD] if a.password else [])],
                          a.ours)],
@@ -235,7 +236,9 @@ def run(a):
             game.poll()
         done, shown = reached(player.lines)
         listed = [f[3:6] for f in player.lines if f[2] == "listed"]    # mission, ping, players
+        info = [f[3] for f in player.lines if f[2] == "info" and len(f) > 3]    # the panel
         result = dict(server=a.server, mission=a.mission, reached=done, shown=shown, listed=listed,
+                      info=info,
                       flew=bool(flew), again=again, after_leaving=after,
                       crashes=player.crashes(),
                       missing=[s for s in STEPS if s not in done],
