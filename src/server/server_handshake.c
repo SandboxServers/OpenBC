@@ -1100,7 +1100,7 @@ void bc_torpedo_launched(int index, int shooter_slot)
     const bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     int len = 0;
     const u8 *system = bc_star_system_of(shooter, &len);
-    t->place = shooter->ship.place;
+    t->place = bc_shot_place(&shooter->ship);
     t->shooter_ship = shooter->ship.object_id;  /* which it never meets */
     const i32 number = bc_player_id_of(&g_player_ids, shooter_slot);
     if (shooter_slot < BC_BASE_SLOT && !bc_is_valid_player_id(number)) return;

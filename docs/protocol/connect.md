@@ -71,8 +71,26 @@ for 20 seconds while another is free, because the next ship would get the same o
 ([`bc_peers_add_player`](../../src/server/network/peer.c)).
 
 The server only logs a packet whose direction byte doesn't match the player's number. It identifies a player by
-source address and port, so a client whose port changes is a stranger
-([NET-09](../validation/pages/checks/NET-09.md)).
+source address and port.
+
+## A port that changes
+
+A router can give a player a new port in mid-match. The original knows the sender by byte 0 and carries on
+([NET-09](../validation/pages/checks/NET-09.md)). Our server moves a seat only when all of this holds
+([`server_rebind.c`](../../src/server/server_rebind.c)):
+
+- The packet has the seat's player number and comes from the seat's address, on another port. It isn't a connect.
+- The old port has said nothing for 2 seconds.
+- The new port sends back the numbers of four probes. Each probe is a reliable message whose number, picked at
+  random, is 0x4000 or more past the next one the game expects. The game acknowledges it and throws it away, so
+  only somebody who receives at that address can answer, and the game does nothing else with it. The seat's own
+  counter isn't used. The original's comparison doesn't wrap, so no probe is numbered past 65535.
+
+Until then nothing but the probes goes to the new port and nothing from it is taken. The old port speaking ends the
+asking; for 5 seconds after a move it also takes the seat back. An asking ends after 3 seconds, 8 wrong numbers
+where probes are, or 128 acknowledgements of anything else,
+and the next one for that seat waits 3 seconds, then 6, and so on up to a minute. Test:
+[`test_rebind.c`](../../tests/test_rebind.c).
 
 ## Identity
 
