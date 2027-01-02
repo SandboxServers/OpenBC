@@ -34,7 +34,8 @@ typedef struct {
 enum { NEAR_INVALID = -1, NEAR_INSIDE = 0, NEAR_OUTSIDE = 1 };
 
 /* An object that hears of something. `about`: only when it is about this (kind PY_NULL: always);
- * own: of what is sent to it, else of what everybody may hear. Both are not kept alive here. */
+ * own: of what is sent to it, else of what everybody may hear. `who` is not kept alive here, and
+ * neither is an `about` whose end is told (see ends_are_told()); any other is. */
 typedef struct { py_val who, about; int type; char method[METHOD_ROOM]; bool own, said; } handler;
 typedef struct { int id, how; i32 ship; bc_script_figure_t figure; f32 limit; bool above; py_val event; } limit;
 
@@ -689,11 +690,15 @@ static bool drop_from(py_val *list, int *count, py_val v)
     }
     return false;
 }
+/* Whether bc_script_events_gone() drops the handlers about it when it is given back. A ship or a
+ * part of one is only a name for it, made anew each time it is asked for, so its end says nothing. */
+static bool ends_are_told(py_val v) { return py_data(v, &CLOSE_BY) || py_data(v, &LISTENER) || bc_script_group_of(v); }
+
 void bc_script_events_gone(py_val v)
 {
     if (py_data(v, &CHECK)) { drop_from(g_e.checks, &g_e.check_count, v); return; }
     if (py_data(v, &CLOSE_BY)) drop_from(g_e.close, &g_e.near_count, v);
-    if (!py_data(v, &CLOSE_BY) && !py_data(v, &LISTENER) && !bc_script_group_of(v)) return;
+    if (!ends_are_told(v)) return;
     for (int i = 0; i < g_e.handler_count; i++)
         if (py_same(g_e.handlers[i].who, v) || (g_e.handlers[i].about.kind && py_same(g_e.handlers[i].about, v)))
             drop_handler(&g_e.handlers[i]);
@@ -703,6 +708,10 @@ void bc_script_events_hold(py_vm *vm)
     for (int i = 0; i < g_e.waiting_count; i++) py_hold(vm, g_e.waiting[i]);
     for (int i = 0; i < g_e.clock_count; i++) py_hold(vm, g_e.clocks[i]);
     for (int i = 0; i < g_e.limit_count; i++) py_hold(vm, g_e.limits[i].event);
+    for (int i = 0; i < g_e.handler_count; i++) {
+        const handler *h = &g_e.handlers[i];
+        if (h->about.kind && !ends_are_told(h->about)) py_hold(vm, h->about);     /* a dropped one has none */
+    }
 }
 
 /* An object is over, whoever may still have it: nothing reaches it any more. */

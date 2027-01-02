@@ -721,6 +721,12 @@ static const char EAR_CALLS[] =
     "\ta.all(App.ET_SUBSYSTEM_DISABLED, 'Part', ship('Pilot 1'))\n"
     "\ta.all(App.ET_SUBSYSTEM_OPERATIONAL, 'Part', ship('Pilot 1'))\n"
     "\ta.all(App.ET_EXITED_SET, 'Of')\n"
+    "def AboutOne():\n"
+    "\ta = ears['a'] = Ear('a')\n"
+    "\ta.all(App.ET_DELETE_OBJECT_PUBLIC, 'Of', ship('Raider 1'))\n"
+    "\ta.all(0, 'Of', ship('Raider 2'))\n"                 /* there is no such event */
+    "def Litter():\n"
+    "\tfor i in range(400): ship('Raider 2')\n"
     "def Nears():\n"
     "\ta = ears['a'] = Ear('a')\n"
     "\ta.handler.AddPythonMethodHandlerForInstance(NEAR, 'Near')\n"
@@ -1914,6 +1920,20 @@ TEST(a_ship_a_script_takes_away_is_heard_of)
     bc_script_mission_ship(1);
     LOGS("Pilot 1 left");
     ASSERT(bc_script_ship_in(1) && bc_script_ship_in(1)->id == g_peers.peers[1].ship.object_id);
+}
+
+/* Who waits for the end of one ship hears of it however long that takes: what the script
+ * named the ship with is given back long before. */
+TEST(the_end_of_one_ship_is_heard_of_much_later)
+{
+    ASSERT(raider());
+    (void)heard("Ear", "heard");
+    ASSERT(ear("AboutOne"));
+    for (int i = 0; i < 100; i++) ASSERT(ear("Litter"));
+    lets_go((bc_script_ship_t *)bc_script_ship_named("Raider 2"));
+    HEARS("");
+    lets_go((bc_script_ship_t *)bc_script_ship_named("Raider 1"));
+    HEARS("a Raider 1");
 }
 
 TEST(a_condition_goes_with_the_last_who_has_it)
@@ -3408,6 +3428,7 @@ TEST_MAIN_BEGIN()
     RUN(an_order_waits_for_its_condition);
     RUN(a_condition_goes_with_its_ship);
     RUN(a_ship_a_script_takes_away_is_heard_of);
+    RUN(the_end_of_one_ship_is_heard_of_much_later);
     RUN(a_condition_goes_with_the_last_who_has_it);
     RUN(a_look_around_ends_with_who_looks);
     RUN(there_is_an_end_to_a_scripts_rules);
