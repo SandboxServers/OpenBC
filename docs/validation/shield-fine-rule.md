@@ -108,6 +108,18 @@ All sixty pairs count; none crashed or stopped. The result lies close to the lim
 sets. So this does not show that the two are the same: a difference of about a third of a point of the tube's health
 may be there. It is 7 points of 2200, and no set follows.
 
+The reading and the test are in [aft_tube.py](../../tools/aft_tube.py): `python tools/aft_tube.py FLIGHTS TAG --pairs 60`.
+
+**With the screens drawn, settled before any such flight:** three pairs of shieldburst, our server at `af0b9d44`, graded
+like the other drawn scenes: no crash, no stop, every step answered as expected. They pass when
+
+- the tube's lowest health lies between 94.1 and 96.5 percent in every run on both servers, which is the span of all 100
+  undrawn flights on either of them, and
+- what is left of the rear shield 20 s after the first damage is 3 points or less apart between the medians.
+
+Three pairs can't show a difference of a third of a point, and no test is made of them: that question is answered by the
+sixty. They show that the scene runs the same with the screens drawn.
+
 ## SHIELD-10
 
 Written after one trial pair (`sfprobe3`) and before any flight that counts. Scene shieldpoint: a Vor'cha, whose box
