@@ -63,14 +63,18 @@ The only file the server ever sends with `0x25` is one script of ours, and only 
 | `0x06` | A client's is taken as goodbye | [NET-13](../validation/pages/checks/NET-13.md) |
 | `0x32` game message | Both | [NET-01](../validation/pages/checks/NET-01.md) |
 
-## Unresolved
+## Not known
 
-- What `0x28` means is unknown.
-- `0x16` appears in no recording of either server (its check page). Next experiment: change the collision option at the
-  original's menu while recording.
-- `0x1F` is in one pair of tapped warp flights, alike on both ([format](../wire-formats/enter-set-wire-format.md)); its
-  checks still need their full pairs.
-- A `0x1E` request hasn't been seen in any recording; a scene that loses a ship's create would provoke one.
+| Not known | What would settle it |
+|---|---|
+| What `0x28` means | Reading what the original's client does with it, or a stock client run in which it is left out |
+| What `0x16` looks like: it is in no recording of either server | A recording in which the collision option is changed at the original's menu |
+| Whether `0x09` is ever sent, and what it and `0x0B`, `0x0C` are for | The code that sends them in the original; no recording holds one |
+| How a `0x1E` request looks on the wire | A recorded scene in which a client misses a ship's create |
+| Whether `0x1F` matches in full | Its full pairs; one pair of warp flights so far ([format](../wire-formats/enter-set-wire-format.md)) |
+| Why an older trace counts four `0x0E`/`0x0F` messages | A recording of the original with cloaking ships in which one appears |
+| The weapon values mods put in `0x29` ([page](../wire-formats/explosion-wire-format.md)) | A recording of the original with such a mod's weapon hitting |
+| What a client does with the target object of `0x17`; the original and our server send different ones | A stock client run with another value, or reading the client's handler |
 
 ## Applies to
 
