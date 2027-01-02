@@ -118,7 +118,12 @@ FN(ship_set_player)
 FN(ship_is_players) { WITH_SHIP; return py_int(s->player != 0); }
 FN(ship_radius) { WITH_SHIP; return py_float(s->radius); }
 FN(ship_dying) { WITH_SHIP; return py_int(s->state == BURNING); }
-FN(ship_set) { IDLE; return bc_script_the_set(vm); }
+FN(ship_set)
+{
+    WITH_SHIP;
+    return bc_script_story_on() ? bc_script_story_set_of(vm, g_peers.peers[s->slot].ship.place)
+                                : bc_script_the_set(vm);
+}
 FN(ship_is_a) { IDLE; return py_int(whole(arg, n, 0) == 1); }       /* CT_SHIP */
 FN(ship_put)
 {
@@ -179,6 +184,9 @@ FN(set_object)
 {
     IDLE;
     const bc_script_ship_t *s = n ? bc_script_ship_named(py_text(arg[0])) : NULL;
+    /* a story's players' set: not one that has left for another region */
+    if (s && bc_script_story_on() && !bc_script_story_in_players(g_peers.peers[s->slot].ship.place))
+        return py_none();
     return s ? bc_script_a_ship(vm, s) : py_none();
 }
 static py_val set_attr(py_vm *vm, py_val self, const char *name)
