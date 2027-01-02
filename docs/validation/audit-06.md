@@ -1,9 +1,14 @@
 # AUDIT-06: names and directions found wrong, and what was done
 
 AUDIT-02's own list of 27 December was never in the repository; it was found again on 1 January in the project's working
-records (`audit-02/`: its messages, events, suspects and proposed checks). The rows below come from the documentation
+records (messages, events, suspects and proposed checks). The rows below come from the documentation
 work's comparison of the RX-* and TX-* rows of [checks.csv](checks.csv) and of every protocol page with the code, the
 recordings and the original's rebuilt source, then held against that list.
+
+Its messages and events are now here: [audit-02-messages.csv](audit-02-messages.csv) (61) and
+[audit-02-events.csv](audit-02-events.csv) (24), as made on 27 December from reading, nothing run. Left out are the
+columns and remarks on how our server behaved then, which no longer describe it. Its suspects and proposed checks are
+about that behaviour and are not part of AUDIT-06.
 
 ## The two lists
 
