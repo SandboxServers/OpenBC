@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**102 of 347 checks are closed.** 1723 runs are on record.
+**103 of 348 checks are closed.** 1723 runs are on record.
 
 ## By milestone
 
@@ -11,11 +11,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
 | M1 Host compatibility | 36 |  | 14 | 12 |  | 2 |  |  | 8 |
 | M2 World consistency | 102 |  | 49 | 5 | 38 |  |  | 10 |  |
-| M3 Ship simulation | 38 |  | 33 | 4 |  |  |  | 1 |  |
+| M3 Ship simulation | 39 | 1 | 33 | 4 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 17 | 56 | 3 |  | 1 |  | 6 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
-| M6 Release qualification | 37 | 29 | 8 |  |  |  |  |  |  |
-| **All** | **347** | **46** | **195** | **25** | **50** | **3** | **1** | **17** | **10** |
+| M6 Release qualification | 37 | 28 | 8 |  | 1 |  |  |  |  |
+| **All** | **348** | **46** | **195** | **25** | **51** | **3** | **1** | **17** | **10** |
 
 ## Seen on a build, not fixed
 
@@ -133,6 +133,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | RX-START_WARP | start warp — trigger through a legitimate stock action and identify the matching wire row | packets | Both servers pass a player's warp to the other player, and take it: the ship arrives in the other place. 31 December, build 124a3331 against the original 81d884e1922c, farm machine-c with --tap and the current pilot (not the reference one: the reference pilot cannot open the warp menu): scene places2 1, three pairs, B:/openbc/farm/out-warp2, message listing B:/openbc/farm/message-audit-20261231-warp.txt. Alpha warps Albirea 3 to Albirea 2, Beta follows, then both back. 12 warps sent and 12 passed on to all others on each server, 58 bytes, nothing else before them. While the other player is still in the old system, their screen holds the warped ship 500 to 700 from where the warper's own screen has it on ours and 1,000 to 1,200 on the original (DIFF-31, on purpose). Second read by evidence engineering from the recordings. |
 | TX-0x10 | StartWarp — correlate 0x10 with stock captures and the dispatcher or mission script | packets | A player's warp reaches the other player alike from both servers. 31 December, build 124a3331 against the original 81d884e1922c, farm machine-c with --tap and the current pilot (not the reference one: the reference pilot cannot open the warp menu): scene places2 1, three pairs, B:/openbc/farm/out-warp2, message listing B:/openbc/farm/message-audit-20261231-warp.txt. Alpha warps Albirea 3 to Albirea 2, Beta follows, then both back. 12 passed on to all others on each server, 58 bytes, reliable; on the other screen the ship leaves the sender's last position. While the other player is still in the old system, their screen holds the warped ship 500 to 700 from where the warper's own screen has it on ours and 1,000 to 1,200 on the original (DIFF-31, on purpose). Second read by evidence engineering from the recordings. |
 | TX-0x1F | EnterSet — correlate 0x1F with stock captures and the dispatcher or mission script | packets | Both servers tell everybody when a ship comes out of warp, with the same bytes, and the screens then agree. 31 December, build 124a3331 against the original 81d884e1922c, farm machine-c with --tap and the current pilot (not the reference one: the reference pilot cannot open the warp menu): scene places2 1, three pairs, B:/openbc/farm/out-warp2, message listing B:/openbc/farm/message-audit-20261231-warp.txt. Alpha warps Albirea 3 to Albirea 2, Beta follows, then both back. 24 messages of 18 bytes (each of 12 arrivals to both players), byte for byte alike on all six flights. After the follower's arrival the two screens have both ships within 0.05 units of each other on ours and 0.52 on the original (12 readings each). Second read by evidence engineering from the recordings. |
+| AUDIT-07 | Review the open marked defects of the original and the functions the reference marks disputed or incomplete | audit | defects-open.md: the six defects original-defects.md left open and one nebula defect, each with reference, traces, version, outcome, decision and check; all 72 functions marked PARKED or DRAFT in the reference at 778bb718, read one by one: byte-matching notes, no behaviour among them |
 
 ## Could not be settled yet
 
