@@ -76,6 +76,7 @@ static struct {
     bool waits;                                     /* a story, for its first captain */
     bool picks;                                     /* its host picks ships, see pick_ships() */
     bool adds;                                      /* its host adds them one by one, see add_ships() */
+    bool menu_asks;                                 /* see bc_script_mission_menu_asks() */
     char module[PATH_ROOM];                         /* Multiplayer.Episode.Mission6.Mission6 */
     char menus[PATH_ROOM + 8];
 
@@ -105,6 +106,7 @@ static struct {
 } g_m;
 
 bool bc_script_mission_on(void) { return g_m.on; }
+bool bc_script_mission_menu_asks(void) { return g_m.on && g_m.menu_asks; }
 
 /* The ships nobody flies on each side, for a mission whose host picks them. */
 static struct { int count; u16 species[BC_SCRIPT_PICKED]; bool asked; } g_picked[2];
@@ -671,7 +673,8 @@ static py_val event_attr(py_vm *vm, py_val self, const char *name)
         { "GetPlayerID", event_player }, { "GetDamage", event_damage }, { "IsHullHit", event_hull },
         { "GetMessage", event_message }, { "GetEventType", event_type },
     };
-    static const entry STORY[] = { { "GetFiringObject", event_firer }, { "GetCString", event_region } };
+    static const entry STORY[] = { { "GetFiringObject", event_firer }, { "GetCString", event_region },
+                                   { "GetSource", event_firer } };
     const event *e = &g_m.events[py_host_id(self) % RING];
     py_val v = FIND(LIST);
     if (!v.kind && e->no == py_host_id(self) && e->type && e->type == bc_script_event_known("ET_OBJECT_COLLISION")) v = FIND(MEETING);
@@ -1008,6 +1011,12 @@ static void happens(const char *kind, event e)
     if (e.type) fire(e);
 }
 static event about(i32 ship_id) { return (event){ .dest = ship_id, .message = -1 }; }
+void bc_script_mission_news(const char *kind, i32 ship_id)
+{
+    event e = about(ship_id);
+    e.from = ship_id;                   /* a warp's end names the ship as its source */
+    if (g_m.vm && g_m.begun) happens(kind, e);
+}
 
 /* It is out of the game: whoever waits for that hears of it while its row is still there. */
 static void lets_go(bc_script_ship_t *s)
@@ -1188,6 +1197,8 @@ static bool load(bool first, char *why, size_t room)
     }
     if (good) load_ship_list();
     good = good && py_import(g_m.vm, g_m.module, &m) && py_import(g_m.vm, g_m.menus, &m);
+    py_val asks;
+    g_m.menu_asks = good && py_get(g_m.vm, m, "myObjectDestroyedHandler", &asks);
     for (size_t i = 0; good && i < COUNT(NEEDED); i++) good = py_import(g_m.vm, NEEDED[i], &m);
     if (!good) {
         snprintf(why, room, "The script %s does not run here: %.300s", g_m.module, py_error(g_m.vm));

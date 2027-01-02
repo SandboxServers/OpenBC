@@ -395,6 +395,27 @@ static f32 length_of(bc_vec3_t v)
     return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
 }
 
+/* The original's pulse bolt carries the shortest turn that takes straight ahead (+Y) onto
+ * its flight (recorded bolts fired to the side and up and back). A torpedo carries none,
+ * whichever way it flies. */
+static void bolt_rotation(bc_vec3_t v, f32 q[4])
+{
+    const f32 length = length_of(v);
+    q[0] = 1.0f;
+    q[1] = q[2] = q[3] = 0.0f;
+    if (length <= 0.0f) return;
+    const f32 w = 1.0f + v.y / length, x = v.z / length, z = -v.x / length;
+    const f32 n = sqrtf(w * w + x * x + z * z);
+    if (n < 1e-6f) {                    /* straight astern: half a turn about up */
+        q[0] = 0.0f;
+        q[3] = 1.0f;
+        return;
+    }
+    q[0] = w / n;
+    q[1] = x / n;
+    q[3] = z / n;
+}
+
 int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
 {
     enum { TORPEDO_CLASS = 0x8009 };
@@ -402,6 +423,8 @@ int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
     if (t->name && strlen(t->name) > 255) return -1;    /* its length is one byte */
+    f32 q[4] = { 1.0f, 0.0f, 0.0f, 0.0f };
+    if (t->pulse) bolt_rotation(t->velocity, q);
 
     bool ok = bc_buf_write_u8(&b, BC_OP_OBJ_CREATE)
            && bc_buf_write_u8(&b, seat)
@@ -410,8 +433,8 @@ int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
            && bc_buf_write_u8(&b, t->kind)
            && bc_buf_write_f32(&b, t->pos.x) && bc_buf_write_f32(&b, t->pos.y)
            && bc_buf_write_f32(&b, t->pos.z)
-           && bc_buf_write_f32(&b, 1.0f) && bc_buf_write_f32(&b, 0.0f)
-           && bc_buf_write_f32(&b, 0.0f) && bc_buf_write_f32(&b, 0.0f)
+           && bc_buf_write_f32(&b, q[0]) && bc_buf_write_f32(&b, q[1])
+           && bc_buf_write_f32(&b, q[2]) && bc_buf_write_f32(&b, q[3])
            && bc_buf_write_cv3(&b, t->velocity.x, t->velocity.y, t->velocity.z)
            && bc_buf_write_f32(&b, length_of(t->velocity))
            && bc_buf_write_u8(&b, t->name ? (u8)strlen(t->name) : 0)

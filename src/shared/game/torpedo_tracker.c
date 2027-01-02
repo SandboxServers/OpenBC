@@ -63,6 +63,7 @@ int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
 
         t->active = true;
         t->shooter_slot = shooter_slot;
+        t->pulse = false;           /* the caller says so */
         t->place = 0;               /* the caller says where it was fired */
         t->net_type = kind->wire_kind ? kind->wire_kind : kind->net_type_id;
         t->shooter_ship = -1;

@@ -1,0 +1,119 @@
+[
+ {
+  "version": 1,
+  "about": "INT-03 with a Galaxy as the target, so that the Shuttle's damage difference (DIFF-67) does not decide: its shield generator switched to nothing and its hull set to 600 by the host, then torpedokillseatfar. Rule, set before flying: 3 pairs; a run counts only if Gamma is in before the kill; on both servers the kill and its points go to the player who left, none to the newcomer, and the screens list the same players and scores (points within what the original's runs give, or DIFF-22).",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 3,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 -400 0",
+    "team": 0
+   },
+   "Gamma": {
+    "ship": 3,
+    "at": "300 0 0",
+    "team": 0,
+    "apart": 10
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is measured.",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 5,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "power Shield_Generator 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 600 Hull",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "target Beta",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta target Alpha",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alert 0",
+    "watch": 4,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fire secondary 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fire secondary 0",
+    "watch": 14,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fire secondary 1",
+    "watch": 0,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Beta",
+    "watch": 0,
+    "answer": "left",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Gamma",
+    "watch": 15,
+    "answer": "joined",
+    "look": "scores lost",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 60,
+    "answer": "waited",
+    "look": "scores lost",
+    "events": []
+   }
+  ]
+ }
+]

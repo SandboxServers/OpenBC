@@ -39,7 +39,7 @@ log.
 |---|---|---|---|
 | `manifests in manifests/: choose one with --manifest` | init | Several manifests. | Name one, or keep one. |
 | `Failed to load manifest: ...` | init | The manifest can't be read. | Check the path and the file. |
-| `... does not list scripts/Multiplayer: ...` | init | The manifest was made by an older tool, so those scripts aren't checked. The server still starts. | Make it again with `openbc-hash generate`. |
+| `... does not list ...: players may join with changed ...` | init | The manifest leaves out the folders named, as one from an older tool leaves out scripts/Multiplayer. Those files aren't checked. The server still starts. | Make it again with `openbc-hash generate`. |
 | `openbc-server: not starting.` | (none) | Something the server can't do without is missing. The lines below say what. | Read them. |
 | `No ship data: looked for` | (none) | No ship data in `data/` of the folder you started in. | Start from the OpenBC folder, or use `--data`. |
 | `No file list: looked for` | (none) | No manifest in `manifests/` of the folder you started in. | Start from the OpenBC folder, or use `--manifest`. `--no-checksum` runs without file checks. |

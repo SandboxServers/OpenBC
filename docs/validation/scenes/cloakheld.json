@@ -1,0 +1,156 @@
+[
+    {
+        "version": 1,
+        "about": "CLOAK-05: a Sovereign holds a Vor'cha in its tractor beam, which cloaks; then asks for the beam at the hidden ship, and once more when it is back; then runs into it while it is hidden. Judged by docs/validation/cloak-rule.md, not by the scene's own grades.",
+        "setup": {
+            "mission": "Mission1",
+            "map": 3,
+            "Alpha": {
+                "apart": 10,
+                "ship": 7,
+                "at": "0 0 0",
+                "team": 0,
+                "often": 1,
+                "shots": 1,
+                "collisions": 1
+            },
+            "Beta": {
+                "apart": 10,
+                "ship": 5,
+                "at": "0 -15 0",
+                "team": 0,
+                "often": 1,
+                "shots": 1,
+                "collisions": 1
+            },
+            "limits": {}
+        },
+        "players": [
+            "Alpha",
+            "Beta"
+        ],
+        "tolerance": {},
+        "tolerance_from": "docs/validation/cloak-rule.md",
+        "steps": [
+            {
+                "do": "target Beta",
+                "watch": 1,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta target Alpha",
+                "watch": 1,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta tractorheard",
+                "watch": 1,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta tractor 1",
+                "watch": 1,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta tow 1",
+                "watch": 6,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "cloak 1",
+                "watch": 10,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta tow 0",
+                "watch": 1,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta tow 1",
+                "watch": 3,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta tow 0",
+                "watch": 1,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "cloak 0",
+                "watch": 10,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta target Alpha",
+                "watch": 1,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta tow 1",
+                "watch": 5,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta tow 0",
+                "watch": 3,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "cloak 1",
+                "watch": 10,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta fly 50",
+                "watch": 2,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta fly 0",
+                "watch": 8,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "cloak 0",
+                "watch": 12,
+                "answer": "done",
+                "look": "",
+                "events": []
+            }
+        ]
+    }
+]
