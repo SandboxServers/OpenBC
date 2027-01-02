@@ -15,3 +15,10 @@ Held against the original:
 
 Ours fails if any of these happens on ours more often than on the original. Victory by score rather than time is not
 tried here.
+
+## Second version, written before it flew (drawn, for the projectiles the row names)
+
+The same scene, but both players are ordered to attack for 15 s before each pair of self-destructs. A run counts only if
+its wire record shows at least three torpedo-fire messages in the 20 s before each pair. Same five points, and with them:
+6. No game is left with a torpedo or ship the other does not have 10 s after the pair, as far as the ship lists show.
+3 drawn pairs, build af0b9d44.
