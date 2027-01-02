@@ -1,10 +1,10 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 217 of 350 checks are not closed.
+**This is not an all-clear:** 216 of 350 checks are not closed.
 
-0 are final and 32 are ready for the next release.
+0 are final and 33 are ready for the next release.
 
-Of those ready, **3 match the original in paired games**, 10 are shown another way, 0 differ on purpose and 19 are out of reach in multiplayer.
+Of those ready, **3 match the original in paired games**, 10 are shown another way, 1 differ on purpose and 19 are out of reach in multiplayer.
 
 Whether a result still holds is a **snapshot** of commit a40c3b59 of 2026-12-29, not of today. Code changed since then is not in it until `tools/validation.py standing` runs again.
 
@@ -27,7 +27,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
 | [Evidence and instrumentation](categories/evidence-and-instrumentation.md) |  | 7 | 2 |  |  | 2 |  | 11 |
-| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 10 | 1 |  | 2 |  | 13 |
+| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  | 1 | 10 |  |  | 2 |  | 13 |
 | [Admission and identity](categories/admission-and-identity.md) |  |  | 14 | 2 |  | 8 |  | 24 |
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  | 1 |  | 1 | 9 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  | 2 |  |  | 7 |  | 9 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 5 | 21 | 1 |  | 5 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 7 | 28 | 3 |  | 7 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  | 1 |  |  | 2 | 3 | 6 |
-| **All** |  | 32 | 101 | 13 | 1 | 184 | 19 | 350 |
+| **All** |  | 33 | 101 | 12 | 1 | 184 | 19 | 350 |
