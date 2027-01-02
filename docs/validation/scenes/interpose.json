@@ -1,7 +1,7 @@
 [
     {
-        "version": 3,
-        "about": "ORD-07: torpedoes and phasers fired at a ship with a third one in the line: half way, a little off it, close to the shooter and close to the target. What is hit, and what passes? Rule, set 1 January before the drawn-or-undrawn pairs: 3 runs a side; at every step the same ships lose shield or hull as in the original's runs, the same shield faces, and each amount lies within the original's range widened by the tolerance below. Changed 1 January after the first pairs, the rule unchanged: each torpedo volley is a set number (2), as a trigger held for a second let a fourth torpedo out in one run of six.",
+        "version": 4,
+        "about": "ORD-07: torpedoes and phasers fired at a ship with a third one in the line: half way, a little off it, close to the shooter and close to the target. What is hit, and what passes? Rule, set 1 January before the drawn-or-undrawn pairs: 3 runs a side; at every step the same ships lose shield or hull as in the original's runs, the same shield faces, and each amount lies within the original's range widened by the tolerance below. Changed 1 January after the first pairs, the rule unchanged: each torpedo volley is a tap of 0.1 s of game time, one torpedo, as a held trigger let out a different number from run to run.",
         "setup": {
             "mission": "Mission1",
             "map": 3,
@@ -77,7 +77,7 @@
                 "events": []
             },
             {
-                "do": "volley torpedoes 2",
+                "do": "volley torpedoes 0.1",
                 "watch": 7,
                 "answer": "done",
                 "look": "hurt",
@@ -126,7 +126,7 @@
                 "events": []
             },
             {
-                "do": "volley torpedoes 2",
+                "do": "volley torpedoes 0.1",
                 "watch": 7,
                 "answer": "done",
                 "look": "hurt",
@@ -175,7 +175,7 @@
                 "events": []
             },
             {
-                "do": "volley torpedoes 2",
+                "do": "volley torpedoes 0.1",
                 "watch": 7,
                 "answer": "done",
                 "look": "hurt",
@@ -224,7 +224,7 @@
                 "events": []
             },
             {
-                "do": "volley torpedoes 2",
+                "do": "volley torpedoes 0.1",
                 "watch": 7,
                 "answer": "done",
                 "look": "hurt",
