@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** 15 of the 18 runs listed here (scene portchange, portdead, portfight, porttwice) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-fights-m0 NA, NB, NC and ND 1-3 (portchange, porttwice, portfight, portdead), twelve pairs on d9c16759 with the mend of #488; undrawn, judged on seats, places, kills and scores. 2 January: fights-m0 NE1-3 (portchange, drawn) matched on all three.
+fights-m0 NA, NB, NC and ND 1-3 (portchange, porttwice, portfight, portdead), twelve pairs on d9c16759 with the mend of #488; undrawn, judged on seats, places, kills and scores. 2 January: fights-m0 NE1-3 (portchange, drawn) matched on all three. Second reading (evidence engineering, 2 January): NE1 to NE3 graded again, matched 3 of 3, drawn, no crash or hang; the port change shows in ours server's log (slot 2 moved). For a second or two ours still sends to the old port; the original does not.
 
 **Note:** Found by the source audit of 2026-12-27
 
