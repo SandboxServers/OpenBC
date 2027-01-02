@@ -204,6 +204,36 @@ def test_somebody_else_leaves_and_comes_to_where_i_look():
     assert not game.notes
 
 
+def test_a_torpedo_that_ends_in_the_frame_of_the_change():
+    game = Game(True)
+    ship = Ship(1)
+    game.enter(ship, game.here)
+    game.flies(5)
+    game.fire(ship, game.here, life=FRAME)
+    game.enter(ship, game.there)
+    game.rendered = game.there
+    game.there.changed = False              # drawn since the ship came, before its event
+    game.flies(1)
+    assert not game.notes
+
+
+def test_a_change_just_after_the_marking_has_ended():
+    game = Game(True)
+    first, second = Ship(1), Ship(2)
+    game.enter(first, game.here)
+    game.enter(second, game.here)
+    game.flies(5)
+    game.enter(first, game.there)
+    while game.timers or not game.fired:
+        game.frame()
+    game.flies(1)
+    game.fire(second, game.here)
+    game.enter(second, game.there)
+    game.rendered = game.there
+    game.flies(80)
+    assert not game.notes
+
+
 def test_a_region_first_looked_at_long_after():
     game = Game(True)
     other = Ship(2)

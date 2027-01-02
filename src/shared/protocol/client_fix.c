@@ -388,6 +388,8 @@ static const char *const light[] = {
     "                pLight.UnilluminateEntireSet()",
     "        if fNow < OpenBC_lTimes[0]:",
     "            OpenBC_LightAgain(fNow)",
+    "        else:",
+    "            OpenBC_lTimes[1] = -10.0",
     "    except:",
     "        import sys",
     "        sys.OpenBC_note(\"light\")",
@@ -406,7 +408,7 @@ static const char *const light[] = {
     "        fNow = App.g_kUtopiaModule.GetRealTime()",
     "        OpenBC_lTimes[0] = fNow + 65.0",
     "        if fNow - OpenBC_lTimes[1] > 2.0:",
-    "            OpenBC_LightAgain(fNow)",
+    "            OpenBC_LightMark(pObject, pEvent)",
     "    except:",
     "        import sys",
     "        sys.OpenBC_note(\"light\")",
@@ -965,10 +967,10 @@ u32 bc_client_fix_earlier(u32 content)
         { 0xAC46A90Au, 17 }, { 0x09E05AE2u, 19 }, { 0x53614E9Bu, 21 }, { 0x27873F81u, 23 },
         { 0xA36048BDu, 25 }, { 0x6D480EF8u, 27 }, { 0x3E661B0Au, 29 }, { 0x87B26C7Bu, 31 },
         /* with the part against a torpedo's light */
-        { 0xE9434811u, 33 }, { 0xC7237B38u, 35 }, { 0x52C522B2u, 37 }, { 0x199D1ED2u, 39 },
-        { 0x9323E9C5u, 41 }, { 0xA38F21ABu, 43 }, { 0xD6943A8Au, 45 }, { 0x1472145Bu, 47 },
-        { 0xFE4509EEu, 49 }, { 0x7E94E16Fu, 51 }, { 0x3F598DDAu, 53 }, { 0x4B6704E4u, 55 },
-        { 0x7FB11BC7u, 57 }, { 0xAB5FBE38u, 59 }, { 0x592FB57Au, 61 }, { 0x9CFD9C14u, 63 },
+        { 0xD28AA4EDu, 33 }, { 0x0C595B5Du, 35 }, { 0x2344A7FEu, 37 }, { 0x3EE963ECu, 39 },
+        { 0x9EA40F5Du, 41 }, { 0x205D56B4u, 43 }, { 0x1AB1ACE5u, 45 }, { 0xF903FB4Bu, 47 },
+        { 0x1AB5460Du, 49 }, { 0x960EE2EAu, 51 }, { 0x8C2CCA62u, 53 }, { 0x24DF3116u, 55 },
+        { 0x6CA6E3CFu, 57 }, { 0xBFCE5E64u, 59 }, { 0x9541235Eu, 61 }, { 0x080A0A5Au, 63 },
     };
     for (size_t i = 0; i < sizeof(sent) / sizeof(sent[0]); i++)
         if (sent[i].content == content) return sent[i].parts;
