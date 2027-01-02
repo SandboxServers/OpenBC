@@ -50,6 +50,9 @@ PATHS = {"GET": re.compile(r"/v1/bundle/[0-9a-f]{64}"),
 PILOT = "tools/stock_pilot/Local.py"
 # The pilot the references were flown with (run.json's "pilot"): it changes when they do.
 REFERENCE_PILOT = "08a52318d478"
+QUEUE_WAIT = 10     # seconds a change of the queue may wait, what is handed in apart
+STATUS_WAIT = 10    # seconds between two writings of status.json
+SETTLE = 3600       # seconds after which an ended job goes to the archive
 
 
 def discard(path):
@@ -131,7 +134,11 @@ class Farm(lane.SchedulerLane):
         self.started = time.time()
         self.records, self.paged = threading.Lock(), 0
         self.answered, self.broken, self.fault, self.alarm = time.time(), 0, "", ""
-        self.queue = wire.read_json(self.path("queue.json"), {})
+        self.queue, self.archived = {}, {}
+        for ident, record, text in wire.read_archive(self.folder):
+            self.queue[ident], self.archived[ident] = record, hash(text)
+        self.queue.update(wire.read_json(self.path("queue.json"), {}))
+        self.saved, self.unsaved, self.status_written = 0.0, False, 0.0
         for record in self.queue.values():
             record.setdefault("worker", None)   # a run handed in again had none
         for record in self.queue.values():      # we were away, not they: a whole lease anew
@@ -236,7 +243,7 @@ class Farm(lane.SchedulerLane):
             except (ValueError, KeyError, TypeError) as error:
                 self.log(f"set aside {name}: {error!r}")
                 os.replace(path, path + ".bad")
-            self.save_queue()
+            self.save_queue(at_once=True)
         try:        # a fault in this rule must never stop the hand-out
             if self.drawing_rule():     # the list grows while the scheduler runs
                 self.save_queue()
@@ -905,6 +912,14 @@ class Farm(lane.SchedulerLane):
                         record["stage"] = stage
                     else:       # a worker that says nothing of it
                         record.pop("stage", None)
+                elif record and record["state"] == "queued" and worker in record.get("had", []) \
+                        and record.get("note") == f"{worker} was not heard from":
+                    # Back after a gap and still at it, and nobody else has been given
+                    # it: its lease goes on, instead of hours flown being thrown away.
+                    record.update(state="leased", worker=worker, heard=now, note="")
+                    record["lost"] = max(0, record["lost"] - 1)
+                    self.log(f"{ident}: {worker} is back and still flies it")
+                    self.save_queue()
                 else:
                     cancel.append(ident)
             # What it was given and no longer says it flies is free again.
@@ -1158,7 +1173,10 @@ class Farm(lane.SchedulerLane):
                 if "paired" in machine and not os.path.exists(self.path("keys", name + ".key")):
                     del self.machines[name]
                     self.save_machines()
-            wire.write_json(self.path("status.json"), self.status())
+            self.flush_queue()
+            if time.time() - self.status_written >= STATUS_WAIT:
+                wire.write_json(self.path("status.json"), self.status())
+                self.status_written = time.time()
         self.pending()
 
     def status(self):
@@ -1226,8 +1244,40 @@ class Farm(lane.SchedulerLane):
                 "room": self.drive_room(),
                 "stuck": [{"owner": o, "why": w, "jobs": n} for (o, w), n in stuck.items()]}
 
-    def save_queue(self):
-        wire.write_json(self.path("queue.json"), self.queue)
+    def save_queue(self, at_once=False):
+        """What is handed in is written at once, the rest within QUEUE_WAIT: some event
+        changes the queue every second, and a file of tens of MB written at each of them
+        eats the drive's free space."""
+        self.unsaved = True
+        if not at_once and time.time() - self.saved < QUEUE_WAIT:
+            return
+        live, settled, lines, now = {}, {}, [], time.time()
+        for ident, record in self.queue.items():
+            if record["state"] in ("queued", "leased") or \
+                    now - (record.get("ended") or record.get("submitted") or 0) < SETTLE:
+                live[ident] = record
+                continue
+            text = json.dumps(record, separators=(",", ":"))
+            settled[ident] = hash(text)
+            if self.archived.get(ident) != settled[ident]:
+                lines.append(f"{ident}\t{text}\n")
+        if lines:       # first: until queue.json is replaced it still holds them too
+            with open(self.path(wire.ARCHIVE), "a+b") as f:
+                if f.seek(0, os.SEEK_END):
+                    f.seek(-1, os.SEEK_END)
+                    if f.read(1) != b"\n":
+                        f.write(b"\n")
+                f.write("".join(lines).encode())
+                f.flush()
+                os.fsync(f.fileno())
+        self.archived.update(settled)
+        wire.write_bytes(self.path("queue.json"),
+                         json.dumps(live, separators=(",", ":")).encode())
+        self.saved, self.unsaved = time.time(), False
+
+    def flush_queue(self):
+        if self.unsaved and time.time() - self.saved >= QUEUE_WAIT:
+            self.save_queue(at_once=True)
 
     def save_machines(self):
         # For whoever looks; what counts is in trust/, see wire.trusted.
@@ -1580,4 +1630,6 @@ def serve(folder, address, port):
         except KeyboardInterrupt:
             pass
         server.shutdown()
+        with farm.lock:
+            farm.save_queue(at_once=True)
     log("stopped")

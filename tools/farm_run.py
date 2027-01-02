@@ -33,7 +33,7 @@ def fly(state, programs, out, tag, scene, server, speed, build, owner, priority=
     ident, end = records[0]["job"]["id"], time.time() + PATIENCE
     record, taken = None, time.time() + TAKEN
     while time.time() < end:
-        record = wire.read_json(os.path.join(state, "queue.json"), {}).get(ident)
+        record = wire.read_queue(state).get(ident)
         if not record and time.time() > taken:
             raise RuntimeError("the scheduler has not taken the job in; see its scheduler.log")
         if record and record["state"] in ("done", "failed"):

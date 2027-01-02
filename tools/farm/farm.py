@@ -485,7 +485,7 @@ def never_flown(state, idents, patience=15):
 def wait(state, idents, every=5, say=None):
     told = set()
     while len(told) < len(idents):
-        queue = wire.read_json(os.path.join(state, "queue.json"), {})
+        queue = wire.read_queue(state)
         for ident in idents:
             record = queue.get(ident)
             if record and (record["state"] in ("done", "failed") or record.get("held")) \
@@ -554,6 +554,9 @@ def tunnel_command(host, port, ssh="ssh"):
             "-o", "ConnectTimeout=20", "-R", f"127.0.0.1:{port}:127.0.0.1:{port}", host]
 
 
+TUNNEL_WAIT = 60    # the longest a tunnel that keeps failing is left closed
+
+
 def tunnel(state, hosts, port, command=tunnel_command):
     """Keep a tunnel to each host, opened again when it drops, until tunnel.stop."""
     stop = os.path.join(state, "tunnel.stop")
@@ -568,9 +571,14 @@ def tunnel(state, hosts, port, command=tunnel_command):
                 if process and process.poll() is None:
                     continue
                 if process:
-                    wait = 5 if time.time() - began > 60 else min(again[host][1] * 2, 300)
+                    wait = 5 if time.time() - began > 60 else \
+                        min(again[host][1] * 2, TUNNEL_WAIT)
                     print(f"{host}: the tunnel ended ({process.returncode}), again in "
                           f"{wait} s", flush=True)
+                    if wait == TUNNEL_WAIT:     # it keeps failing: say what to look at
+                        print(f"{host}: still no tunnel. If ssh says the port forwarding "
+                              f"failed, a dead ssh session of ours there may still hold port "
+                              f"{port}: see docs/guides/test-farm.md", flush=True)
                     again[host] = (time.time() + wait, wait)
                     del running[host]
                 if time.time() >= again[host][0]:
@@ -1017,7 +1025,7 @@ def release(state, name, write=True, since=0):
         limits = json.load(f)
     since = max(since, paired or 0)     # before that, the name was another machine's
     found = {"released": [], "out": []}
-    for record in wire.read_json(os.path.join(state, "queue.json"), {}).values():
+    for record in wire.read_queue(state).values():
         job = record["job"]
         # not by the job's worker: one whose lease ran out may have handed a run in
         if job.get("runner", "scene") != "scene" or job.get("speed") != 1 or job.get("draw") or job.get("game") != trust["game"]:
@@ -1049,7 +1057,7 @@ def release(state, name, write=True, since=0):
 
 
 def status(state):
-    queue = wire.read_json(os.path.join(state, "queue.json"), {})
+    queue = wire.read_queue(state)
     counts = {}
     for record in queue.values():
         state_of = "not flown (setup)" if report.setup(record) else record["state"]
