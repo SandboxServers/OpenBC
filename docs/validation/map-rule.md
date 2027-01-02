@@ -27,7 +27,8 @@ map (`tol-maptour`, version 3) differ from each other in no reading, so the scen
 the runs stay on file as Invalid, and a difference seen in an intact one is said with the result: before
 grading against scatter runs, maps 2, 4, 5, 7, 8 and 9 showed the other player's view of a jumped ship
 off its path, and map 6 shields read 99.67 to 99.73 on the original against 100 on ours. All 54 flights
-are flown again with the map branch's pilot 8b4b18e401a9.
+are flown again with the map branch's pilot 8b4b18e401a9 and our server of main af0b9d44 (named here, before
+the first of them).
 
 ## Parts of the check
 
