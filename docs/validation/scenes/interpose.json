@@ -1,7 +1,7 @@
 [
     {
-        "version": 1,
-        "about": "ORD-07: torpedoes and phasers fired at a ship with a third one in the line: half way, a little off it, close to the shooter and close to the target. What is hit, and what passes?",
+        "version": 2,
+        "about": "ORD-07: torpedoes and phasers fired at a ship with a third one in the line: half way, a little off it, close to the shooter and close to the target. What is hit, and what passes? Rule, set 1 January before the drawn-or-undrawn pairs: 3 runs a side; at every step the same ships lose shield or hull as in the original's runs, the same shield faces, and each amount lies within the original's range widened by the tolerance below.",
         "setup": {
             "mission": "Mission1",
             "map": 3,
