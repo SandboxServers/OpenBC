@@ -671,6 +671,9 @@ static py_val part_attr(py_vm *vm, py_val self, const char *name)
     if (v.kind || !part_at(bc_script_ship_by_id(py_host_id(self)), py_host_more(self), &p)) return v;
     if (is_weapon(p.type)) return p.whole ? FIND(SYSTEM) : FIND(WEAPON);
     if (!p.whole) return v;
+    /* cloaked from the start, in the game; here it is seen to cloak */
+    if (bc_script_story_on() && !strcmp(p.type, "cloak") && !strcmp(name, "InstantCloak"))
+        return py_native(vm, "InstantCloak", cloak_start, self);
     return !strcmp(p.type, "impulse_engine") ? FIND(ENGINE) : !strcmp(p.type, "shield") ? FIND(SHIELD)
          : !strcmp(p.type, "power") ? FIND(POWER) : !strcmp(p.type, "cloak") ? FIND(CLOAK)
          : !strcmp(p.type, "warp_engine") ? FIND(WARP) : v;

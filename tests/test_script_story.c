@@ -39,6 +39,7 @@ py_val bc_script_set_share(py_vm *vm, py_val self, const py_val *arg, int n)
 void bc_script_mission_news(const char *kind, i32 ship_id) { (void)kind; (void)ship_id; }
 bc_ship_state_t *bc_script_ship_state(const bc_script_ship_t *s, const bc_ship_class_t **cls)
 { (void)s; *cls = NULL; return NULL; }
+void bc_script_mission_delete(bc_script_ship_t *s) { (void)s; }
 py_val bc_script_damage_ship(py_vm *vm, py_val self, const py_val *arg, int n)
 { (void)vm; (void)self; (void)arg; (void)n; return py_none(); }
 py_val bc_script_space(py_vm *vm) { (void)vm; return py_none(); }
