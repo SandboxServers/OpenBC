@@ -1,93 +1,19 @@
-[
- {
-  "version": 1,
-  "about": "HULL-sovereign, tractor: the target ahead, 15 apart, both at rest; the beam on (tow), the tug backs away, stops, beam off (docs/validation/hull-rule.md).",
-  "setup": {
-   "mission": "Mission1",
-   "map": 3,
-   "Alpha": {
-    "ship": 5,
-    "at": "0 0 0",
-    "team": 0,
-    "often": 1
-   },
-   "Beta": {
-    "ship": 5,
-    "at": "0 -15 0",
-    "team": 0,
-    "often": 1
-   },
-   "limits": {
-    "often": 1
-   }
-  },
-  "players": [
-   "Alpha",
-   "Beta"
-  ],
-  "tolerance": {
-   "hull": 3.0,
-   "shield": 5.0
-  },
-  "tolerance_from": "A first guess, to be set from repeats of the original.",
-  "menus": true,
-  "steps": [
-   {
-    "do": "target Beta",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "beta target Alpha",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "beta tractorheard",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "beta tractor 1",
-    "watch": 1,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "beta tow 1",
-    "watch": 6,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "beta fly -40",
-    "watch": 8,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "beta fly 0",
-    "watch": 8,
-    "answer": "done",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "beta tow 0",
-    "watch": 5,
-    "answer": "done",
-    "look": "",
-    "events": []
-   }
-  ]
- }
-]
+[{
+ "version": 1,
+ "about": "HULL-sovereign, tractor: the target ahead, 15 apart, both at rest; the beam on (tow), the tug backs away, stops, beam off (docs/validation/hull-rule.md).",
+ "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 -15 0", "team": 0, "often": 1}, "limits": {"often": 1}},
+ "players": ["Alpha", "Beta"],
+ "tolerance": {"hull": 3.0, "shield": 5.0},
+ "tolerance_from": "A first guess, to be set from repeats of the original.",
+ "menus": true,
+ "steps": [
+  {"do": "target Beta", "watch": 1, "answer": "done", "look": "", "events": []},
+  {"do": "beta target Alpha", "watch": 1, "answer": "done", "look": "", "events": []},
+  {"do": "beta tractorheard", "watch": 1, "answer": "done", "look": "", "events": []},
+  {"do": "beta tractor 1", "watch": 1, "answer": "done", "look": "", "events": []},
+  {"do": "beta tow 1", "watch": 6, "answer": "done", "look": "", "events": []},
+  {"do": "beta fly -40", "watch": 8, "answer": "done", "look": "", "events": []},
+  {"do": "beta fly 0", "watch": 8, "answer": "done", "look": "", "events": []},
+  {"do": "beta tow 0", "watch": 5, "answer": "done", "look": "", "events": []}
+ ]
+}]
