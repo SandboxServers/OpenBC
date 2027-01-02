@@ -1,6 +1,6 @@
 [{
-    "version": 1,
-    "about": "ORD-06: torpedoes on the way to a Warbird that cloaks before they arrive, a third ship behind it on their line; three times. Do they still home, hit it hidden, or hit the ship behind?",
+    "version": 2,
+    "about": "ORD-06: torpedoes on the way to a Warbird that cloaks before they arrive, a third ship behind it on their line; three times. Do they still home, hit it hidden, or hit the ship behind? Rule, set 1 January at night before these pairs: 3 runs a side, undrawn, every run valid for the grader; at every step the same ships lose shield or hull as in the original's runs, the same shield faces, and each amount lies within the original's range widened by the tolerance; amounts are compared only between runs in which each shooter had launched the same number of torpedoes by that step, and a number only one server had is reported and not judged.",
     "setup": {
         "mission": "Mission1",
         "map": 3,

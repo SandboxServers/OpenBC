@@ -1,6 +1,6 @@
 [{
-    "version": 1,
-    "about": "ORD-01, 05, 06, 08, 09, what shots1 to shots3 do not do: cannons tapped, held, out of arc and with a hull in the way; the torpedo type changed in a reload; a spread at a crossing target and shots at one speeding up and slowing; the target cloaking, and dying with a ship behind it, while torpedoes are on the way; everything held for a minute.",
+    "version": 2,
+    "about": "ORD-01, 05, 06, 08, 09, what shots1 to shots3 do not do: cannons tapped, held, out of arc and with a hull in the way; the torpedo type changed in a reload; a spread at a crossing target and shots at one speeding up and slowing; the target cloaking, and dying with a ship behind it, while torpedoes are on the way; everything held for a minute. Rule, set 1 January at night before these pairs: 3 runs a side, undrawn, every run valid for the grader; at every step the same ships lose shield or hull as in the original's runs, the same shield faces, and each amount lies within the original's range widened by the tolerance; amounts are compared only between runs in which each shooter had launched the same number of torpedoes by that step, and a number only one server had is reported and not judged.",
     "setup": {
         "mission": "Mission1",
         "map": 3,
