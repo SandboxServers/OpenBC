@@ -1,0 +1,129 @@
+[
+ {
+  "version": 2,
+  "about": "NET-04, the kill's credit. Rule, set 1 January before these flights: the same kill with Beta's hull at six values 12.5 apart, over one half-second lump of beam damage (75), repair off, one pair each. The figure is Alpha's score for the kill. If the mean of the six on ours is within 3 points of the original's mean, the low runs were chance (where the last lump fell) and nothing is mended; if not, the difference of the means is a steady offset and is told with its size. Version 2: version 1 named the part wrongly and flew with repair on; the step is mended, the rule unchanged. This one: hull 612.5.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 1,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 3,
+    "at": "0 30 0",
+    "team": 1
+   },
+   "limits": {
+    "survey": 5
+   }
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {},
+  "tolerance_from": "The rule above.",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Beta 0 Shield_Generator",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Beta 0 Repair",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host hull Beta 612.5",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alert 2",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "target Beta",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "face Beta",
+    "watch": 4,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "chat before the stall",
+    "watch": 4,
+    "answer": "sent",
+    "look": "messages",
+    "events": []
+   },
+   {
+    "do": "fire primary 1",
+    "watch": 0.3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "players hurt messages",
+    "events": []
+   },
+   {
+    "do": "fire primary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "chat after the stall",
+    "watch": 6,
+    "answer": "sent",
+    "look": "messages",
+    "events": []
+   },
+   {
+    "do": "beta chat awake again",
+    "watch": 8,
+    "answer": "sent",
+    "look": "messages",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]
