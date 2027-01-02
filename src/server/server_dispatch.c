@@ -1,4 +1,5 @@
 #include "openbc/server_state.h"
+#include "server_rebind.h"
 #include "server_admin.h"
 #include "server_captains.h"
 #include "server_rotation.h"
@@ -4562,6 +4563,7 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
     int slot = bc_peers_find(&g_peers, from);
     if (slot >= 0) {
         g_peers.peers[slot].last_recv_time = bc_ms_now();
+        bc_rebind_heard(slot);
     }
 
     /* Decrypt (byte 0 = direction flag, skipped by cipher) */
@@ -4583,6 +4585,11 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
     if (slot < 0) {
         if (bc_door_caller(from, &pkt)) return;
         slot = bc_peers_find(&g_peers, from);   /* their name may have seated them */
+    }
+    if (slot < 0) {                             /* a player whose port changed? */
+        const int moved = bc_rebind_packet(from, &pkt, bc_ms_now());
+        if (moved == 0) return;
+        if (moved > 0) slot = moved;
     }
     if (slot < 0 && (bc_door_packet(from, &pkt) || bc_door_goodbye(from, &pkt))) return;
 
