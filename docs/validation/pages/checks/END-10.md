@@ -1,9 +1,9 @@
-# END-10: A player who leaves during the results can come back after the restart on ours; the original does not let them back.
+# END-10: Leaving and changing team during the results look alike. Rejoining works on ours only, as already decided. Drawn pairs are still to come.
 
 [All checks](../README.md) > [Death, scoring and next round](../categories/death-scoring-and-next-round.md) > END-10
 
 > [!WARNING]
-> **Different. This is not final.** openbc-server differs here, or a later flight disagreed with the result. What follows is the proof so far.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
 **How it is known:** Measured in paired games, not complete.
 
@@ -15,13 +15,9 @@
 
 ## Proof
 
-Three pairs (results 1): nobody has a ship on the results screen on either server, so fire and the rest do nothing and nothing is passed on; chat there is as on the original (chatfoes, chatmates); joining is END-17. Not compared: leaving during the results (ours had begun the next round), changing team. Three pairs (jr4 to jr6, resultsleave 2, through the menus, undrawn, af0b9d44): changing team and leaving while the results are shown look alike to the players who stay; after the restart the original lets the leaver back 0 of 3, ours 3 of 3 (DIFF-64). Fire, chat and join during results as before (results 1, chatfoes, chatmates, END-17).
-
-**Finding:** seen
+Three pairs (results 1): nobody has a ship on the results screen on either server, so fire and the rest do nothing and nothing is passed on; chat there is as on the original (chatfoes, chatmates); joining is END-17. Not compared: leaving during the results (ours had begun the next round), changing team. Three pairs (jr4 to jr6, resultsleave 2, through the menus, undrawn, af0b9d44): changing team and leaving while the results are shown look alike to the players who stay; after the restart the original lets the leaver back 0 of 3, ours 3 of 3. That is the decided difference DIFF-04, not a new one: the original's player sees Connecting, then after 46 s Disconnected: Timed Out (one try in each run), and restarting the round does not reopen the door. Fire, chat and join during results as before (results 1, chatfoes, chatmates, END-17).
 
 **Test or tool:** tests/test_networked_battle.c
-
-**Fixed or seen in:** af0b9d44
 
 ## Paired runs
 
