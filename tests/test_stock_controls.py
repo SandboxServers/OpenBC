@@ -1697,6 +1697,7 @@ class Game:
     """A copy of the game that does nothing but report."""
     clock = 0.0
     crashes, last = lambda self: 0, stock_controls.stock_lab.StockGame.last
+    keep_reports = lambda self, path: False         # it writes none
 
     def __init__(self, role, **orders):
         self.role, self.orders, self.window, self.lines = role, orders, self, []

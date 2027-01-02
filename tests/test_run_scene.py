@@ -73,6 +73,9 @@ class Game:
     def crashes(self):
         return 0
 
+    def keep_reports(self, path):
+        return False
+
 
 def play(scene, speed, server="stock", third=False):
     """(run.json, steps.json) of a scene played with games that do nothing."""
