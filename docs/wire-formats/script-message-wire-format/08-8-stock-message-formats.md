@@ -38,7 +38,7 @@ Offset  Size  Type    Field
 +0      1     u8      frag_limit
 ```
 
-The first payload byte is the player limit, not the number of players connected: 8, or the number of seats where that is more ([rounds](../../protocol/rounds.md)). A recorded join with one player sends 8, on the original and on our server.
+The first payload byte is the player limit, not the number of players connected: on our server the seats it has ([rounds](../../protocol/rounds.md)). A recorded join with one player sends 8, on the original and on our server.
 
 Direction: Host → joining client (sent after client sends NewPlayerInGame 0x2A)
 

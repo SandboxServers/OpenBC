@@ -18,12 +18,15 @@
  */
 int bc_object_id_to_slot(i32 object_id)
 {
-    if (object_id < 0x3FFFFFFF) return -1;
+    /* Done in unsigned throughout so the arithmetic is well defined for every
+     * input; an id below the base or past the last seat still maps to -1. */
+    const u32 id = (u32)object_id;
+    if (id < 0x3FFFFFFFu) return -1;
 
-    int slot = (int)(((u32)object_id - 0x3FFFFFFFu) >> 18);
-    if (slot >= BC_MAX_PLAYERS - 1) return -1;      /* one seat is the server's own */
+    const u32 slot = (id - 0x3FFFFFFFu) >> 18;
+    if (slot >= (u32)(BC_MAX_PLAYERS - 1)) return -1;   /* one seat is the server's own */
 
-    return slot;
+    return (int)slot;
 }
 
 /*

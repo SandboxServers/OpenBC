@@ -146,6 +146,7 @@ typedef struct {
     f32        phaser_drain[BC_MAX_PHASER_BANKS]; /* since it was last discharged */
     f32        phaser_rested[BC_MAX_PHASER_BANKS]; /* steps of that clock it did not fire
                                                     * in and has not been charged for */
+    f32        phaser_frame;  /* held time that is not a whole picture yet */
 
     /* The ship the tractor beam is held on, see tractor.h */
     i32        tractor_target_id; /* -1 = none */
