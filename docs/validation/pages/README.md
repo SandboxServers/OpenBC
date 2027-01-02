@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 234 of 350 checks are not closed.
+**This is not an all-clear:** 232 of 350 checks are not closed.
 
 0 are final and 30 are ready for the next release.
 
@@ -52,7 +52,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Ship roster](categories/ship-roster.md) |  | 1 |  |  |  | 15 |  | 16 |
 | [Projectile inventory](categories/projectile-inventory.md) |  | 2 |  |  |  | 13 |  | 15 |
 | [System inventory](categories/system-inventory.md) |  |  |  |  |  | 9 |  | 9 |
-| [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 20 | 1 |  | 7 |  | 32 |
-| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 24 | 4 |  | 11 |  | 45 |
+| [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 21 | 1 |  | 6 |  | 32 |
+| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 25 | 4 |  | 10 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 2 | 4 | 6 |
-| **All** |  | 30 | 86 | 11 | 1 | 197 | 25 | 350 |
+| **All** |  | 30 | 88 | 11 | 1 | 195 | 25 | 350 |
