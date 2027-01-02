@@ -19,6 +19,7 @@
   {"do": "beta target Gamma", "watch": 3, "answer": "done", "look": "place gear", "events": []},
   {"do": "cycle attacker", "watch": 3, "answer": "done", "look": "place gear", "events": []},
   {"do": "alert 2", "watch": 4, "answer": "done", "look": "place gear", "events": []},
+  {"do": "target Beta", "watch": 3, "answer": "done", "look": "place gear", "events": []},
   {"do": "face Beta", "watch": 3, "answer": "done", "look": "place gear", "events": []},
   {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "place gear", "events": []},
   {"do": "host hull Beta 0", "watch": 12, "answer": "done", "look": "place gear", "events": []},
