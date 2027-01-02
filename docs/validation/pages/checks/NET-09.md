@@ -1,4 +1,4 @@
-# NET-09: A player whose router changes their port mid-match plays on, as on the original.
+# NET-09: A player whose router changes their port mid-match plays on, as on the original. Waiting for the pilot's proof.
 
 [All checks](../README.md) > [Transport and endurance](../categories/transport-and-endurance.md) > NET-09
 
@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** 15 of the 18 runs listed here (scene portchange, portdead, portfight, porttwice) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-fights-m0 NA, NB, NC and ND 1-3 (portchange, porttwice, portfight, portdead), twelve pairs on d9c16759 with the mend of #488; undrawn, judged on seats, places, kills and scores. 2 January: fights-m0 NE1-3 (portchange, drawn) matched on all three. Second reading (evidence engineering, 2 January): NE1 to NE3 graded again, matched 3 of 3, drawn, no crash or hang; the port change shows in ours server's log (slot 2 moved). For a second or two ours still sends to the old port; the original does not.
+fights-m0 NA, NB, NC and ND 1-3 (portchange, porttwice, portfight, portdead), twelve pairs on d9c16759 with the mend of #488; undrawn, judged on seats, places, kills and scores. 2 January: fights-m0 NE1-3 (portchange, drawn) matched on all three. Second reading (evidence engineering, 2 January): NE1 to NE3 graded again, matched 3 of 3, drawn, no crash or hang; the port change shows in ours server's log (slot 2 moved). For a second or two ours still sends to the old port; the original does not. 2 January: waiting for the pilot's proof. Its runs flew pilot 2422efa5d481, never the farm's reference and with no proof found (to be proven); both servers of each pair flew the same one.
 
 **Note:** Found by the source audit of 2026-12-27
 

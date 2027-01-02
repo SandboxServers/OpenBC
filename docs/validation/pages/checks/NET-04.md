@@ -1,4 +1,4 @@
-# NET-04: A paused player gets the same messages and catches up alike. A kill by beam is credited 1 to 3 points lower on ours; kept for now, waiting for Steve.
+# NET-04: A paused player gets the same messages and catches up alike. A kill by beam is credited 1 to 3 points lower on ours; kept for now, waiting for the owner.
 
 [All checks](../README.md) > [Transport and endurance](../categories/transport-and-endurance.md) > NET-04
 

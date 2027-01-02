@@ -1,4 +1,4 @@
-# NET-14: A player removed for silence and heard again: the original keeps their game going, unseen by everybody; ours lets it end with a lost host. Keeping ours is proposed (DIFF-57), waiting for Steve.
+# NET-14: A player removed for silence and heard again: the original keeps their game going, unseen by everybody; ours lets it end with a lost host. Keeping ours is proposed (DIFF-57), waiting for the owner.
 
 [All checks](../README.md) > [Transport and endurance](../categories/transport-and-endurance.md) > NET-14
 

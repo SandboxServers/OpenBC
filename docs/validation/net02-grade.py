@@ -1,5 +1,5 @@
 import sys,glob,os,json,collections,statistics,bisect
-sys.path.insert(0,'C:/Users/Steve/source/projects/OBC-wt-headless/tools'); import wire_view
+import os; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','tools')); import wire_view
 def rows(p):
     for l in open(p,errors='replace'):
         r=l.rstrip('\n').split('\t')

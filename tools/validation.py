@@ -573,12 +573,20 @@ def count_table(checks, key, names):
     return lines
 
 
+def pilot_waiting(checks):
+    """How many closed checks say they wait for the proof of a pilot they were flown with."""
+    n = sum(c["status"] in CLOSED and "waiting for the pilot's proof" in field(c, "evidence")
+            for c in checks)
+    return f" {n} of the closed ones wait for the proof of a test pilot." if n else ""
+
+
 def status_page(checks, runs, closures=(), rules=()):
     lines = ["# Stock parity: where it stands", "",
              "Written by `python tools/validation.py report`. Do not edit; change "
              "[checks.csv](checks.csv) or [runs.csv](runs.csv).", "",
              f"**{sum(c['status'] in CLOSED for c in checks)} of {len(checks)} checks are "
-             f"closed.** {len(runs)} runs are on record.", "", "## By milestone", ""]
+             f"closed.** {len(runs)} runs are on record."
+             + pilot_waiting(checks), "", "## By milestone", ""]
     lines += count_table(checks, "milestone",
                          [(m, f"{m} {t}") for m, t in MILESTONES.items()])
     for finding, title in FINDINGS.items():

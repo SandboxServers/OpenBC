@@ -25,4 +25,5 @@ Repeated rams until both die, both clients reporting: deaths, kills and scores t
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-deaths-VA1-CONTACT-03"></a>deaths-VA1-CONTACT-03<br><a id="run-deaths-VA2-CONTACT-03"></a>deaths-VA2-CONTACT-03<br><a id="run-deaths-VA3-CONTACT-03"></a>deaths-VA3-CONTACT-03 | 2027-01-02 | deaths, screening | deaths 3 ada31ee0 | original 1.1 dedicated server 81d884e1922c | af0b9d44 | Matched | matched, screening |
 | <a id="run-a1-deaths"></a>a1-deaths<br><a id="run-a2-deaths"></a>a2-deaths<br><a id="run-a3-deaths"></a>a3-deaths | 2026-12-27 | repeated rams until both die, both clients reporting | deaths 1 a2e23536 | original 1.1 dedicated server | d751882 (bin26) | Matched | Deaths, kills and scores the same |

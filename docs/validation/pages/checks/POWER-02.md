@@ -1,4 +1,4 @@
-# POWER-02: Draining and refilling the batteries matches the original, tried with one ship type.
+# POWER-02: Draining and refilling the batteries matches the original, tried with one ship type. Waiting for the pilot's proof.
 
 [All checks](../README.md) > [Engineering and resource accounting](../categories/engineering-and-resource-accounting.md) > POWER-02
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-A Vor'cha at 125% cloaked until both batteries are empty, then at 25% (scene drain, tools/power_rates.py, figures from the flying client, three pairs en11 to en16, build 43c8e6a): all 10 systems that take power want, get and are on alike in all three stretches, and the batteries fall and rise alike; 89 of 96 figures are the same number in all six runs. Until 2026-12-28 the pilot's row was cut after five systems, so earlier runs compared only those. OpenBC once charged a cloaked ship's shields when its client had not said they were off (p2-drain, p3-drain); fixed. One ship type only; what others see and a late joiner are POWER-03. How the lowered shields recharge (SHIELD-07, #223) is not measured by this Renewed on 53602b3 (scene drain, speed 4): 3 of 3 pairs matched. The originals were flown new with the built clock helper: the earlier originals' helper cannot fly on the farm's seats.
+A Vor'cha at 125% cloaked until both batteries are empty, then at 25% (scene drain, tools/power_rates.py, figures from the flying client, three pairs en11 to en16, build 43c8e6a): all 10 systems that take power want, get and are on alike in all three stretches, and the batteries fall and rise alike; 89 of 96 figures are the same number in all six runs. Until 2026-12-28 the pilot's row was cut after five systems, so earlier runs compared only those. OpenBC once charged a cloaked ship's shields when its client had not said they were off (p2-drain, p3-drain); fixed. One ship type only; what others see and a late joiner are POWER-03. How the lowered shields recharge (SHIELD-07, #223) is not measured by this Renewed on 53602b3 (scene drain, speed 4): 3 of 3 pairs matched. The originals were flown new with the built clock helper: the earlier originals' helper cannot fly on the farm's seats. 2 January: waiting for the pilot's proof. Its runs flew pilot c136b1, 152be8, 8eaabb, never the farm's reference and with no proof found (no proofs; to be flown anew); both servers of each pair flew the same one.
 
 **Finding:** checked
 

@@ -1,4 +1,4 @@
-# CLOAK-08: After uncloaking, shield power is restored the same way as on the original.
+# CLOAK-08: After uncloaking, shield power is restored the same way as on the original. Waiting for the pilot's proof.
 
 [All checks](../README.md) > [Cloaking and visibility](../categories/cloaking-and-visibility.md) > CLOAK-08
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-The end of a decloak changes a power setting of 0 to 100 percent (L896). CLOAK-03 and POWER-04 do not combine the two. Shield power 0, cloak, decloak, 12 s watched: shield power is 100 percent afterwards on the owner's screen and the observer's, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). The dedicated host has no screen; what it holds shows only through what the others see. In the logs of those six runs, on all twelve screens, the shields' power returns (off) as the decloak ends and the shields switch on 0.99 to 1.01 s later
+The end of a decloak changes a power setting of 0 to 100 percent (L896). CLOAK-03 and POWER-04 do not combine the two. Shield power 0, cloak, decloak, 12 s watched: shield power is 100 percent afterwards on the owner's screen and the observer's, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). The dedicated host has no screen; what it holds shows only through what the others see. In the logs of those six runs, on all twelve screens, the shields' power returns (off) as the decloak ends and the shields switch on 0.99 to 1.01 s later 2 January: waiting for the pilot's proof. Its runs flew pilot cd7798, never the farm's reference and with no proof found (no proof; to be flown anew); both servers of each pair flew the same one.
 
 **Note:** Found by the source audit of 2026-12-27
 

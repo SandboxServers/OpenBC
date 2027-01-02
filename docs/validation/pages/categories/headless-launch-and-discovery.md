@@ -20,4 +20,4 @@
 | [HOST-11](../checks/HOST-11.md) | To renew | Measured in paired games | A missing or wrong password is refused and the right one accepted, as on the original; through the server list a right and a wrong word were tried, not a missing one. |
 | [HOST-13](../checks/HOST-13.md) | To renew | Measured: the messages of both servers compared | Unusual server browser questions get the same answers as from the original; answers too long for one packet are split the same way. |
 | [HOST-04](../checks/HOST-04.md) | Different | Recorded notes, no paired runs | Start, retry and play without a master server are alike. Ours says goodbye and keeps trying after a stranger asks; both await the owner. |
-| [HOST-03](../checks/HOST-03.md) | In progress | Recorded notes, no paired runs | Players find both servers by LAN search and by address. The internet server list is not tried with the original. |
+| [HOST-03](../checks/HOST-03.md) | In progress | Measured in paired games, not complete | Players find both servers by LAN search, refresh and see a stopped one go alike. The internet server list is not tried with the original. |
