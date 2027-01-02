@@ -420,9 +420,13 @@ DEP_FILES := $(shell find $(BUILD) -type f -name '*.d' 2>/dev/null)
 -include $(DEP_FILES)
 
 # --- Copy data files into build directory ---
-$(BUILD)/data: data
+# BSD cp has no -u; refresh when data/ changes.
+$(BUILD)/data.stamp: data
 	@mkdir -p $(BUILD)/data
-	cp -ru data/. $(BUILD)/data/ 2>/dev/null || true
+	cp -Rp data/. $(BUILD)/data/
+	@touch $@
+
+$(BUILD)/data: $(BUILD)/data.stamp
 
 all: $(BUILD)/data
 

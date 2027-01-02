@@ -137,7 +137,7 @@ def end_leftovers(folder):
         return []
     under = os.path.normcase(os.path.abspath(folder)) + os.sep
     ended = []
-    if os.name != "nt":
+    if os.path.isdir("/proc"):
         for entry in glob.glob("/proc/[0-9]*"):
             try:
                 if os.path.normcase(os.readlink(entry + "/exe")).startswith(under):
@@ -145,6 +145,29 @@ def end_leftovers(folder):
                     ended.append(os.path.basename(entry))
             except OSError:
                 pass
+        return ended
+    if os.name != "nt":
+        out = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True,
+                             env=dict(os.environ, LC_ALL="C")).stdout
+        for line in out.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            pid_text, _, command = line.partition(" ")
+            if not pid_text.isdigit() or not command:
+                continue
+            program = command.split(None, 1)[0]
+            try:
+                program = os.path.abspath(program)
+            except OSError:
+                continue
+            norm_command = os.path.normcase(command)
+            if os.path.normcase(program).startswith(under) or under in norm_command:
+                try:
+                    os.kill(int(pid_text), 9)
+                    ended.append(os.path.basename(program))
+                except OSError:
+                    pass
         return ended
     from ctypes import wintypes
     k = ctypes.WinDLL("kernel32", use_last_error=True)

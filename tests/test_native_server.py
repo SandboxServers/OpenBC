@@ -6,15 +6,19 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import native_server  # noqa: E402
 
 FAKE = """#!/bin/sh
-trap 'echo stopped; exit 0' TERM
+trap 'echo stopped; exit 0' TERM INT
 echo "options: $*"
-while :; do sleep 0.1; done
+while :; do
+  sleep 1 &
+  wait $!
+done
 """
 
 
@@ -77,10 +81,35 @@ class NativeServer(unittest.TestCase):
             server = native_server.Server(os.path.join(folder, "openbc-server"), ["-p", "22101"],
                                           out, folder, folder, unix=lambda p: p, run=sh)
             self.assertIsNone(server.poll())
+            for _ in range(50):
+                if os.path.getsize(out) > 0:
+                    break
+                time.sleep(0.02)
             self.assertEqual(server.stop(10), "asked")
             self.assertEqual(server.poll(), 0)
             with open(out) as f:
                 self.assertEqual(f.read().split("\n")[:2], ["options: -p 22101", "stopped"])
+
+    @unittest.skipIf(os.name == "nt", "needs /bin/sh")
+    def test_a_stop_from_elsewhere_is_not_success(self):
+        FAKE_FAIL = """#!/bin/sh
+echo "options: $*"
+while :; do sleep 1 & wait $!; done
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "openbc-server")
+            with open(path, "w", encoding="ascii", newline="\n") as f:
+                f.write(FAKE_FAIL)
+            out = os.path.join(folder, "server.out")
+            server = native_server.Server(path, ["-p", "22102"], out, folder, folder,
+                                          unix=lambda p: p, run=sh)
+            for _ in range(50):
+                if os.path.getsize(out) > 0:
+                    break
+                time.sleep(0.02)
+            os.kill(server.pid, 15)
+            self.assertEqual(server.wait(10), 143)
+            self.assertFalse(os.path.exists(server.asked_file))
 
 
 if __name__ == "__main__":

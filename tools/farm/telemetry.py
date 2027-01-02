@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 
@@ -170,6 +171,67 @@ class Linux:
         return found
 
 
+class Darwin:
+    """Counters through sysctl and vm_stat on macOS."""
+
+    def __init__(self):
+        self.disks = {}
+        self._page = None
+
+    def page_size(self):
+        if self._page is None:
+            out = subprocess.run(["sysctl", "-n", "hw.pagesize"], capture_output=True,
+                                 text=True, check=True).stdout.strip()
+            self._page = int(out)
+        return self._page
+
+    def processor(self):
+        try:
+            out = subprocess.run(["sysctl", "-n", "kern.cp_time"], capture_output=True,
+                                   text=True, check=True).stdout
+            user, nice, system, idle, intr = (int(x) for x in out.split())
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+        busy = user + nice + system + intr
+        return busy, busy + idle
+
+    def memory_free_mb(self):
+        try:
+            counts = {}
+            for line in subprocess.run(["vm_stat"], capture_output=True, text=True,
+                                       check=True).stdout.splitlines():
+                if ":" not in line:
+                    continue
+                key, rest = line.split(":", 1)
+                try:
+                    counts[key.strip()] = int(rest.strip().rstrip("."))
+                except ValueError:
+                    continue
+            pages = counts.get("Pages free", 0) + counts.get("Pages inactive", 0)
+            return pages * self.page_size() // (1 << 20)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+
+    def disk_busy(self, seconds):
+        return None
+
+    def games(self):
+        found = {}
+        try:
+            out = subprocess.run(["ps", "-axo", "pid=,comm="], capture_output=True, text=True,
+                                   check=True, env=dict(os.environ, LC_ALL="C")).stdout
+        except (OSError, subprocess.SubprocessError):
+            return found
+        for line in out.splitlines():
+            words = line.split(None, 1)
+            if len(words) != 2 or not words[0].isdigit():
+                continue
+            name = words[1].lower()
+            if name.startswith(tuple(x[:15] for x in GAMES)):
+                found[int(words[0])] = (name.removesuffix(".exe"), 0.0)
+        return found
+
+
 def graphics():
     """(load %, its clock MHz, memory clock MHz) where nvidia-smi says, else Nones."""
     program = shutil.which("nvidia-smi")
@@ -187,7 +249,14 @@ def graphics():
 
 class Sampler:
     def __init__(self, folder):
-        self.system = Windows(folder) if os.name == "nt" else Linux()
+        if os.name == "nt":
+            self.system = Windows(folder)
+        elif sys.platform == "darwin":
+            self.system = Darwin()
+        elif os.path.isdir("/proc"):
+            self.system = Linux()
+        else:
+            self.system = Linux()
         self.cpus = os.cpu_count() or 1
         self.last = None            # (when, processor, {pid: seconds})
 

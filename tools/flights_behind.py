@@ -70,7 +70,7 @@ def named(text, found):
 def audited(text, found):
     """The same for the listings an audit's line names (".../packets-audit.txt")."""
     hits, missed = set(), set()
-    for listing in re.findall(r"[A-Za-z]:/[^ ,;)]+?audit[^ ,;)]*\.txt", text):
+    for listing in re.findall(r"(?:[A-Za-z]:)?/[^ ,;)]+?audit[^ ,;)]*\.txt", text):
         if os.path.exists(listing):
             with open(listing, encoding="utf-8", errors="replace") as f:
                 more = named(f.read(), found)

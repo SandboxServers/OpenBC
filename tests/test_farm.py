@@ -2773,8 +2773,15 @@ def test_leftovers():
             argv = [program, "-n", "60", "127.0.0.1"]
         else:
             program = os.path.join(seat, "waits")
-            shutil.copy("/bin/sleep", program)
-            argv = [program, "60"]
+            if sys.platform == "darwin":
+                with open(program, "w", encoding="utf-8", newline="\n") as f:
+                    f.write("#!/bin/sh\nwhile :; do\n  sleep 1 &\n  wait $!\ndone\n")
+                os.chmod(program, stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH
+                         | stat.S_IXOTH)
+                argv = [program]
+            else:
+                shutil.copy("/bin/sleep", program)
+                argv = [program, "60"]
         child = subprocess.Popen(argv, stdout=subprocess.DEVNULL)
         try:
             time.sleep(0.5)
