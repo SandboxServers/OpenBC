@@ -14,6 +14,8 @@ ours in none.**
 - Starbase by destruction (its hull set to 100): ends alike. Points spread widely on the original (48 to 98, five runs)
   and less on ours (50 to 60, five runs). The fight is not controlled, so this is noted and not called a difference.
 - The original's server game stopped with an access fault in 3 of the 10 starbase runs on it, each at the kill in the
-  round after the restart, each with Alpha first (3 of 8; 0 of 2 with Beta first). Ours came through all 10.
+  round after the restart, each with Alpha first (3 of 8; 0 of 2 with Beta first). In all three, Alpha's new ship had
+  been given the number of the new round's starbase, the fault `original-defects.md` already lists for Mission5; none
+  of the 7 runs without that clash crashed. Ours came through all 10.
 
 Not covered: other maps than Multi1, three or more players, a score limit apart from the kill limit.
