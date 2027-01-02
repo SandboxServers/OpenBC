@@ -1,7 +1,7 @@
 [
  {
   "version": 1,
-  "about": "Stand-in for the computer ships' 11 % (orchestrator, 2 January): two pilots in Galaxies 60 apart, facing, both holding every trigger for three minutes. Compared, set before flying: damage a second (shields and hull) from every hit each host counts, both ships together, by weapon (torpedoes, beams), for the first 70 s from the first hit and for the 110 s after; ten runs a side; a difference counts where the 95 % interval of ours minus the original leaves out nought.",
+  "about": "Stand-in for the computer ships' 11 % (orchestrator, 2 January): two pilots in Galaxies 60 apart, facing, both holding every trigger for three minutes. Compared, set before flying: damage a second (shields and hull) from every hit each host counts, both ships together, by weapon (torpedoes, beams), for the first 70 s from the first hit and for the 110 s after; ten runs a side; a difference counts where the 95 % interval of ours minus the original leaves out nought. Third volley, set before the last set was flown (tag bv, 40 pairs): one number per run, the torpedoes both ships launch between 70 s and 95 s after their trigger press; runs in which either ship logs less than 100 s after its press are left out; Mann-Whitney, two-sided, ours against the original; a difference only if p is under 0.01; these runs alone, and no set after them.",
   "setup": {
    "mission": "Mission1",
    "map": 3,
