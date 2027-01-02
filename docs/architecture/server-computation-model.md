@@ -147,9 +147,9 @@ Opcodes 0x07 through 0x12 and 0x1B are in the "event forward" group. For each:
 
 These include: StartFiring, StopFiring, SubsysStatus (shield toggle), AddToRepairList, StartCloak, StopCloak, StartWarp, RepairListPriority, SetPhaserLevel, TorpTypeChange.
 
-### 4. PythonEvent2 (Opcode 0x0D) — LOCAL ONLY
+### 4. TargetChanged (Opcode 0x0D) — LOCAL ONLY
 
-PythonEvent2 (opcode 0x0D) is processed **locally on the server only**. It is NOT relayed to other clients. The server deserializes the event and posts it to its local event system, but does not forward it.
+TargetChanged (opcode 0x0D) is processed **locally on the server only**. It is NOT relayed to other clients. The server deserializes the event and posts it to its local event system, but does not forward it.
 
 This is distinct from PythonEvent (0x06), which the server generates fresh copies of from its own simulation. See [tgmessage-routing.md](../protocol/tgmessage-routing.md) for details.
 

@@ -197,7 +197,7 @@ The server responds with:
    [0x03][owner:u8][team:u8][serialized ship data...]
    ```
 
-4. **DeletePlayerUI (0x17)**: Adds the joining player to the engine's internal player list.
+4. **PlayerJoined (0x17)**: Adds the joining player to the engine's internal player list.
    This message carries a serialized event structure — see
    [delete-player-ui-wire-format.md](../wire-formats/delete-player-ui-wire-format.md)
    for the full wire format.
@@ -224,7 +224,7 @@ When a player joins an in-progress game, the server sends the full game state:
 - MissionInit (0x35) with the player limit
 - Score message(s) (0x37), one per player, with current kills/deaths/score
 - Object replication: one message per already-existing game object
-- DeletePlayerUI (0x17) for the joining player (adds to engine player list)
+- PlayerJoined (0x17) for the joining player (adds to engine player list)
 
 This allows the late joiner to see all existing ships and scores immediately.
 
@@ -335,8 +335,8 @@ The server stores the client's keepalive payload and re-sends it at approximatel
 
 If the server receives no packets from a client for approximately 30 seconds, the client is considered disconnected. The server:
 1. Sends DestroyObject (0x14) for the player's ship to all remaining peers
-2. Sends DeletePlayerUI (0x17) to all remaining peers
-3. Sends DeletePlayerAnim (0x18) with the player's name
+2. Sends PlayerJoined (0x17) to all remaining peers
+3. Sends PlayerLeft (0x18) with the player's name
 4. Removes the peer from the slot array
 
 ---
