@@ -9,3 +9,12 @@
   widened by 2 s; the goodbye once acknowledged is not sent again on either, but for repeats already on the way (1 s).
 - Match with loss: every client that leaves within 20 s on the original leaves within 20 s on ours; the repeats are
   0.5 s apart (within 0.2 s on the median) and end by 15 s on both.
+
+## Amended 2 January 2027, before a second set of runs with loss
+
+The first set (msg net10-loss) does not count: the clause on repeats 0.5 s apart was wrong for both servers, whose
+goodbyes follow the ordinary resend schedule. It is replaced; the rest stands.
+
+- Runs: the three scenes with 30 % loss, three pairs each, flown after this was committed.
+- Per client, the k-th gap between goodbyes is k seconds (within 0.3 s) on both servers, and the last goodbye is no
+  later than 15.3 s after the first.
