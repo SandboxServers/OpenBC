@@ -16,7 +16,7 @@ Server                              Client
   |                                    |
   |------- ChecksumReq[2] ----------->|  (round 2 sent only after round 1 response)
   |                                    |
-  |<------- ChecksumResp[2] ----------|  (LARGE: fragmented, ~400 bytes)
+  |<------- ChecksumResp[2] ----------|  (LARGE: fragmented, ~830 bytes)
   |                                    |
   |--- ACK + ChecksumReq[3] --------->|  (round 3 sent only after round 2 response)
   |                                    |
@@ -24,7 +24,7 @@ Server                              Client
   |                                    |
   |--- ACK + ChecksumReq[0xFF] ------>|  (final round after round 3 response)
   |                                    |
-  |<------- ChecksumResp[0xFF] -------|  (LARGE: fragmented, ~275 bytes)
+  |<------- ChecksumResp[0xFF] -------|  (LARGE: one message, ~270 bytes)
   |                                    |
   |--- 0x28 + Settings + GameInit --->|  (game phase begins)
   |                                    |

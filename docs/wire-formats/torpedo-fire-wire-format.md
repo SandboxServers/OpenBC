@@ -8,9 +8,9 @@ Wire format specification for torpedo launch messages in Bridge Commander multip
 
 TorpedoFire (opcode 0x19) is sent when a player launches a torpedo. It is the 4th most frequent game opcode in active combat sessions (1,089 wire packets in a 33.5-minute, 3-player battle).
 
-**Direction**: Client (owner) → Server → all other clients (opaque relay)
+**Direction**: Client (owner) → Server → all other clients
 **Delivery**: Reliable (ACK required)
-**Server behavior**: Pure relay — no damage computation, no validation. Each receiving peer independently creates and simulates the torpedo.
+**Server behavior**: The original passes it on unchecked, and each game creates and flies the torpedo. Our server checks the weapon, corrects the player number and does the damage itself ([weapons](../protocol/weapons.md)).
 
 ---
 
@@ -25,9 +25,9 @@ Offset  Size  Type    Field
 ------  ----  ----    -----
 0       1     u8      opcode              0x19
 1       4     i32     subsystemObjectID   Torpedo tube network object ID (LE)
-5       1     u8      playerId            Who fired: player number (slot + 2)
+5       1     u8      playerId            Who fired: player number
 6       1     u8      flags               Bit field (see Flags below)
-7       3     cv3     velocity            Ship velocity direction (CompressedVector3)
+7       3     cv3     velocity            Torpedo velocity direction (CompressedVector3)
 ```
 
 ### With Target (18 bytes)
@@ -39,9 +39,9 @@ Offset  Size  Type    Field
 ------  ----  ----    -----
 0       1     u8      opcode              0x19
 1       4     i32     subsystemObjectID   Torpedo tube network object ID (LE)
-5       1     u8      playerId            Who fired: player number (slot + 2)
+5       1     u8      playerId            Who fired: player number
 6       1     u8      flags               Bit field (see Flags below)
-7       3     cv3     velocity            Ship velocity direction (CompressedVector3)
+7       3     cv3     velocity            Torpedo velocity direction (CompressedVector3)
 10      4     i32     targetObjectID      Target ship network object ID (LE)
 14      4     cv4     targetBBox          Target bounding position (CompressedVector4)
 ```
@@ -58,7 +58,7 @@ To determine which player fired: extract the player slot from the object ID usin
 
 ### playerId (u8)
 
-The player number (slot + 2) of whoever fired. Earlier versions of this document took
+The player number of whoever fired. Numbers are given in turn (the first player is 2), so after a rejoin it does not follow from the seat. Earlier versions of this document took
 it for a torpedo type. The type is not in the message: every game knows which torpedo
 a ship has loaded from its own copy of the ship, and changes come by opcode 0x1B.
 
@@ -66,15 +66,15 @@ a ship has loaded from its own copy of the ship, and changes come by opcode 0x1B
 
 | Bit | Name | Meaning |
 |-----|------|---------|
-| 0 | isReloading | Torpedo tube is in reload state |
-| 1 | subsysState | Subsystem enabled/disabled state |
+| 0 | play sound | Named so in the original's source |
+| 1 | skew fire | Named so in the original's source. The receiver takes bits 0 and 1 in the other order, so our server reads bit 1 as "heard" |
 | 2 | noTarget | If set: no target data follows (unguided torpedo) |
 
 **Conditional fields**: `targetObjectID` and `targetBBox` are present ONLY when bit 2 is clear (torpedo has a target).
 
 ### velocity (cv3)
 
-Ship velocity direction at the moment of fire. CompressedVector3: three signed bytes, each encoding a direction component as `round(component * 127.0)`, range -1.0 to +1.0.
+The torpedo's velocity direction at the moment of fire. CompressedVector3: three signed bytes, each encoding a direction component as `round(component * 127.0)`, range -1.0 to +1.0.
 
 ### targetObjectID (i32)
 
@@ -82,7 +82,7 @@ The network object ID of the torpedo's lock-on target. Only present when `!(flag
 
 ### targetBBox (cv4)
 
-Target bounding position, encoded as CompressedVector4: three direction bytes (same as cv3) plus a u16 magnitude (CompressedFloat16). The bounding sphere radius used for homing is an external scale parameter from the target's model data, not transmitted on the wire.
+Target bounding position, 4 bytes: three signed direction bytes, and one byte for the distance as a part of the target's radius, which each game takes from its own model data.
 
 Only present when `!(flags & 0x04)`.
 
@@ -117,26 +117,9 @@ MAX_TORPS = 16 (indices 0-15; only 1-15 are valid).
 
 ## Relay Behavior
 
-The server performs **opaque relay** of TorpedoFire messages:
+The original's host passes the message on unchecked and creates the torpedo in its own game; each peer computes hit and damage for itself.
 
-1. Receives the message from the firing client
-2. Forwards an identical copy to all other connected peers (excluding the sender)
-3. Also applies the torpedo creation locally on the server (the server creates and simulates the torpedo in its own game state)
-
-The server performs **no validation** of:
-- Whether the firing subsystem exists or is functional
-- Whether the torpedo type is valid for the firing ship
-- Whether the target object exists
-- Reload timing or ammunition counts
-
-Each receiving peer independently:
-1. Looks up the torpedo tube subsystem by `subsystemObjectID`
-2. Creates a torpedo of the specified type
-3. If a target is specified, sets up homing behavior
-4. Simulates the torpedo flight and hit detection locally
-5. Computes damage independently if the torpedo hits
-
-**Weapon damage is peer-local**: there is no authoritative server-side torpedo damage calculation. Each peer computes torpedo hit detection and damage independently.
+Our server differs: it drops a shot from a weapon the ship does not have or that is destroyed, writes the sender's player number into it, limits how fast damage counts, and is the only one that does the damage ([weapons](../protocol/weapons.md)).
 
 ---
 
@@ -159,9 +142,9 @@ From a 33.5-minute, 3-player FFA combat session:
 
 2. **Subsystem ID, not ship ID**: The `subsystemObjectID` identifies the specific torpedo tube, not the ship. Use the object ID range formula to determine the owning player.
 
-3. **Mod compatibility**: Mods may define torpedo types beyond index 15 (sent by opcode 0x1B). An implementation should not reject unknown ones — pass them through for the mod's scripts to handle.
+3. **Mod compatibility**: Mods may define torpedo types beyond index 15 (sent by opcode 0x1B). Our server drops a `0x1B` that names a slot the ship does not have.
 
-4. **Relay-only server**: The server's role is relay + local simulation. It does NOT need to validate or modify the torpedo data.
+4. **Not relay only**: our server checks the data and does the damage.
 
 ---
 

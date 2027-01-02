@@ -19,8 +19,8 @@ action locally, then broadcasts a notification to all other peers via the server
 
 **Direction**: Client → Server → All other clients (star topology relay)
 **Reliability**: All sent reliably (ACK required)
-**Relay behavior**: Server forwards the raw message to all connected peers except the
-original sender. No validation, no filtering, no deduplication.
+**Relay behavior**: The original's server forwards the raw message to all connected peers except the
+original sender, unchecked. Ours checks it first, and drops `0x0B` and `0x0C` ([events](../protocol/events.md)).
 
 ---
 
@@ -30,7 +30,7 @@ original sender. No validation, no filtering, no deduplication.
 |--------|------|---------------------|---------|---------------------|
 | 0x07 | StartFiring | 0x008000D7 | 0x8128 | 2,918 / 346 |
 | 0x08 | StopFiring | 0x008000D9 | 0x0101 | 1,448 / 339 |
-| 0x09 | StopFiringAtTarget | 0x008000DB | (unconfirmed) | 0 / 0 |
+| 0x09 | StopFiringAtTarget | 0x008000DB | 0x010C | 0 / 0 |
 | 0x0A | SubsystemStatusChanged | 0x0080006C | 0x0104 | 63 / 132 |
 | 0x0B | AddToRepairList | None (pass-through) | (unconfirmed) | 0 / 0 |
 | 0x0C | ClientEvent | None (pass-through) | (unconfirmed) | 0 / 0 |
@@ -82,19 +82,19 @@ Offset  Size  Type    Field                    Notes
 | 0x0104 | SubsystemControlEvent | +1 byte value | 18 bytes |
 | 0x0105 | CharEvent | +1 byte value | 18 bytes |
 | 0x010C | ObjPtrEvent | +4 byte object ID | 21 bytes |
-| 0x0866 | DeletePlayerEvent | +1 byte (team) | 18 bytes |
+| 0x0866 | DeletePlayerEvent | +1 byte (player number) | 18 bytes |
 | 0x8128 | StartFiringEvent | +8 bytes (target, aim point) | 25 bytes |
 | 0x812A | StartWarpEvent | +1 str_len + name + 4×f32 | Variable |
 
 **Notes on newly documented factories** (verified from 2-player stock dedi trace, Feb 2026):
 - **0x0104**: Used exclusively by SubsysStatus (0x0A). Same wire layout as CharEvent (0x0105)
   — 18 bytes, with one extra byte beyond the base event. Sibling class, different factory ID.
-- **0x0866**: Used exclusively by DeletePlayerUI (0x17). 18 bytes total, extra byte is team number.
+- **0x0866**: Used exclusively by DeletePlayerUI (0x17). 18 bytes total, extra byte is the player number.
 - **0x8128**: Used exclusively by StartFiring (0x07). 25 bytes total (17 base + 8 extra). Content
   of the 8 extra bytes: the target's object ID, then the point aimed at. StartFiring often comes as a **pair**
   (two identical reliable messages in the same datagram).
 - **0x812A**: Used exclusively by StartWarp (0x10). Variable length. After the 17-byte base event:
-  1 byte string length, N bytes set name, then 4 × float32 (destination X/Y/Z + warp speed).
+  1 byte string length, N bytes set name, then 4 × float32 (destination X/Y/Z + warp time in seconds).
 
 ---
 
@@ -115,11 +115,9 @@ When the server receives a GenericEventForward message:
 
 4. **Local dispatch**: Post the event to the local event system for processing.
 
-### Sender Gating
+### Whose events
 
-The handler only forwards events that originate from the **local player's own ship**. Events
-received from remote players are NOT re-forwarded, preventing infinite relay loops. The check
-is: `source_object_id` must belong to the receiving peer's player slot.
+A game sends events of its **own** ship. The original's host passes every one it receives on to the others; a client does not send a received one again. Our server checks the sender's ship where the message names it in the destination field, and not for `0x08` and `0x0A`; in `0x07`, `0x08` and `0x0A` the source field is 0.
 
 ### Relay Ratio
 

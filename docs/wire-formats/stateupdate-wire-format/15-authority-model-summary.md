@@ -17,3 +17,5 @@ Rate:      ~10 Hz                                 10 Hz near to 1 Hz far, for ea
 Anti-cheat: Sends subsys hash with Position       Verifies hash, kicks on mismatch
 ```
 
+The right-hand column is what the owner of a ship gets back. Every other player who is in the same part of the map also gets that ship's position, direction, speed and cloak from the server's copy: [what the server sends](../../protocol/state.md#what-the-server-sends).
+

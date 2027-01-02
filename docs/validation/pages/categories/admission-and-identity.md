@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Admission and identity |  |  | 14 | 2 |  | 7 |  | 23 |
+| Admission and identity |  |  | 14 | 2 |  | 7 | 1 | 24 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -31,3 +31,4 @@
 | [JOIN-16](../checks/JOIN-16.md) | In progress | Measured in paired games, not complete | Quitting or crashing players are reported to the others as by the original. Removal by the host works on ours too and looks alike, not graded yet. |
 | [JOIN-19](../checks/JOIN-19.md) | In progress | Measured in paired games, not complete | A changed game program file and a different game version are refused alike. |
 | [JOIN-21](../checks/JOIN-21.md) | In progress | Measured in paired games, not complete | A player whose torpedo destroys a ship after they leave or are cut off keeps the kill, on both. After a clean quit the points match too; after a cut-off they are not graded yet. |
+| [JOIN-24](../checks/JOIN-24.md) | Open | Not looked at | Two players who left come back at the same moment |

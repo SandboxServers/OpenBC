@@ -167,24 +167,29 @@ static const py_type SHIP = { "ShipClass", ship_attr };
  * that); the limit on its steps ends it here, and the log says what came of it. */
 enum { MANY_TRIES = 1000 };
 static int g_taken;
-FN(set_is_empty)
+py_val bc_script_place_is_free(py_vm *vm, const py_val *arg, int n, int place)
 {
-    IDLE;
     const bc_vec3_t *to = n > 1 ? bc_script_point_of(arg[0]) : NULL;
     if (!to) return py_raise(vm, "TypeError", "not a point");
     const f32 need = real(arg, n, 1);
     for (int i = 0; i < BC_SCRIPT_SHIPS; i++) {
         const bc_script_ship_t *s = &g_script_ships[i];
-        if (s->state != HERE || g_peers.peers[s->slot].ship.place != 0) continue;
+        if (s->state != HERE || g_peers.peers[s->slot].ship.place != place) continue;
         if (bc_vec3_len(bc_vec3_sub(g_peers.peers[s->slot].ship.pos, *to)) <= need + s->radius)
             return py_int(0);
     }
-    const bool is_free = bc_world_is_free(&g_world, 0, *to, need);
+    const bool is_free = bc_world_is_free(&g_world, (u8)place, *to, need);
     g_taken = is_free ? 0 : g_taken + 1;
     if (g_taken == MANY_TRIES)
         LOG_WARN("script", "%d places in a row for a ship lie in a planet or sun of %s: the script finds none, and the "
                  "ship stays where it was made, in it perhaps. This mission doesn't suit the map", MANY_TRIES, g_world.name);
     return py_int(is_free);
+}
+/* The server's own set: the map's, and in a campaign mission where the players are. */
+FN(set_is_empty)
+{
+    IDLE;
+    return bc_script_place_is_free(vm, arg, n, bc_script_story_on() ? bc_script_story_players_place() : 0);
 }
 FN(set_space) { IDLE; return bc_script_space(vm); }
 /* A campaign mission knows the set by the name it gave the players' region */
