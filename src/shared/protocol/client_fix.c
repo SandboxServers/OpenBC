@@ -347,6 +347,88 @@ static const char *const menus[] = {
     "    sys.OpenBC_note(\"menus\")",
 };
 
+/* See the original's Torpedo::SetContainingSet: it looks for the ships in the torpedo's own
+ * region only. */
+static const char *const light[] = {
+    "",
+    "# A torpedo lights the ship that fired it and the one it flies at, and takes its",
+    "# light off them as it ends. A ship that has gone to another region by then isn't",
+    "# found, its parts keep a light that is no more, and the game closes with \"Runtime",
+    "# Error! R6025\" as it draws that ship. The game makes the list of lights anew before",
+    "# it draws a region that is marked as changed. So for a while after a ship has changed",
+    "# region, every region is marked each time before it is drawn. Flight, hits and",
+    "# damage stay as they are. What marks a region is a light of its own: this one is",
+    "# black and is taken off everything.",
+    "_sLight = \"\"\"",
+    "OpenBC_dSeen = {}",
+    "OpenBC_lTimes = [0.0, -10.0]",
+    "ET_OPENBC_LIGHT = App.UtopiaModule_GetNextEventType()",
+    "",
+    "def OpenBC_LightAgain(fNow):",
+    "    pEvent = App.TGEvent_Create()",
+    "    pEvent.SetEventType(ET_OPENBC_LIGHT)",
+    "    pEvent.SetDestination(App.TopWindow_GetTopWindow())",
+    "    pTimer = App.TGTimer_Create()",
+    "    pTimer.SetTimerStart(fNow)",
+    "    pTimer.SetDelay(0.0)",
+    "    pTimer.SetDuration(0.0)",
+    "    pTimer.SetEvent(pEvent)",
+    "    App.g_kRealtimeTimerManager.AddTimer(pTimer)",
+    "",
+    "def OpenBC_LightMark(pObject, pEvent):",
+    "    try:",
+    "        fNow = App.g_kUtopiaModule.GetRealTime()",
+    "        OpenBC_lTimes[1] = fNow",
+    "        for pSet in App.g_kSetManager.GetAllSets():",
+    "            pLight = pSet.GetLight(\"OpenBC light\")",
+    "            if not pLight:",
+    "                pSet.CreateAmbientLight(0.0, 0.0, 0.0, 0.0, \"OpenBC light\")",
+    "                pLight = pSet.GetLight(\"OpenBC light\")",
+    "            if pLight:",
+    "                pLight.UnilluminateEntireSet()",
+    "        if fNow < OpenBC_lTimes[0]:",
+    "            OpenBC_LightAgain(fNow)",
+    "    except:",
+    "        import sys",
+    "        sys.OpenBC_note(\"light\")",
+    "",
+    "def OpenBC_LightMoved(pObject, pEvent):",
+    "    try:",
+    "        if not App.g_kUtopiaModule.IsMultiplayer():",
+    "            return",
+    "        pShip = App.ShipClass_Cast(pEvent.GetDestination())",
+    "        if not pShip:",
+    "            return",
+    "        idShip = pShip.GetObjID()",
+    "        if not OpenBC_dSeen.has_key(idShip):",
+    "            OpenBC_dSeen[idShip] = 1",
+    "            return",
+    "        fNow = App.g_kUtopiaModule.GetRealTime()",
+    "        OpenBC_lTimes[0] = fNow + 65.0",
+    "        if fNow - OpenBC_lTimes[1] > 2.0:",
+    "            OpenBC_LightAgain(fNow)",
+    "    except:",
+    "        import sys",
+    "        sys.OpenBC_note(\"light\")",
+    "\"\"\"",
+    "",
+    "try:",
+    "    import sys",
+    "    import App",
+    "    __import__(\"Multiplayer.MissionShared\")",
+    "    dModule = sys.modules[\"Multiplayer.MissionShared\"].__dict__",
+    "    if not dModule.has_key(\"OpenBC_dSeen\"):",
+    "        exec _sLight in dModule",
+    "        pTop = App.TopWindow_GetTopWindow()",
+    "        pTop.AddPythonFuncHandlerForInstance(dModule[\"ET_OPENBC_LIGHT\"],",
+    "            \"Multiplayer.MissionShared.OpenBC_LightMark\")",
+    "        App.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_ENTERED_SET, pTop,",
+    "            \"Multiplayer.MissionShared.OpenBC_LightMoved\")",
+    "except:",
+    "    import sys",
+    "    sys.OpenBC_note(\"light\")",
+};
+
 /* Adds the lines to buf at `at`, -1 when they do not fit */
 static int add_lines(u8 *buf, int buf_size, int at, const char *const *lines, size_t count)
 {
@@ -882,6 +964,11 @@ u32 bc_client_fix_earlier(u32 content)
         /* with the guard for a mod's menu */
         { 0xAC46A90Au, 17 }, { 0x09E05AE2u, 19 }, { 0x53614E9Bu, 21 }, { 0x27873F81u, 23 },
         { 0xA36048BDu, 25 }, { 0x6D480EF8u, 27 }, { 0x3E661B0Au, 29 }, { 0x87B26C7Bu, 31 },
+        /* with the part against a torpedo's light */
+        { 0xE9434811u, 33 }, { 0xC7237B38u, 35 }, { 0x52C522B2u, 37 }, { 0x199D1ED2u, 39 },
+        { 0x9323E9C5u, 41 }, { 0xA38F21ABu, 43 }, { 0xD6943A8Au, 45 }, { 0x1472145Bu, 47 },
+        { 0xFE4509EEu, 49 }, { 0x7E94E16Fu, 51 }, { 0x3F598DDAu, 53 }, { 0x4B6704E4u, 55 },
+        { 0x7FB11BC7u, 57 }, { 0xAB5FBE38u, 59 }, { 0x592FB57Au, 61 }, { 0x9CFD9C14u, 63 },
     };
     for (size_t i = 0; i < sizeof(sent) / sizeof(sent[0]); i++)
         if (sent[i].content == content) return sent[i].parts;
@@ -899,5 +986,6 @@ int bc_client_fix_text(u32 parts, u8 *buf, int buf_size)
     if (parts & BC_FIX_SYSTEMS) ADD(systems);
     if (parts & BC_FIX_STATIONS) ADD(stations);
     if (parts & BC_FIX_MENUS) ADD(menus);
+    if (parts & BC_FIX_LIGHT) ADD(light);
     return at;
 }

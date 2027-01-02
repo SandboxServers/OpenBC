@@ -242,6 +242,7 @@ static u32 offered_parts(void)
     u32 parts = 0;
     if (g_torpedo_fix) parts |= BC_FIX_TORPEDO;
     if (g_clock_fix) parts |= BC_FIX_TORPEDO | BC_FIX_CLOCK;
+    if (g_light_fix) parts |= BC_FIX_TORPEDO | BC_FIX_LIGHT;
     if (g_required_parts) parts |= BC_FIX_TORPEDO | g_required_parts;
     if (parts && bc_script_mission_menu_asks()) parts |= BC_FIX_MENUS;
     return parts;

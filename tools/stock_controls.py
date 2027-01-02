@@ -1025,6 +1025,7 @@ def run(a):
                         *(setup.get("again_with", []) if again else []),   # the second's own
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         *(["--clock-fix"] if setup.get("clock_fix") else []),
+                        *(["--light-fix"] if setup.get("light_fix") else []),
                         *(["--mend-first-switch"] if setup.get("mend_first_switch") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
                           if "named_after" in setup else []),

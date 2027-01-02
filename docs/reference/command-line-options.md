@@ -74,6 +74,8 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--no-torpedo-fix` | on | Doesn't offer it. It's there to overrule `torpedo_fix = true` in the settings file. |
 | `--clock-fix` | off | Offers the script with a second part, against the round clock that runs ever faster after changes of map; the torpedo fix comes with it, and the player is asked once. Where maps change between rounds, only a player who has this part is shown the time left, also on servers that don't offer it. |
 | `--no-clock-fix` | on | Doesn't offer that part. It's there to overrule `clock_fix = true`. |
+| `--light-fix` | off | Experimental. Offers the script with a part against a crash (`R6025`) about a minute after a ship that fired a torpedo has warped; the torpedo fix comes with it, and the player is asked once for both. |
+| `--no-light-fix` | on | Doesn't offer that part. It's there to overrule `light_fix = true`. |
 | `--console` | off | Reads [commands](console-commands.md) you type. |
 | `--rcon <port>` | off | Takes the same commands over TCP from [`tools/rcon.py`](../guides/remote-administration.md). Needs a secret of 16 bytes or more. |
 | `--rcon-secret-file <path>` | none | File with the secret for `--rcon`. Without it, the server reads `OPENBC_RCON_SECRET`. |
