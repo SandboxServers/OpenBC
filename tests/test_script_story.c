@@ -30,6 +30,8 @@ bc_script_ship_t *bc_script_ship_named(const char *name)
 {
     return !strcmp(name, g_script_ships[0].name) ? &g_script_ships[0] : NULL;
 }
+py_val bc_script_place_is_free(py_vm *vm, const py_val *arg, int n, int place)
+{ (void)vm; (void)arg; (void)n; (void)place; return py_int(1); }
 static char g_warped[160];
 bool bc_server_warp_ship(int slot, const char *module, int to, bc_vec3_t at, bc_vec3_t fwd,
                          bc_vec3_t up, f32 seconds)

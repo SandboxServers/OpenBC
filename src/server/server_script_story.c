@@ -701,6 +701,7 @@ static int place_of_region(const char *region)
     return place >= 0 && place < BC_MAX_PLACES && place != players_place() ? place : -1;
 }
 bool bc_script_story_in_players(int place) { return place == players_place(); }
+int bc_script_story_players_place(void) { return players_place(); }
 py_val bc_script_story_set_of(py_vm *vm, int place)
 {
     if (place == players_place()) return a_region(vm, bc_script_story_players_region());
@@ -715,11 +716,21 @@ FN(region_object)
     const bc_script_ship_t *s = n ? bc_script_ship_named(py_text(arg[0])) : NULL;
     return place >= 0 && s && g_peers.peers[s->slot].ship.place == place ? bc_script_a_ship(vm, s) : py_none();
 }
+/* pRegion.IsLocationEmptyTG(...): in a region the server has no place for, nothing is */
+FN(region_is_empty)
+{
+    IDLE;
+    const int place = place_of_region(g_regions[py_host_id(self) % MANY_REGIONS]);
+    return place < 0 ? py_int(1) : bc_script_place_is_free(vm, arg, n, place);
+}
 static py_val region_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "GetName", region_name } };
     const py_val own = FIND(LIST);
     py_val v;
+    if (!own.kind && !strcmp(name, "IsLocationEmptyTG") &&
+        strcmp(g_regions[py_host_id(self) % MANY_REGIONS], bc_script_story_players_region()))
+        return py_native(vm, "IsLocationEmptyTG", region_is_empty, self);
     if (own.kind || strcmp(g_regions[py_host_id(self) % MANY_REGIONS], bc_script_story_players_region()))
         return own.kind || strcmp(name, "GetObject") ? own : py_native(vm, "GetObject", region_object, self);
     /* The players' own, though not named as the map is: it has all the set has. */
