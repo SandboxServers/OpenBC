@@ -877,7 +877,12 @@ class Worker(lane.WorkerLane):
             argv += ["--cut", *map(str, link["cut"])]
         return argv + (["--tap"] if job["tap"] else [])
 
-    def environment(self, job):
+    def stored(self, programs):
+        """The store takes nothing from a flight unless who submitted it asked, with a file
+        data/telemetry.store among its programs."""
+        return bool(programs) and os.path.exists(os.path.join(programs, "data", "telemetry.store"))
+
+    def environment(self, job, programs=""):
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("OPENBC_")}
         # No limit on a telemetry file: a flight's is wanted whole, and room is checked here.
         # Older tools don't set this themselves, older programs don't read it.
@@ -893,6 +898,8 @@ class Worker(lane.WorkerLane):
             env["OPENBC_HOST_PICTURES"] = str(int(self.config["server_pictures"]))
         if job.get("mod"):
             env["OPENBC_MOD"] = job["mod"]
+        if not self.stored(programs):       # a telemetry.on that names a store sends live
+            env["OPENBC_TELEMETRY_NO_STORE"] = "1"
         if job["speed"] != 1:
             env["OPENBC_GAME_SPEED"] = str(job["speed"])
         for name in job["switches"]:
@@ -1016,7 +1023,7 @@ class Worker(lane.WorkerLane):
                     if turn:
                         turn.release(seats)
                     raise OSError("no free port for this seat")
-                unpacked = (attempt, out, began)
+                unpacked = (attempt, out, began, programs)
                 self.stage(ident, "flying")
                 if not bots:
                     self.takes_off(ident, True)
@@ -1027,7 +1034,8 @@ class Worker(lane.WorkerLane):
                     if third:
                         argv = argv + ["--third", third]
                     rc = self.run_once(argv,
-                                       self.environment(job), tools, out + ".console", stop,
+                                       self.environment(job, programs), tools,
+                                       out + ".console", stop,
                                        60 * job["minutes"])
                 finally:
                     beside = None if bots else self.takes_off(ident, False)
@@ -1069,7 +1077,7 @@ class Worker(lane.WorkerLane):
             shutil.rmtree(own, ignore_errors=True)
         if unpacked:        # what there is of a try that broke off is handed over too
             try:
-                self.pack(unpacked[1], unpacked[2])
+                self.pack(unpacked[1], unpacked[2], programs=unpacked[3])
                 self.bring_home(unpacked[1], results)
                 tries.append(unpacked[0])
             except Exception as error:
@@ -1121,15 +1129,16 @@ class Worker(lane.WorkerLane):
                 done = False
         return done
 
-    def hand_in(self, out):
-        """Where worker.json names the store's settings ("telemetry_store"), what the flight's
-        programs wrote goes there from this machine; it stays in the recording too. The rows
+    def hand_in(self, out, programs=""):
+        """Where the submit asked for it (stored) and worker.json names the store's settings
+        ("telemetry_store"), what the flight's programs wrote goes there from this machine;
+        it stays in the recording either way. The rows
         counted, for the record and for whoever would load them again; None if not done.
         A modded game's rows are not sent: they may carry the mod's own texts."""
         settings = self.config.get("telemetry_store") if hasattr(self, "config") else None
         files = sorted(f for f in glob.glob(os.path.join(glob.escape(out), "telemetry-*.zst"))
                        if os.path.getsize(f))
-        if not settings or not files:
+        if not settings or not files or not self.stored(programs):
             return None
         run = os.path.join(out, "run.json")
         if os.path.exists(run) and (wire.read_json(run) or {}).get("mod"):
@@ -1171,7 +1180,7 @@ class Worker(lane.WorkerLane):
                 about["server telemetry"] = "asked"
             else:
                 about["server telemetry"] = "no"
-            rows = self.hand_in(out)
+            rows = self.hand_in(out, programs)
             if rows:
                 about["telemetry rows"] = rows
             held = self.hold(out)
