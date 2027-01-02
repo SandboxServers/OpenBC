@@ -60,7 +60,7 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "overlap", "dialog", "nones",
-         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire")
+         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire", "census")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -2543,6 +2543,24 @@ def Percent(pSystem):
     return "%.2f" % fPercent
 
 
+# part: ship group index name id-counted-from-the-ship's most-condition
+# With the order "census": what this game built of each ship, once.
+def Census(pShip):
+    global LINES
+    LINES = 2000                        # one ship is some fifty lines at once
+    iGroup = 0
+    for pSystem in pShip.GetSubsystems():
+        lParts = [pSystem]
+        for i in range(pSystem.GetNumChildSubsystems()):
+            lParts.append(pSystem.GetChildSubsystem(i))
+        for i in range(len(lParts)):
+            pPart = lParts[i]
+            if pPart is not None and not App.IsNull(pPart):
+                Log("part", pShip.GetName(), iGroup, i, pPart.GetName(),
+                    pPart.GetObjID() - pShip.GetObjID(), "%.2f" % pPart.GetMaxCondition())
+        iGroup = iGroup + 1
+
+
 # ship: name id player x y z vx vy vz hull six-facings dead
 # parts: id last health,... health of each system and its parts, in the order of
 #        the game's own messages, * for 100%; over several lines, the last has 1
@@ -2567,6 +2585,8 @@ def Report():
             g_dMeasured[pOther.GetObjID()] = 1
             Log("size", pOther.GetName(), pOther.GetObjID(),
                 "%.4f" % pOther.GetRadius(), "%.3f" % pOther.GetMass())
+            if Order("census", "0") == "1":
+                Census(pOther)
         # The radius is the model's bounding sphere, which damage may change
         sRadius = "%.4f" % pOther.GetRadius()
         if g_dRadius.get(pOther.GetObjID()) != sRadius:

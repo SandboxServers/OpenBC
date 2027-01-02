@@ -3812,7 +3812,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         break;
     }
 
-    case BC_OP_PYTHON_EVENT2:
+    case BC_OP_TARGET_CHANGED:
         /* C->S only; server absorbs locally, does NOT relay (0 S->C in stock trace) */
         break;
 
@@ -4404,7 +4404,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
      * Kills the sender's own ship with no killer player.
      * Gate: must have an alive ship and the game registry loaded.
      * Scoring: a death for the sender; see process_ship_kill for Mission5. */
-    case BC_OP_HOST_MSG: {
+    case BC_OP_SELF_DESTRUCT: {
         if (!bc_parse_host_msg(payload, payload_len)) {
             LOG_WARN("game", "slot=%d malformed HostMsg", peer_slot);
             break;

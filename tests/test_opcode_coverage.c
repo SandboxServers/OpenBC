@@ -134,13 +134,13 @@ static void python_event2_absorbed(bc_test_client_t *cA, bc_test_client_t *cB)
 
     u8 payload[20];
     int len = bc_build_event_forward(payload, sizeof(payload),
-                                      BC_OP_PYTHON_EVENT2, data, 16);
+                                      BC_OP_TARGET_CHANGED, data, 16);
     CHECK(len == 17);
     CHECK(test_client_send_reliable(cA, payload, len));
 
     /* Should NOT be relayed to other clients */
     int recv_len = 0;
-    const u8 *msg = test_client_expect_opcode(cB, BC_OP_PYTHON_EVENT2,
+    const u8 *msg = test_client_expect_opcode(cB, BC_OP_TARGET_CHANGED,
                                                 &recv_len, OC_TIMEOUT);
     CHECK(msg == NULL);
 }
