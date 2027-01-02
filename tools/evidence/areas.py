@@ -170,7 +170,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'numbers_known|note_numbers|is_weapon|names_no_weapon', 'weapons updates'),
     (r'.*phaser.*|bc_let_go_beams|note_start_firing|note_stop_firing|show_who_fires|fire_flood_drops', 'weapons'),
     (r'scuttle|bc_lose_leaving_ship|bc_world_step', 'world wrecks'),
-    (r'apply_collision.*|handle_collision_effect', 'collision damage'),
+    (r'apply_collision.*|handle_collision_effect|bc_ship_collided', 'collision damage'),
     (r'system_of_type|announce_switch|note_system_switch', 'power'),
     (r'note_warp|place_of_create|tell_arrival|still_coming_in|ship_warping|beam_may_go_on|stop_beams_of_warp|bc_server_beam|bc_server_warp_ship|bc_server_warp_step', 'movement'),
     (r'anybody_hit|tell_no_place|lost_its_place', 'movement wrecks'),

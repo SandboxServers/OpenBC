@@ -1,9 +1,12 @@
 /* The ships as a mission's script sees them, their one set, and groups of ships by name. */
 #include "server_script_inside.h"
+#include "server_script_mission.h"
 #include "server_ships.h"
 
+#include "openbc/collision.h"
 #include "openbc/log.h"
 #include "openbc/movement.h"
+#include "openbc/server_dispatch.h"
 #include "openbc/server_state.h"
 
 #include <stdio.h>
@@ -134,6 +137,70 @@ FN(ship_put)
     if (g_in_play && s->slot >= BC_BASE_SLOT && s->state == HERE) bc_server_ships_put(s->slot, *to);
     return py_none();
 }
+/* --- running into each other --- */
+
+enum { MANY_THROUGH = (int)(sizeof(g_script_ships[0].through) / sizeof(i32)) };
+static int through_at(const bc_script_ship_t *s, i32 id)        /* -1: it does run into that one */
+{
+    int i = 0;
+    while (i < MANY_THROUGH && s->through[i] != id) i++;
+    return i < MANY_THROUGH ? i : -1;
+}
+FN(ship_collides) { WITH_SHIP; s->passes = !whole(arg, n, 0); return py_none(); }
+FN(ship_unhurt) { WITH_SHIP; s->unhurt = whole(arg, n, 0) != 0; return py_none(); }
+FN(ship_collides_with)                              /* EnableCollisionsWith(other, yes): both agree */
+{
+    WITH_SHIP;
+    bc_script_ship_t *other = n && py_host_type(arg[0]) == &SHIP ? bc_script_ship_by_id(py_host_id(arg[0])) : NULL;
+    if (!other || other == s) return py_none();
+    bc_script_ship_t *const both[2] = { s, other };
+    for (int i = 0; i < 2; i++) {
+        const i32 id = both[!i]->id;
+        int at = through_at(both[i], id);
+        if (whole(arg, n, 1)) { if (at >= 0) both[i]->through[at] = 0; }
+        else if (at < 0 && (at = through_at(both[i], 0)) >= 0) both[i]->through[at] = id;
+    }
+    return py_none();
+}
+
+/* One the server flies, whole or burning, without a number. One with a number is a player's to the
+ * original's host, which then does nothing itself: that player's game tells of it, or, where a
+ * mod gives a side's number to ships nobody flies, the mod's own script sees to it. */
+static bool runs_into_others(const bc_script_ship_t *s)
+{
+    const bc_peer_t *p = &g_peers.peers[s->slot];
+    return (s->state == HERE || s->state == BURNING) && s->slot >= BC_BASE_SLOT && !s->player && !s->passes &&
+           p->ship.object_id == s->id && (p->has_ship ? p->ship.alive : p->ship.dying_time > 0.0f);
+}
+/* Also with collisions off: on the original that is about players' ships only. */
+void bc_script_ships_collide(f32 dt)
+{
+    static bool touching[BC_SCRIPT_SHIPS][BC_SCRIPT_SHIPS];
+    if (!g_in_play) return;
+    for (int i = 0; i < BC_SCRIPT_SHIPS; i++) {
+        const bc_script_ship_t *a = &g_script_ships[i];
+        for (int j = i + 1; j < BC_SCRIPT_SHIPS; j++) {
+            const bc_script_ship_t *b = &g_script_ships[j];
+            bc_peer_t *pa = &g_peers.peers[a->slot], *pb = &g_peers.peers[b->slot];
+            const bool meet = runs_into_others(a) && runs_into_others(b) && through_at(a, b->id) < 0 &&
+                              bc_same_place(&pa->ship, &pb->ship);
+            const bc_ship_class_t *ca = meet ? bc_registry_get_ship(&g_registry, pa->class_index) : NULL;
+            const bc_ship_class_t *cb = meet ? bc_registry_get_ship(&g_registry, pb->class_index) : NULL;
+            bc_contact_t hit;
+            if (!ca || !cb) { touching[i][j] = false; continue; }
+            const bool before = touching[i][j];
+            const bc_vec3_t rest = { 0.0f, 0.0f, 0.0f };
+            if (!bc_ships_collide(&pa->ship, ca, &pb->ship, cb, &touching[i][j], dt, &hit)) continue;
+            /* a station stays where it is */
+            if (ca->server_only) pa->ship.vel = pa->ship.spin = rest; else bc_script_helm_pushed(a);
+            if (cb->server_only) pb->ship.vel = pb->ship.spin = rest; else bc_script_helm_pushed(b);
+            if (!before) LOG_INFO("script", "%s runs into %s", a->name, b->name);
+            if (!a->unhurt) bc_ship_collided(a->slot, hit.force_a, hit.at, before);
+            if (!b->unhurt) bc_ship_collided(b->slot, hit.force_b, hit.at, before);
+        }
+    }
+}
+
 FN(ship_attach)                                     /* what looks at who is near it */
 {
     WITH_SHIP;
@@ -144,11 +211,12 @@ static py_val ship_attr(py_vm *vm, py_val self, const char *name)
     static const entry LIST[] = {
         { "GetObjID", ship_id }, { "GetName", ship_name }, { "GetNetType", ship_kind },
         { "GetNetPlayerID", ship_player }, { "SetNetPlayerID", ship_set_player }, { "IsPlayerShip", ship_is_players },
-        { "GetScript", ship_script }, { "SetScript", ship_set_script }, { "SetCollisionsOn", no_answer }, { "SetTargetable", no_answer },
+        { "GetScript", ship_script }, { "SetScript", ship_set_script }, { "SetCollisionsOn", ship_collides }, { "SetTargetable", no_answer },
         { "GetRadius", ship_radius }, { "GetClonedModelRadius", ship_radius },
         { "IsDying", ship_dying }, { "IsDead", no },
         { "IsTypeOf", ship_is_a }, { "GetContainingSet", ship_set }, { "SetTranslate", ship_put },
-        { "AttachObject", ship_attach }, { "UpdateNodeOnly", no_answer }, { "DisableCollisionDamage", no_answer },
+        { "AttachObject", ship_attach }, { "UpdateNodeOnly", no_answer }, { "DisableCollisionDamage", ship_unhurt },
+        { "EnableCollisionsWith", ship_collides_with },
         { "CallNextHandler", no_answer },
     };
     py_val v = FIND(LIST);
