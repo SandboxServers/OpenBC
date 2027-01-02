@@ -37,3 +37,14 @@ counted and reported, not judged: they are unreliable and read late or lost.
 The third figure is the credit for damage done. Nothing measured here ties the difference to the
 freeze: our server logged more hull damage in the 105 run (1935) than in two others (1813, 1834).
 Why it credited less is not known. State updates sent into the freeze: 218 to 396, counted only.
+
+## The score figure without the freeze: rule, set before flying
+
+Three more pairs on the same build, scene `netbacklogfree` (the same, with no freeze), undrawn.
+The difference is **real** if either holds, and then goes to combat damage with the run's shots:
+
+- in any of the three, ours is more than 2 below the lowest of the three original runs, or
+- over all nine runs a side (frozen and not), ours' median is more than 2 below the original's.
+
+Otherwise it stands as one low value in nine that is not explained. Three pairs cannot rule out a
+rare cause.
