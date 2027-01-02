@@ -648,6 +648,24 @@ TEST(a_held_end_goes_ahead_of_the_new_round)
     ASSERT(place_of(1, BC_MSG_END_GAME) < place_of(1, BC_MSG_RESTART));
 }
 
+/* The original's scripts send the end of a game and the restart to all who are connected. */
+TEST(the_end_and_the_restart_reach_a_player_still_joining)
+{
+    const int states[] = { PEER_IN_GAME, PEER_LOBBY, PEER_CHECKSUMMING, PEER_WAITING };
+    one_ship();
+    mission1();
+    for (int i = 1; i <= 4; i++) {
+        g_peers.peers[i].state = states[i - 1];
+        bc_reliable_clear(&g_peers.peers[i].reliable_out);
+    }
+    bc_restart_round("test");               /* ends the round and begins the next */
+    for (int i = 1; i <= 3; i++) {
+        ASSERT_EQ(ends(i), 1);
+        ASSERT(place_of(i, BC_MSG_RESTART) > place_of(i, BC_MSG_END_GAME));
+    }
+    ASSERT_EQ(ends(4), 0);                  /* held for the next round: not here yet */
+}
+
 TEST(a_held_end_waits_out_another_warp_and_is_nobody_elses)
 {
     end_on_a_warper();
@@ -6084,6 +6102,7 @@ TEST_MAIN_BEGIN()
     RUN(who_warps_on_after_being_asked_not_to_is_removed);
     RUN(only_who_was_asked_can_be_removed);
     RUN(a_held_end_goes_ahead_of_the_new_round);
+    RUN(the_end_and_the_restart_reach_a_player_still_joining);
     RUN(a_held_end_waits_out_another_warp_and_is_nobody_elses);
     RUN(what_happens_before_a_held_end_arrives_counts_for_nothing);
     RUN(the_second_of_two_kills_at_the_limit_counts_and_says_the_end_again);

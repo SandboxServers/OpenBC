@@ -267,6 +267,13 @@ void bc_send_to_all(const u8 *payload, int payload_len, bool reliable)
     }
 }
 
+void bc_send_to_connected(const u8 *payload, int payload_len)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state >= PEER_CHECKSUMMING)
+            bc_queue_reliable(i, payload, payload_len);
+}
+
 bool bc_send_ship_as_it_is(int to_slot, int owner_slot)
 {
     /* [03][slot][team][class:4][id:4][species][pos:3f][turn:4f][heading:3 bytes]

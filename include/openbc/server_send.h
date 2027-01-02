@@ -40,6 +40,9 @@ void bc_relay_to_others(int sender_slot, const u8 *payload, int payload_len,
 
 /* Send a message to ALL peers (including the sender) reliably. */
 void bc_send_to_all(const u8 *payload, int payload_len, bool reliable);
+/* To everybody connected, those still joining too, but not who waits for the next round:
+ * as the original's scripts send the end of a game and the restart. */
+void bc_send_to_connected(const u8 *payload, int payload_len);
 
 /* Send a player the ship of another as it is now: where, how fast, how damaged. */
 bool bc_send_ship_as_it_is(int to_slot, int owner_slot);   /* false: not told */

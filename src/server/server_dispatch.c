@@ -476,11 +476,13 @@ static void send_end_game_to(int slot, i32 reason)
     if (eglen > 0) bc_queue_reliable(slot, eg, eglen);
 }
 
-/* The end of a round, to everybody in the game; to who is in warp once that is over. */
+/* The end of a round, to everybody connected, those still joining too, as the original's
+ * scripts send it; to who is in warp once that is over. */
 static void send_end_game(i32 reason)
 {
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_peers.peers[i].state >= PEER_IN_GAME && !end_held_back(i, reason))
+        if (g_peers.peers[i].state >= PEER_CHECKSUMMING &&
+            (g_peers.peers[i].state < PEER_IN_GAME || !end_held_back(i, reason)))
             send_end_game_to(i, reason);
 }
 
@@ -1655,7 +1657,7 @@ static void start_new_round(bool may_change_map)
      * It says nothing of the players' ships: each client clears those itself. */
     u8 rpkt[4];
     int rlen = bc_build_restart_game(rpkt, sizeof(rpkt));
-    if (rlen > 0) bc_send_to_all(rpkt, rlen, true);
+    if (rlen > 0) bc_send_to_connected(rpkt, rlen);
     bc_server_ships_leave(map_changed);
     reset_round_for_restart();
     /* No player's ship is deleted here. Each client clears its own at the restart
