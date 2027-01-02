@@ -1,0 +1,45 @@
+[{
+    "version": 1,
+    "about": "END-04: two attackers hurt a victim unequally, it has time to repair, and a third kills it. The victim is a scripted program (Delta). Rule, written before flying: 3 pairs; alike means the same players are credited on every screen, the kill goes to the third, each death and kill counts once, and each attacker's points are the same share of the three's total within 10 parts in 100 (damage varies hit by hit).",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0
+        },
+        "Beta": {
+            "ship": 5,
+            "at": "100 0 0",
+            "team": 0
+        },
+        "Gamma": {
+            "ship": 5,
+            "at": "200 0 0",
+            "team": 0
+        },
+        "limits": {}
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {},
+    "tolerance_from": "nothing measured here has a tolerance",
+    "steps": [
+      {"do": "crowd 1 240 galaxy 300,0,0 0 Delta 127.0.0.13", "watch": 3, "answer": "started", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "scores players", "events": []},
+      {"do": "beta beside Delta 0 40 0 3", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "order Beta attack Delta", "watch": 12, "answer": "ordered", "look": "", "events": []},
+      {"do": "order Beta hold", "watch": 3, "answer": "ordered", "look": "scores players", "events": []},
+      {"do": "beta beside Delta 900 0 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "gamma beside Delta 0 -40 0 3", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "order Gamma attack Delta", "watch": 6, "answer": "ordered", "look": "", "events": []},
+      {"do": "order Gamma hold", "watch": 3, "answer": "ordered", "look": "scores players", "events": []},
+      {"do": "gamma beside Delta -900 0 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 60, "answer": "waited", "look": "", "events": []},
+      {"do": "beside Delta 0 40 0 3", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do attack until Delta 0", "watch": 10, "answer": "ordered", "look": "scores players", "events": []}
+    ]
+}]
