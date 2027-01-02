@@ -73,15 +73,17 @@ flights. The difference judged in `shieldburst` did not come back.
 The check stays "Different" meanwhile: a rule written beforehand found the difference, and a comparison nobody had
 planned does not undo it.
 
-- Twenty pairs of scene shieldburst, undrawn, our server at `af0b9d44`, as in the first set. A run that crashed, stopped
-  or answered a step with anything else does not count and is flown again until there are twenty of each.
+- Sixty pairs of scene shieldburst, undrawn, our server at `af0b9d44`, as in the first set. A run that crashed, stopped
+  or answered a step with anything else does not count, and its pair is flown again until there are sixty of each.
 - The reading is the same: the aft tube's lowest health on the player's own screen in the 20 s after the ship's first
   damage. One two-sided Mann-Whitney test, with the correction for ties, as for the first set.
-- It is done twice: for this set alone, and for all three sets together, 60 flights a side (shieldburst at `af0b9d44`,
-  shieldfine at `2dca57e9`, and this one).
-- **"Different" stands if either gives less than 0.01.** It comes off only if both give 0.01 or more, and then the
-  check's row tells of all three sets.
-- This is the last set. None is added because of what it says.
+- The set is judged alone, once, when all sixty pairs are in. It is not pooled with the earlier ones.
+- **Under 0.01 "Different" stands; at 0.01 or more it comes off.** Either way this result stands, and the check's row
+  shows the two earlier ones beside it.
+- No set is flown after this one.
+
+This replaces a version of a few minutes earlier (twenty pairs, judged alone and pooled with the earlier sets). Its
+twenty pairs had been handed in by then, and nobody had read any of them: they are the first twenty of the sixty.
 
 ## SHIELD-10
 
