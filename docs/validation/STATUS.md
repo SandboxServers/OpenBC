@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**111 of 350 checks are closed.** 1906 runs are on record.
+**112 of 350 checks are closed.** 1906 runs are on record.
 
 ## By milestone
 
@@ -14,8 +14,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M3 Ship simulation | 40 | 1 | 33 | 5 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 8 | 65 | 3 |  | 1 |  | 6 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
-| M6 Release qualification | 37 | 16 | 14 |  | 4 | 3 |  |  |  |
-| **All** | **350** | **25** | **205** | **28** | **55** | **8** | **1** | **17** | **11** |
+| M6 Release qualification | 37 | 16 | 13 |  | 5 | 3 |  |  |  |
+| **All** | **350** | **25** | **204** | **28** | **56** | **8** | **1** | **17** | **11** |
 
 ## Seen on a build, not fixed
 
@@ -150,6 +150,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | AUDIT-06 | Correct the documents and names the message and event comparison found wrong | audit | audit-06.md with audit-02-messages.csv (61) and audit-02-events.csv (24); renames in #510 and #524. Second reading by evidence engineering: holds |
 | TX-0x1E | RequestObject — correlate 0x1E with stock captures and the dispatcher or mission script | packets | Build f6ea25ea against the original 81d884e1922c, farm with --tap, 1 January 2027, scene forgotship, three pairs, B:/openbc/farm/msg-rows3 (a new pilot command, forget: Alpha's copy alone loses Beta's ship, then Beta warps within the system). On all six flights Alpha sends 0x1E for Beta's ship once, reliably, 5 bytes, the same bytes, and gets 0x03 for that ship, reliably, to Alpha only; message_compare.py: 0 of 3 steps differ. Alpha has the ship again on both. Rule: rules/message-rows.md, values. |
 | RX-VERIFY_EXITED_WARP | verify exited warp — trigger through a legitimate stock action and identify the matching wire row | packets | Renewed on f6ea25ea against the original 81d884e1922c, 1 January 2027, scene forgotship, three pairs, B:/openbc/farm/msg-rows3: 0x1F (16 bytes, a warp within one system) goes reliably to both players on all six flights; message_compare.py: 0 of 3 steps differ. The server only sends this message; direction, framing and bytes over a change of system are TX-0x1F's proof (scene places2, three pairs). Rule: rules/message-rows.md, values. |
+| NET-06 | Repeat duel and respawn with 80 and 180 ms RTT, jitter, 1 and 3 percent loss, then short outage | statistics | Build d93e8ea4 against the original, undrawn, 1 January 2027, scene netduel, five runs a server in each cell (80 and 180 ms, 1 and 3 percent loss, one outage of 5 s) with controls and repeats, B:/openbc/farm/net06 and net06r; rule written before flying (net06-rule.md), figures in net06-result.md: drops, scores, unseen deaths and ships, observer lag and resync all within the rule. |
 
 ## Could not be settled yet
 
@@ -262,7 +263,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | NET-01 | Compare connect, clock sync, first reliable messages, combined traffic and idle heartbeat | Packing only, measured by M0 closeout on 31 December from the tapped recordings of 73 pairs since 29 December (list build-win/shared/net01-packing-folders.tsv, script net01-packing.py; no loss, not 8 players). Server to player, original / ours: 10.4 / 10.1 datagrams a second, 569 / 549 bytes a second, 2.21 / 2.02 messages a datagram, mean 53 / 55 bytes, largest 506 / 512, busiest second median 762 / 750 and worst 3,318 / 3,178, five or more messages in 5.0 % / 1.4 % of datagrams. Not measured: connect order, clock sync, acknowledgement, idle heartbeat, cadence without a ship. |  |
 | NET-02 | Delay, lose, duplicate and reorder reliable sends and acknowledgements | Loss only, 40 to 90 ms late each way. Our server refused what was more than 64 behind a lost message, and at 3% new ships reached it up to 16 s late (fights-world/v*; 4 of 39 over 2 s, original 0 of 42). With 512 held (ff119cc, 4491564): at 3% 1 of 60 at 2.5 s, original 0 of 62 (w*); at 10% 0 of 42, original 0 of 45 (x*). Not done: duplicates, reordering, retry cadence, sequence wrap |  |
 | NET-05 | At maximum humans cause two deaths during join while one peer lags | 1 January, world consistency (net05-rule.md, version 2, three pairs, B:/openbc/farm/net05-v2, f18ad5a3, undrawn): passes its rule; version 1 stands as failed. Not closed: the scene is not shown to be the same undrawn, and the grade also asks for the queue's peak, which no run measured. To close: three drawn pairs with the queue measured, or an owner's word. |  |
-| NET-06 | Repeat duel and respawn with 80 and 180 ms RTT, jitter, 1 and 3 percent loss, then short outage | 1 January, build d93e8ea4, undrawn, scene netduel, rule written before flying (net06-rule.md, net06-result.md; headless testing, B:/openbc/farm/net06 and net06r): no difference from the original that repeats in drops, scores, unseen deaths or ships, or lag. Not closed: the rule's fifth measure, resync after the outage, is not in the result. |  |
 | NET-12 | Provoke each of the four events in 0x06 once: system added, repaired, not repairable, ship exploding | Packet taps of earlier flights, 49 pairs from 47 scenes: same class, source, destination, length and reliability. |  |
 | OPS-02 | Choose explicit stock data and manifest, then ambiguous, absent, oversized or incomplete registry | test_registry: data that does not fit is refused. Absent and incomplete data are not covered |  |
 | OPS-04 | Run auto restart default 30 seconds, custom delay, disabled zero, early restart and everyone leaving | Staged fight next_round, with a delay of 3 s. The default, 0, early restart and everybody leaving are not covered |  |
