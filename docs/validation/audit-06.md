@@ -1,8 +1,10 @@
 # AUDIT-06: names and directions found wrong, and what was done
 
-The comparison behind AUDIT-02 was not saved as a list. This is a new one, made by the documentation work on
-2026-12-31 and 2027-01-01 from the RX-* and TX-* rows of [checks.csv](checks.csv) and from comparing every protocol
-page with the code, the recordings and the original's rebuilt source. It is that work's own comparison, not the lost one.
+AUDIT-02's own list of 27 December was never in the repository; it was found again in the project's working records on
+1 January. The rows below come from the documentation work's comparison of the RX-* and TX-* rows of
+[checks.csv](checks.csv) and of every protocol page with the code, the recordings and the original's rebuilt source, then
+held against that list. What the list says about documents is mended; what it says about how our server behaves is not
+part of this audit and was not checked again here.
 
 ## Found and mended
 
@@ -26,6 +28,9 @@ page with the code, the recordings and the original's rebuilt source. It is that
 | `0x07`-`0x12`, `0x15`, `0x19`, `0x1A`, `0x1E` | Torpedo flags and fields; our server checks what it passes on | wire format pages, `d0102be8` |
 | Check titles `TX-0x17`, `TX-0x29` | Old names | `#481` (evidence engineering) |
 
+| From AUDIT-02's list: `0x13`, `0x2A`, `0x41` | `0x13` is sent without the guarantee; `0x2A` goes client to server only; `0x41` starts at a client | protocol reference, this change |
+| From AUDIT-02's list: ship-data checksum | Said to be dead code in multiplayer; the original runs it there | [page](../bugs/subsystem-integrity-hash.md), this change |
+
 ## Found and left: names in the code
 
 These are code, not documents; they are for the code's owner.
@@ -41,6 +46,8 @@ These are code, not documents; they are for the code's owner.
 | `opcodes.c`, transport names `0x00`, `0x05` | Keepalive, ConnectACK | Who a peer is; the goodbye |
 | `opcodes.c`, transport name `0x06` | Disconnect | Not one of the seven types on the [transport page](../protocol/transport-layer.md); the goodbye is `0x05` |
 | `handshake.c`, comment on `0x17` | "0-based game slot"; `0x00060005` at disconnect | The network number; nothing is sent so for a leaver |
+| `opcodes.h`, `BC_OP_BOOT_PLAYER`, `BC_OP_UI_SETTINGS` | Boot player; UI settings | No original handles game message `0x04`; `0x16` is the collision setting |
+| `opcodes.h`, comment on the torpedo type event | The receiver's number | The sender's (notify) number, by AUDIT-02's list |
 | `include/openbc/gamespy.h`, comments | gamever 1.1, location 0, trailing backslash | 60, 1, none |
 
 ## Every page, against what
