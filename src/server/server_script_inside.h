@@ -254,8 +254,10 @@ bool   bc_script_story_takes(py_val to, py_val about);
 void   bc_script_story_starting(bool starting);     /* "the player" waits to be made */
 void   bc_script_story_joined(int slot);           /* told the goals and a running cutscene */
 u32    bc_script_story_steps(void);                 /* its calls took in the last tick */
-/* A region of the mission's that is not the map's, where no ship is made */
-bool   bc_script_story_elsewhere(py_val set);
+/* The mission's regions. One that is on the server's maps is a real place. */
+int    bc_script_story_place_of(py_val set);        /* -1: no ship can be there; -2: no region */
+py_val bc_script_story_set_of(py_vm *vm, int place);  /* the region a ship in that place is in */
+bool   bc_script_story_in_players(int place);
 const char *bc_script_story_region_of(py_val set);
 const char *bc_script_story_players_region(void);
 /* A named place the mission has made in that region */

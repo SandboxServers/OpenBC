@@ -1,6 +1,6 @@
 [{
     "version": 1,
-    "about": "ORD-02, ORD-04: torpedoes fired singly, in twos and in fours, each with a second order while only some tubes are ready; then without a target; then with the target astern, for the aft tubes, with and without a target. Rule, set before flying: 3 runs a side, per fire order the number of torpedoes the shooter's game launched and the tubes left ready are alike if ours stay within what the original's runs give; launch place from the ship within 0.3 units and way within 5 degrees.",
+    "about": "ORD-02, ORD-04: torpedoes fired singly, in twos and in fours, each with a second order while only some tubes are ready; then without a target; then with the target astern, for the aft tubes, with and without a target. Rule, set before flying: 3 runs a side, per fire order the number of torpedoes the shooter's game launched and the tubes left ready are alike if ours stay within what the original's runs give; launch place from the ship within 0.3 units and way within 5 degrees. Added 1 January before the drawn pairs (skew: group fire, twos and fours, skews the tubes' shots): the same tubes fire in the same order as in the original's runs; each launch point off its line of flight, in the shooter's frame, within the original's range widened by 0.05; the time between the launches of one order within the original's range widened by 0.1 s; speed within 5 % of the original's; and no torpedo takes shield or hull off the ship it came from.",
     "setup": {
         "mission": "Mission1",
         "map": 3,

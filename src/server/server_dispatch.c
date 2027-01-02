@@ -2788,12 +2788,16 @@ static void tell_arrival(i32 ship_id, const char *region)
 #define ARRIVAL_FLOWN 8.0f
 #define ARRIVAL_LIMIT 20.0f
 
+/* False: the ship is gone. A script's ships are harmed as the players' are; stations of a
+ * game without one are left out: of them only Mission5's starbase can stand in something
+ * that harms it, Multi6's nebula (CONTACT-06, open). */
 bool bc_world_step(int slot, f32 dt)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
     bc_ship_state_t *ship = &peer->ship;
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
     if (!cls || !peer->has_ship || !ship->alive) return false;
+    if (slot >= BC_BASE_SLOT && !bc_script_mission_on()) return true;
     if (bc_ship_warp_tick(ship, dt)) {
         const char *region = bc_world_place_name(&g_world, ship->place);
         LOG_DEBUG("game", "slot=%d out of warp in %s", slot, region);

@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Admission and identity |  |  | 15 | 2 |  | 6 |  | 23 |
+| Admission and identity |  |  | 14 | 2 |  | 7 |  | 23 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -15,7 +15,6 @@
 | [JOIN-07](../checks/JOIN-07.md) | To renew | Measured in paired games | Join settings match, with collisions on or off and renamed players. The modem bit is unset on both hosts that are not on a dial-up line; only an original host on one sets it. |
 | [JOIN-09](../checks/JOIN-09.md) | To renew | Measured in paired games | Joining during the results works alike, but after a restart the original keeps newcomers out and ours lets them in, which is deliberate. |
 | [JOIN-10](../checks/JOIN-10.md) | To renew | Measured in paired games | A player who waits before choosing a ship is treated as on the original, however long they wait in the tries made. |
-| [JOIN-11](../checks/JOIN-11.md) | To renew | Measured in paired games | Leaving at any stage looks alike to the others on both servers. |
 | [JOIN-13](../checks/JOIN-13.md) | To renew | Measured in paired games | The ban list behaves as the original's, and ours also bans by the address the packets come from, a decided difference. Not tried from outside a router. |
 | [JOIN-14](../checks/JOIN-14.md) | To renew | Measured in paired games | A ship whose figures were changed after the file check is thrown out at once, alike on both. Ours did not check this before. |
 | [JOIN-17](../checks/JOIN-17.md) | To renew | Measured in paired games | Every player is told the same names and numbers as on the original, after three fixes. |
@@ -27,6 +26,7 @@
 | [JOIN-12](../checks/JOIN-12.md) | Different | Measured in paired games, not complete | Straight back, ours takes a player again; the original often fails. Owner: right after a lost connection; what a player who left by the menu gets is still open. |
 | [JOIN-01](../checks/JOIN-01.md) | In progress | Recorded notes, no paired runs | With two seats both servers take two players and turn away a third with the same text. Larger servers are not compared. |
 | [JOIN-03](../checks/JOIN-03.md) | In progress | Measured in paired games, not complete | Reconnecting from the same address and port behaves alike. Separate addresses, and two players behind one address, are not tried. |
+| [JOIN-11](../checks/JOIN-11.md) | In progress | Measured in paired games, not complete | Leaving looks alike for those who stay. Reopened: shots passed through a leaver's burning wreck on ours, not on the original; mended, but not yet flown with beams or a newcomer in the seat. |
 | [JOIN-15](../checks/JOIN-15.md) | In progress | Measured in paired games, not complete | A full server, a wrong password, a ban and removal by the host are refused or told as by the original; removal is not graded. Other reasons for refusal are still to be tried. |
 | [JOIN-16](../checks/JOIN-16.md) | In progress | Measured in paired games, not complete | Quitting or crashing players are reported to the others as by the original. Removal by the host works on ours too and looks alike, not graded yet. |
 | [JOIN-19](../checks/JOIN-19.md) | In progress | Measured in paired games, not complete | A changed game program file and a different game version are refused alike. |
