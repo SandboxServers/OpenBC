@@ -67,6 +67,12 @@ hit reached the hull while the generator was off, and again at alert level 0, an
 5 and 6 flights every hit stayed on the shield. With the generator back on every hit stayed on the shield in all
 twenty. Over both sets, 40 flights: undrawn, SHIELD-05 reads as the rule asks.
 
+**SHIELD-05 with the screens drawn, settled before its flights:** twelve pairs, not three, as nobody can choose whether
+a host is told. All twelve count and none is dropped, but for a run that crashed, stopped or answered a step with
+anything else, which is flown again. The check closes if every burst reads as the table asks and both cases, told and
+not told, show on both servers. If a case never shows on one of them, the check stays open and its row says so; no
+more pairs are added for it. The undrawn flights support and do not close.
+
 **SHIELD-09, the cause: no difference in either test.** Second leak over 1.5 points: 15 of 20 on the original, 10 of 20
 on ours (p = 0.19). Tube gets under half a point back: none on either (the limit was badly chosen: the tube gets a
 little back later even where it waited). Not asked beforehand: the tube's lowest health on the player's screen, read as
