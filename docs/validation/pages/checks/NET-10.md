@@ -17,7 +17,7 @@
 
 Shown by `packets`: Build 8856b4d8 against the original 81d884e1922c, farm with --tap, 2 January 2027, rule rules/net-10.md with both additions committed before these runs; scenes netstopplay, netstopchoosing and netstopresults, three pairs each, without loss (net10-clean3) and with 30 % loss (net10-loss3). Every player's game said the server was gone on both: without loss in 0.1 to 1.1 s on the original and within 0.13 s on ours, with loss within 3.4 s and 3.1 s. The goodbye had the next number on both, its repeats came 1, 2, 3, 4, 5 s apart and ended within 15 s, and none left more than 1 s after an acknowledgement had arrived. (The goodbye is repeated at those intervals, not every 0.5 s as the check's expectation had it.) One thing the original sends and ours does not: after its goodbye it also tells each player that the other one has gone; by then both have left on the goodbye.
 
-Build 8856b4d8 against the original 81d884e1922c, farm with --tap, 2 January 2027, rule rules/net-10.md with both additions committed before these runs; scenes netstopplay, netstopchoosing and netstopresults, three pairs each, without loss (net10-clean3) and with 30 % loss (net10-loss3). Every player's game said the server was gone on both: without loss in 0.1 to 1.1 s on the original and within 0.13 s on ours, with loss within 3.4 s and 3.1 s. The goodbye had the next number on both, its repeats came 1, 2, 3, 4, 5 s apart and ended within 15 s, and none left more than 1 s after an acknowledgement had arrived. (The goodbye is repeated at those intervals, not every 0.5 s as the check's expectation had it.) One thing the original sends and ours does not: after its goodbye it also tells each player that the other one has gone; by then both have left on the goodbye.
+Build 8856b4d8 against the original 81d884e1922c, farm with --tap, 2 January 2027, rule rules/net-10.md with both additions committed before these runs; scenes netstopplay, netstopchoosing and netstopresults, three pairs each, without loss (net10-clean3) and with 30 % loss (net10-loss3). Every player's game said the server was gone on both: without loss in 0.1 to 1.1 s on the original and within 0.13 s on ours, with loss within 3.4 s and 3.1 s. The goodbye had the next number on both, its repeats came 1, 2, 3, 4, 5 s apart and ended within 15 s, and none left more than 1 s after an acknowledgement had arrived. (The goodbye is repeated at those intervals, not every 0.5 s as the check's expectation had it.) One thing the original sends and ours does not: after its goodbye it also tells each player that the other one has gone; by then both have left on the goodbye. 2 January 2027, the difference mended (eafc28c7, pull request 571) and flown drawn: three pairs of netstopplay on a clean line (net10-drawn2). Every player's game said the server was gone, within 0.11 s on ours and 0.5 s on the original; on both the second player was told that the first had left; no crash, no hang and no error after the stop. Four further tries (one ours, three original) failed while joining, before any stop, and were flown again.
 
 **Finding:** checked
 
@@ -25,7 +25,7 @@ Build 8856b4d8 against the original 81d884e1922c, farm with --tap, 2 January 202
 
 **Issue:** 221
 
-**Fixed or seen in:** 8856b4d8
+**Fixed or seen in:** eafc28c7
 
 ## Paired runs
 
