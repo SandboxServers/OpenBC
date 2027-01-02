@@ -17,4 +17,4 @@
 | [SPAWN-07](../checks/SPAWN-07.md) | In progress | Recorded notes, no paired runs | Torpedoes of a player who leaves still hit, and nobody is credited, alike on both. A kill by such a torpedo is not tried. |
 | [SPAWN-08](../checks/SPAWN-08.md) | In progress | Measured in paired games, not complete | A newcomer taking a just-vacated seat can be invisible to others; ours now avoids this on purpose by resting the seat and removing the wreck. |
 | [SPAWN-09](../checks/SPAWN-09.md) | In progress | Measured in paired games, not complete | A ship appearing on a leftover wreck is thrown off course on both; ours now removes the wreck first, on purpose. Other hulls and delays are untried. |
-| [SPAWN-10](../checks/SPAWN-10.md) | Open | Not looked at | Not compared. Ours announces a computer ship's warp only for story missions and the lab's warp order. |
+| [SPAWN-10](../checks/SPAWN-10.md) | Open | Recorded notes, no paired runs | Not compared. Mod flights: the original sends players no StartWarp for a computer ship's warp, only EnterSet on arrival; ours sends StartWarp in story missions (read, not flown). |

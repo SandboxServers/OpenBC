@@ -224,6 +224,27 @@ def place(folder):
     return os.path.normcase(os.path.normpath(folder))
 
 
+def read_queue(farm):
+    """The scheduler's queue: queue.json, and what is settled in ended.jsonl (tools/farm/wire.py,
+    which the copy of mission control that serves the public page does not have). None if the queue
+    cannot be read. queue.json first: a job leaves it only once it is in the archive."""
+    queue = read_json(os.path.join(farm, 'queue.json'))
+    if not isinstance(queue, dict):
+        return None
+    settled = {}
+    try:
+        with open(os.path.join(farm, 'ended.jsonl'), 'rb') as f:
+            for line in f:
+                try:
+                    ident, text = line.decode('utf-8').split('\t', 1)
+                    settled[ident] = json.loads(text)
+                except (ValueError, UnicodeDecodeError):
+                    continue
+    except FileNotFoundError:
+        pass
+    return {**settled, **queue}
+
+
 def folders_of(farm, jobs):
     """Where the scheduler put the recordings of these jobs, as its queue said when drawn() last read it."""
     with KNOWN_LOCK:
@@ -253,7 +274,7 @@ def drawn(farm, jobs):
         new = [j for j in jobs if j.get('state') != 'queued' and settled.get(j['id'], ('',))[0] != j.get('started')]
         ended = {j['id'] for j in jobs if j.get('ended')}
         if new or ended - kept['ended'] or now - kept['at'] > 30:
-            queue = read_json(os.path.join(farm, 'queue.json'))
+            queue = read_queue(farm)
             if isinstance(queue, dict):
                 kept['at'], draws, still = now, {}, {}
                 for j in jobs:

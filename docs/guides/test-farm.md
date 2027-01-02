@@ -117,6 +117,15 @@ it than the machine was qualified with is marked as not from a trusted machine. 
 machine is then judged good with more, `farm.py release NAME --state S` (`--dry-run`
 first) trusts what flew below that count, run by run, where its halts are within the limit.
 
+## The queue's files
+
+The scheduler keeps the queue in two files in its folder. `queue.json` holds what is queued,
+flying or ended within the last hour, and is written within ten seconds of a change (what is
+handed in or ordered, at once). `ended.jsonl` holds the settled jobs, one a line, appended to
+and never rewritten; in it the later line of a job counts, and `queue.json` over both. Read
+the two together with `wire.read_queue(S)`. A scheduler older than this reads `queue.json`
+alone and would not know the settled jobs.
+
 ## A server reached over ssh
 
 No port is opened and no firewall rule made: the scheduler stays on 127.0.0.1 and this PC
@@ -124,6 +133,12 @@ opens a tunnel, so that a worker on the server asks its own 127.0.0.1.
 
     python tools/farm/farm.py kit NAME --server --address 127.0.0.1 --out DIR --state S
     python tools/farm/farm.py tunnel SERVER [SERVER ...] --state S     # keeps them open
+
+A tunnel that drops is opened again by itself, after a minute at most. After a gap in the
+line the server may still hold the dead session, and with it the port: ssh then ends saying
+the remote port forwarding failed, again and again. End that session on the server (it is
+your own user's `sshd` process with nothing running under it); what flew there goes on, as
+long as nobody else has been given its jobs meanwhile.
 
 The games draw nothing and need no card. Without a logged-on user they run in a window
 station nobody sees; on this PC eight fights at once in such a station all flew. A server

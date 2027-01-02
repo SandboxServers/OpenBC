@@ -67,6 +67,7 @@ static struct {
     char region[24];                /* the players': where their ship is made; else the map's */
     /* What still holds, for who joins later: by name, as it could be saved. */
     char goals[MANY_GOALS][64], watched[64];
+    bool marked[MANY_REGIONS];      /* a region whose own markers have been read */
 } g_s;
 
 static action *of_number(u32 number)
@@ -928,7 +929,32 @@ static const py_type REGION = { "SetClass", region_attr };
 
 /* A campaign mission makes some of its regions through the game's own script of each,
  * Systems.<system>.<region>, which builds suns and planets for the eye: the region is ours. */
-FN(system_start) { IDLE; return py_none(); }
+/* A region's markers are in the game's own script of it, and only they are wanted of it:
+ * its suns and planets are the server's map's. */
+static void load_markers(py_vm *vm, const char *module)
+{
+    const char *dot = strrchr(module, '.');
+    if (!dot || strncmp(module, "Systems.", 8)) return;
+    (void)a_region(vm, dot + 1);            /* it has a number now, whatever set it is given as */
+    int at = 0;
+    while (at < g_region_count && strcmp(g_regions[at], dot + 1)) at++;
+    if (at == g_region_count || g_s.marked[at]) return;
+    g_s.marked[at] = true;
+    const py_val m = py_run_file(vm, module);
+    py_val fn, code, count, result, name = py_str(vm, dot + 1);
+    /* most take the region's name; a few of the game's take nothing */
+    if (m.kind && py_get(vm, m, "LoadPlacements", &fn) && py_get(vm, fn, "func_code", &code) &&
+        py_get(vm, code, "co_argcount", &count))
+        py_call(vm, fn, &name, py_number(count, 1.0) == 0.0 ? 0 : 1, &result);
+    else if (!m.kind) LOG_WARN("script", "No script for the markers of %.60s: what a mission puts at one is not there", dot + 1);
+}
+FN(system_start)
+{
+    IDLE;
+    py_val name;
+    if (py_get(vm, self, "__name__", &name)) load_markers(vm, py_text(name));
+    return py_none();
+}
 FN(system_menus) { IDLE; return bc_script_for_the_eye(vm); }
 FN(system_set)
 {
@@ -957,7 +983,9 @@ FN(setup_region)
 {
     IDLE;
     const char *module = n ? py_text(arg[0]) : "", *dot = strrchr(module, '.');
-    return a_region(vm, dot ? dot + 1 : module);
+    const py_val region = a_region(vm, dot ? dot + 1 : module);
+    load_markers(vm, module);
+    return region;
 }
 
 int bc_script_story_place_of(py_val set)

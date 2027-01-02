@@ -114,6 +114,12 @@ static const char CAMPAIGN[] =
     "\tApp.STTopLevelMenu_Cast(App.STButton_CreateW('y')).GetSubmenu('x').SetDisabled()\n"
     "\tApp.STButton_Cast(App.STButton_CreateW('x')).SetEnabled()\n"
     "\tApp.CharacterClass_Cast(None)\n"
+    "\tmark = App.PlacementObject_GetObjectBySetName('Yard', 'SystemMark')\n"
+    "\tif mark == None: raise ValueError\n"
+    "\timport Systems.Made.Broken\n"
+    "\tif Systems.Made.Broken.GetSet() == None: raise ValueError\n"
+    "\tMissionLib.SetupSpaceSet('Systems.Made.Broken')\n"
+    "\tif App.PlacementObject_GetObjectBySetName('Here', 'HereMark') == None: raise ValueError\n"
     "\tMissionLib.SetMaxTorpsForPlayer('Photon', 10)\n"
     "\tif MissionLib.GetEpisode() == None or MissionLib.GetMission() == None: raise ValueError\n"
     "\tif MissionLib.IsInSameSet('Gone1'): raise ValueError\n"
@@ -218,6 +224,13 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
         !strcmp(path, "Multiplayer/Modifier.py") || !strcmp(path, "AI/__init__.py") ||
         !strcmp(path, "AI/Compound/__init__.py") || !strcmp(path, "Systems/__init__.py") ||
         !strcmp(path, "Systems/Made/__init__.py")) text = "x = 1\n";
+    else if (!strcmp(path, "Systems/Made/Here.py"))
+        text = "import App\ndef LoadPlacements():\n\tApp.Waypoint_Create('HereMark', 'Here', None)\n";
+    else if (!strcmp(path, "Systems/Made/Broken.py")) text = "def (\n";
+    else if (!strcmp(path, "Systems/Made/Yard.py"))
+        text = "import App\ndef LoadPlacements(sSetName):\n"
+               "\tkThis = App.Waypoint_Create('SystemMark', sSetName, None)\n"
+               "\tkThis.SetStatic(1)\n\tkThis.SetTranslateXYZ(-300, 700, 5)\n";
     else if (!strcmp(path, "Multiplayer/MissionShared.py")) text = SHARED;
     else if (!strcmp(path, "Multiplayer/Episode/Story/Story.py")) text = g_story;
     else if (!strcmp(path, "Story/Made/Up.py")) {
@@ -332,7 +345,10 @@ static void time_goes(f32 seconds)
         for (int s = 1; s < bc_ship_slots(); s++) {
             bc_peer_t *p = &g_peers.peers[s];
             bc_ship_dying_tick(&p->ship, bc_registry_get_ship(&g_registry, p->class_index), 0.1f);
-            if (s >= BC_BASE_SLOT && p->has_ship) bc_script_mission_flies(s, 0.1f);
+            if (s >= BC_BASE_SLOT && p->has_ship) {     /* as the server's own loop does */
+                bc_script_mission_flies(s, 0.1f);
+                bc_world_step(s, 0.1f);
+            }
         }
         bc_server_ships_tick(0.1f);
     }
@@ -578,7 +594,10 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     ASSERT(has_op(2, BC_OP_START_WARP));
     forget();
     ASSERT(!bc_send_ship_as_it_is(2, guard));
-    time_goes(8.0f);
+    const f32 left_at = g_game_time;
+    while (g_peers.peers[guard].ship.place == BC_PLACE_WARPING && g_game_time < left_at + 8.0f) time_goes(0.1f);
+    ASSERT(g_game_time - left_at > 4.0f);         /* ticked once a step, not twice */
+    time_goes(left_at + 8.0f - g_game_time);
     ASSERT(g_peers.peers[guard].ship.place != BC_PLACE_WARPING);
     ASSERT(!bc_same_place(&g_peers.peers[guard].ship, &g_peers.peers[1].ship));
     ASSERT(g_peers.peers[guard].ship.pos.x > 39.0f && g_peers.peers[guard].ship.pos.x < 41.0f);

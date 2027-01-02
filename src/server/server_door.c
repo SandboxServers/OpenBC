@@ -458,6 +458,7 @@ void bc_waiting_tick(u32 now_ms)
 
 static bool g_answered[BC_MAX_PLAYERS];   /* said goodbye in return */
 static u32  g_goodbye_ms;
+static u16  g_goodbye_seq[BC_MAX_PLAYERS]; /* the number our goodbye to each has */
 
 /* A client answers our goodbye with its own in the same packet. One that only
  * acknowledges (no stock client) is not waited for longer than this. */
@@ -472,10 +473,20 @@ void bc_goodbye_start(u32 now_ms)
     g_goodbye_ms = now_ms;
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (g_peers.peers[i].state == PEER_EMPTY) continue;
+        g_goodbye_seq[i] = g_peers.peers[i].system_out.next_seq;
         bc_queue_system(i, BC_TRANSPORT_CONNECT_ACK, body, (int)sizeof(body));
         bc_flush_peer(i);
         LOG_INFO("shutdown", "Told slot %d that the server stops", i);
     }
+}
+
+/* Is our goodbye, or anything before it, still unacknowledged? What was sent after it,
+ * the notice of another's leaving, does not hold the server up. */
+static bool goodbye_unheard(int slot)
+{
+    for (const bc_reliable_entry_t *e = g_peers.peers[slot].system_out.first; e; e = e->next)
+        if ((i16)(u16)(e->seq - g_goodbye_seq[slot]) <= 0) return true;
+    return false;
 }
 
 bool bc_goodbye_step(u32 now_ms)
@@ -491,9 +502,16 @@ bool bc_goodbye_step(u32 now_ms)
         alby_cipher_decrypt(buf, (size_t)len);
         if (!bc_transport_parse(buf, len, &pkt)) continue;
         bc_log_packet_trace(&pkt, slot, "RECV");
-        if (take_in(&pkt, &g_peers.peers[slot].system_out, &g_peers.peers[slot].outbox))
-            g_answered[slot] = true;
+        bool left = take_in(&pkt, &g_peers.peers[slot].system_out, &g_peers.peers[slot].outbox) &&
+                    !g_answered[slot];
+        if (left) g_answered[slot] = true;
         bc_flush_peer(slot);
+        /* Those still here hear that this one has gone, as from the original. */
+        for (int i = 1; left && i < BC_MAX_PLAYERS; i++) {
+            if (i == slot || g_peers.peers[i].state == PEER_EMPTY || g_answered[i]) continue;
+            bc_tell_gone(i, slot);
+            bc_flush_peer(i);
+        }
     }
 
     bool done = true;
@@ -501,7 +519,7 @@ bool bc_goodbye_step(u32 now_ms)
         bc_peer_t *peer = &g_peers.peers[i];
         if (peer->state == PEER_EMPTY || g_answered[i]) continue;
         bc_resend_overdue(i, now_ms);
-        if (peer->system_out.count > 0 ||
+        if (goodbye_unheard(i) ||
             (i32)(now_ms - g_goodbye_ms) < ANSWER_WAIT_MS) done = false;
     }
     return done;

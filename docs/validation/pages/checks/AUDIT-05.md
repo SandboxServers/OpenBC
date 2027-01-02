@@ -1,4 +1,4 @@
-# AUDIT-05: Not started: following the code paths the first inventory of the original left open.
+# AUDIT-05: Every place read twice and settled; the coverage of the source index is left to show.
 
 [All checks](../README.md) > [Coverage reconciliation](../categories/coverage-reconciliation.md) > AUDIT-05
 
@@ -15,6 +15,6 @@
 
 ## Proof
 
-Split from AUDIT-01 on 2026-12-28, whose inventory is done
+Split from AUDIT-01 on 2026-12-28, whose inventory is done 2 January: 1,008 places read twice, blind; 115 differences settled from source; a last blind 40 agrees on 39. No pause in multiplayer had no check: HOST-14 added. The server machine's own music and sound (17 places) counts as local to that machine, since nobody in a game can see or hear it: no check; the owner may object. Still open: whether the index behind the tables covers every source file (callees were followed one level).
 
 **Test or tool:** docs/protocol/protocol-reference.md

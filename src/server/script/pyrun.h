@@ -67,6 +67,9 @@ void   py_set(py_vm *vm, py_val module, const char *name, py_val value);
  * nobody holds is given back at the end of such a call, but for what it returned; values
  * made by the host live until the end of its next call, unless kept. */
 bool py_import(py_vm *vm, const char *name, py_val *module);
+/* From a function of the host's: runs that script's own file, also where the host stands in
+ * for the module, into one nobody imports. Nothing: there is no such file. */
+py_val py_run_file(py_vm *vm, const char *full);
 bool py_call(py_vm *vm, py_val what, const py_val *arg, int n, py_val *result);
 bool py_get(py_vm *vm, py_val of, const char *name, py_val *value);
 /* Every module that a function of those loaded can import by name, and that one's: some do

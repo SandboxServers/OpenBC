@@ -4,9 +4,13 @@ import collections
 import glob
 import json
 import os
+import sys
 import time
 
 import recordings
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'farm'))
+import wire                 # noqa: E402
 
 # A change here can change what a machine was found to play alike.
 PLAYS = ('tools/stock_pilot', 'tools/steady_clock', 'tools/game_clock.py', 'tools/stock_controls.py')
@@ -129,7 +133,7 @@ def orphans(runs):
 
 def report(git, ref, farm, records_runs, renewals, now=None):
     now = now or time.time()
-    queue = load(os.path.join(farm, 'queue.json'), {})
+    queue = wire.read_queue(farm)
     names = cited(records_runs, renewals)
     jobs = [j for j in queue.values() if isinstance(j, dict) and 'job' in j]
     queue = {j['job']['id']: j for j in jobs}

@@ -138,6 +138,8 @@ static i32 g_let_go[WC_CLIENTS];
 
 /* Updates of ship 0 each player got, by how they gave its position. */
 static struct { int all, whole, offset; } g_moves[WC_CLIENTS];
+/* The server's time on the latest update of any ship that reached a viewer. */
+static f32 g_server_at[WC_CLIENTS];
 
 /* Switches of systems each player was told of, and whether an update showing ship 0
  * cloaked got there ahead of the first of them. */
@@ -157,6 +159,7 @@ static void on_message(void *ctx, const u8 *msg, int len)
     else if (len > 0 && msg[0] == 0x36)
         what = 'S';
     i32 zero = bc_make_ship_id(0);
+    if (len > 9 && msg[0] == 0x1C) memcpy(&g_server_at[i], msg + 5, 4);
     if (len > 9 && msg[0] == 0x1C && memcmp(msg + 1, &zero, 4) == 0) {
         if (msg[9] & 0x20) what = 'H';
         f32 at, gap;
@@ -761,17 +764,17 @@ TEST(leaving_ends_ship_and_player)
     CHECK(seen(2, 1) && !seen(2, 1)->exploding);        /* the other ship stays */
 
     /* As on a stock server the others go on being told of the wreck while it burns,
-     * 5 to 15 s, and then nothing more is said of the ship. */
+     * 5 to 14.9 s, and then nothing more is said of the ship. Judged by the server's
+     * time on the updates: a busy machine can bring them late. */
+    f32 left[WC_CLIENTS];
+    for (int v = 1; v < 3; v++) left[v] = g_server_at[v];
     memset(g_moves, 0, sizeof(g_moves));
     EVENTUALLY(g_moves[1].all > 0 && g_moves[2].all > 0);  /* far ships come rarely */
-    {
-        u32 since = bc_ms_now();
-        do {
-            memset(g_moves, 0, sizeof(g_moves));
-            lab_pump(1000);
-        } while ((g_moves[1].all || g_moves[2].all) && bc_ms_now() - since < 20000);
-    }
-    CHECK(g_moves[1].all == 0 && g_moves[2].all == 0);
+    EVENTUALLY_IN(60000, g_server_at[1] > left[1] + 17.0f && g_server_at[2] > left[2] + 17.0f);
+    if (g_gaps[1].last >= left[1] + 16.0f || g_gaps[2].last >= left[2] + 16.0f)
+        printf("\n    the wreck was told %.1f and %.1f s after the leave\n    ",
+               g_gaps[1].last - left[1], g_gaps[2].last - left[2]);
+    CHECK(g_gaps[1].last < left[1] + 16.0f && g_gaps[2].last < left[2] + 16.0f);
     CHECK(clean_decode());
 cleanup:
     FINISH();
@@ -792,8 +795,17 @@ TEST(rejoining_player_is_seen_once)
     EVENTUALLY(!seen(1, 0) || seen(1, 0)->exploding);   /* it burns for a while */
     lab_pump(2200);                     /* server's per-address rejoin cooldown */
     CHECK(lab_join(0));
+    f32 asked = g_server_at[1];
     CHECK(send_spawn_in(0, 2, SPECIES_BIRD_OF_PREY, 70.0f, 0.0f, 0.0f));
-    SETTLES(sees_ship_at(1, 2, 70.0f, 0.0f, 0.0f));
+    /* 8 s of the server's time, which a busy machine can bring late. */
+    EVENTUALLY_IN(60000, sees_ship_at(1, 2, 70.0f, 0.0f, 0.0f) || g_server_at[1] > asked + 8.0f);
+    if (!sees_ship_at(1, 2, 70.0f, 0.0f, 0.0f)) {
+        const rc_ship_t *got = seen(1, 2);
+        printf("\n    %.1f s on, the new ship is %s at %.1f %.1f %.1f\n    ", g_server_at[1] - asked,
+               got ? "seen" : "not seen", got ? got->pos[0] : 0.0f, got ? got->pos[1] : 0.0f,
+               got ? got->pos[2] : 0.0f);
+    }
+    CHECK(sees_ship_at(1, 2, 70.0f, 0.0f, 0.0f));
     CHECK(!seen(1, 0) || seen(1, 0)->exploding);    /* at most the old wreck besides */
     CHECK(seen(1, 2)->species == SPECIES_BIRD_OF_PREY);
     EVENTUALLY(seen(0, 1));             /* and the returner sees who stayed */
