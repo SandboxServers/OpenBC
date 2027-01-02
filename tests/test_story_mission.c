@@ -100,6 +100,8 @@ static const char CAMPAIGN[] =
     "\tif abs(tube.GetCondition() - held) > 1.0: raise ValueError\n"
     "\tMissionLib.DamageShip('Docked', 0.9, 0.9, 0, 1)\n"
     "\tif abs(tube.GetCondition() - 0.1 * tube.GetMaxCondition()) > 1.0: raise ValueError\n"
+    "\tMissionLib.SetConditionPercentage(hull, 0.75)\n"
+    "\tif abs(hull.GetCondition() - 0.75 * hull.GetMaxCondition()) > 1.0: raise ValueError\n"
     "\tloadspacehelper.CreateShip('Galor', away, 'Elsewhere', 'GuardStart')\n"
     "\tfar = away.GetObject('Elsewhere')\n"
     "\tif far == None or far.GetContainingSet().GetName() != 'Away': raise ValueError\n"
@@ -120,12 +122,20 @@ static const char CAMPAIGN[] =
     "\tmission = MissionLib.GetMission()\n"
     "\tApp.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_EXITED_SET, mission, __name__ + '.Left')\n"
     "\tApp.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_ENTERED_SET, mission, __name__ + '.Came')\n"
+    "\tMissionLib.GetPlayer().AddPythonFuncHandlerForInstance(App.ET_ENTERED_NEBULA, __name__ + '.InCloud')\n"
+    "\tMissionLib.GetPlayer().AddPythonFuncHandlerForInstance(App.ET_ENVIRONMENT_DAMAGE, __name__ + '.Burnt')\n"
     "\tApp.Waypoint_Create('FarSide', 'Away', None).SetTranslateXYZ(40, 50, 60)\n"
     "\tflight = App.WarpSequence_Create(ship, 'Systems.Far.Away', 2.0, 'FarSide')\n"
     "\tflight.Play()\n"
     "\tloadspacehelper.CreateShip('Galor', ship.GetContainingSet(), 'Struck', 'Dock')\n";
 /* more of the same mission: the players' warp */
 static const char WARPS[] =
+    "def InCloud(ship, event):\n"
+    "\timport loadspacehelper\n"
+    "\tloadspacehelper.CreateShip('Galor', ship.GetContainingSet(), 'Cloud', 'Dock')\n"
+    "def Burnt(ship, event):\n"
+    "\timport loadspacehelper\n"
+    "\tloadspacehelper.CreateShip('Galor', ship.GetContainingSet(), 'Singed', 'Dock')\n"
     "def Left(mission, event):\n"
     "\timport App, MissionLib, loadspacehelper\n"
     "\tship = App.ShipClass_Cast(event.GetDestination())\n"
@@ -552,6 +562,19 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     ASSERT(slot_of("AtHome"));
     ASSERT_EQ_INT(0, g_peers.peers[slot_of("AtHome")].ship.place);
     ASSERT_EQ_INT(away, g_peers.peers[slot_of("Beside")].ship.place);
+    /* A nebula round the lead captain: the mission hears of it, and of the burning. */
+    ASSERT_EQ_INT(0, slot_of("Cloud"));
+    bc_nebula_t *cloud = &g_world.nebulae[g_world.nebula_count++];
+    memset(cloud, 0, sizeof(*cloud));
+    cloud->place = g_peers.peers[1].ship.place;
+    cloud->sphere_count = 1;
+    cloud->centre[0] = g_peers.peers[1].ship.pos;
+    cloud->radius[0] = 5.0f;
+    cloud->shield_damage = 1.0f;
+    time_goes(0.5f);
+    ASSERT(slot_of("Cloud"));
+    ASSERT(slot_of("Singed"));
+    g_world.nebula_count--;
     /* Who joins is told the map as with no script, and nothing of the story stops at it. */
     forget();
     ASSERT(bc_script_mission_tell(2, 1, 8, -1, 0));
