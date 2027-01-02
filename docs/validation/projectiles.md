@@ -29,8 +29,9 @@ equal to the decimal, and turning alike where the target moved alike.
 
 ## Single shots, for the exact count (`single1`)
 
-Written on 1 January 2027, before it flew; it judges no earlier flight. The scene presses the
-torpedo trigger for a tenth of a second, twice for each torpedo slot of the Galaxy, Sovereign,
+Written on 1 January 2027, before it flew; it judges no earlier flight. The scene holds the
+torpedo trigger for 6 seconds (version 2; a tenth of a second, version 1, let one or two go on the
+original itself), lets the tubes reload for 50 seconds, twice for each torpedo slot of the Galaxy, Sovereign,
 Keldon, Cardassian Hybrid and Kessok light cruiser. Bolts of pulse weapons are not counted down by
 the game, so they have no depletion to compare.
 
