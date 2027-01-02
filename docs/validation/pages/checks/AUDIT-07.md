@@ -15,7 +15,7 @@
 
 ## Proof
 
-Shown by `audit`: defects-open.md: the six defects original-defects.md left open and one nebula defect, each with reference, traces, version, outcome, decision and check; all 72 functions marked PARKED or DRAFT in the reference at 778bb718, read one by one: byte-matching notes, no behaviour among them
+Shown by `audit`: defects-open.md: the six defects original-defects.md left open and two found since (a nebula, two returns at once), each with reference, traces, version, outcome, decision and check; all 72 functions marked PARKED or DRAFT in the reference at 778bb718, read one by one: byte-matching notes, no behaviour among them
 
 Split from AUDIT-03 on 2026-12-28, whose inventory is done Done 1 January: seven defects judged one by one and all 72 functions the reference marks PARKED or DRAFT at 778bb718 (byte-matching notes only), in defects-open.md (security; second read by evidence engineering, which sent the first version back).
 
