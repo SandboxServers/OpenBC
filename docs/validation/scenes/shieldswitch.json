@@ -1,0 +1,50 @@
+[{
+ "version": 1,
+ "about": "SHIELD-05: the shield generator switched off and on by itself, with the alert level left alone, and shot at each time; then the same with the alert level.",
+ "setup": {
+  "mission": "Mission1",
+  "map": 3,
+  "Alpha": {
+   "apart": 10,
+   "ship": 7,
+   "at": "0 0 0",
+   "team": 0
+  },
+  "Beta": {
+   "apart": 10,
+   "ship": 5,
+   "at": "0 -15 0",
+   "team": 0
+  },
+  "limits": {
+   "often": 1
+  }
+ },
+ "players": [
+  "Alpha"
+ ],
+ "tolerance": {
+  "hull": 8.0,
+  "shield": 6.0
+ },
+ "tolerance_from": "A long burst takes a little more or less each time.",
+ "steps": [
+  {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear hurt", "events": ["Beta here"]},
+  {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "alert 2", "watch": 6, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "switch Shield_Generator 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "switch Shield_Generator 1", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "alert 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "alert 2", "watch": 6, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []}
+ ]
+}]
