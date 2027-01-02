@@ -1431,7 +1431,12 @@ void bc_script_mission_tick(void)
     after_a_call();
 }
 
-bool bc_script_mission_flies(int slot, f32 dt) { return g_m.begun && bc_script_helm_step(slot, dt); }
+bool bc_script_mission_flies(int slot, f32 dt)
+{
+    if (!g_m.begun) return false;
+    if (bc_script_story_on() && bc_server_warp_step(slot, dt)) return true;    /* nobody steers it */
+    return bc_script_helm_step(slot, dt);
+}
 
 bool bc_script_mission_may_ask(int slot) { return !g_m.begun || may_ask(slot); }
 
