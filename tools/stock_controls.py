@@ -1373,9 +1373,10 @@ def run(a):
                     lambda w=words[3:]: crowd(int(w[0]), int(w[1]),
                                               *(w[2:] or ["galaxy", "300,0,0"])))))
                 answer = "scheduled"
-            elif words[0] == "later":       # later SECONDS WHAT: Alpha's, during a later step
-                pending.append((step, order_later(
-                    alpha, float(words[1]) / game_clock.SPEED, " ".join(words[2:]))))
+            elif words[0] == "later":       # later SECONDS [beta] WHAT: during a later step
+                his = words[2] == "beta"
+                pending.append((step, order_later(beta if his else alpha,
+                    float(words[1]) / game_clock.SPEED, " ".join(words[3 if his else 2:]))))
                 answer = "scheduled"
             elif words[0] == "gamma":
                 answer = sides["gamma"].act(" ".join(words[1:]))

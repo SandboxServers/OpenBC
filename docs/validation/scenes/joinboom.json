@@ -1,0 +1,70 @@
+[
+ {
+  "version": 3,
+  "about": "INT-04: Alpha's and Beta's ships both destroy themselves 1 s after Gamma's game is told to join, so Gamma comes in while two wrecks are there. What each screen lists and the scores are held against the original. A run counts only if both die with Gamma still coming in or just in.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 7,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 100 0",
+    "team": 0
+   },
+   "Gamma": {
+    "ship": 3,
+    "at": "300 0 0",
+    "team": 0,
+    "apart": 10
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is measured.",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 3,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "later 1 selfdestruct",
+    "watch": 0,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "later 1 beta selfdestruct",
+    "watch": 0,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Gamma",
+    "watch": 30,
+    "answer": "joined",
+    "look": "scores lost",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "scores lost",
+    "events": []
+   }
+  ]
+ }
+]
