@@ -1868,7 +1868,7 @@ OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground
             "wavebase", "captainsfight",
             "aideathmatch", "aideathmatchfleet",
             "aideathmatchscreen", "aideathmatchwindow", "wavewhole", "wavetwice",
-            "aidmliveone8", "aidmlongoff1", "aidmlongon1", "aidmlongoff2", "aidmlongon2", "qualaidm", "qualaidmshort", "qualaidmfix", "qualspace", "qualspacemove", "aidmlivetwo8", "aidmlivewindow8", "aidmhits", "orionborg", "orionbreen",
+            "aidmliveone8", "aidmlongoff1", "aidmlongon1", "aidmlongoff2", "aidmlongon2", "qualaidm", "qualaidmshort", "qualaidmfix", "qualspace", "dm2cap", "qualspacemove", "aidmlivetwo8", "aidmlivewindow8", "aidmhits", "orionborg", "orionbreen",
             "orionbreenklingon", "orionplasma", "orionround",
             "orionbreenborg", "orionfmpa", "orionhellbore", "orionsnare", "orionweb",
             "orionroundfirst", "orionroundfilm", "orionsidesfrags", "orionteamfrags",
