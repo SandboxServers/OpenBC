@@ -8,7 +8,7 @@
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [FIRE-01](../checks/FIRE-01.md) | To renew | Measured in paired games | Tapping, holding, releasing and switching targets with the fire button behaves like the original. |
+| [FIRE-01](../checks/FIRE-01.md) | To renew | Measured in paired games | Tapping, holding, releasing and switching targets with the fire button behaves like the original. Waiting for the pilot's proof. |
 | [FIRE-02](../checks/FIRE-02.md) | In progress | Measured in paired games, not complete | Letting weapon groups go one by one and changing targets sends the same shots from the same emitters. The drawn pairs do not all grade yet: one system's damage differed in one. |
 | [FIRE-03](../checks/FIRE-03.md) | In progress | Measured in paired games, not complete | Torpedo spreads and phaser settings behave the same, tube by tube; which phaser banks fire per grouping is not compared yet. |
 | [FIRE-04](../checks/FIRE-04.md) | In progress | Measured in paired games, not complete | Firing with no target, out of range, through a cloak or at a moving ship's subsystem behaves alike as far as measured; manual aim is not tried. |
