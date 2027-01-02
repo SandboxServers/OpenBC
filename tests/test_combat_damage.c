@@ -482,6 +482,28 @@ TEST(a_steep_hull_is_met_where_the_original_meets_it)
     ASSERT(bc_hull_trace(galaxy, (bc_vec3_t){ 0.001f, -0.003f, -5.0f },
                          (bc_vec3_t){ 0.001f, -0.003f, 5.0f }, &at));
     ASSERT(fabsf(at.z + 0.072f) < 0.006f);
+    /* A torpedo is traced a step at a time: a step that ends short of the hull has not met
+     * it, and the next one does, at the same place. */
+    ASSERT(!bc_hull_trace(galaxy, (bc_vec3_t){ 0.001f, -0.003f, -1.0f },
+                          (bc_vec3_t){ 0.001f, -0.003f, -0.09f }, &at));
+    ASSERT(bc_hull_trace(galaxy, (bc_vec3_t){ 0.001f, -0.003f, -0.09f },
+                         (bc_vec3_t){ 0.001f, -0.003f, 0.8f }, &at));
+    ASSERT(fabsf(at.z + 0.072f) < 0.006f);
+    /* Whole and in steps of any length, the same point */
+    bc_vec3_t whole;
+    ASSERT(bc_hull_trace(galaxy, (bc_vec3_t){ 0.4f, -0.2f, -3.0f },
+                         (bc_vec3_t){ -0.3f, 0.3f, 3.0f }, &whole));
+    for (int n = 5; n < 120; n += 7) {
+        bool met = false;
+        for (int i = 0; i < n && !met; i++) {
+            const f32 a = (f32)i / (f32)n, b = (f32)(i + 1) / (f32)n;
+            met = bc_hull_trace(galaxy,
+                      (bc_vec3_t){ 0.4f - 0.7f * a, -0.2f + 0.5f * a, -3.0f + 6.0f * a },
+                      (bc_vec3_t){ 0.4f - 0.7f * b, -0.2f + 0.5f * b, -3.0f + 6.0f * b }, &at);
+        }
+        ASSERT(met);
+        ASSERT(bc_vec3_dist(at, whole) < 0.002f);
+    }
 }
 
 /* A grid can be very fine along a line. A trace through it stops after a fixed number of
