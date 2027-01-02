@@ -1077,12 +1077,12 @@ def run(a):
             faults["cut"] = (begins, seconds, address)
         if "rebind" in setup:           # that address's port as the server sees it, changed once
             faults["rebind"] = tuple(setup["rebind"])
-        if a.link or a.tap or lose or faults:             # the players go through it, the server not
+        if a.link or a.tap or lose or faults or "record" in setup:   # through it go the players only
             link = a.port + 500
             links.append(slow_link.Link(
                 link, a.port, *(a.link or (0, 0)), lose=lose / 100,
                 seed=slow_link.SEEDS[getattr(a, "link_seed", 0)], **faults,
-                record=path("wire.tsv") if a.tap or "rebind" in setup or "cut_one" in setup else None).__enter__())
+                record=path("wire.tsv") if a.tap or {"record", "rebind", "cut_one"} & setup.keys() else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
         if "enter" in setup and a.server == "ours":
             # Nobody comes until so many whole rounds are over, then so long after.
@@ -1387,9 +1387,10 @@ def run(a):
                     lambda w=words[3:]: crowd(int(w[0]), int(w[1]),
                                               *(w[2:] or ["galaxy", "300,0,0"])))))
                 answer = "scheduled"
-            elif words[0] == "later":       # later SECONDS WHAT: Alpha's, during a later step
-                pending.append((step, order_later(
-                    alpha, float(words[1]) / game_clock.SPEED, " ".join(words[2:]))))
+            elif words[0] == "later":       # later SECONDS [beta] WHAT: during a later step
+                his = words[2] == "beta"
+                pending.append((step, order_later(beta if his else alpha,
+                    float(words[1]) / game_clock.SPEED, " ".join(words[3 if his else 2:]))))
                 answer = "scheduled"
             elif words[0] == "gamma":
                 answer = sides["gamma"].act(" ".join(words[1:]))

@@ -1,4 +1,4 @@
-# CONTACT-02: A slow ramming from behind ends alike, and first touch is close for four ship pairs. Head-on and high speed are untried.
+# CONTACT-02: Slow rear-end rams and full-speed glancing hits end alike; full-speed head-on hits vary on the original too.
 
 [All checks](../README.md) > [Ramming and environments](../categories/ramming-and-environments.md) > CONTACT-02
 
@@ -15,7 +15,9 @@
 
 ## Proof
 
-Rear-end at low speed, unequal masses: where the ships come to rest and what the ram takes, the same, in three pairs (scene ram 1, c1-ram to c3-ram, build 884d789). To do: head-on, glancing, high speed. Where two ships first touch, from 8 sides for four pairs of ships, is within 0.4 units of the original (tools/contact.py)
+**Undrawn, not proven the same as drawn:** 6 of the 9 runs listed here (scene ramglance, ramhead) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
+fights-m0 KC1-3 (ramhead) and KD1-3 (ramglance) on d9c16759, undrawn: glancing 3 of 3 matched; head-on 1 matched, 2 inconclusive. Earlier runs as recorded.
 
 **Note:** Scene ram, a small known remainder: Alpha ends about 0.02 short of the original's. Counted over recorded runs at 1x: original y 10.064 mean (302 runs), ours 10.046 (121 older builds) and 10.041 (17 with 5ba0f88); sped up 10.064 (233) against 10.020 (189 older). Where it ends goes with the hull reading alone: at 94.12 original 10.055, ours 10.043-10.052; at 94.51 10.117 against 10.103-10.125. Ours reads the lighter hit (94.51 or more) less often, so the client hits a little harder; in the four tapped pairs the force Alpha reported was 73-84 original and 77-87 ours. No server cause found.
 
@@ -25,4 +27,6 @@ Rear-end at low speed, unequal masses: where the ships come to rest and what the
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-ramhead-KC1-CONTACT-02"></a>ramhead-KC1-CONTACT-02<br><a id="run-ramhead-KC2-CONTACT-02"></a>ramhead-KC2-CONTACT-02<br><a id="run-ramhead-KC3-CONTACT-02"></a>ramhead-KC3-CONTACT-02 | 2027-01-01 | head-on at full speed | ramhead 1 ebafe4f6 | original 1.1 dedicated server 81d884e1922c | d9c16759 | Inconclusive | graded with all three originals: one matched, two inconclusive (the originals differ among themselves) |
+| <a id="run-ramglance-KD1-CONTACT-02"></a>ramglance-KD1-CONTACT-02<br><a id="run-ramglance-KD2-CONTACT-02"></a>ramglance-KD2-CONTACT-02<br><a id="run-ramglance-KD3-CONTACT-02"></a>ramglance-KD3-CONTACT-02 | 2027-01-01 | glancing at full speed | ramglance 1 34808bc1 | original 1.1 dedicated server 81d884e1922c | d9c16759 | Matched | graded with all three originals: matched on all three |
 | <a id="run-c1-ram"></a>c1-ram<br><a id="run-c2-ram"></a>c2-ram<br><a id="run-c3-ram"></a>c3-ram | 2026-12-27 | rear-end at low speed, unequal masses | ram 1 dce81ae1 | original 1.1 dedicated server | 884d789 (bin27) | Matched | Where the ships come to rest and what the ram takes, the same |

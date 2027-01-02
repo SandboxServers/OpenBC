@@ -23,4 +23,5 @@
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-j496bt-11-repairtold"></a>j496bt-11-repairtold<br><a id="run-j496bt-21-repairtold"></a>j496bt-21-repairtold<br><a id="run-j496bt-31-repairtold"></a>j496bt-31-repairtold | 2027-01-01 | two torpedo shots, shields generator taken out first | repairtold 1 a148ba36 | original 1.1 dedicated server 81d884e1922c | 67544883 18c19207a7d2 | Matched | Shot 1 names the same systems once each to both players, shot 2 names none, on both servers (repair-told.md), on main with #496; the parts lowered are now the same on both in both shots. |
 | <a id="run-da1-repairtold"></a>da1-repairtold<br><a id="run-db1-repairtold"></a>db1-repairtold<br><a id="run-dc1-repairtold"></a>dc1-repairtold | 2027-01-01 | two torpedo shots, shields generator taken out first | repairtold 1 a148ba36 | original 1.1 dedicated server 81d884e1922c | c24bc48a ea4a502b98d9 | Matched | Shot 1 names the same eight systems once each to both players, shot 2 names none, on both servers. |
