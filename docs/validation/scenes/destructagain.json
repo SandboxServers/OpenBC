@@ -1,0 +1,40 @@
+[{
+    "version": 1,
+    "about": "END-01: multiplayer self-destruct has no countdown and nothing to cancel (TopWindow::SelfDestructHandler destroys at once). So: asked twice, and asked followed at once by leaving. Rule, written before flying: 3 pairs; alike means each of the two self-destructs counts exactly one death, no kill and no points on every screen, as the original counts them, and the leaver is gone from both other lists.",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0
+        },
+        "Beta": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 40 0",
+            "team": 0
+        },
+        "Gamma": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 80 0",
+            "team": 0
+        },
+        "limits": {}
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {},
+    "tolerance_from": "nothing measured here has a tolerance",
+    "steps": [
+      {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "players scores messages lost", "events": []},
+      {"do": "beta selfdestruct", "watch": 0.5, "answer": "done", "look": "", "events": []},
+      {"do": "beta selfdestruct", "watch": 25, "answer": "done", "look": "players scores messages lost", "events": []},
+      {"do": "gamma selfdestruct", "watch": 0.5, "answer": "done", "look": "", "events": []},
+      {"do": "leave Gamma", "watch": 35, "answer": "left", "look": "players scores messages lost", "events": []}
+    ]
+}]
