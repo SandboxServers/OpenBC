@@ -1,4 +1,4 @@
-# RX-COLLISION_ENABLED: Never seen: the original sends it only when its host changes the collision option in its menu.
+# RX-COLLISION_ENABLED: The original tells players when its host switches collisions during a game; our server has no such switch.
 
 [All checks](../README.md) > [Reference dispatcher](../categories/reference-dispatcher.md) > RX-COLLISION_ENABLED
 
@@ -15,6 +15,10 @@
 
 ## Proof
 
-In none of the recordings of either server. The original's host sends it when the collisions option is changed at its main menu. Missing: a scene that does that, or a decision that a dedicated server never does. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out).
+Scene collisionswitch on the original, three runs, f6ea25ea lab, 1 January 2027, msg-rows3: its player-side option switches players' collisions off and on, and each time both players get 0x16, reliably, 2 bytes (16 20 off, 16 21 on). Ours has no way to change the setting during a game and never sends it. Waiting for the owner's answer (question 41 on the owner's page); closes as a deliberate difference with it.
+
+**Finding:** checked
 
 **Test or tool:** docs/protocol/protocol-reference.md
+
+**Fixed or seen in:** f6ea25ea
