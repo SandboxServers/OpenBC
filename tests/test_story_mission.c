@@ -43,6 +43,7 @@ static const char CAMPAIGN[] =
     "\tMissionLib.SetupBridgeSet('OtherBridge', 'a.nif', 0, 0, 0)\n"
     "\tcaptain = MissionLib.SetupCharacter('Bridge.Characters.Somebody', 'OtherBridge')\n"
     "\tcaptain.SetLocation('Seated')\n"
+    "\tif captain.GetMenu() != None: raise ValueError\n"
     "\tif App.g_kSetManager.GetSet('OtherBridge').GetName() != 'OtherBridge': raise ValueError\n"
     "\tif App.g_kSetManager.GetSet('Nowhere') != None: raise ValueError\n"
     "\tif App.CharacterClass_GetObject(None, 'Somebody') == None: raise ValueError\n"
@@ -121,12 +122,15 @@ static const char WARPS[] =
     "def Came(mission, event):\n"
     "\timport App, MissionLib, loadspacehelper\n"
     "\tship = App.ShipClass_Cast(event.GetDestination())\n"
+    "\tif App.ShipClass_Cast(event.GetSource()).GetName() != ship.GetName(): raise ValueError\n"
     "\tif ship.GetName() != 'player' or ship.GetContainingSet().GetName() != 'Away': return\n"
     "\tif MissionLib.GetPlayerSet().GetObject('player') == None: raise ValueError\n"
     "\tloadspacehelper.CreateShip('Galor', MissionLib.GetPlayerSet(), 'Followed', 'LoneAt')\n"
     "\tMissionLib.CreatePlayerShip('Galaxy', MissionLib.SetupSpaceSet('Systems.Far.Away'), 'player', 'x')\n"
     "\tloadspacehelper.CreateShip('Galor', MissionLib.SetupSpaceSet('Systems.Made.Yard'), 'AtHome', 'Dock')\n"
-    "\tloadspacehelper.CreateShip('Galor', MissionLib.GetPlayerSet(), 'Beside', 'LoneAt')\n";
+    "\tloadspacehelper.CreateShip('Galor', MissionLib.GetPlayerSet(), 'Beside', 'LoneAt')\n"
+    "\tif App.g_kSetManager.GetSet('Yard') != None:\n"
+    "\t\tif App.g_kSetManager.GetSet('Yard').GetProximityManager() == None: raise ValueError\n";
 static const char *g_mission = MISSION_NAME;
 enum { STORY = 0x60, LINE = 1, GOAL_ADD, GOAL_DONE, CUTSCENE, CUTSCENE_END, WORDS };
 

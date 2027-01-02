@@ -18,7 +18,7 @@
 
 enum { MANY_ACTIONS = 1024, MANY_NAMES = 64, MANY_DATABASES = 16, MANY_EVENTS = 64,
        MANY_ARGS = 6, STARTS_A_TICK = 32,
-       MANY_PLACES = 192, MANY_REGIONS = 16, MANY_GOALS = 16 };
+       MANY_PLACES = 192, MANY_REGIONS = 160, MANY_GOALS = 16 };
 #define STEPS_A_TICK 100000u        /* what starts its script actions in a tick, together */
 #define LINE_TAKES 4.0f             /* seconds; a voice's length is not the server's to know */
 #define ANSWER_WITHIN 60.0f         /* an action that is to say when it is done, and does not */
@@ -382,11 +382,13 @@ FN(say_line)
              g_s.names[who]);
     return py_none();
 }
+/* No bridge officer has a menu here. The scripts ask for it and go on without. */
+FN(no_menu) { IDLE; bc_script_story_left_out(STORY_ORDERS); return py_none(); }
 static py_val character_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "SayLine", say_line },
         { "GetObjID", object_id }, { "SetLocation", nothing_to_do },       /* for the eye */
-        { "SetCharacterName", nothing_to_do },
+        { "SetCharacterName", nothing_to_do }, { "GetMenu", no_menu },
     };
     return FIND(LIST);
 }
@@ -794,16 +796,23 @@ FN(region_is_empty)
     const int place = place_of_region(g_regions[py_host_id(self) % MANY_REGIONS]);
     return place < 0 ? py_int(1) : bc_script_place_is_free(vm, arg, n, place);
 }
+/* the orders of a ship in any region ask for it */
+FN(region_space) { IDLE; return bc_script_space(vm); }
 static py_val region_attr(py_vm *vm, py_val self, const char *name)
 {
-    static const entry LIST[] = { { "GetName", region_name } };
+    static const entry LIST[] = { { "GetName", region_name }, { "GetProximityManager", region_space } };
+    const char *region = g_regions[py_host_id(self) % MANY_REGIONS];
     const py_val own = FIND(LIST);
     py_val v;
-    if (!own.kind && !strcmp(name, "IsLocationEmptyTG") &&
-        strcmp(g_regions[py_host_id(self) % MANY_REGIONS], bc_script_story_players_region()))
-        return py_native(vm, "IsLocationEmptyTG", region_is_empty, self);
-    if (own.kind || strcmp(g_regions[py_host_id(self) % MANY_REGIONS], bc_script_story_players_region()))
-        return own.kind || strcmp(name, "GetObject") ? own : py_native(vm, "GetObject", region_object, self);
+    if (own.kind) return own;
+    if (strcmp(region, bc_script_story_players_region())) {
+        if (!strcmp(name, "IsLocationEmptyTG")) return py_native(vm, "IsLocationEmptyTG", region_is_empty, self);
+        if (!strcmp(name, "GetObject")) return py_native(vm, "GetObject", region_object, self);
+        /* where the mission began, its ships' orders go on as when the players were there */
+        /* anywhere, they look for what is coming at them */
+        return (!strcmp(region, g_s.home) || !strcmp(name, "GetClassObjectList")) &&
+               py_get(vm, bc_script_the_set(vm), name, &v) ? v : own;
+    }
     /* The players' own, though not named as the map is: it has all the set has. */
     return py_get(vm, bc_script_the_set(vm), name, &v) ? v : nothing();
 }
