@@ -1,13 +1,13 @@
 [
  {
   "version": 1,
-  "about": "ORD-01 on an Akira, which has three torpedo types (the third holds none): as ammocycle, with the change to the third type. Rule set before flying: hull and shields within the tolerances, and at the end of every step the torpedoes left of each type, the type chosen and the number of tubes ready within the original's range; three drawn pairs.",
+  "about": "ORD-01, every type, on a Sovereign, which has three torpedo types (the third holds none): as ammocycle, with the change to the third type. Rule set before flying: hull and shields within the tolerances, and at the end of every step the torpedoes left of each type, the type chosen and the number of tubes ready within the original's range; three drawn pairs. An earlier version used an Akira, which has only two types: asking for a third killed the firing game on both servers.",
   "setup": {
    "mission": "Mission1",
    "map": 3,
    "Alpha": {
     "apart": 10,
-    "ship": 1,
+    "ship": 5,
     "at": "0 0 0",
     "team": 0,
     "often": 1,
@@ -15,7 +15,7 @@
    },
    "Beta": {
     "apart": 10,
-    "ship": 1,
+    "ship": 5,
     "at": "0 40 0",
     "team": 0,
     "shots": 1
