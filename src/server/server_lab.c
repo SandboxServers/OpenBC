@@ -92,7 +92,7 @@ static bool all_hulls(const char *begins, size_t len, f32 to)
         const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
         const int part = cls ? bc_ship_hull_index(cls) : -1;
         if (part < 0) continue;
-        bc_set_condition(i, part, to);
+        bc_set_condition(i, part, to, "lab order");
         any = true;
     }
     return any;
@@ -203,7 +203,7 @@ static bool do_order(const char *words)
         if (ss && named(ss->name, wanted)) part = group ? system_of_part(cls, i) : i;
     }
     if (part < 0) return false;
-    bc_set_condition(slot, part, to);
+    bc_set_condition(slot, part, to, "lab order");
     return true;
 }
 
