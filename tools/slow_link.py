@@ -140,7 +140,7 @@ class Link:
     def move(self):
         """Change the port of the player named by rebind, once its time has come."""
         if not self.rebind or time.perf_counter() - self.began < self.rebind[1]:
-            return
+            return                              # (address, seconds[, seconds again...])
         for player, old in list(self.players.items()):
             if player[0] == self.rebind[0]:
                 own = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -148,7 +148,8 @@ class Link:
                 self.left.add(old)
                 self.players[player] = own
                 self.owners[own] = player
-                self.rebind = None
+                later = self.rebind[2:]
+                self.rebind = (self.rebind[0], *later) if later else None
 
     def run(self):
         while self.on:

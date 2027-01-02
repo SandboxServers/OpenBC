@@ -1,9 +1,9 @@
-# NET-12: Not tested: the four kinds of repair event, each with its own sender and timing.
+# NET-12: The four repair and explosion messages have the same shape and receivers; how many copies go out is not settled.
 
 [All checks](../README.md) > [Transport and endurance](../categories/transport-and-endurance.md) > NET-12
 
 > [!WARNING]
-> **Open. This is not final.** Not looked at yet. What follows is the proof so far.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
 **How it is known:** Recorded notes, no paired runs.
 
@@ -15,6 +15,6 @@
 
 ## Proof
 
-One row covers four layouts with different senders and moments
+Packet taps of earlier flights, 49 pairs from 47 scenes: same class, source, destination, length and reliability.
 
 **Note:** Found by the source audit of 2026-12-27
