@@ -88,5 +88,95 @@
    }
   ],
   "menus": true
+ },
+ {
+  "version": 2,
+  "about": "SPAWN-04, as version 1 with its rule restated. Version 1's eight runs counted none: Alpha's beam paused to recharge as Beta first listed Alpha and fired again some 10 s later. Rule, written after those and before these flights: a run counts if Alpha's own game has its phasers firing at any time after Beta's game first lists Alpha's ship, the fire key still held; the reading is whether Beta's game ever shows Alpha's phasers firing. Three counting pairs, new flights only; pass is ours as the original in all.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 7,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 100 0",
+    "team": 0
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is measured: what the two screens say is compared.",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 3,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "crowd 1 200 galaxy 0,25,0",
+    "watch": 8,
+    "answer": "started",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "target Gamma",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alert 2",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "phasers 0",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 5,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 20,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ],
+  "menus": true
  }
 ]
