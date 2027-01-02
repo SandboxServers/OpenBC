@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Transport and endurance |  |  | 3 | 5 |  | 6 |  | 14 |
+| Transport and endurance |  |  | 3 | 5 |  | 6 | 1 | 15 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -22,3 +22,4 @@
 | [NET-07](../checks/NET-07.md) | In progress | Recorded notes, no paired runs | Over long runs ours holds the same slots, queues, handles and memory after every wave; the original's server stops answering. The message number wrap is not measured. |
 | [NET-08](../checks/NET-08.md) | In progress | Measured in paired games, not complete | Dropped after 45 s on both. A client whose game stood still 60 s is told 'timed out' by both; ours left it standing 15 s first, now mended. |
 | [NET-10](../checks/NET-10.md) | In progress | Measured in paired games, not complete | Stopping the server during a game looks alike. In the lobby, at the results and with packet loss it is untried. |
+| [NET-15](../checks/NET-15.md) | Open | Not looked at | Not compared. |

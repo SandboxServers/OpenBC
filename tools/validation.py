@@ -577,7 +577,10 @@ def pilot_waiting(checks):
     """How many closed checks say they wait for the proof of a pilot they were flown with."""
     n = sum(c["status"] in CLOSED and "waiting for the pilot's proof" in field(c, "evidence")
             for c in checks)
-    return f" {n} of the closed ones wait for the proof of a test pilot." if n else ""
+    again = sum(c["status"] in CLOSED and "Renewal incomplete" in field(c, "evidence")
+                for c in checks)
+    return ((f" {n} of the closed ones wait for the proof of a test pilot." if n else "")
+            + (f" {again} more wait for a renewal to be flown again." if again else ""))
 
 
 def status_page(checks, runs, closures=(), rules=()):
