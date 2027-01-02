@@ -108,3 +108,15 @@ hundred were lost that way above).
 | The scene shows the thing: the original's runs that are hit | at least 8 of its counting runs |
 | Share of counting runs that are hit | Fisher's exact test, two-sided, p of 0.05 or more |
 | Time of the last hit: in each hit run the last fall on the server's record within 0.3 to 4 s | medians at most 0.5 s apart, and no run of ours later than the original's latest by more than 0.3 s |
+
+## Third rule: both scenes pass (`d9db7bc3`, 140 flights, none crashed)
+
+| Scene | Flown a side | Original: hit of counting | Ours: hit of counting | p | Last hit, median (latest): original | ours |
+|---|---|---|---|---|---|---|
+| `warphittorp` | 50 | 21 of 39 | 25 of 38 | 0.35 | 1.1 s (2.0) | 1.0 s (1.2) |
+| `warphitpulse` | 20 | 10 of 15 | 11 of 13 | 0.40 | 1.2 s (1.8) | 0.8 s (1.2) |
+
+Ours stops at 1.2 s; 7 of the original's 21 torpedo hit runs had their last hit later than that.
+That is the named approximation showing. The crash scenes were flown on `2bf2e6d0`, before the
+window was shortened; the change since is only when a server-side shot can still meet the ship,
+nothing a game is sent about firing.
