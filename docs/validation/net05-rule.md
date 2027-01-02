@@ -43,3 +43,14 @@ version 1, with these left out of the comparison by name, as decided differences
 
 StopFiring (`0x08`) is judged: to Beta, as many in each of ours as in most of the original's runs.
 Reported: whether the original's host also passes on a dying player's own StopFiring.
+
+## Version 2 result: passes (2 January 2027 UTC)
+
+`B:/openbc/farm/net05-v2`, 6 runs on `f18ad5a3`, all counting, none crashed. Names, kills, deaths
+and the ships on Beta's screen match in every run (but the DIFF-13 wreck); Beta shows itself dead
+within 0.1 s; one StopFiring reaches Beta in each of the six runs. Reliable messages to Beta, the
+two named differences left out: each of ours equals two of the original's three (the third has one
+new ship and two phaser repairs fewer in the window).
+
+No dying game sent its own StopFiring in any of the six runs, so whether the original's host passes
+it on besides its own was not seen. The tractor case was not flown.
