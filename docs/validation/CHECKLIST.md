@@ -170,7 +170,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | SHIELD-06 | Late join with one face breached and another charging | Compare normalized levels, quantization, switch state and full correction | [ShieldClass.WriteUpdateState](https://github.com/Belorisa/STBC-DECOMP/blob/778bb718cd1e3850c5301c3af0ae8d32cd72e02c/src/game/ShieldClass.cpp#L819), [test_combat_damage.c](../../tests/test_combat_damage.c) | In progress |
 | SHIELD-07 | Drain two facings, then lower shields for 20 s, and repeat with a 20 s cloak, reading both batteries | Compare gain of each facing while off, its rate against raised shields, which battery pays, and the level when they come up | [](https://github.com/Belorisa/STBC-DECOMP/blob/778bb718cd1e3850c5301c3af0ae8d32cd72e02c/src/game/ShieldClass.cpp#L329) | In progress |
 | SHIELD-08 | Join while a ship has its shields lowered, then raise them with no power given to them | The newcomer sees the same shields as everybody else, before and after |  | In progress |
-| SHIELD-09 | Shoot a facing through with torpedoes and phasers at a ship whose aft systems sit behind it | Systems behind a nearly drained facing lose the same health on both hosts |  | Different |
+| SHIELD-09 | Shoot a facing through with torpedoes and phasers at a ship whose aft systems sit behind it | Systems behind a nearly drained facing lose the same health on both hosts |  | In progress |
 | SHIELD-10 | Hit a turned ship whose bounding box is off-centre, on several sides | Compare where the shield or hull hit is drawn on each screen | [ShipClass.TestLineHit](https://github.com/Belorisa/STBC-DECOMP/blob/778bb718cd1e3850c5301c3af0ae8d32cd72e02c/src/game/ShipClass.cpp#L2084) | Open |
 
 ## Cloaking and visibility
