@@ -14,10 +14,13 @@
  * the same byte for byte. src/server/main.c and src/server/log.c are built again for this
  * (see the Makefile): the loop's waits come here, and the clock is ours. So is the network
  * (memory_net.h): what is compared is what the game says, not how a loopback delivers it.
+ * One more game is flown with --record: the same bytes again, and what the two sent is in
+ * the recording.
  */
 
 #define TICK_PORT 29995
 #define OUT_FILE  "telemetry_ticks_test.jsonl"
+#define REC_FILE  "telemetry_ticks_record.tsv"
 #define OUT_BYTES ((long)sizeof(((heard_t *)0)->data))
 
 int server_main(int argc, char **argv);
@@ -131,8 +134,10 @@ void test_loop_wait(void)
 }
 
 /* One game in a process of its own, what the guests heard written to `out`. */
-static int run_session(bool telemetry, bool modded, const char *out)
+static int run_session(const char *mode, const char *out)
 {
+    const bool modded = !strcmp(mode, "modded");
+    const bool telemetry = modded || !strcmp(mode, "on");
     char port[8];
     snprintf(port, sizeof(port), "%d", TICK_PORT);
     char *args[24] = { "openbc-server", "--no-master", "--no-checksum", "-p", port, "-q", "--no-log-file",
@@ -146,6 +151,10 @@ static int run_session(bool telemetry, bool modded, const char *out)
     if (modded) {
         args[n++] = "--telemetry-tag";
         args[n++] = "mod=A Mod 1.0";
+    }
+    if (!strcmp(mode, "record")) {
+        args[n++] = "--record";
+        args[n++] = REC_FILE;
     }
     if (!bc_net_init()) return 2;
     const int rc = server_main(n, args);
@@ -192,26 +201,44 @@ TEST(the_game_sends_the_same_with_telemetry_on)
             ASSERT(strstr(modded, key) == NULL);
         }
 
+    /* --record: nothing else in the game, and what both guests sent is written down */
+    static char rec[1024 * 1024];
+    remove(REC_FILE);
+    ASSERT_EQ_INT(in_a_process("record", "ticks_record.bin"), 0);
+    const long n_rec = contents(REC_FILE, (u8 *)rec, sizeof(rec) - 1);
+    ASSERT(n_rec > 0);
+    rec[n_rec] = '\0';
+    ASSERT(rec[n_rec - 1] == '\n');                                  /* whole to the end */
+    ASSERT(strstr(rec, "\tC>S\t0\t") != NULL);
+    ASSERT(strstr(rec, "\tC>S\t1\t") != NULL);
+
     const long n_off = contents("ticks_off.bin", off, OUT_BYTES);
     const long n_on = contents("ticks_on.bin", on, OUT_BYTES);
     const long n_again = contents("ticks_again.bin", again, OUT_BYTES);
+    static u8 recorded[sizeof(off)];
+    const long n_recorded = contents("ticks_record.bin", recorded, OUT_BYTES);
     remove(OUT_FILE);
     remove("ticks_modded.bin");
     remove("ticks_off.bin");
     remove("ticks_on.bin");
     remove("ticks_again.bin");
+    remove("ticks_record.bin");
+    remove(REC_FILE);
     ASSERT(n_off > 20000);
     printf("    off against off\n");
     const bool itself = same_bytes(off, n_off, again, n_again);
     printf("    off against on\n");
     const bool told_or_not = same_bytes(off, n_off, on, n_on);
+    printf("    off against recording\n");
+    const bool kept_or_not = same_bytes(off, n_off, recorded, n_recorded);
     ASSERT(itself);
     ASSERT(told_or_not);
+    ASSERT(kept_or_not);
 }
 
 int main(int argc, char **argv)
 {
-    if (argc == 3) return run_session(strcmp(argv[1], "off"), !strcmp(argv[1], "modded"), argv[2]);
+    if (argc == 3) return run_session(argv[1], argv[2]);
     g_self = argv[0];
     printf("Running %s\n", __FILE__);
     RUN(the_game_sends_the_same_with_telemetry_on);

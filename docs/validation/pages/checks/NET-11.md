@@ -1,11 +1,11 @@
-# NET-11: Not compared yet: which keep-alive messages each side sends when nothing happens.
+# NET-11: An idle player's line is kept the same way: one small message every five seconds, each way.
 
 [All checks](../README.md) > [Transport and endurance](../categories/transport-and-endurance.md) > NET-11
 
 > [!WARNING]
-> **Open. This is not final.** Not looked at yet. What follows is the proof so far.
+> **To renew, not final.** This check is shown another way, but we can't confirm it on the current build.
 
-**How it is known:** Recorded notes, no paired runs.
+**How it is known:** Measured: the messages of both servers compared.
 
 ## What is checked
 
@@ -15,6 +15,8 @@
 
 ## Proof
 
-Original: message 2 after 5 s, types 0 to 5 and 0x32 only; an unknown type loses the rest of the packet
+Shown by `packets`: Packet taps of three pairs (scene portdead): a player at the ship menu with nothing to do for 30 s. Server and client each send only transport type 2, every 5.02 s, on the original and on ours. The player had a ship before; a lobby before the first choice was not measured
+
+fights-m0 PD1-3, packet taps, Beta at the ship menu 30 s: both servers, both directions, only transport type 2, median spacing 5.02 s.
 
 **Note:** Found by the source audit of 2026-12-27

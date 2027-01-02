@@ -95,7 +95,7 @@ Opcodes from `0x2C` up are script messages (`0x2B` is the highest engine type nu
 
 A script message has no header of its own: the payload is what the script wrote, its number first. Their layouts are in
 [rounds](rounds.md). From a client the server handles only `0x2C`, `0x2D`, `0x39` and `0x41`.
-Any other script message, such as one a mod adds, is logged as unhandled and **not passed on**.
+Any other script message, such as one a mod adds, is logged as unhandled and **not passed on**, unless a mod's mission script that picks takes it.
 
 ## Checks
 

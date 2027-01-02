@@ -25,7 +25,7 @@ explodes immediately.
 
 ---
 
-## 2. Wire Format: HostMsg (Opcode 0x13)
+## 2. Wire Format: SelfDestruct (Opcode 0x13)
 
 The self-destruct request is the **simplest possible game message** — a single byte with no
 payload.
@@ -45,7 +45,7 @@ ship belongs to the requesting player.
 ### Decoded Example
 
 ```
-13                    opcode = 0x13 (HostMsg / SelfDestruct)
+13                    opcode = 0x13 (SelfDestruct)
 ```
 
 That's the entire message.
@@ -236,7 +236,7 @@ pShip.DamageSystem(pShip.GetHull(), pShip.GetHull().GetMaxCondition())
 
 | Opcode | Name | Relationship |
 |--------|------|-------------|
-| 0x13 | HostMsg | Self-destruct request (this document) |
+| 0x13 | SelfDestruct | Self-destruct request (this document) |
 | 0x06 | PythonEvent | Carries OBJECT_EXPLODING after ship death |
 | 0x14 | DestroyObject | NOT sent for self-destruct (or any MP ship death) |
 | 0x29 | Explosion | Area-of-effect explosion damage (NOT used by self-destruct) |

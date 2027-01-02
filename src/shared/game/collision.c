@@ -43,6 +43,14 @@ bool bc_ships_bounce(bc_ship_state_t *a, const bc_ship_class_t *a_cls,
                      bc_ship_state_t *b, const bc_ship_class_t *b_cls,
                      bool *touching, f32 dt)
 {
+    bc_contact_t unused;
+    return bc_ships_collide(a, a_cls, b, b_cls, touching, dt, &unused);
+}
+
+bool bc_ships_collide(bc_ship_state_t *a, const bc_ship_class_t *a_cls,
+                      bc_ship_state_t *b, const bc_ship_class_t *b_cls,
+                      bool *touching, f32 dt, bc_contact_t *contact)
+{
     bc_hull_pose_t at_a = { a_cls, a->pos, a->fwd, a->up };
     bc_hull_pose_t at_b = { b_cls, b->pos, b->fwd, b->up };
     bc_vec3_t point;
@@ -56,5 +64,8 @@ bool bc_ships_bounce(bc_ship_state_t *a, const bc_ship_class_t *a_cls,
     bc_vec3_t change_b = push(b, b_cls, a, a_cls, from_b, before, dt);
     take(a, a_cls, from_a, change_a);
     take(b, b_cls, from_b, change_b);
+    contact->at = point;
+    contact->force_a = bc_vec3_len(change_a) * a_cls->mass;
+    contact->force_b = bc_vec3_len(change_b) * b_cls->mass;
     return true;
 }

@@ -39,7 +39,7 @@ After the ship, the original sends a 0x29 for every hole in its hull. In multipl
 original never redraws a hull for them. OpenBC does not send them.
 
 A player who joins gets every ship in the game the same way, in answer to its 0x2A. The
-original also sends the torpedoes in flight, as 0x02; OpenBC does not.
+original also sends the torpedoes in flight, as 0x02; OpenBC does too, to a player who joins.
 
 ## Related
 

@@ -184,7 +184,7 @@ TEST(self_destruct_pipeline_matches_stock)
 
     /* Trigger self-destruct: HostMsg is a single-byte opcode 0x13. */
     {
-        const u8 host_msg[1] = { BC_OP_HOST_MSG };
+        const u8 host_msg[1] = { BC_OP_SELF_DESTRUCT };
         CHECK(test_client_send_reliable(&cli, host_msg, (int)sizeof(host_msg)));
     }
 
@@ -367,7 +367,7 @@ TEST(collision_death_no_auto_respawn_and_repair_events_bounded)
             continue;
         }
         /* Issue #60: collision kills must NOT produce Explosion (0x29). */
-        if (msg[0] == BC_OP_EXPLOSION) {
+        if (msg[0] == BC_OP_HULL_HOLE) {
             saw_explosion_0x29 = true;
             continue;
         }
@@ -768,7 +768,9 @@ TEST(leavers_torpedo_kill_is_theirs_when_they_come_back)
     ASSERT(leavers_kill(SD_LEAVER_PORT + 2, BACK_AFTERWARDS) == 0);
 }
 
-TEST(mission_init_total_slots_matches_server_limit)
+/* Whether a server started with these seats (its own among them; NULL: as it comes) tells
+ * a player this limit. */
+static bool tells_limit(const char *seats, int limit)
 {
     bool net_ok = false;
     bool srv_ok = false;
@@ -791,6 +793,8 @@ TEST(mission_init_total_slots_matches_server_limit)
     CHECK(bc_net_init());
     net_ok = true;
 
+    g_test_server_args[0] = seats ? "--max" : NULL;
+    g_test_server_args[1] = seats;
     CHECK(test_server_start(&srv, SD_PORT + 1, MANIFEST_PATH));
     srv_ok = true;
 
@@ -809,7 +813,7 @@ TEST(mission_init_total_slots_matches_server_limit)
                                                   &msg_len, 2000);
         CHECK(msg != NULL);
         CHECK(msg_len >= 2);
-        CHECK(msg[1] == BC_MISSION_INIT_PLAYER_LIMIT);
+        CHECK(msg[1] == limit);
     }
 
 cleanup:
@@ -817,9 +821,17 @@ cleanup:
     Sleep(100);
     if (srv_ok) test_server_stop(&srv);
     if (net_ok) bc_net_shutdown();
-    ASSERT(fail == 0);
+    g_test_server_args[0] = g_test_server_args[1] = NULL;
+    return fail == 0;
 
 #undef CHECK
+}
+
+TEST(mission_init_total_slots_matches_server_limit)
+{
+    ASSERT(tells_limit(NULL, 8));
+    ASSERT(tells_limit("5", 4));           /* fewer than the original's menu starts with */
+    ASSERT(tells_limit("13", 12));         /* and more than it offers */
 }
 
 TEST(respawn_collision_uses_new_object_id)
@@ -871,7 +883,7 @@ TEST(respawn_collision_uses_new_object_id)
 
     /* Self-destruct clears has_ship but leaves mapping state behind. */
     {
-        const u8 host_msg[1] = { BC_OP_HOST_MSG };
+        const u8 host_msg[1] = { BC_OP_SELF_DESTRUCT };
         CHECK(test_client_send_reliable(&cli, host_msg, (int)sizeof(host_msg)));
     }
     Sleep(200);
@@ -974,7 +986,7 @@ static bool team_self_destruct(u16 port, const char *mission)
     }
     Sleep(150);
     for (int i = 0; i < 2; i++) {
-        const u8 host_msg[1] = { BC_OP_HOST_MSG };
+        const u8 host_msg[1] = { BC_OP_SELF_DESTRUCT };
         NEED(test_client_send_reliable(&cli[i], host_msg, 1));
         NEED(test_client_expect_opcode(&cli[i], 0x36, &(int){ 0 }, 2000));
         for (int team = 0; team < 2; team++) {

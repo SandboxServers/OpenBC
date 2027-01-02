@@ -24,6 +24,9 @@ team1_ships = ["Galaxy", "Sovereign"]
 team2_ships = ["Warbird", "BirdOfPrey"]
 ```
 
+**Leave map 7 (Multi7) out.** The mod's script finds no free place for computer ships there, it seems because the sun covers the middle of the map.
+The original server stands still at the start; ours doesn't start and says so in its log.
+
 **Set a time limit.** Only the clock ends a round of this mode. The mod shows a kill limit too, but nothing in it ever
 looks at it. That is so on the original server as well, and we leave it as the mod has it.
 

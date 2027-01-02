@@ -3,10 +3,8 @@
 
 ### Corrected 2026-12-26
 OpenBC echoes the identity once it knows it, and before that sends the one byte `0x02`
-an original game sends when idle. **Never send a bare `[0x00][0x02]`**: an original
-game subtracts its three header bytes from the length, copies -1 bytes and crashes.
-This took down the original server in our staged fights. The rest of this page
-describes the state before.
+an original game sends when idle. **Never send a bare `[0x00][0x02]`**: it isn't valid to an original game. The rest of
+this page describes the state before.
 
 ### What OpenBC did
 Sends minimal keepalive: `[0x00][0x02]` (2 bytes, type=keepalive, totalLen=2, no body)

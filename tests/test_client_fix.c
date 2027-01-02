@@ -141,7 +141,7 @@ TEST(offered_once)
     const u8 got = BC_OP_FILE_TRANSFER_ACK;
     say(&p, &got, 1);
     ASSERT(next(&p, "Ann", 3000));
-    ASSERT(p.len == 1 && p.msg[0] == BC_OP_UNKNOWN_28);
+    ASSERT(p.len == 1 && p.msg[0] == BC_OP_NO_FILES_LEFT);
     ASSERT(next(&p, "Ann", 3000));
     ASSERT(asks_round(&p, BC_CLIENT_FIX_ROUND));    /* did the game keep it? */
     answer(&p, true, file_hash(text, (size_t)text_len));

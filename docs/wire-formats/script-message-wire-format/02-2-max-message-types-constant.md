@@ -21,7 +21,7 @@ This constant defines the boundary between engine opcodes and script message typ
 | TEAM_SCORE_MESSAGE | 64 | 0x40 | Mission5 (team modes) | Team score update |
 | TEAM_MESSAGE | 65 | 0x41 | Mission5 (team modes) | Team assignment |
 
-Mods can define custom types using any value from 43 to 255 (the type is a single byte written via `WriteChar`).
+Mods can define custom types using values above 43, the boundary mark, up to 255 (the type is a single byte written via `WriteChar`).
 
 ---
 

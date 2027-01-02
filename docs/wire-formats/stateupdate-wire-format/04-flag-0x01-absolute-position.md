@@ -10,13 +10,13 @@ Offset  Size  Type           Field           Description
 +4      4     f32            position_y      World Y coordinate
 +8      4     f32            position_z      World Z coordinate
 +12     1     bitpacked      has_hash        Boolean: is integrity hash present?
-[if has_hash AND multiplayer:]
+[if has_hash:]
 +13     2     u16            subsys_hash     XOR-folded subsystem integrity hash
 ```
 
 All floats are IEEE 754 single-precision, little-endian.
 
-The `has_hash` field is a **bit-packed boolean** (see Bit Packing below), NOT a raw byte. On the wire it appears as `0x21` (true) or `0x20` (false).
+The `has_hash` field is a **bit-packed boolean** (see Bit Packing below), NOT a raw byte. Alone it appears on the wire as `0x21` (true) or `0x20` (false); when the same message carries the cloak bit, the two share one byte (`0x41` or `0x40` for the first of the two).
 
 When absolute position is sent, the delta compression baseline is reset: saved position becomes the current position, and the delta direction/magnitude are cleared to zero.
 

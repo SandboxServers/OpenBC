@@ -2,22 +2,13 @@
 
 ## Overview
 
-The subsystem integrity hash is a tamper-detection system that computes a 32-bit checksum from all ship subsystem property values (health, weapon stats, shield facings, etc.), then XOR-folds it to 16 bits for wire transmission. The receiver recomputes the hash locally and compares; on mismatch, the offending player is kicked.
+The subsystem integrity hash is a tamper-detection system that computes a 32-bit checksum from all ship subsystem property values (weapon figures, shield facings and the like; not health), then XOR-folds it to 16 bits for wire transmission. The receiver recomputes the hash locally and compares; on mismatch, the offending player is kicked.
 
-### Dead Code in Multiplayer
+### Where it runs
 
-In the stock game, this system is **dead code in multiplayer**:
+In the original it runs **in multiplayer**: every machine that is not the host writes the hash into its ship's whole position, and the host compares it and kicks the player on a mismatch. An earlier version of this page said the opposite, that it was dead code there.
 
-- The **sender** only includes the hash in **single-player** mode (`isMultiplayer == false`)
-- The **receiver** only validates the hash in **multiplayer** mode (`isMultiplayer == true`)
-
-These conditions are mutually exclusive. The hash is never both sent and checked in any stock gameplay session.
-
-### Reimplementation Guidance
-
-- **Multiplayer-only server**: Can safely omit the entire hash system. Stock behavior never activates it in MP.
-- **Single-player fidelity**: Include the sender (hash computation + wire encoding) for completeness, but the receiver validation path is dead and can be omitted without behavioral difference.
-- **Enhanced anti-cheat**: If desired for a reimplementation, both sender and receiver conditions could be changed to activate in multiplayer. This would require careful testing to ensure subsystem state stays synchronized.
+OpenBC does the same check where it knows the figure for the ship's class ([state updates](../protocol/state.md#what-a-client-sends)).
 
 ---
 
@@ -151,14 +142,12 @@ wire_hash = (hash32 >> 16) XOR (hash32 & 0xFFFF)
 
 ## Sender/Receiver Conditions
 
-| Mode | Sender writes hash? | Receiver checks hash? | Result |
-|------|---------------------|-----------------------|--------|
-| Single-player | YES (has_hash=1, hash16 follows) | NO (skips validation) | Hash sent but ignored |
-| Multiplayer | NO (has_hash=0) | YES (would check if has_hash were 1) | Check never reached |
+| Machine | Sender writes hash? | Receiver checks hash? |
+|---------|---------------------|-----------------------|
+| Not the host | YES (has_hash=1, hash16 follows) | NO |
+| Host | NO (has_hash=0) | YES, when has_hash is 1 |
 
-The sender and receiver conditions are **never active simultaneously** in stock gameplay.
-
-On hash mismatch (if it could ever trigger), the receiver posts an ET_BOOT_PLAYER event which results in the player being kicked with reason code 4.
+On hash mismatch the host posts an ET_BOOT_PLAYER event which results in the player being kicked with reason code 4.
 
 ---
 

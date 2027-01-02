@@ -3,6 +3,8 @@
 
 Each ship's top-level subsystem list, in serialization order.
 
+The byte figures count a bit byte for each powered system and shield. On the wire up to five such bits share one byte, so a real cycle is shorter than its total here.
+
 ---
 
 ### Species 1: Akira

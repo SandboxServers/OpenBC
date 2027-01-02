@@ -614,7 +614,7 @@ bool bc_server_ships_spoken_for(const u8 *payload, int len)
         at = 13;                /* what the event is addressed to */
         break;
     case BC_OP_TORPEDO_FIRE: case BC_OP_PULSE_FIRE:      /* who fires */
-    case BC_OP_EXPLOSION: case BC_OP_DESTROY_OBJ:        /* what it happens to */
+    case BC_OP_HULL_HOLE: case BC_OP_DESTROY_OBJ:        /* what it happens to */
         at = 1;
         break;
     default:

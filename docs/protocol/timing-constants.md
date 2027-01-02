@@ -10,7 +10,7 @@ Complete catalog of timing-critical constants in the Bridge Commander multiplaye
 |----------|-------|-------|
 | **Keepalive send interval** | **5.0 seconds** | Server sends keepalive to each peer if no other data sent in 5s |
 | **Peer timeout** | **45.0 seconds** | Disconnect peer if no data received in 45s (9 missed keepalives) |
-| **Stale peer cleanup** | **15.0 seconds** | Drop peer during state replication if stale for 15s |
+| **Disconnected peer** | **15.0 seconds** | The original lets go of a peer already marked as disconnected, and waits no longer than this for a goodbye |
 
 **Correction**: Some earlier documentation states a "~12 second keepalive interval." The actual keepalive send interval is **5.0 seconds**. The ~12-second observation likely reflects packet captures where keepalives were suppressed because game data was flowing (keepalives are only sent when no other data has been sent to the peer recently).
 
@@ -37,7 +37,7 @@ The server checks every frame, for each player and ship, whether an update is du
 | **Retransmit step (additive mode)** | **1.0 seconds** | Interval increases by 1.0s per retry; after 5.0s it starts again at 1.0s |
 | **Max ACK sends** | **9** | An ACK is forgotten after that. Messages have no such limit |
 | **Max UDP send buffer** | **512 bytes** | Maximum single UDP datagram payload |
-| **Max UDP recv buffer** | **32,768 bytes** | Receive buffer size |
+| **Receive buffer** | **512 bytes** | The original reads one datagram into 512 bytes; 32,768 is the most messages it queues |
 | **Message max age** | **360.0 seconds** | A message not acknowledged for 6 minutes is given up; the peer stays |
 | **Fragment size** | **412 bytes** | Longer messages are split, header included |
 | **Max wait for goodbyes** | **15.0 seconds** | A host or client that leaves waits this long for the ACK |
@@ -94,14 +94,14 @@ These are not protocol constants but practical requirements derived from the con
 |-------------|-------------|------------------------|
 | Send data at least every 45s | Peer timeout = 45s | Server disconnects client |
 | ACK reliable messages | Resent until acknowledged | The same messages come again and again; the server never disconnects for it |
-| Process StateUpdates at ~10Hz | Server sends at frame rate / peer count | Stale position data, rubber-banding |
+| Process StateUpdates at ~10Hz | Server sends every 0.1 s near, up to 1 s far ([rates](state.md#rates)) | Stale position data, rubber-banding |
 
 ### Server Must...
 
 | Requirement | Derived From | Consequence of Violation |
 |-------------|-------------|------------------------|
 | Send keepalives every 5s (if idle) | Keepalive interval = 5s | Client may timeout server |
-| Generate StateUpdates every frame | Round-robin per-tick | Clients lose position sync |
+| Send StateUpdates by distance, 0.1 to 1 s | [Rates](state.md#rates) | Clients lose position sync |
 | Write forced absolute position every 1s | Delta drift prevention | Clients accumulate position error |
 | Limit UDP datagrams to 512 bytes | Max send buffer | Message may be silently truncated |
 
@@ -112,13 +112,12 @@ These are not protocol constants but practical requirements derived from the con
 ```
 Time    Server                              Client
 0.0s    ─── StateUpdate (unreliable) ───>
-0.033s  ─── StateUpdate ───>
-0.066s  ─── StateUpdate ───>
- ...    (continues at ~30fps, round-robin)
-1.0s    ─── StateUpdate (forced absolute) ──>
+0.1s    ─── StateUpdate ───>                (a ship nearby; one far away comes once a second)
+ ...
+1.0s    ─── StateUpdate (every part again) ──>
  ...
 5.0s    ─── Keepalive ───>                  (if no game data sent in 5s)
-        <─── Keepalive echo ───
+        (the one byte 0x02 gets no answer)
  ...
 45.0s   (if no data from client: DISCONNECT)
 ```
