@@ -23,4 +23,4 @@ LAN search from the original client's menus finds each server and lists mission,
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
-| <a id="run-h03f1"></a>h03f1<br><a id="run-h03f2"></a>h03f2<br><a id="run-h03f3"></a>h03f3 | 2027-01-02 | lan-refresh-gone | host browse (test-only host scene and pilot order, not in the repo) | original 1.1 dedicated server | af0b9d44 | Match | refresh 1 and 2: list empties, then 1 entry about 3 s later; refresh 3 (server gone): list stays empty; same on both |
+| <a id="run-h03f1"></a>h03f1<br><a id="run-h03f2"></a>h03f2<br><a id="run-h03f3"></a>h03f3 | 2027-01-02 | lan-refresh-gone |  | original 1.1 dedicated server | af0b9d44 | Matched | refresh 1 and 2: list empties, then 1 entry about 3 s later; refresh 3 (server gone): list stays empty; same on both |

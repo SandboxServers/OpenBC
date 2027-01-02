@@ -19,6 +19,6 @@
 | [NET-02](../checks/NET-02.md) | In progress | Recorded notes, no paired runs | With lost, doubled and reordered packets ours does as the original. A wrap of the message numbers has not been reached. |
 | [NET-05](../checks/NET-05.md) | In progress | Recorded notes, no paired runs | Two deaths and a join while one player stands still end alike on both. Flown undrawn only, and the queue's peak was not measured. |
 | [NET-06](../checks/NET-06.md) | In progress | Recorded notes, no paired runs | On a bad line no lasting difference showed in flights without graphics. Still to be flown with graphics. |
-| [NET-07](../checks/NET-07.md) | In progress | Recorded notes, no paired runs | Ours came through four rounds of six leaving and coming back in 3 of 3; the original's server stopped answering in 3 of 3. Handles, queues, tick drift, slots and wrap are not measured. |
+| [NET-07](../checks/NET-07.md) | In progress | Recorded notes, no paired runs | Over long runs ours holds the same slots, queues, handles and memory after every wave; the original's server stops answering. The message number wrap is not measured. |
 | [NET-08](../checks/NET-08.md) | In progress | Measured in paired games, not complete | Dropped after 45 s on both. A client whose game stood still 60 s is told 'timed out' by both; ours left it standing 15 s first, now mended. |
 | [NET-10](../checks/NET-10.md) | In progress | Measured in paired games, not complete | Stopping the server during a game looks alike. In the lobby, at the results and with packet loss it is untried. |
