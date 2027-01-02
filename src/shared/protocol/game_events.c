@@ -185,7 +185,7 @@ bool bc_parse_explosion(const u8 *payload, int len, bc_explosion_event_t *out)
 
     u8 opcode;
     if (!bc_buf_read_u8(&buf, &opcode)) return false;
-    if (opcode != BC_OP_EXPLOSION) return false;
+    if (opcode != BC_OP_HULL_HOLE) return false;
 
     if (!bc_buf_read_i32(&buf, &out->object_id)) return false;
     if (!bc_buf_read_cv4(&buf, &out->impact_x, &out->impact_y, &out->impact_z))
@@ -331,7 +331,7 @@ bool bc_event_message_is_stock(const u8 *payload, int len)
      * senders, and only a host draws damage (0x29). */
     case BC_OP_ADD_REPAIR_LIST:
     case BC_OP_CLIENT_EVENT:
-    case BC_OP_EXPLOSION:        return false;
+    case BC_OP_HULL_HOLE:        return false;
     default:                     return true;
     }
     if (len != size) return false;
@@ -553,7 +553,7 @@ bool bc_parse_torpedo_type_change(const u8 *payload, int len, u8 *slot)
 bool bc_parse_host_msg(const u8 *payload, int len)
 {
     if (len < 1) return false;
-    return payload[0] == BC_OP_HOST_MSG;
+    return payload[0] == BC_OP_SELF_DESTRUCT;
 }
 
 /*
@@ -636,7 +636,7 @@ bool bc_parse_delete_player_anim(const u8 *payload, int len,
 
     u8 opcode;
     if (!bc_buf_read_u8(&buf, &opcode)) return false;
-    if (opcode != BC_OP_DELETE_PLAYER_ANIM) return false;
+    if (opcode != BC_OP_PLAYER_LEFT) return false;
 
     i32 name_len;
     if (!bc_buf_read_i32(&buf, &name_len) || name_len < 0) return false;

@@ -322,10 +322,10 @@ static int run_session(const char *out)
     printf("\n");
     /* the game did happen, so the comparison means something */
     static const u8 fought[] = { BC_OP_OBJ_CREATE_TEAM, BC_OP_STATE_UPDATE, BC_OP_START_FIRING,
-                                 BC_OP_STOP_FIRING, BC_OP_TORPEDO_FIRE, BC_OP_EXPLOSION,
+                                 BC_OP_STOP_FIRING, BC_OP_TORPEDO_FIRE, BC_OP_HULL_HOLE,
                                  BC_MSG_SCORE_CHANGE };
     static const u8 ended[] = { BC_OP_OBJ_CREATE_TEAM, BC_OP_STATE_UPDATE, BC_OP_START_FIRING,
-                                BC_OP_TORPEDO_FIRE, BC_OP_EXPLOSION, BC_MSG_END_GAME, BC_MSG_RESTART };
+                                BC_OP_TORPEDO_FIRE, BC_OP_HULL_HOLE, BC_MSG_END_GAME, BC_MSG_RESTART };
     static const u8 went[] = { BC_OP_OBJ_CREATE_TEAM, BC_OP_STATE_UPDATE, BC_OP_START_FIRING,
                                BC_OP_STOP_FIRING, BC_OP_TORPEDO_FIRE, BC_OP_START_WARP,
                                BC_OP_ENTER_SET };

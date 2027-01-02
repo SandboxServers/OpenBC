@@ -22,7 +22,7 @@ Sequence:
 All three are batched in one packet.
 
 ### Verdict: **MISMATCH -- HIGH severity**
-The stock dedi always sends opcode 0x28 before Settings. This opcode is listed in `opcodes.h` as `BC_OP_UNKNOWN_28` (0x28). Its purpose is unclear from the name, but it may signal "checksum exchange complete" or trigger client-side state transition. Omitting it may cause the client to mishandle the subsequent Settings message.
+The stock dedi always sends opcode 0x28 before Settings. This opcode is listed in `opcodes.h` as `BC_OP_NO_FILES_LEFT` (0x28). It says there are no files left to send, and may also trigger a client-side state transition. Omitting it may cause the client to mishandle the subsequent Settings message.
 
 **Fix needed**: Send `[0x28]` (1 byte reliable) before Settings.
 

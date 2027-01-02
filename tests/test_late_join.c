@@ -768,7 +768,7 @@ static int announcements(int to, i32 number)
 {
     int n = 0;
     for (const bc_reliable_entry_t *e = g_peers.peers[to].reliable_out.first; e; e = e->next)
-        if (e->data[5] == BC_OP_DELETE_PLAYER_UI && e->data[e->len - 1] == (u8)number) n++;
+        if (e->data[5] == BC_OP_PLAYER_JOINED && e->data[e->len - 1] == (u8)number) n++;
     return n;
 }
 
@@ -1138,7 +1138,7 @@ static int sent(u8 opcode, int *first_forward)
 
 static int holes_sent(int *first_forward)
 {
-    return sent(BC_OP_EXPLOSION, first_forward);
+    return sent(BC_OP_HULL_HOLE, first_forward);
 }
 
 static void hit(f32 y)
@@ -2281,7 +2281,7 @@ TEST(a_client_cannot_touch_the_starbase)
     u8 gone[5] = { BC_OP_DESTROY_OBJ };
     memcpy(gone + 1, &id, 4);
     bc_handle_payload(1, gone, sizeof(gone));
-    u8 boom[14] = { BC_OP_EXPLOSION };
+    u8 boom[14] = { BC_OP_HULL_HOLE };
     memcpy(boom + 1, &id, 4);
     bc_handle_payload(1, boom, sizeof(boom));
     u8 shot[24] = { BC_OP_TORPEDO_FIRE };
@@ -3425,7 +3425,7 @@ TEST(a_ship_that_comes_and_goes_while_a_player_loads_leaves_nothing)
 {
     bc_reliable_queue_t *q = a_player_loading();
     seat_one_flies(bc_make_ship_id(0));
-    u8 destruct = BC_OP_HOST_MSG;
+    u8 destruct = BC_OP_SELF_DESTRUCT;
     bc_handle_payload(1, &destruct, 1);
     const bool gone = !g_peers.peers[1].has_ship;
     says_ready(2);
@@ -5928,7 +5928,7 @@ static void ram(bc_ship_state_t *ship, const bc_ship_class_t *cls)
 
 static void self_destructs(int slot)
 {
-    u8 msg[1] = { BC_OP_HOST_MSG };
+    u8 msg[1] = { BC_OP_SELF_DESTRUCT };
     bc_handle_payload(slot, msg, 1);
 }
 
