@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**132 of 350 checks are closed.** 2017 runs are on record.
+**132 of 350 checks are closed.** 2020 runs are on record.
 
 ## By milestone
 
@@ -431,9 +431,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| ramwire-VK2-CONTACT-10 | CONTACT-10 | 2027-01-02 | af0b9d44 | Inconclusive | paths after the ram differ within what the original's own runs nearly cover |
-| ramwire-VK3-CONTACT-10 | CONTACT-10 | 2027-01-02 | af0b9d44 | Inconclusive | paths after the ram differ within what the original's own runs nearly cover |
-| asteroidshot-VL1-CONTACT-11 | CONTACT-11 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
 | asteroidshot-VL2-CONTACT-11 | CONTACT-11 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
 | asteroidshot-VL3-CONTACT-11 | CONTACT-11 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
 | torpedokilldrop-VN1-JOIN-21 | JOIN-21 | 2027-01-02 | af0b9d44 | Inconclusive | points 401 ours, 404 or 407 original |
@@ -451,3 +448,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | joinboom-VS1-INT-04 | INT-04 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
 | joinboom-VS2-INT-04 | INT-04 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
 | joinboom-VS3-INT-04 | INT-04 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
+| otherversion-VT1-JOIN-19 | JOIN-19 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
+| otherversion-VT2-JOIN-19 | JOIN-19 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
+| otherversion-VT3-JOIN-19 | JOIN-19 | 2027-01-02 | af0b9d44 | Matched | matched, screening |
