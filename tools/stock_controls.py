@@ -553,7 +553,10 @@ def server_memory(process, file, every=60.0):
             while process.poll() is None:
                 memory = Memory(cb=ctypes.sizeof(Memory))
                 if ask(int(process._handle), ctypes.byref(memory), memory.cb):
-                    f.write(f"{time.time():.0f}\t{memory.b}\t{memory.g}\n")
+                    handles = wintypes.DWORD()
+                    ctypes.windll.kernel32.GetProcessHandleCount(
+                        wintypes.HANDLE(int(process._handle)), ctypes.byref(handles))
+                    f.write(f"{time.time():.0f}\t{memory.b}\t{memory.g}\t{handles.value}\n")
                     f.flush()
                 time.sleep(every)
 
