@@ -2066,6 +2066,22 @@ TEST(a_scripts_ship_is_harmed_by_a_nebula_and_a_planet)
     free(was);
 }
 
+/* The depot's script looks along a line, 10 further each time, for a place with 30 around it. A
+ * sun there counts with its glow, one of another place not at all. */
+TEST(a_free_place_is_free_of_planets_too)
+{
+    f32 stands[3];
+    for (int sun = 0; sun < 3; sun++) {
+        ASSERT(begin(WAVES));
+        if (sun) g_world.bodies[g_world.body_count++] = (bc_body_t){ .kind = BC_BODY_SUN, .place = (u8)(sun - 1),
+            .pos = { stands[0], 0.0f, 0.0f }, .radius = 20.0f, .extent = 45.0f };
+        bc_server_ships_start();
+        ASSERT(g_peers.peers[BC_BASE_SLOT].has_ship);
+        stands[sun] = g_peers.peers[BC_BASE_SLOT].ship.pos.x;
+    }
+    ASSERT(fabsf(stands[1] - stands[0] - 80.0f) < 0.01f && stands[2] == stands[0]);
+}
+
 /* Without a script's mission the server's own ships are left alone. */
 TEST(a_station_without_a_script_is_not_harmed)
 {
@@ -3116,6 +3132,7 @@ TEST_MAIN_BEGIN()
     RUN(players_are_told_that_a_ship_cloaks);
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
     RUN(a_scripts_ship_is_harmed_by_a_nebula_and_a_planet);
+    RUN(a_free_place_is_free_of_planets_too);
     RUN(a_station_without_a_script_is_not_harmed);
     RUN(a_ship_shares_out_its_power);
     RUN(a_ship_fires_as_its_order_says);

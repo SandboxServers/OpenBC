@@ -155,8 +155,8 @@ static const py_type SHIP = { "ShipClass", ship_attr };
 
 /* --- the set --- */
 
-/* What is near is asked of ships only: no map has a body where the script puts one. A ship
- * the script is still moving stands where it was made, and is in its own way there. */
+/* A ship the script is still moving stands where it was made, and is in its own way there.
+ * A planet, a sun with its glow and an asteroid count as on the original, a nebula never does. */
 FN(set_is_empty)
 {
     IDLE;
@@ -169,7 +169,7 @@ FN(set_is_empty)
         if (bc_vec3_len(bc_vec3_sub(g_peers.peers[s->slot].ship.pos, *to)) <= need + s->radius)
             return py_int(0);
     }
-    return py_int(1);
+    return py_int(bc_world_is_free(&g_world, 0, *to, need));
 }
 FN(set_space) { IDLE; return bc_script_space(vm); }
 /* A campaign mission knows the set by the name it gave the players' region */
