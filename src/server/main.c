@@ -486,6 +486,26 @@ static void stop_telemetry(void)
     bc_tel_stop(1000);
 }
 
+/* Beside the tick report: what the server holds, so that a long run shows whether
+ * any of it only ever grows. */
+static void report_held(void)
+{
+    int slots = 0, ships = 0, waiting = 0, waiting_bytes = 0, most = 0;
+    for (int i = 0; i < bc_ship_slots(); i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (p->state == PEER_EMPTY) continue;
+        slots++;
+        if (p->has_ship) ships++;
+        int here = p->reliable_out.count + p->system_out.count;
+        waiting += here;
+        waiting_bytes += p->reliable_out.bytes + p->system_out.bytes;
+        if (here > most) most = here;
+    }
+    LOG_INFO("tick", "Held: %d slots in use, %d ships, %d messages waiting for an ACK "
+             "(%d bytes, most for one %d), %d torpedoes flying",
+             slots, ships, waiting, waiting_bytes, most, g_torpedoes.count);
+}
+
 int main(int argc, char **argv)
 {
     bc_console_hold_streams();
@@ -2010,6 +2030,7 @@ int main(int argc, char **argv)
                              (unsigned)BC_TICK_MS, (unsigned)minute.gap,
                              (unsigned)tick_took[kept / 2], (unsigned)tick_took[kept * 95 / 100],
                              (unsigned)tick_took[kept * 99 / 100]);
+                    report_held();
                     minute.ticks = minute.late = 0;
                     minute.longest = minute.sum = minute.gap = 0;
                     minute.since = now;
