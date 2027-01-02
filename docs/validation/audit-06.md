@@ -42,6 +42,7 @@ here or by earlier changes.
 | Transport types, `0x2A`, cipher, vectors, timing | Game data is type `0x32`; `0x2A` is passed to nobody; key words; cv3 is 3 bytes | older protocol pages, `2e4d41a7` |
 | Weapon and beam events | Said to travel in `0x06`; it carries the repair events and exploding only | event pages, `d0102be8` |
 | `0x07`-`0x12`, `0x15`, `0x19`, `0x1A`, `0x1E` | Torpedo flags and fields; our server checks what it passes on | wire format pages, `d0102be8` |
+| Old message names used as labels | DeletePlayerUI, DeletePlayerAnim, HostMsg, PythonEvent2, UICollisionSetting | current protocol, wire format, flow and system pages, this change; old bug reports and dated audit pages stay as written |
 | Check titles `TX-0x17`, `TX-0x29` | Old names | `#481` (evidence engineering) |
 
 | From AUDIT-02's list: `0x13`, `0x2A`, `0x41` | `0x13` is sent without the guarantee; `0x2A` goes client to server only; `0x41` starts at a client | protocol reference, this change |

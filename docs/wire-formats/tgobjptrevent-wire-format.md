@@ -8,7 +8,7 @@ Wire format specification for TGObjPtrEvent, a TGEvent subclass that carries a t
 
 ## Overview
 
-TGObjPtrEvent is one of five event classes that can be serialized inside PythonEvent (opcode 0x06) or PythonEvent2 (opcode 0x0D) messages. It extends TGEvent with a single int32 field containing a TGObject network ID — allowing events to reference three objects (source, destination, and an additional object pointer).
+TGObjPtrEvent is one of five event classes that can be serialized inside PythonEvent (opcode 0x06) or TargetChanged (opcode 0x0D) messages. It extends TGEvent with a single int32 field containing a TGObject network ID — allowing events to reference three objects (source, destination, and an additional object pointer).
 
 ### Event Class Hierarchy
 
@@ -35,7 +35,7 @@ TGObjPtrEvent is identified by factory ID `0x0000010C` in the PythonEvent envelo
 ```
 Offset  Size  Type    Field            Description
 ------  ----  ----    -----            -----------
-0       1     u8      opcode           0x06 (PythonEvent) or 0x0D (PythonEvent2)
+0       1     u8      opcode           0x06 (PythonEvent) or 0x0D (TargetChanged)
 1       4     i32     factoryID        0x0000010C (identifies TGObjPtrEvent)
 5       4     i32     eventType        Event type constant (e.g., ET_WEAPON_FIRED)
 9       4     i32     sourceObjID      Source object network ID (0=NULL, -1=sentinel)
