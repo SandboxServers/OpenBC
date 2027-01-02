@@ -223,12 +223,20 @@ def git(*words):
 
 @functools.lru_cache(maxsize=None)
 def is_commit(word):
-    """Is this a commit here? A copy without git or without its history cannot say,
-    and takes the word for it."""
+    """Is this a commit here that others can have: in what is checked out, or on a
+    branch of origin? A copy without git or without its history cannot say, and takes
+    the word for it."""
     shallow = git("rev-parse", "--is-shallow-repository")
     if not shallow or shallow.returncode or shallow.stdout.strip() != "false":
         return True
-    return git("cat-file", "-e", word + "^{commit}").returncode == 0
+    if git("cat-file", "-e", word + "^{commit}").returncode != 0:
+        return False
+    if git("merge-base", "--is-ancestor", word, "HEAD").returncode == 0:
+        return True
+    if not git("for-each-ref", "--count=1", "refs/remotes/origin").stdout.strip():
+        return True                             # no branches of origin to hold it against
+    return bool(git("for-each-ref", "--count=1", "--contains", word,
+                    "refs/remotes/origin").stdout.strip())
 
 
 def names_no_commit(run, commit):
@@ -337,6 +345,13 @@ def rule_files():
             rows = list(reader)
         out.append((os.path.basename(path)[:-4], first, reader.fieldnames, rows))
     return out
+
+
+def difference_problems(text):
+    """deliberate-differences.md: a difference's number stands once, in one table."""
+    seen = collections.Counter(re.findall(r"^\| *(DIFF-\d+) *\|", text, re.MULTILINE))
+    return [f"deliberate-differences.md: {name} is used {n} times"
+            for name, n in sorted(seen.items()) if n > 1]
 
 
 def rule_problems(files, checks, runs, closures=(), root=ROOT):
@@ -653,6 +668,8 @@ def main():
         return 1
     wrong = problems(checks, runs, closures=closures)
     wrong += rule_problems(rules, checks, runs, closures)
+    with open(os.path.join(HOME, "deliberate-differences.md"), encoding="utf-8") as f:
+        wrong += difference_problems(f.read())
     wrong += release_problems(validation_pages.table("releases.csv"), checks)
     wrong += [f"scene {name}: in scenes.json and in scenes/{name}.json" for name in scenes.TWICE]
     pages = {"STATUS.md": status_page(checks, runs, closures, rules),

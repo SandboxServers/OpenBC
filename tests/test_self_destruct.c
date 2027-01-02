@@ -184,7 +184,7 @@ TEST(self_destruct_pipeline_matches_stock)
 
     /* Trigger self-destruct: HostMsg is a single-byte opcode 0x13. */
     {
-        const u8 host_msg[1] = { BC_OP_HOST_MSG };
+        const u8 host_msg[1] = { BC_OP_SELF_DESTRUCT };
         CHECK(test_client_send_reliable(&cli, host_msg, (int)sizeof(host_msg)));
     }
 
@@ -367,7 +367,7 @@ TEST(collision_death_no_auto_respawn_and_repair_events_bounded)
             continue;
         }
         /* Issue #60: collision kills must NOT produce Explosion (0x29). */
-        if (msg[0] == BC_OP_EXPLOSION) {
+        if (msg[0] == BC_OP_HULL_HOLE) {
             saw_explosion_0x29 = true;
             continue;
         }
@@ -871,7 +871,7 @@ TEST(respawn_collision_uses_new_object_id)
 
     /* Self-destruct clears has_ship but leaves mapping state behind. */
     {
-        const u8 host_msg[1] = { BC_OP_HOST_MSG };
+        const u8 host_msg[1] = { BC_OP_SELF_DESTRUCT };
         CHECK(test_client_send_reliable(&cli, host_msg, (int)sizeof(host_msg)));
     }
     Sleep(200);
@@ -974,7 +974,7 @@ static bool team_self_destruct(u16 port, const char *mission)
     }
     Sleep(150);
     for (int i = 0; i < 2; i++) {
-        const u8 host_msg[1] = { BC_OP_HOST_MSG };
+        const u8 host_msg[1] = { BC_OP_SELF_DESTRUCT };
         NEED(test_client_send_reliable(&cli[i], host_msg, 1));
         NEED(test_client_expect_opcode(&cli[i], 0x36, &(int){ 0 }, 2000));
         for (int team = 0; team < 2; team++) {

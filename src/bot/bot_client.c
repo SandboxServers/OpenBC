@@ -561,7 +561,7 @@ static void on_game_message(bot_client_t *c, const u8 *p, int len, u32 now)
         if (!c->hold_ready) bot_client_send(c, ready, sizeof(ready), true);
         break;
     }
-    case BC_OP_DELETE_PLAYER_UI:
+    case BC_OP_PLAYER_JOINED:
         /* The real game stops when a player it was never introduced to is
          * added. We carry on, but say so. */
         if (len >= 18 && p[5] == 0xF1 && !c->introduced[p[17]])

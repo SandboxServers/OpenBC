@@ -20,7 +20,7 @@ Player disconnects in Bridge Commander follow a detect-cleanup-notify pattern:
 
 The remaining clients are told in this order:
 - **transport 0x05**, the leaver's own goodbye passed on (or **0x04**, a boot, after a timeout): takes the player off the list
-- **0x18** (DeletePlayerAnim): shows the "Player X has left" text
+- **0x18** (PlayerLeft): shows the "Player X has left" text
 - **0x06** (ObjectExploding), **0x36** (score) and the events of any lost ship: the ship explodes and counts as a death without a killer
 
 ---
@@ -74,7 +74,7 @@ If the leaver has a ship, the host destroys its hull. Everything after that is a
 
 A player without a ship just goes: neither 0x18 nor a death.
 
-### 2.3 DeletePlayerAnim (Opcode 0x18)
+### 2.3 PlayerLeft (Opcode 0x18)
 
 Displays a floating "Player X has left" text notification on all remaining clients.
 
@@ -174,7 +174,7 @@ The scripts keep the score of a player who leaves, "if the player rejoins, his s
 
 OpenBC does what was meant and gives a returning player the old score back, by name. This differs from the original on purpose (decided 2026-12-27).
 
-### 5.3 DeletePlayerUI (0x17)
+### 5.3 PlayerJoined (0x17)
 
 Sent when a player joins, with the event code for a new player, to everybody. It has never been seen at a leave.
 
@@ -280,6 +280,6 @@ Sent to the master server at 81.205.81.173:27900. This is the message the origin
 | Delivery | All reliable (ACK required from each remaining client) |
 | Python behavior | RebuildPlayerList() only; scores preserved for rejoin |
 | Score persistence | Meant to survive, but kept under the old number: a returning player starts at zero. OpenBC gives it back |
-| DeletePlayerUI (0x17) | Only at a join |
+| PlayerJoined (0x17) | Only at a join |
 | Trace evidence | **Graceful disconnect captured** (2026-02-19, stock-dedi loopback, transport 0x05) |
 | Primary source | Wire trace verification + readable Python mission scripts |

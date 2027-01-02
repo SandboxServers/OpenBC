@@ -15,7 +15,7 @@ Writing the recursive flag as a plain `0x00`/`0x01` byte instead of the bit-pack
 
 ### 4. Not Handling Fragmented Responses
 
-Round 2 and round 0xFF produce responses that exceed the reliable transport's maximum message size. These arrive as multiple fragments (observed: 3 fragments for round 2, 2+ for round 0xFF). The server must reassemble fragmented reliable messages before attempting to parse the ChecksumResp payload.
+The answer to round 2 exceeds the reliable transport's maximum message size and arrives as several fragments (3 observed). The answer to round 0xFF, about 270 bytes, fits in one message. The server must reassemble fragmented reliable messages before attempting to parse the ChecksumResp payload.
 
 ### 5. Missing Opcode 0x28
 

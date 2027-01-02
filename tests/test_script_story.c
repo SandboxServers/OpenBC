@@ -26,6 +26,12 @@ static char g_told[2048], g_events[256];
 /* one computer ship, in slot 20 under the id 7000 */
 bc_script_ship_t *bc_script_ship_by_id(i32 id) { return id == 7000 ? &g_script_ships[0] : NULL; }
 bc_script_ship_t *bc_script_ship_of(py_vm *vm, py_val v) { (void)vm; (void)v; return &g_script_ships[0]; }
+bc_script_ship_t *bc_script_ship_named(const char *name)
+{
+    return !strcmp(name, g_script_ships[0].name) ? &g_script_ships[0] : NULL;
+}
+py_val bc_script_place_is_free(py_vm *vm, const py_val *arg, int n, int place)
+{ (void)vm; (void)arg; (void)n; (void)place; return py_int(1); }
 static char g_warped[160];
 bool bc_server_warp_ship(int slot, const char *module, int to, bc_vec3_t at, bc_vec3_t fwd,
                          bc_vec3_t up, f32 seconds)
@@ -489,7 +495,10 @@ TEST(a_multiplayer_mission_has_none_of_it)
 {
     ASSERT(start("Multiplayer.Episode.Mission1.Mission1"));
     ASSERT(!bc_script_story_on());
-    ASSERT(bc_script_story_app(g_vm, "TGSequence_Create").kind == PY_NULL);
+    /* but its own functions called later */
+    ASSERT(bc_script_story_app(g_vm, "TGSequence_Create").kind != PY_NULL);
+    ASSERT(bc_script_story_app(g_vm, "CharacterAction_Create").kind == PY_NULL);
+    ASSERT(bc_script_story_app(g_vm, "WarpSequence_Create").kind == PY_NULL);
     ASSERT(bc_script_story_mission_lib(g_vm, "AddGoal").kind == PY_NULL);
     ASSERT(bc_script_story_manager(g_vm, "Load").kind == PY_NULL);
     stop();

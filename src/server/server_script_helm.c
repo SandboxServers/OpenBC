@@ -68,6 +68,13 @@ static bool course_of(const bc_script_ship_t *s, bc_script_flight_t **f, bc_ship
     (*f)->flown = true;
     return true;
 }
+void bc_script_helm_pushed(const bc_script_ship_t *s)
+{
+    bc_script_flight_t *f;
+    bc_ship_state_t *ship;
+    bc_helm_limits_t can;
+    course_of(s, &f, &ship, &can);
+}
 static f32 turn(const bc_script_ship_t *s, bc_vec3_t by)
 {
     bc_script_flight_t *f;

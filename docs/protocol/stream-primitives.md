@@ -52,7 +52,7 @@ A single byte can hold up to **5 boolean values**.
 1. **First WriteBit**: Allocates a new byte at the current stream position. Sets bit 0 to the value, count = 1.
 2. **Subsequent WriteBit calls**: OR the value into the next bit position (bit 1, bit 2, etc.). Increment count.
 3. **After 5 bits**: The byte is full. The next WriteBit starts a fresh byte.
-4. **Non-bit write**: If a WriteByte, WriteShort, etc. is called while mid-pack, the current bit-packed byte is finalized and the non-bit write proceeds at the next position.
+4. **Non-bit write**: If a WriteByte, WriteShort, etc. is called while mid-pack, it writes at the next position; the bit-packed byte stays open, and later bits still go into it until it holds 5.
 
 ### Read State Machine
 
@@ -203,66 +203,13 @@ Mod-compatible implementations should use tolerance comparison (`abs(damage - ex
 
 ## CompressedVector3
 
-A 5-byte encoding of a 3D vector as a normalized direction (3 bytes) plus a CF16 magnitude (2 bytes).
-
-### Wire Format
-
-```
-Offset  Size  Type    Field
-------  ----  ----    -----
-0       1     u8      dirX        Normalized X direction (signed byte)
-1       1     u8      dirY        Normalized Y direction (signed byte)
-2       1     u8      dirZ        Normalized Z direction (signed byte)
-3       2     u16     magnitude   CF16-encoded magnitude
-```
-
-**Total: 5 bytes**
-
-### Encoding
-
-```
-function WriteCompressedVector3(dx, dy, dz):
-    magnitude = sqrt(dx*dx + dy*dy + dz*dz)
-
-    if magnitude <= epsilon:
-        // Zero vector: write zero direction and zero magnitude
-        write_byte(0)
-        write_byte(0)
-        write_byte(0)
-        write_uint16(CF16_Encode(0.0))
-        return
-
-    dirX = truncate_to_byte(dx / magnitude * DIRECTION_SCALE)
-    dirY = truncate_to_byte(dy / magnitude * DIRECTION_SCALE)
-    dirZ = truncate_to_byte(dz / magnitude * DIRECTION_SCALE)
-    magnitude_compressed = CF16_Encode(magnitude)
-
-    write_byte(dirX)
-    write_byte(dirY)
-    write_byte(dirZ)
-    write_uint16(magnitude_compressed)
-```
-
-### Decoding
-
-```
-function ReadCompressedVector3() -> (float, float, float):
-    dirX = read_byte()
-    dirY = read_byte()
-    dirZ = read_byte()
-    magnitude = CF16_Decode(read_uint16())
-
-    // Reconstruct vector from direction bytes + magnitude
-    return decompress(dirX, dirY, dirZ, magnitude)
-```
-
-The direction bytes encode a unit vector using signed byte quantization. The exact decompression reconstructs the original vector by scaling the unit direction by the CF16 magnitude.
+Three bytes: a direction, with no length. Each byte is one component of the unit vector, signed, the component times 127 and cut to a whole number. The reader divides by 127 and brings the result back to length 1. It is used for a ship's forward and up directions and the like.
 
 ---
 
 ## CompressedVector4
 
-A variant of CompressedVector3 with a configurable 4th component that can be either a CF16 (2 bytes) or a raw float32 (4 bytes).
+A CompressedVector3 direction followed by a length: a configurable 4th component that can be either a CF16 (2 bytes) or a raw float32 (4 bytes).
 
 ### Wire Format (CF16 magnitude, 5 bytes)
 

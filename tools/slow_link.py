@@ -52,7 +52,8 @@ def other_version(data):
 
 class Link:
     def __init__(self, listen, server, least, most, address="127.0.0.1", seed=1,
-                 lose=0.0, record=None, dup=0.0, burst=1.0, cut=None, version=None):
+                 lose=0.0, record=None, dup=0.0, burst=1.0, cut=None, version=None,
+                 rebind=None):
         if not possible(lose, burst):
             raise ValueError(f"{lose:.0%} lost cannot come in runs of {burst:g} packets")
         self.server, self.least, self.most = (address, server), least / 1e3, most / 1e3
@@ -67,6 +68,9 @@ class Link:
         self.losing = {"C>S": False, "S>C": False}
         self.began = time.perf_counter()
         self.version = version
+        # (address, seconds): from then on that player's packets leave from another port,
+        # as when a router changes it. What is still sent to the old one is lost.
+        self.rebind, self.left = rebind, set()
         self.players = {}                       # where a player is -> the socket we use for it
         self.owners = {}
         self.late = []
@@ -100,14 +104,18 @@ class Link:
             into.write(f"{game_clock.now():.3f}\t{way}\t{player[0]}:{player[1]}\t"
                        f"{data.hex()}\n")
 
-    def cutting(self):
-        """Whether the break is on."""
-        return bool(self.cut) and \
-            0 <= time.perf_counter() - self.began - self.cut[0] < self.cut[1]
+    def cutting(self, way=None, player=None):
+        """Whether the break is on for this packet. A third part of cut names the one
+        address whose packets to the server are lost, the rest going on."""
+        if not self.cut or not 0 <= time.perf_counter() - self.began - self.cut[0] < self.cut[1]:
+            return False
+        if len(self.cut) < 3:
+            return True
+        return way == "C>S" and player is not None and player[0] == self.cut[2]
 
-    def drops(self, way):
+    def drops(self, way, player=None):
         """Whether the next packet that way is lost."""
-        if self.cutting():
+        if self.cutting(way, player):
             return True
         if not self.lose:
             return False
@@ -124,7 +132,7 @@ class Link:
         return self.losing[way]
 
     def later(self, sock, data, to, way, player):
-        if self.drops(way):
+        if self.drops(way, player):
             self.lost += 1
             return
         twice = self.dup and self.random[way].random() < self.dup
@@ -133,14 +141,32 @@ class Link:
             due = time.perf_counter() + self.random[way].uniform(self.least, self.most)
             heapq.heappush(self.late, (due, self.passed, sock, data, to, way, player))
 
+    def move(self):
+        """Change the port of the player named by rebind, once its time has come."""
+        if not self.rebind or time.perf_counter() - self.began < self.rebind[1]:
+            return                              # (address, seconds[, seconds again...])
+        for player, old in list(self.players.items()):
+            if player[0] == self.rebind[0]:
+                own = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                own.bind((player[0], 0))
+                self.left.add(old)
+                self.players[player] = own
+                self.owners[own] = player
+                later = self.rebind[2:]
+                self.rebind = (self.rebind[0], *later) if later else None
+
     def run(self):
         while self.on:
+            self.move()
             wait = max(0, self.late[0][0] - time.perf_counter()) if self.late else 0.05
             ready = select.select([self.front, *self.owners], [], [], min(wait, 0.05))[0]
             for sock in ready:
                 try:
                     data, came_from = sock.recvfrom(65535)
                 except OSError:                 # the other end has gone
+                    continue
+                if sock in self.left:           # written down, and lost like a router would
+                    self.note("S>C-old", self.owners[sock], data)
                     continue
                 if sock is not self.front:
                     self.note("S>C", self.owners[sock], data)
@@ -161,7 +187,7 @@ class Link:
         """Send on what is due. What is still on its way when the break is on is lost."""
         while self.late and self.late[0][0] <= time.perf_counter():
             _, _, sock, data, to, way, player = heapq.heappop(self.late)
-            if self.cutting():
+            if self.cutting(way, player):
                 self.lost += 1
                 continue
             if self.delivered:

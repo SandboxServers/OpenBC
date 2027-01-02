@@ -1032,6 +1032,23 @@ def test_a_later_order_that_fails():
         assert game.given == ([] if fails or seconds else ["selfdestruct"])
 
 
+def test_bots_that_come_in_later_need_no_pilot():
+    def broken():
+        raise RuntimeError("no bot")
+    came = []
+    for seconds, join, answer in (
+            (0, lambda: came.append(1), "scheduled"),
+            (0, broken, "failed: no bot"),
+            (600, lambda: came.append(2), "failed: the scene ended before it was due")):
+        step = {"what": "later", "answer": "scheduled"}
+        pending = stock_controls.join_later(seconds, join)
+        if not seconds:
+            pending[0].join()
+        stock_controls.settle_later([(step, pending)])
+        assert step["answer"] == answer, step
+    assert came == [1]
+
+
 def test_an_answer_is_waited_for_reading_each_line_once():
     looked = []
 
@@ -1876,7 +1893,8 @@ OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground
             "wavebase", "captainsfight",
             "aideathmatch", "aideathmatchfleet",
             "aideathmatchscreen", "aideathmatchwindow", "wavewhole", "wavetwice",
-            "aidmliveone8", "aidmlivetwo8", "aidmlivewindow8", "aidmhits", "orionborg", "orionbreen",
+            "aidmliveone8", "aidmlivetwo8", "aidmlivewindow8", "aidmhits", "aidmplanet",
+            "orionborg", "orionbreen",
             "orionbreenklingon", "orionplasma", "orionround",
             "orionbreenborg", "orionfmpa", "orionhellbore", "orionsnare", "orionweb",
             "orionroundfirst", "orionroundfilm", "orionsidesfrags", "orionteamfrags",
@@ -2234,6 +2252,7 @@ def checks(verdicts, by_scene):
     test_nothing_is_excused_between_originals()
     test_tractor_announced()
     test_orders_name_one_system()
+    test_bots_that_come_in_later_need_no_pilot()
     results.append(True)
 
     test_ineligible_repeats()

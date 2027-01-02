@@ -88,6 +88,16 @@ static const char CAMPAIGN[] =
     "\tguard.DamageSystem(hull, -5.0)\n"
     "\tif abs(whole - hull.GetCondition() - 100.0) > 0.5: raise ValueError\n"
     "\tloadspacehelper.CreateShip('Galor', away, 'Elsewhere', 'GuardStart')\n"
+    "\tfar = away.GetObject('Elsewhere')\n"
+    "\tif far == None or far.GetContainingSet().GetName() != 'Away': raise ValueError\n"
+    "\tif yard.GetObject('Elsewhere') != None: raise ValueError\n"
+    "\tApp.Waypoint_Create('LoneAt', 'Away', None).SetTranslateXYZ(900, 0, 0)\n"
+    "\tloadspacehelper.CreateShip('Galor', away, 'Lone', 'LoneAt')\n"
+    "\tspot = App.TGPoint3()\n"
+    "\tspot.SetXYZ(900, 0, 0)\n"
+    "\tif away.IsLocationEmptyTG(spot, 1.0, 1) != 0 or yard.IsLocationEmptyTG(spot, 1.0, 1) != 1: raise ValueError\n"
+    "\tspot.SetXYZ(5, 6, 7)\n"
+    "\tif yard.IsLocationEmptyTG(spot, 1.0, 1) != 0 or away.IsLocationEmptyTG(spot, 1.0, 1) != 1: raise ValueError\n"
     "def Never(mission, event): raise ValueError\n"
     "def GuardHit(ship, event):\n"
     "\timport loadspacehelper\n"
@@ -448,7 +458,9 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     ASSERT(guard);
     ASSERT(g_peers.peers[guard].ship.pos.x > 149.0f && g_peers.peers[guard].ship.pos.x < 151.0f);
     ASSERT(g_peers.peers[guard].ship.pos.y > 249.0f && g_peers.peers[guard].ship.pos.y < 251.0f);
-    ASSERT_EQ_INT(0, slot_of("Elsewhere"));             /* not where the players are */
+    const int afar = slot_of("Elsewhere");              /* in its own region, not the players' */
+    ASSERT(afar);
+    ASSERT(!bc_same_place(&g_peers.peers[afar].ship, &g_peers.peers[1].ship));
     /* Their region is the one their ship is made in, whatever the map is called. */
     const int docked = slot_of("Docked");
     ASSERT(docked);
