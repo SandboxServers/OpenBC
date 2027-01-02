@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**131 of 350 checks are closed.** 1957 runs are on record.
+**131 of 350 checks are closed.** 1963 runs are on record.
 
 ## By milestone
 
@@ -12,10 +12,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M1 Host compatibility | 37 |  | 11 | 14 | 1 | 2 |  |  | 9 |
 | M2 World consistency | 102 |  | 34 | 5 | 44 | 4 |  | 10 | 5 |
 | M3 Ship simulation | 40 | 1 | 33 | 5 |  |  |  | 1 |  |
-| M4 Combat simulation | 83 | 7 | 66 | 3 |  | 1 |  | 6 |  |
+| M4 Combat simulation | 83 | 5 | 68 | 3 |  | 1 |  | 6 |  |
 | M5 Multiplayer completeness | 37 |  | 32 | 1 | 1 |  | 1 |  | 2 |
 | M6 Release qualification | 37 | 12 | 10 | 2 | 10 | 3 |  |  |  |
-| **All** | **350** | **20** | **188** | **30** | **68** | **10** | **1** | **17** | **16** |
+| **All** | **350** | **18** | **190** | **30** | **68** | **10** | **1** | **17** | **16** |
 
 ## Seen on a build, not fixed
 
@@ -259,9 +259,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | CONTACT-01 | Toggle collision rule with allies, enemies, terrain and projectiles | fights-m0 CO1-3, 36 runs on d93e8ea4: enemies, team mates and an asteroid, rule on and off, alike. |  |
 | CONTACT-02 | Head-on, glancing, rear-end and unequal masses at low and high relative speed | fights-m0 KC1-3 (ramhead) and KD1-3 (ramglance) on d9c16759, undrawn: glancing 3 of 3 matched; head-on 1 matched, 2 inconclusive. Earlier runs as recorded. |  |
 | CONTACT-03 | Repeat single and multiple contacts, both clients reporting and one delayed | Repeated rams until both die, both clients reporting: deaths, kills and scores the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). Who reports a ram (29 Dec, programs of e72ec1a; scenes ramfast to ramcirclebot): between two original players on an original server a ram is often reported by the rammer alone once the rammed ship is turning: 21 of 70 at a circling ship, 4 of 31 and none of 9 with both ramming each other, 7 of 164 rear-end at half speed; none seen in single straight rams at full speed, head-on or chasing, also with 100 to 140 ms of delay. openbc-bot as the rammed ship: 31 of 74 at a circling ship on the original server and 25 of 72 on ours (two original players on ours: 26 of 75); in straight rams it reported whenever a player in its seat did. So the missed reports of the play of 29 Dec are what the original does. Not told apart: whether the bot misses a little more often than a player (42 against 30 in 100 on the original server could be chance). To do: deduplication, one client alone delayed |  |
+| CONTACT-04 | Remain touching, separate, reconnect and pile up three ships | fights-m0 SB1-3 (pileup, ebd431b4) and KA1-3 (d9c16759), undrawn. |  |
 | CONTACT-07 | Traverse field, spawn near boundary, join midway and hit asteroid | fights-m0 RB1-3 (rockjoin, d9c16759), undrawn: three matched. |  |
 | CONTACT-08 | Repeat all map-specific hazards with shields down, cloaked and already damaged | fights-m0 NF, NG, NH 1-3 (rockcloaked, rockbare, rockhurt) on d9c16759, undrawn. |  |
 | CONTACT-09 | Ram the starbase of Mission5 with collisions on, at low and high speed | fights-m0 KB1-3 (baseram) on d9c16759, undrawn: starbase unchanged, same score. |  |
+| CONTACT-10 | Ram another player and read the first position each client sends after the contact | fights-m0 SA1-3 (ramwire, ebd431b4), undrawn, with the packets recorded. |  |
 | CONTACT-11 | On Multi1 and Multi6 fire beams and torpedoes at a ship behind one of the fixed asteroids, and at the asteroid | Each machine makes them from the same random seed and nothing is sent (Multi1.py:84, Multi6_S.py:45). CONTACT-07 is about asteroid fields, which these two maps do not use. Multi1, asteroid 27, three pairs (scene asteroidshot, fights-m0 RL1 to RL3, 31 December): with the rock between, phasers held and a torpedo ordered, the other ship loses nothing and the stock game launches no torpedo, on both servers; 15 off that line the same orders take the front shield to about 72 and launch four torpedoes, on both. To do: Multi6, firing at the asteroid itself, a torpedo already flying into one, and whether all 54 places are the same on every machine. | #218 |
 | END-01 | Initiate, cancel if available, repeat, disconnect and take lethal fire during countdown | Same in one paired run; cancel, disconnect and lethal fire are not covered |  |
 | END-02 | Kill by each weapon, critical system, collision, self-destruct and environmental hit | The original leaves no hulk or wreck in multiplayer (DamageableObject.cpp#L1108) Torpedoes alone: nine pairs, three drawn, three undrawn, three at 4x (killtorpedo 2, read from the wire): same kill, death and points. Self-destruct and ramming are covered elsewhere (END-06, END-05). Not yet: critical system, environment, the wreck and return timed. Phasers alone: six pairs (killphaser 3: one drawn, three undrawn, two at 4x), same kill and points; in three further flights of 18 the phasers did not finish in time, on either server. A leaver's wreck: the original goes on sending its health for as long as it burns (every 0.1 s in 24 stock flights with packets, 5 to 14 s); ours stopped, so the other screen kept its hull. Fixed (fix/leaver-wreck cbeb244): five leave and rejoin scenes, three pairs each, alike. Death by a critical system: the same systems at zero at death in 17 pairs of kills (gi-, gk-). Environmental hit: CONTACT-05. Caveat (M0, 2026-12-28): the lab's clients join again with the same connect key, a real player with a new one, so results on rejoining are not yet proof of real play. |  |
@@ -425,12 +427,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| j401d-21-lowphasers | BEAM-06 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
-| j401d-31-lowphasers | BEAM-06 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
-| portchange-NE1-NET-09 | NET-09 | 2027-01-01 | d9c16759 | Matched | drawn; graded with all three originals: matched on all three |
-| portchange-NE2-NET-09 | NET-09 | 2027-01-01 | d9c16759 | Matched | drawn; graded with all three originals: matched on all three |
-| portchange-NE3-NET-09 | NET-09 | 2027-01-01 | d9c16759 | Matched | drawn; graded with all three originals: matched on all three |
-| torpedofarstay-RC1-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | three torpedoes destroy the Shuttle on ours and score for the shooter; on the original it lives with about 56 percent hull |
 | torpedofarstay-RC2-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | three torpedoes destroy the Shuttle on ours and score for the shooter; on the original it lives with about 56 percent hull |
 | torpedofarstay-RC3-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | three torpedoes destroy the Shuttle on ours and score for the shooter; on the original it lives with about 56 percent hull |
 | torpedokillseatfar-IF1-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | two pairs: the Shuttle dies on ours and lives on the original; one could not be graded |
@@ -445,3 +441,9 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | seatgalaxy-RF1-INT-03 | INT-03 | 2027-01-01 | ebd431b4 | Inconclusive | kill and points to the player who left on all six, none to the newcomer (on the list 2 to 3 s before the death); points 208 and 209 ours, 207 and 209 original; the tool does not pass the one-point spread |
 | seatgalaxy-RF2-INT-03 | INT-03 | 2027-01-01 | ebd431b4 | Inconclusive | kill and points to the player who left on all six, none to the newcomer (on the list 2 to 3 s before the death); points 208 and 209 ours, 207 and 209 original; the tool does not pass the one-point spread |
 | seatgalaxy-RF3-INT-03 | INT-03 | 2027-01-01 | ebd431b4 | Inconclusive | kill and points to the player who left on all six, none to the newcomer (on the list 2 to 3 s before the death); points 208 and 209 ours, 207 and 209 original; the tool does not pass the one-point spread |
+| pileup-SB1-CONTACT-04 | CONTACT-04 | 2027-01-01 | ebd431b4 | Inconclusive | hull damage varies widely on the original itself; ours lost more in one pair, less in one; one graded different, two inconclusive |
+| pileup-SB2-CONTACT-04 | CONTACT-04 | 2027-01-01 | ebd431b4 | Inconclusive | hull damage varies widely on the original itself; ours lost more in one pair, less in one; one graded different, two inconclusive |
+| pileup-SB3-CONTACT-04 | CONTACT-04 | 2027-01-01 | ebd431b4 | Inconclusive | hull damage varies widely on the original itself; ours lost more in one pair, less in one; one graded different, two inconclusive |
+| ramwire-SA1-CONTACT-10 | CONTACT-10 | 2027-01-01 | ebd431b4 | Inconclusive | first positions after the contact report lie in the same ranges (rammer 23.4 to 23.5 original, 23.5 to 24.2 ours; rammed 30.0 to 32.1 and 30.0 to 31.7); the rule's comparison with the sender's own game is not done, the clocks do not line up |
+| ramwire-SA2-CONTACT-10 | CONTACT-10 | 2027-01-01 | ebd431b4 | Inconclusive | first positions after the contact report lie in the same ranges (rammer 23.4 to 23.5 original, 23.5 to 24.2 ours; rammed 30.0 to 32.1 and 30.0 to 31.7); the rule's comparison with the sender's own game is not done, the clocks do not line up |
+| ramwire-SA3-CONTACT-10 | CONTACT-10 | 2027-01-01 | ebd431b4 | Inconclusive | first positions after the contact report lie in the same ranges (rammer 23.4 to 23.5 original, 23.5 to 24.2 ours; rammed 30.0 to 32.1 and 30.0 to 31.7); the rule's comparison with the sender's own game is not done, the clocks do not line up |

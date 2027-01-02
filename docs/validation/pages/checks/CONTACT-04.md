@@ -1,11 +1,11 @@
-# CONTACT-04: Remain touching, separate, reconnect and pile up three ships
+# CONTACT-04: Three ships piled up: damage varies widely on the original itself; ours tends to a little more in six pairs, not enough to call.
 
 [All checks](../README.md) > [Ramming and environments](../categories/ramming-and-environments.md) > CONTACT-04
 
 > [!WARNING]
-> **Open. This is not final.** Not looked at yet. What follows is the proof so far.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Not looked at.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -15,6 +15,14 @@
 
 ## Proof
 
-None yet.
+**Undrawn, not proven the same as drawn:** Every run listed here (scene pileup) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
+fights-m0 SB1-3 (pileup, ebd431b4) and KA1-3 (d9c16759), undrawn.
 
 **Test or tool:** tests/test_collision_damage.c
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-pileup-SB1-CONTACT-04"></a>pileup-SB1-CONTACT-04<br><a id="run-pileup-SB2-CONTACT-04"></a>pileup-SB2-CONTACT-04<br><a id="run-pileup-SB3-CONTACT-04"></a>pileup-SB3-CONTACT-04 | 2027-01-01 | three ships piled up | pileup 1 974363cd | original 1.1 dedicated server 81d884e1922c | ebd431b4 | Inconclusive | hull damage varies widely on the original itself; ours lost more in one pair, less in one; one graded different, two inconclusive |
