@@ -1,0 +1,46 @@
+[
+    {
+        "version": 1,
+        "about": "A server with fewer seats than 8 (TX-0x35). Rule, written before flying: the original's host is set to 4 by its menu's own button, ours has 4 seats. On both servers Alpha and Beta get in, and the limit each game holds (the pilot's 'limit' lines, order clock) is 4 in every line from its first ship on; neither game reports an error or stops within the minute. One run a side answers the question, a second confirms it. It judges that byte only.",
+        "setup": {
+            "mission": "Mission1",
+            "map": 1,
+            "seats": 4,
+            "Alpha": {
+                "ship": 5,
+                "at": "0 0 0",
+                "team": 0,
+                "clock": 1
+            },
+            "Beta": {
+                "ship": 3,
+                "at": "0 30 0",
+                "team": 1,
+                "clock": 1
+            },
+            "limits": {}
+        },
+        "players": [
+            "Alpha",
+            "Beta"
+        ],
+        "tolerance": {},
+        "tolerance_from": "The rule in about; nothing else is compared.",
+        "steps": [
+            {
+                "do": "wait",
+                "watch": 30,
+                "answer": "waited",
+                "look": "players",
+                "events": []
+            },
+            {
+                "do": "wait",
+                "watch": 30,
+                "answer": "waited",
+                "look": "players",
+                "events": []
+            }
+        ]
+    }
+]

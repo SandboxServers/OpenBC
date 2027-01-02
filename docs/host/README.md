@@ -27,6 +27,7 @@ Your friends need no setup. Send them [Join a server](../play/join-a-server.md).
 | run it in containers, with Docker | [In containers](#in-containers-with-docker) |
 | have it start when you sign in to Windows | [Start on Windows sign-in](windows-sign-in.md) |
 | run two servers on one PC | [Run independent servers on one machine](instances.md) |
+| run the BC Remastered mod, and tell players to [play it in full screen](../modding/remastered.md#ai-deathmatch) | [BC Remastered](../modding/remastered.md) |
 | try a campaign mission | [Campaign missions](campaign.md) (experimental) |
 | understand what the server tells you | [Read the log](read-the-log.md) |
 | know which faults of the game the server can't mend | [Known limitations and faults of the original game](../play/original-game-faults.md) |

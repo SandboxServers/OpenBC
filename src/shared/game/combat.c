@@ -618,18 +618,15 @@ static int bank_in_turn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     return -1;
 }
 
-f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
-                               const bc_ship_class_t *cls,
-                               const bc_ship_state_t *target,
-                               f32 dt, f32 *hits)
+/* One turn of the original host's loop for a ship that holds its phasers. */
+static f32 phaser_hold_frame(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                      bc_vec3_t local, f32 dt, f32 *hits)
 {
-    bc_vec3_t local = aim_from(ship, target);
     f32 total = 0.0f;
     int bank = -1;
     int only = cls->phasers_single ? bank_in_turn(ship, cls, local, dt) : -1;
     if (only >= 0) ship->phaser_last = (u8)only;
 
-    if (hits) memset(hits, 0, BC_MAX_PHASER_BANKS * sizeof(*hits));
     for (int i = 0; i < cls->subsystem_count; i++) {
         const bc_subsystem_def_t *ss = &cls->subsystems[i];
         bool pulse = strcmp(ss->type, "pulse_weapon") == 0;
@@ -675,11 +672,49 @@ f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
             if (*firing) done = BC_BEAM_DAMAGE_SEC * floorf(done / BC_BEAM_DAMAGE_SEC);
             f32 damage = beam_damage(ship, cls, i, local, ship->phaser_reach[bank], done);
             *held -= done;
-            if (hits) hits[bank] = damage;
+            if (hits) hits[bank] += damage;
             total += damage;
         }
     }
     return total;
+}
+
+/* The original steps its guns once a turn of its loop. A bank's look and its charge are two
+ * clocks of 0.33 s that stand almost together after a beam has run out, so a bank
+ * that fills in the turn of its look waits one look more, about every other
+ * time. A step of which ten are exactly 0.33 s never does that: the clocks go in
+ * turns of 1/64 s, as on the measured original hosts, whatever our tick. */
+static f32 phaser_hold(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                       const bc_ship_state_t *target, f32 dt, f32 *hits, bool charge)
+{
+    bc_vec3_t local = aim_from(ship, target);
+    f32 total = 0.0f;
+    if (hits) memset(hits, 0, BC_MAX_PHASER_BANKS * sizeof(*hits));
+    ship->phaser_frame += dt;
+    while (ship->phaser_frame >= BC_GUN_FRAME_SEC) {
+        ship->phaser_frame -= BC_GUN_FRAME_SEC;
+        total += phaser_hold_frame(ship, cls, local, BC_GUN_FRAME_SEC, hits);
+        /* A bank full by now fires in the next picture. The last picture's charge
+         * comes with the caller's charge step. */
+        if (charge && ship->phaser_frame >= BC_GUN_FRAME_SEC)
+            bc_combat_charge_step(ship, cls, 1.0f, 0.0f);
+    }
+    return total;
+}
+
+f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
+                               const bc_ship_class_t *cls,
+                               const bc_ship_state_t *target,
+                               f32 dt, f32 *hits)
+{
+    return phaser_hold(ship, cls, target, dt, hits, true);
+}
+
+f32 bc_combat_phaser_hold_own_tick(bc_ship_state_t *ship,
+                                   const bc_ship_class_t *cls,
+                                   const bc_ship_state_t *target, f32 dt)
+{
+    return phaser_hold(ship, cls, target, dt, NULL, false);
 }
 
 int bc_combat_shield_facing(const bc_ship_state_t *target,

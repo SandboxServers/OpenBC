@@ -1681,7 +1681,7 @@ They now keep their hands off the trigger until they're out. And our server asks
 
 > Could it happen to you? We made 101 trips through the tunnel in the ways a person could try it: fire button held, let go, autopilot, the officer told to attack. No phaser came on and no game went down. We found no way for a player to do it.
 
-## pr 408 416 417 418 | merged | 2027-01-01T13:52Z | Everything's fine, he said
+## pr 407 408 416 417 418 | merged | 2027-01-01T13:52Z | Everything's fine, he said
 = You won't see these in the game. Our test lab now tells us when a flight only looks as if it went well.
 
 Seventeen flights came home and reported that all was well. In each of them, a game had frozen halfway through and never said another word.
@@ -1761,3 +1761,86 @@ That's harder than it sounds. One of our scenes was meant to show a damaged ship
 The fifteen ships flew once more as well, this time with a longer look at each. The big differences in their shields, which had worried us, were gone. Eleven of them now show nothing we couldn't also find on the original. Four still have something small. None is ticked off yet: the rule for that was written today, and it only counts for flights after it.
 
 > The server also stands up a little better to nonsense.
+
+## pr 455 457 462 | merged | 2027-01-01T23:38Z | What did you ask for?
+= Mission control got clearer about what has been done. Ended jobs are shown by kind, results made with older code are marked, and what a test asked for stands beside what really happened.
+
+Three small changes on the page you're reading this on.
+
+Jobs that have ended now come in the same three kinds as the ones still waiting: with pictures, without, and faster than real time. The total is still there for everybody who only wants the one number.
+
+Our own board at home now says which results are old. We change the server all day, and a comparison made in the morning may be about a server that no longer exists by the evening. It was true when we wrote it down. Now we can see when it was.
+
+And a test flight now shows two columns. One is what we ordered, the other is what the ships did. You'd think those were the same thing. Anybody who has ever given an order knows better.
+
+## pr 456 466 | merged | 2027-01-02T03:12Z | One second too early
+= You can no longer dodge a torpedo by warping a moment before it lands. For the first 1.2 seconds of a warp, your ship can still be hit.
+
+You press the button. Your ship turns, stretches, and leaves. On our server it was already gone the moment you pressed it: everything in flight went through the place where you were still very visibly sitting. A perfect dodge, every time.
+
+On the original you're still there for a moment, so now you are here too. We found it by reading the code, wrote it on a page as a likely difference, and then measured it. Shot at while warping, the original's ship was hit by 21 torpedoes of 39 and ours by 25 of 38.
+
+It took us three tries to get there. Our first rule for judging it was wrong. Then our ship stayed in reach for three and a half seconds, and hardly a torpedo missed. That's not a warp, that's a parking space.
+
+> Still a little different: the original's last hit came after 2 seconds, ours after 1.2. We don't follow the ship along its way out, so a torpedo that chases you may find you there and not here.
+
+## pr 452 460 477 488 521 523 | merged | 2027-01-02T03:21Z | This seat is taken
+= If your router changes your connection in the middle of a match, you keep your seat. If a round ends while you're still loading, you're told. And the wreck of somebody who left stops torpedoes again.
+
+Routers sometimes move your connection to another door without asking you. The original doesn't mind. Our server waited for you at the old door for 45 seconds, then gave up, and everybody else looked at a ship that didn't move. Now it makes sure that it's really you, and the match goes on.
+
+Bad timing was our other subject. Join just as a round ends, and you were offered a ship and sent out to fight in a round that was already over. You'd have won every argument and no points. Now your game shows that the round has ended. In all nine joins we flew that way, it did.
+
+Somebody leaves, and their ship burns for a while. We let everybody watch the fire, but torpedoes flew straight through it. On the original a wreck is a solid thing, so it's one here again. It gives no points. It's dead already.
+
+Two small ones. When a ship is lost, everybody is told at once that its phasers have stopped; before, we left that to the ship, which had other things on its mind. And in the server list, maps 8 and 9 are called Albirea and Poseidon, like on the original, without a stray number behind them.
+
+> The list works with a password too: the right word gets you in, and a wrong one gets you the original's own refusal.
+
+> The new connection, the wreck and the phasers are covered by our tests. We haven't flown these three against the original since they were mended.
+
+## pr 454 467 480 483 498 518 | merged | 2027-01-02T03:29Z | Meanwhile, in another system
+= The story missions have more than one place now. Their ships can be made in another system, and can warp from one to another. You still can't play the campaign.
+
+A story needs an elsewhere. The enemy flees to the next system, help arrives from the last one, and something is always going on where you aren't looking. Our server had one place, the one you were in. Whatever a mission put elsewhere was left out.
+
+Now those places are real. In one mission of the original campaign, flown by one of our computer captains, the last two Galors broke off and warped away to Biranu, and they arrived there.
+
+Then we wanted to see it with our own eyes, so two original games watched a ship warp, one where it left and one where it arrived. The first try showed us a dialog box. Somebody had to press OK, and we hadn't told our second pilot that they were allowed to. Now they are, and both saw the warp.
+
+> What's missing next: a mission's ships don't act yet in a system you aren't in, and the mission doesn't follow you when you warp.
+
+## pr 479 482 507 511 526 527 | merged | 2027-01-02T03:48Z | Solid objects
+= With a mod's rules, computer ships now collide with each other, and planets, suns and nebulae hurt them. All of this is experimental, and the host has to turn the mod's scripts on.
+
+One of the computer ships in our tests started its life inside a sun. It stayed there for 94 seconds and was perfectly happy. Players' ships burn in there. Nobody had told the others.
+
+That was the pattern. Your own game reports when you hit something. Ships that nobody flies have nobody to report for them, so on our server they flew through each other like ghosts. In Orion Delta's AI Deathmatch a round can begin with a Warbird inside a Borg Cube. On the original, the Warbird is gone within a second. On ours it lived through it.
+
+Not any more. We put the two nose to nose on both servers: the Warbird lost 33.5 and 33.3 percent of its hull there, and 33.5 and 33.6 here. BC Remastered does it its own way, where the mod's script decides what a collision costs. Now that script hears about it. Two of its ships that meet are both destroyed, as on the original.
+
+They've also stopped firing in step. Ships made at the same moment all pulled the trigger at the same moment, for the whole fight. It looked like a firing squad. Now each begins when it likes.
+
+> For hosts: leave map 7 out of BC Remastered's AI Deathmatch. The sun covers every place where the mod would start, and it looks for a free one for ever. The original's server doesn't start there either. Ours gives up and says why.
+
+## pr 453 458 459 461 463 464 465 468 469 470 471 472 473 474 475 476 478 481 484 485 486 487 489 490 491 494 495 497 499 500 501 502 503 506 510 513 516 520 522 524 525 532 | merged | 2027-01-02T04:07Z | Read it again
+= We read every page about the game's messages again beside today's code, and corrected what was wrong. 107 of 350 checks are closed.
+
+A page is true on the day it's written. Then the code moves on, and the page stays where it was, looking just as sure of itself as before.
+
+So we went through them: joining, chat, checksums, weapons, damage, the server list. One said that a certain message means a ship has died. It draws a hole. One called another message unknown, when the original's own source gives it a name, and it's about the least mysterious thing in the game: there are no more files to send.
+
+There's a new page too, for people who aren't us. It says how we know that a check is true: the thing has to happen on the original first, and then the same on ours. If you've ever wondered whether we just make these numbers up, start there.
+
+The test flights were hard on everybody. We froze one player's game for 20 seconds in the middle of a fight, while two ships died and somebody joined. Everybody came out of it with the same players, kills and deaths. Torpedoes fired singly, in twos and in fours, from a moving ship and at a passing one, came out the same on both servers. Flying in and out of a nebula costs the same.
+
+And two checks went backwards. We'd called them done, and then looked closer. That's allowed. It's what the looking is for.
+
+> The number of checks grew while we were at it. Every time we look closely, we find something else worth asking.
+
+## pr 515 | merged | 2027-01-02T04:14Z | Room for four
+= A server with fewer than eight seats now tells your game how many it really has.
+
+A host sets up a table for four. Your game asks how many can sit there, and our server says eight, because that's what servers usually have. It always said eight or more, whatever the host had chosen.
+
+Now it says four. We had never seen an original game being told anything but eight, in 461 recordings, so we couldn't just look it up. So we set the original's host to four with its own button, and two players joined, there and here. Their games took the number and thought nothing of it.
