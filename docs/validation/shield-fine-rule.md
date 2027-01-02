@@ -68,6 +68,21 @@ little back later even where it waited). Not asked beforehand: the tube's lowest
 for SHIELD-09, is 95.63 on the original and 95.49 on ours (p = 0.61), and it falls to 94.9 or lower in 5 and 6 of 20
 flights. The difference judged in `shieldburst` did not come back.
 
+### SHIELD-09, the last set: the rule, before its flights
+
+The check stays "Different" meanwhile: a rule written beforehand found the difference, and a comparison nobody had
+planned does not undo it.
+
+- Twenty pairs of scene shieldburst, undrawn, our server at `af0b9d44`, as in the first set. A run that crashed, stopped
+  or answered a step with anything else does not count and is flown again until there are twenty of each.
+- The reading is the same: the aft tube's lowest health on the player's own screen in the 20 s after the ship's first
+  damage. One two-sided Mann-Whitney test, with the correction for ties, as for the first set.
+- It is done twice: for this set alone, and for all three sets together, 60 flights a side (shieldburst at `af0b9d44`,
+  shieldfine at `2dca57e9`, and this one).
+- **"Different" stands if either gives less than 0.01.** It comes off only if both give 0.01 or more, and then the
+  check's row tells of all three sets.
+- This is the last set. None is added because of what it says.
+
 ## SHIELD-10
 
 Written after one trial pair (`sfprobe3`) and before any flight that counts. Scene shieldpoint: a Vor'cha, whose box
