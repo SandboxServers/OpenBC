@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**106 of 350 checks are closed.** 1846 runs are on record.
+**106 of 350 checks are closed.** 1852 runs are on record.
 
 ## By milestone
 
@@ -229,7 +229,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | ORD-09 | Run sustained combined pulse and torpedo fire from all peers until cooldown or depletion | 31 December, combat, by reading, not flown: ours holds 512 shots and 12 a second a player, far over stock; in 1,572 test logs the table was never full. To do: eight ships holding fire, hits counted on both. |  |
 | DAMAGE-03 | Overkill small part, hit destroyed part again, repeat on parent and critical part | test_combat_damage: damage a lost system had no health for hits once more. Not compared with the original |  |
 | CONTACT-01 | Toggle collision rule with allies, enemies, terrain and projectiles | fights-m0 CO1-3, 36 runs on d93e8ea4: enemies, team mates and an asteroid, rule on and off, alike. |  |
-| CONTACT-02 | Head-on, glancing, rear-end and unequal masses at low and high relative speed | Rear-end at low speed, unequal masses: where the ships come to rest and what the ram takes, the same, in three pairs (scene ram 1, c1-ram to c3-ram, build 884d789). To do: head-on, glancing, high speed. Where two ships first touch, from 8 sides for four pairs of ships, is within 0.4 units of the original (tools/contact.py) |  |
+| CONTACT-02 | Head-on, glancing, rear-end and unequal masses at low and high relative speed | fights-m0 KC1-3 (ramhead) and KD1-3 (ramglance) on d9c16759, undrawn: glancing 3 of 3 matched; head-on 1 matched, 2 inconclusive. Earlier runs as recorded. |  |
 | CONTACT-03 | Repeat single and multiple contacts, both clients reporting and one delayed | Repeated rams until both die, both clients reporting: deaths, kills and scores the same, in three pairs (scene deaths 1, a1-deaths to a3-deaths, build d751882). Who reports a ram (29 Dec, programs of e72ec1a; scenes ramfast to ramcirclebot): between two original players on an original server a ram is often reported by the rammer alone once the rammed ship is turning: 21 of 70 at a circling ship, 4 of 31 and none of 9 with both ramming each other, 7 of 164 rear-end at half speed; none seen in single straight rams at full speed, head-on or chasing, also with 100 to 140 ms of delay. openbc-bot as the rammed ship: 31 of 74 at a circling ship on the original server and 25 of 72 on ours (two original players on ours: 26 of 75); in straight rams it reported whenever a player in its seat did. So the missed reports of the play of 29 Dec are what the original does. Not told apart: whether the bot misses a little more often than a player (42 against 30 in 100 on the original server could be chance). To do: deduplication, one client alone delayed |  |
 | CONTACT-09 | Ram the starbase of Mission5 with collisions on, at low and high speed | fights-m0 KB1-3 (baseram) on d9c16759, undrawn: starbase unchanged, same score. |  |
 | CONTACT-11 | On Multi1 and Multi6 fire beams and torpedoes at a ship behind one of the fixed asteroids, and at the asteroid | Each machine makes them from the same random seed and nothing is sent (Multi1.py:84, Multi6_S.py:45). CONTACT-07 is about asteroid fields, which these two maps do not use. Multi1, asteroid 27, three pairs (scene asteroidshot, fights-m0 RL1 to RL3, 31 December): with the rock between, phasers held and a torpedo ordered, the other ship loses nothing and the stock game launches no torpedo, on both servers; 15 off that line the same orders take the front shield to about 72 and launch four torpedoes, on both. To do: Multi6, firing at the asteroid itself, a torpedo already flying into one, and whether all 54 places are the same on every machine. | #218 |
@@ -403,12 +403,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| dr52 | HOST-08 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Frag Limit: None, System: Space, the mode description); joined |
-| dr53 | HOST-08 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Frag Limit: None, System: Space, the mode description); joined |
-| dr11 | HOST-08 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Score Limit: None, System: Space, the mode description); joined |
-| dr12 | HOST-08 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Score Limit: None, System: Space, the mode description); joined |
-| dr13 | HOST-08 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Score Limit: None, System: Space, the mode description); joined |
-| portchange-NA1-NET-09 | NET-09 | 2027-01-01 | d9c16759 | Matched | changed once: the seat moves, both screens have the ship where the original has it (within 1 unit), nobody removed, on all three |
 | portchange-NA2-NET-09 | NET-09 | 2027-01-01 | d9c16759 | Matched | changed once: the seat moves, both screens have the ship where the original has it (within 1 unit), nobody removed, on all three |
 | portchange-NA3-NET-09 | NET-09 | 2027-01-01 | d9c16759 | Matched | changed once: the seat moves, both screens have the ship where the original has it (within 1 unit), nobody removed, on all three |
 | porttwice-NB1-NET-09 | NET-09 | 2027-01-01 | d9c16759 | Matched | changed twice: the seat moves twice, places alike, nobody removed |
@@ -423,3 +417,9 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | baseram-KB1-CONTACT-09 | CONTACT-09 | 2027-01-01 | d9c16759 | Inconclusive | the starbase takes no damage and does not move on either; the rammer dies with the same score on both; where it ends up differs with the starbase's place, which is the game's chance |
 | baseram-KB2-CONTACT-09 | CONTACT-09 | 2027-01-01 | d9c16759 | Inconclusive | the starbase takes no damage and does not move on either; the rammer dies with the same score on both; where it ends up differs with the starbase's place, which is the game's chance |
 | baseram-KB3-CONTACT-09 | CONTACT-09 | 2027-01-01 | d9c16759 | Inconclusive | the starbase takes no damage and does not move on either; the rammer dies with the same score on both; where it ends up differs with the starbase's place, which is the game's chance |
+| ramglance-KD1-CONTACT-02 | CONTACT-02 | 2027-01-01 | d9c16759 | Matched | graded with all three originals: matched on all three |
+| ramglance-KD2-CONTACT-02 | CONTACT-02 | 2027-01-01 | d9c16759 | Matched | graded with all three originals: matched on all three |
+| ramglance-KD3-CONTACT-02 | CONTACT-02 | 2027-01-01 | d9c16759 | Matched | graded with all three originals: matched on all three |
+| ramhead-KC1-CONTACT-02 | CONTACT-02 | 2027-01-01 | d9c16759 | Inconclusive | graded with all three originals: one matched, two inconclusive (the originals differ among themselves) |
+| ramhead-KC2-CONTACT-02 | CONTACT-02 | 2027-01-01 | d9c16759 | Inconclusive | graded with all three originals: one matched, two inconclusive (the originals differ among themselves) |
+| ramhead-KC3-CONTACT-02 | CONTACT-02 | 2027-01-01 | d9c16759 | Inconclusive | graded with all three originals: one matched, two inconclusive (the originals differ among themselves) |
