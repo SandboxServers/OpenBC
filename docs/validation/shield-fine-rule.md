@@ -17,9 +17,14 @@ three pairs with the screens drawn.
 
 **Told or not.** A player's game may keep a switch to itself; which ones it keeps changes from one start of the game to
 the next, and no server can know of it. In the trial the original's host got no message for the generator and ours
-did. Every flight is therefore sorted first, by whether a switch message reached the host within a second of the step,
-and compared only with flights of its kind. Ten pairs are flown, and up to twenty if one server has fewer than three
+did. Every flight is therefore sorted first, by whether the host has the generator switched off (or on again) before the
+next burst, read from the original host's own record of it and from our server's log, and compared only with flights of its kind. Ten pairs are flown, and up to twenty if one server has fewer than three
 flights in which its host was told. A kind that only one server shows is reported and not judged.
+
+**Changed on 2 January, before any flight that counts:** 20 seconds between the bursts instead of 3, as the attacker's
+phasers were empty at the third burst of the trial on both servers and nothing was hit; and a flight is sorted by the
+generator's own state, as the original's host also gets messages for other systems at a change of the alert level. A
+burst without at least three hits does not count.
 
 **Area damage** is left out of SHIELD-02: no blast reaches a player in multiplayer (DAMAGE-06).
 

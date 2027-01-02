@@ -33,18 +33,18 @@
   {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear hurt", "events": []},
   {"do": "alert 2", "watch": 6, "answer": "done", "look": "gear hurt", "events": []},
   {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "gear hurt", "events": []},
-  {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []},
   {"do": "switch Shield_Generator 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
   {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "gear hurt", "events": []},
-  {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []},
   {"do": "switch Shield_Generator 1", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
   {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "gear hurt", "events": []},
-  {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []},
   {"do": "alert 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
   {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "gear hurt", "events": []},
-  {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []},
   {"do": "alert 2", "watch": 6, "answer": "done", "look": "gear hurt", "events": []},
   {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "gear hurt", "events": []},
-  {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []}
+  {"do": "beta fire primary 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []}
  ]
 }]
