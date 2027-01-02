@@ -145,6 +145,7 @@ static const py_type THING, TEXT, STREAM, MESSAGE, EVENT,
 
 FN(a_thing) { IDLE; return py_host_obj(vm, &THING, 0, 0); }
 FN(no_answer) { IDLE; return py_none(); }
+py_val bc_script_for_the_eye(py_vm *vm) { return py_host_obj(vm, &THING, 0, 0); }
 FN(yes) { IDLE; return py_int(1); }
 FN(no) { IDLE; return py_int(0); }
 
@@ -812,7 +813,7 @@ static bool finishes(const char *s, const char *with)
 static py_val app_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
-        { "IsNull", is_null }, { "Mission_GetNextEventType", next_event },
+        { "IsNull", is_null }, { "Mission_GetNextEventType", next_event }, { "Episode_GetNextEventType", next_event },
         { "TGMessage_Create", new_message }, { "TGBufferStream", new_stream },
         { "TGString", new_text },
         { "Game_GetCurrentGame", get_game },
@@ -870,6 +871,13 @@ static py_val windows_attr(py_vm *vm, py_val self, const char *name)
                                : py_native_named(vm, "of the windows", no_answer, py_none());
 }
 static const py_type WINDOWS = { "module", windows_attr };
+/* where a script goes on to use what it was given: a menu it builds for an officer */
+static py_val menus_attr(py_vm *vm, py_val self, const char *name)
+{
+    (void)self;
+    return name[0] == '_' ? nothing() : py_native_named(vm, "of the menus", a_thing, py_none());
+}
+static const py_type OFFICER_MENUS = { "module", menus_attr };
 static py_val mission_lib_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -914,11 +922,21 @@ static const struct { const char *name; const py_type *type; } MODULES[] = {
     { "bcdebug", &WINDOWS }, { "DynamicMusic", &WINDOWS },
     { "LoadBridge", &WINDOWS }, { "UIHelpers", &WINDOWS },
     { "Bridge", &WINDOWS }, { "Bridge.BridgeUtils", &WINDOWS },
+    /* a campaign mission's officers: what they do and their menus are for the eye */
+    { "Bridge.Characters", &WINDOWS }, { "Bridge.Characters.CommonAnimations", &WINDOWS },
+    { "Bridge.HelmMenuHandlers", &WINDOWS }, { "Bridge.ScienceMenuHandlers", &WINDOWS },
+    { "Bridge.EngineerMenuHandlers", &WINDOWS }, { "Bridge.TacticalMenuHandlers", &WINDOWS },
+    { "Bridge.XOMenuHandlers", &WINDOWS }, { "Bridge.BridgeMenus", &OFFICER_MENUS },
+    { "Bridge.ScienceCharacterHandlers", &WINDOWS },
+    { "Bridge.EngineerCharacterHandlers", &WINDOWS }, { "Bridge.TacticalCharacterHandlers", &WINDOWS },
+    { "Bridge.XOCharacterHandlers", &WINDOWS }, { "Bridge.HelmCharacterHandlers", &WINDOWS },
+    { "Bridge.Characters.Data", &WINDOWS },
     { "Fixes20030217", &WINDOWS },                  /* a mod's view of the bridge */
     { "struct", &WINDOWS },                         /* for a sum over files, in menus only */
     { "MainMenu", &WINDOWS }, { "MainMenu.mainmenu", &WINDOWS },
     { "Tactical", &WINDOWS }, { "Tactical.Interface", &WINDOWS },
     { "Tactical.Interface.ShieldPercentages", &WINDOWS }, { "Tactical.Interface.ShipDisplay", &WINDOWS },
+    { "Tactical.Interface.TacticalControlWindow", &WINDOWS },
     { "AI.Compound.StarbaseAttack", &STATION },     /* the server's own gunnery */
     { "DedicatedServer", &SETTINGS },
     { "Multiplayer.MissionMenusShared", &WINDOWS }, { "Multiplayer.MultiplayerMenus", &WINDOWS },
