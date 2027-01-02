@@ -1,0 +1,63 @@
+[
+    {
+        "version": 1,
+        "about": "CLOAK-05: a Sovereign blows itself up 5 units from a hidden Vor'cha, whose shields the cloak has taken down. Judged by docs/validation/cloak-rule.md, not by the scene's own grades.",
+        "setup": {
+            "mission": "Mission1",
+            "map": 3,
+            "Alpha": {
+                "apart": 10,
+                "ship": 7,
+                "at": "0 0 0",
+                "team": 0,
+                "often": 1,
+                "shots": 1
+            },
+            "Beta": {
+                "apart": 10,
+                "ship": 5,
+                "at": "0 0 5",
+                "team": 0,
+                "often": 1,
+                "shots": 1
+            },
+            "limits": {}
+        },
+        "players": [
+            "Alpha",
+            "Beta"
+        ],
+        "tolerance": {},
+        "tolerance_from": "docs/validation/cloak-rule.md",
+        "steps": [
+            {
+                "do": "wait",
+                "watch": 4,
+                "answer": "waited",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "cloak 1",
+                "watch": 10,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta selfdestruct",
+                "watch": 30,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "cloak 0",
+                "watch": 12,
+                "answer": "done",
+                "look": "",
+                "events": []
+            }
+        ]
+    }
+]
