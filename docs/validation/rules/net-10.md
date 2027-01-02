@@ -27,3 +27,11 @@ Only runs flown after this was committed are judged, with and without loss.
   them in that sequence before it.
 - With loss: once an acknowledgement of the goodbye has got through to the server, no goodbye to that player leaves
   more than 1 s later.
+
+## The drawn set, fixed 2 January 2027 before its runs
+
+The runs judged are drawn, on build 8cdd6456 (ours mended to pass on a leaver while stopping), three pairs a scene without
+loss and three with 30 % loss. All the clauses above, and one more:
+
+- When a player's own goodbye reaches the server while the other has not answered yet, the server tells the other
+  that this one has left, on both servers; where both have answered, neither is told.
