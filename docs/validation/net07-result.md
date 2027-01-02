@@ -13,7 +13,7 @@ Rule: `net07-rule.md`. Scene `netsoak`, about 100 minutes a run, 3 runs per serv
 | Server private memory in the empty stretches after waves 1 to 4, MiB | 65 71 71 71; 64 70 70 70; 64 68 68 68 | not measured |
 | Server told to stop, and stopped | 3 of 3 | not judged |
 
-Rule item 4 holds: wave 4 is 7.5 to 9 % above wave 1 (limit 10 %) and level from wave 2. Item 5: two runs of ours have
+Of rule item 4 only the memory part is shown (handle counts were not recorded): wave 4 is 7.5 to 9 % above wave 1 (limit 10 %) and level from wave 2. Item 5: two runs of ours have
 one error line, `bind() failed on port 6500`, the LAN query port being taken on the shared farm machine; no other.
 The left-overs are the same known kind as in NET-03 and are on both servers.
 

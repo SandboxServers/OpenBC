@@ -1,11 +1,11 @@
-# INT-04: Joining just as two ships explode gives the newcomer the same ships and scores as on the original.
+# INT-04: A player who joins after two ships have exploded sees the same ships and scores. Joining while they are exploding is still to be flown.
 
 [All checks](../README.md) > [Interactions](../categories/interactions.md) > INT-04
 
 > [!WARNING]
-> **To renew, not final.** This check matches the original in paired games, but we can't confirm it on the current build.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Measured in paired games.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** 3 of the 6 runs listed here (scene joinboom) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-fights-m0 JF1-3 (joinboom 4, drawn) and JG1-3 (undrawn), d9c16759: all matched.
+fights-m0 JF1-3 (joinboom 4, drawn) and JG1-3 (undrawn), d9c16759: all matched. 2 January, after a review remark on PR #563: the grader reads only Alpha's and Beta's screens. Evidence engineering then read the newcomer's own record in JF1 to JF3: the same players, ships and scores at both looks on all six runs (ours sends two extra messages 6, not decoded). But the newcomer's game only started 10 to 20 s after both ships had died, so it did not come in while the wrecks were there, which the scene requires. Not shown; the runs do not count for the action.
 
 **Test or tool:** tools/staged_fights.py
 
