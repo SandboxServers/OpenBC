@@ -9,7 +9,7 @@ Each ship's repair subsystem must register handlers during its initialization:
 - SUBSYSTEM_HIT → adds damaged subsystem to repair queue
 - REPAIR_COMPLETED → cleanup
 - SUBSYSTEM_DAMAGED → tracks damage state
-- REPAIR_CANCELLED → cleanup
+- REPAIR_CANNOT_BE_COMPLETED → cleanup
 
 Registered per ship instance (not globally). **Not gated on multiplayer** — always
 registered.
@@ -19,7 +19,7 @@ registered.
 The multiplayer game object registers during construction:
 - ADD_TO_REPAIR_LIST → serializes as opcode 0x06
 - REPAIR_COMPLETED → serializes as opcode 0x06
-- REPAIR_CANCELLED → serializes as opcode 0x06
+- REPAIR_CANNOT_BE_COMPLETED → serializes as opcode 0x06
 - OBJECT_EXPLODING → serializes as opcode 0x06
 
 **Gated on multiplayer mode** — only registered when a multiplayer game is active.
