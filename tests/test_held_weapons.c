@@ -171,6 +171,117 @@ TEST(every_bank_hits_what_it_does_on_the_original)
     ASSERT(wrong <= 15);        /* one in ten thousand, for another compiler's rounding */
 }
 
+/* A made-up cube with a beam in each corner, pointing out of it, and two in its right
+ * side. The corner beams' forward and up are not at right angles, as on some mods' ships. */
+static const bc_ship_class_t *a_cube_with_corner_beams(void)
+{
+    static bc_ship_class_t cube;
+    memset(&cube, 0, sizeof(cube));
+    for (int i = 0; i < 10; i++) {
+        bc_subsystem_def_t *ss = &cube.subsystems[cube.subsystem_count++];
+        strcpy(ss->type, "phaser");
+        ss->arc_centre = i < 8 ? (bc_vec3_t){ i & 1 ? 5.0f : -5.0f, i & 2 ? 5.0f : -5.0f, i & 4 ? 5.0f : -5.0f }
+                               : (bc_vec3_t){ 5.0f, i == 8 ? 2.0f : -2.0f, 0.0f };
+        ss->forward = i < 8 ? bc_vec3_normalize(ss->arc_centre) : (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+        ss->up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+        ss->length = ss->width = 0.02f;
+        ss->arc_width[0] = ss->arc_height[0] = -0.78f;
+        ss->arc_width[1] = ss->arc_height[1] = 0.78f;
+    }
+    return &cube;
+}
+
+/* How many beams of a cube hit first, and where the other ship then was from it: four
+ * fights on an original host, two of them from the same places. */
+TEST(slanted_banks_measure_as_on_the_original)
+{
+    static const struct { bc_vec3_t at; int beams; } FIGHT[] = {
+        { { 500.0f, -56.0f, -96.0f }, 2 }, { { 500.0f, -60.0f, 73.0f }, 2 },
+        { { 500.0f, -56.0f, -96.0f }, 2 }, { { 500.0f, 224.0f, 155.0f }, 3 } };
+    const bc_ship_class_t *cube = a_cube_with_corner_beams();
+    static bc_ship_state_t ship;
+    ship.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    ship.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    for (int i = 0; i < 4; i++) {
+        int beams = 0;
+        for (int hp = 0; hp < cube->subsystem_count; hp++)
+            beams += bc_combat_weapon_bears(&ship, cube, hp, FIGHT[i].at);
+        ASSERT_EQ_INT(beams, FIGHT[i].beams);
+    }
+}
+
+/* A forward longer than 1 widens the arc: up to where its share along the line to the
+ * target falls below 1, the original finds the target straight ahead. */
+TEST(a_long_forward_widens_the_arc)
+{
+    bc_ship_class_t cls = *a_cube_with_corner_beams();
+    bc_subsystem_def_t *ss = &cls.subsystems[8];
+    static bc_ship_state_t ship;
+    ship.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    ship.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    ss->arc_centre = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    ss->arc_width[0] = -0.3f;
+    ss->arc_width[1] = 0.3f;
+    const bc_vec3_t aside = { 300.0f, 240.0f, 0.0f };
+    ASSERT(!bc_combat_weapon_bears(&ship, &cls, 8, aside));
+    ss->forward.x = 1.5f;
+    ASSERT(bc_combat_weapon_bears(&ship, &cls, 8, aside));
+}
+
+/* The rule as it was before slanted banks had their own, good for right angles only. */
+static bool bears_at_right_angles(const bc_subsystem_def_t *ss, bc_vec3_t local)
+{
+    const f32 pi = 3.14159265f;
+    bc_vec3_t d = bc_vec3_sub(local, ss->arc_centre), right = bc_vec3_cross(ss->forward, ss->up);
+    f32 width = atan2f(bc_vec3_dot(d, right), bc_vec3_dot(d, ss->forward));
+    for (int side = 0; side < 2; side++) {
+        bc_vec3_t from = bc_vec3_add(bc_vec3_scale(ss->forward, cosf(width) * ss->length),
+                                     bc_vec3_scale(right, sinf(width) * ss->width));
+        bc_vec3_t off = bc_vec3_sub(d, from);
+        f32 height = atan2f(bc_vec3_dot(off, ss->up), bc_vec3_dot(off, bc_vec3_normalize(from)));
+        if (width >= ss->arc_width[0] && width < ss->arc_width[1] &&
+            height >= ss->arc_height[0] && height < ss->arc_height[1]) return true;
+        width += width > 0.0f ? -pi : pi;
+    }
+    return false;
+}
+
+/* Of the game's own banks only three of the Cardassian stations are slanted enough to
+ * tell, their forward and up 1 to 3.4 degrees off a right angle. */
+TEST(no_other_bank_of_the_game_is_changed)
+{
+    static const char *const SLANTED[][2] = { { "CardStarbase", "Ventral Phaser 2" },
+        { "CardStarbase", "Dorsal Phaser 2" }, { "CardOutpost", "Ventral Phaser 1" } };
+    static bc_ship_state_t ship;
+    int banks = 0, changed = 0;
+    ship.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    ship.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    for (int i = 0; i < g_reg.ship_count; i++) {
+        const bc_ship_class_t *cls = &g_reg.ships[i];
+        for (int hp = 0; hp < cls->subsystem_count; hp++) {
+            const bc_subsystem_def_t *ss = &cls->subsystems[hp];
+            int other = 0;
+            if (strcmp(ss->type, "phaser") != 0) continue;
+            banks++;
+            for (int way = 0; way < 4000; way++) {
+                f32 up = 1.0f - (2.0f * (f32)way + 1.0f) / 4000.0f, turn = (f32)way * 2.3999632f;
+                f32 flat = 60.0f * sqrtf(1.0f - up * up);
+                bc_vec3_t at = { flat * cosf(turn), flat * sinf(turn), 60.0f * up };
+                other += bc_combat_weapon_bears(&ship, cls, hp, at) != bears_at_right_angles(ss, at);
+            }
+            if (!other) continue;
+            printf("[%s, %s: %d of 4000] ", cls->name, ss->name, other);
+            bool known = false;
+            for (int k = 0; k < 3; k++)
+                known |= strcmp(cls->name, SLANTED[k][0]) == 0 && strcmp(ss->name, SLANTED[k][1]) == 0;
+            ASSERT(known);
+            changed++;
+        }
+    }
+    ASSERT_EQ_INT(banks, 109);
+    ASSERT_EQ_INT(changed, 3);
+}
+
 /* No arc of any weapon is empty. */
 TEST(every_arc_holds_some_angles)
 {
@@ -658,10 +769,10 @@ static bool find_target(i32 id, bc_vec3_t aim, bc_torpedo_target_t *out, void *u
 }
 
 /* A ship of radius 3 */
-static bool meet(int slot, u8 place, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
+static bool meet(int slot, i32 own, u8 place, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
                  void *user)
 {
-    (void)slot; (void)place; (void)from;
+    (void)slot; (void)own; (void)place; (void)from;
     *id = 2;
     *point = to;
     return bc_vec3_dist(to, ship_at((bc_vec3_t *)user)) < 3.0f;
@@ -708,12 +819,12 @@ static f32 fly(bc_vec3_t at, f32 lifetime, f32 guidance)
  * side: how far aside of the ship's middle, for this length of a tick. */
 static f32 g_aside, g_longest;
 
-static bool meet_line(int slot, u8 place, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
+static bool meet_line(int slot, i32 own, u8 place, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
                       void *user)
 {
     bc_vec3_t ship = *(bc_vec3_t *)user, way = bc_vec3_sub(to, from);
     f32 long_ = bc_vec3_len(way);
-    (void)slot;
+    (void)slot; (void)own; (void)place;
     if (long_ > g_longest) g_longest = long_;
     for (int i = 0; i <= 200; i++) {
         *point = bc_vec3_add(from, bc_vec3_scale(way, (f32)i / 200.0f));
@@ -927,6 +1038,9 @@ TEST_MAIN_BEGIN()
     RUN(banks_are_chosen_by_the_point_aimed_at);
     RUN(lower_banks_fire_downwards);
     RUN(every_bank_hits_what_it_does_on_the_original);
+    RUN(slanted_banks_measure_as_on_the_original);
+    RUN(a_long_forward_widens_the_arc);
+    RUN(no_other_bank_of_the_game_is_changed);
     RUN(every_arc_holds_some_angles);
     RUN(only_banks_that_point_at_the_target_fire);
     RUN(ships_without_single_fire_use_every_bank);

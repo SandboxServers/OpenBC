@@ -64,6 +64,7 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--no-friendly-fire` | no effect | Does nothing. |
 | `--keep-wrecks` | off | Leaves a destroyed ship's wreck on other players' screens, as the original does. The next ship from that seat can then look wrong to others, and a stock game looking on can crash. |
 | `--mend-first-switch` | off | Tells a new ship's owner once how its systems are switched, so that its first switch of the shields or the tractor beam, say, is not kept from the others, a defect of the original. The cloak is left out: the others learn of it from the ship's updates. |
+| `--no-warp-beam-guard` | off | Passes on orders to fire from or at a ship that warps to another place, as the original does. By default they are not passed on, and beams from or at a warping ship are told to stop: a stock game can crash on a beam in the warp. |
 | `--no-fresh-music` | off | Doesn't have stock games start their combat music afresh at each new ship. As with the original server, a player who keeps a ship while a dozen others come then [freezes](../play/unusual-behaviour.md#the-game-that-stands-still). |
 | `--fresh-music` | on | Does have them start it afresh. It's there to overrule `fresh_music = false` in the settings file. |
 | `--named-shots-after <n>` | never | Sends some of the other ships' shots in a silent form, so that [a long battle crashes a player's game much later](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). `<n>`, 0 to 1000000, is where it starts to silence shots that would be heard; those aimed at the player or fired from within 60 units (about 10 km) are always heard, and the player is told once that the rest are silent. With `--torpedo-fix` it is 2000 unless given, applies only to players without the file, and `off` turns it off. |
@@ -116,7 +117,7 @@ in the folder you start it in.
 | `--tick-report` | off | Logs once a minute how long the server's ticks took. |
 | `--track <path>` | off | Records every ship's position and health. |
 | `--record <path>` | off | Writes down what players send, for `openbc-replay`. |
-| `--lab-orders <path>` | off | For tests: sets ships' health and ends rounds as the file says. Needs `--no-master`. |
+| `--lab-orders <path>` | off | For tests: sets ships' health, ends rounds and puts in or warps computer ships as the file says. Needs `--no-master`. |
 
 ### Telemetry
 

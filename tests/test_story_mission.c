@@ -1,6 +1,7 @@
 /* A story mission that the server runs, from its first captain to the round's end: the made-up
  * one in tests/fixtures/story, with the server's own code around it and the stock ships. What a
  * game is to show is a message [0x60][kind u8][count u8] then count x [len u8][text]. */
+#include "server/server_gunnery.h"
 #include "test_util.h"
 #include "script_compiler.h"
 #include "openbc/server_handshake.h"
@@ -81,13 +82,31 @@ static const char CAMPAIGN[] =
     "\t\tpass\n"
     "\tguard.AddPythonFuncHandlerForInstance(App.ET_WEAPON_HIT, __name__ + '.GuardHit')\n"
     "\tguard.SetSplashDamage(0.0, 1.0)\n"
+    "\thull = guard.GetHull()\n"
+    "\twhole = hull.GetCondition()\n"
+    "\tguard.DamageSystem(hull, 100.0)\n"
+    "\tguard.DamageSystem(hull, -5.0)\n"
+    "\tif abs(whole - hull.GetCondition() - 100.0) > 0.5: raise ValueError\n"
     "\tloadspacehelper.CreateShip('Galor', away, 'Elsewhere', 'GuardStart')\n"
+    "\tfar = away.GetObject('Elsewhere')\n"
+    "\tif far == None or far.GetContainingSet().GetName() != 'Away': raise ValueError\n"
+    "\tif yard.GetObject('Elsewhere') != None: raise ValueError\n"
+    "\tApp.Waypoint_Create('LoneAt', 'Away', None).SetTranslateXYZ(900, 0, 0)\n"
+    "\tloadspacehelper.CreateShip('Galor', away, 'Lone', 'LoneAt')\n"
+    "\tspot = App.TGPoint3()\n"
+    "\tspot.SetXYZ(900, 0, 0)\n"
+    "\tif away.IsLocationEmptyTG(spot, 1.0, 1) != 0 or yard.IsLocationEmptyTG(spot, 1.0, 1) != 1: raise ValueError\n"
+    "\tspot.SetXYZ(5, 6, 7)\n"
+    "\tif yard.IsLocationEmptyTG(spot, 1.0, 1) != 0 or away.IsLocationEmptyTG(spot, 1.0, 1) != 1: raise ValueError\n"
     "def Never(mission, event): raise ValueError\n"
     "def GuardHit(ship, event):\n"
     "\timport loadspacehelper\n"
     "\tif ship.GetName() != 'Guard' or event.GetFiringObject() == None: raise ValueError\n"
     "\tif event.GetCString() != 'Yard': raise ValueError\n"
     "\tship.RemoveHandlerForInstance(App.ET_WEAPON_HIT, __name__ + '.GuardHit')\n"
+    "\tApp.Waypoint_Create('FarSide', 'Away', None).SetTranslateXYZ(40, 50, 60)\n"
+    "\tflight = App.WarpSequence_Create(ship, 'Systems.Far.Away', 2.0, 'FarSide')\n"
+    "\tflight.Play()\n"
     "\tloadspacehelper.CreateShip('Galor', ship.GetContainingSet(), 'Struck', 'Dock')\n";
 static const char *g_mission = MISSION_NAME;
 enum { STORY = 0x60, LINE = 1, GOAL_ADD, GOAL_DONE, CUTSCENE, CUTSCENE_END, WORDS };
@@ -186,10 +205,14 @@ static bool story_begins(void)
                                                        : FOLDER "/gamemodes/story.json";
     const bool ok = write_file(FOLDER "/maps/system-1.json",
                                "{\"name\":\"Here\",\"bodies\":[],\"nebulae\":[],\"ships\":[]}") &&
+        /* the mission's other region is on the map, so that a newcomer is told of ships there */
+        write_file(FOLDER "/maps/system-1-1.json",
+                   "{\"name\":\"Away\",\"bodies\":[],\"nebulae\":[],\"ships\":[]}") &&
         write_file(file,
                    mode) &&
         bc_world_load(&g_world, FOLDER, 1, &damaged) && bc_mode_load(FOLDER, g_why, sizeof(g_why));
     remove(FOLDER "/maps/system-1.json");
+    remove(FOLDER "/maps/system-1-1.json");
     remove(file);
     for (int i = 1; i <= 2; i++) {
         bc_player_id_take(&g_player_ids, i, 0);
@@ -252,6 +275,13 @@ static const char *told(int slot)
         if (e->data[5] == STORY && n + 1 < sizeof(kinds)) kinds[n++] = (char)('0' + e->data[6]);
     kinds[n] = '\0';
     return kinds;
+}
+
+static bool has_op(int slot, u8 op)
+{
+    for (const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.first; e; e = e->next)
+        if (e->data[5] == op) return true;
+    return false;
 }
 
 static int slot_of(const char *name)
@@ -428,7 +458,9 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     ASSERT(guard);
     ASSERT(g_peers.peers[guard].ship.pos.x > 149.0f && g_peers.peers[guard].ship.pos.x < 151.0f);
     ASSERT(g_peers.peers[guard].ship.pos.y > 249.0f && g_peers.peers[guard].ship.pos.y < 251.0f);
-    ASSERT_EQ_INT(0, slot_of("Elsewhere"));             /* not where the players are */
+    const int afar = slot_of("Elsewhere");              /* in its own region, not the players' */
+    ASSERT(afar);
+    ASSERT(!bc_same_place(&g_peers.peers[afar].ship, &g_peers.peers[1].ship));
     /* Their region is the one their ship is made in, whatever the map is called. */
     const int docked = slot_of("Docked");
     ASSERT(docked);
@@ -437,10 +469,34 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     shoot_down(docked, 1, 20.0f);
     time_goes(0.5f);
     ASSERT_EQ_INT(0, slot_of("Struck"));
+    const i32 fled = g_peers.peers[guard].ship.object_id;
+    ASSERT(bc_server_beam(1, 0x321, fled));             /* a captain holds a beam on it */
+    bc_gunnery_t guns;                                  /* and a computer ship its own */
+    memset(&guns, 0, sizeof(guns));
+    bc_gunnery_add(&guns, docked, fled);
+    ASSERT_EQ_INT(1, guns.count);
+    forget();
     shoot_down(guard, 1, 20.0f);
     time_goes(0.5f);
     ASSERT(slot_of("Struck"));
     ASSERT(!g_game_ended);
+    /* The one that was hit flees to the other region: both players hear it go and arrive,
+     * one who joins on the way hears of it only when it is there. */
+    ASSERT_EQ_INT(BC_PLACE_WARPING, g_peers.peers[guard].ship.place);
+    ASSERT(has_op(1, BC_OP_STOP_FIRING));               /* the beam is let go of first */
+    ASSERT(!bc_server_beam(1, 0x321, fled));            /* and none is begun on it in warp */
+    ASSERT(has_op(1, BC_OP_START_WARP));
+    ASSERT(has_op(2, BC_OP_START_WARP));
+    forget();
+    ASSERT(!bc_send_ship_as_it_is(2, guard));
+    time_goes(8.0f);
+    ASSERT(g_peers.peers[guard].ship.place != BC_PLACE_WARPING);
+    ASSERT(!bc_same_place(&g_peers.peers[guard].ship, &g_peers.peers[1].ship));
+    ASSERT(g_peers.peers[guard].ship.pos.x > 39.0f && g_peers.peers[guard].ship.pos.x < 41.0f);
+    ASSERT(has_op(1, BC_OP_ENTER_SET));
+    ASSERT(has_op(2, g_peers.peers[guard].spawn_payload[0]));
+    bc_gunnery_tick(&guns, docked, 0.1f);               /* forgotten, so it can start anew */
+    ASSERT_EQ_INT(0, guns.count);
     /* Who joins is told the map as with no script, and nothing of the story stops at it. */
     forget();
     ASSERT(bc_script_mission_tell(2, 1, 8, -1, 0));

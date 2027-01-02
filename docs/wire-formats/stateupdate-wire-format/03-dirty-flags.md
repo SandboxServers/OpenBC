@@ -5,7 +5,7 @@ Each bit in the `dirty_flags` byte indicates whether the corresponding field is 
 
 | Bit | Mask | Name | Data Size | Description |
 |-----|------|------|-----------|-------------|
-| 0 | 0x01 | POSITION | 12-15 bytes | Absolute world position + optional integrity hash |
+| 0 | 0x01 | POSITION | 13 or 15 bytes | Absolute world position + optional integrity hash |
 | 1 | 0x02 | DELTA | 5 bytes | Compressed position delta from last absolute |
 | 2 | 0x04 | FORWARD | 3 bytes | Forward orientation vector |
 | 3 | 0x08 | UP | 3 bytes | Up orientation vector |
@@ -29,7 +29,7 @@ This reflects the authority model:
 - **Ship owners** are authoritative for their own position, orientation, speed, and power settings
 - **The server** is authoritative for subsystem health (damage is computed server-side)
 
-The two flags are **predominantly split by direction** (~96% correlation). The host's own ship object sends POWER (0x80) in the server-to-client direction because the host is also a player — its power settings must be broadcast to clients like any other player's. The parser must accept the flag on server-to-client packets, and the sender must include it for the host's own ship when broadcasting state updates.
+The two flags are **predominantly split by direction** (~96% correlation). The host's own ship object sends POWER (0x80) in the server-to-client direction because the host is also a player — its power settings must be broadcast to clients like any other player's. The parser must accept the flag on server-to-client packets. Our server flies no ship of a host's own and never writes 0x80 ([state updates by observer](../../protocol/state.md#what-the-server-sends)).
 
 **Common client-to-server flag patterns** (observed frequencies):
 - `0x9E` — DELTA + FORWARD + UP + SPEED + POWER (full movement + power)

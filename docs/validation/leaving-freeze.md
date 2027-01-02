@@ -5,21 +5,21 @@ These are the runs, of 2026-12-31. A run is named batch/job; the recordings are 
 
 ## The one rate
 
-Natural leaving, without the cure: **6 of 108 on node3** (1 in 18), the one machine where it
-showed; 0 of 46 on node1 and node2. With the cure: 0 of 48 on node3.
+Natural leaving, without the cure: **6 of 108 on machine-c** (1 in 18), the one machine where it
+showed; 0 of 46 on machine-a and machine-b. With the cure: 0 of 48 on machine-c.
 
 At 6 in 108, none in 48 happens by chance about 1 time in 16, so the 48 alone do not prove the
 cure. The forced tick below does.
 
 | Batch | Scene | Machine | Stopped | Which |
 |---|---|---|---|---|
-| dk3 | dockreplaced, dockafterstations, dockaftertonight | node3 | 1 of 3 | dk1-dockreplaced |
-| dk4 | dockreplaced | node3 | 0 of 3 | |
-| dk7 | leavenewer, leavesame | node3 | 3 of 30 | n314, n315, n320 (leavenewer) |
-| dk8 | leavefirst, leaveplain | node3 | 1 of 48 | nb14 (leavefirst) |
-| dk9 | leavenewer | node3 | 1 of 24 | tb20 |
-| dk4, dk5, dk6 | dockreplaced, dockaftersame, dockafterplain, dockafterstations, leavenewer, leavesame | node1, node2 | 0 of 46 | |
-| n48 | leavefirst, with the cure (2189b82d) | node3 | 0 of 48 | p48 |
+| dk3 | dockreplaced, dockafterstations, dockaftertonight | machine-c | 1 of 3 | dk1-dockreplaced |
+| dk4 | dockreplaced | machine-c | 0 of 3 | |
+| dk7 | leavenewer, leavesame | machine-c | 3 of 30 | n314, n315, n320 (leavenewer) |
+| dk8 | leavefirst, leaveplain | machine-c | 1 of 48 | nb14 (leavefirst) |
+| dk9 | leavenewer | machine-c | 1 of 24 | tb20 |
+| dk4, dk5, dk6 | dockreplaced, dockaftersame, dockafterplain, dockafterstations, leavenewer, leavesame | machine-a, machine-b | 0 of 46 | |
+| n48 | leavefirst, with the cure (2189b82d) | machine-c | 0 of 48 | p48 |
 
 Without any file: 0 of 26 natural leavings, too few to say from natural runs.
 The stopped games stood in the game's Python console; tb20's console text is

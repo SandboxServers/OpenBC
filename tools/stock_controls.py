@@ -26,9 +26,11 @@ import json
 import locale
 import math
 import os
+import shutil
 import signal
 import random
 import re
+import shutil
 import socket
 import subprocess
 import threading
@@ -42,6 +44,7 @@ import native_server                                        # noqa: E402
 from mods import STOCK_MARKS, known, modded                  # noqa: E402,F401
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
+import stock_crash
 import stock_hang
 import stock_lab                                            # noqa: E402
 import world_check                                            # noqa: E402
@@ -547,11 +550,38 @@ def own_settings(setup, data):
     said = ""
     if "captain_ships" in setup:
         said += f"[server]\ncaptain_ships = {json.dumps(setup['captain_ships'])}\n"
+    game = ""
     if "computer_ships" in setup:       # the numbers of the ships nobody flies, by side
-        said += "[game]\n" + "".join(
+        game += "".join(
             f"team{side}_ships = {json.dumps(ship_names(numbers, data))}\n"
             for side, numbers in enumerate(setup["computer_ships"], 1))
-    return said
+    if not setup.get("collisions", True):
+        game += "collision_damage = false\n"
+    return said + (f"[game]\n{game}" if game else "")
+
+
+def inside(folder, name):
+    """The path of what a scene names, which may not lead out of that folder."""
+    base = os.path.abspath(folder)
+    full = os.path.abspath(os.path.join(base, name))
+    if not full.startswith(base + os.sep):
+        raise ValueError(f"a scene names a path outside its game: {name}")
+    return full
+
+
+def empty_folders(setup, lab):
+    """Folders a mod's archive has with nothing in them, which no copy of its files brings."""
+    for folder in setup.get("folders", []):
+        for copy in ("client", "client2", "dedi"):
+            os.makedirs(inside(os.path.join(lab, copy), folder), exist_ok=True)
+
+
+def bring_kept(setup, lab, out):
+    """Files the original writes as it runs, put beside the flight's own."""
+    for name in setup.get("keep", []):
+        full = inside(os.path.join(lab, "dedi"), name)
+        if os.path.isfile(full):
+            shutil.copy2(full, out)
 
 
 def computer_ships(setup):
@@ -569,8 +599,22 @@ def where_it_stands(game, folder):
 
 
 STANDS_STILL = 8.0      # seconds without a word from a game that reports every second
+HUNG = 15.0             # a game silent this long when the scene ends has hung
 LOOKS = 2               # so often one game is looked into: a look takes half a minute
 one_look = threading.Lock()
+
+
+def silent(games, over=HUNG):
+    """The players' games still running that have said nothing for that long: hung."""
+    found = []
+    for g in games:
+        try:
+            still = time.time() - os.path.getmtime(os.path.join(g.folder, "pilot.cfg"))
+        except OSError:
+            continue
+        if g.role != "dedi" and g.process and g.process.poll() is None and still > over:
+            found.append(g.role)
+    return found
 
 
 def look_when_still(name, game, folder, over, nap=1.0):
@@ -588,6 +632,20 @@ def look_when_still(name, game, folder, over, nap=1.0):
             with open(os.path.join(folder, "hang.txt"), "a", encoding="utf-8") as out:
                 out.write(f"{name} has said nothing for {still:.0f} s\n")
             where_it_stands(game, folder)
+
+
+def games_crashed(left, games, sides=(), fell=None):
+    """Crash reports of a run: of the games gone before it ended (left) and of those
+    still there, and one for each watched game (sides, asked of fell by name) that fell
+    without writing one. None if a report cannot be read: run()'s finally calls this
+    before it closes the games, and must get there."""
+    try:
+        unwritten = sum(1 for name, g in dict(sides).items()
+                        if fell and not g.crashes() and fell(name))
+        return sum(left) + sum(g.crashes() for g in games) + unwritten
+    except OSError as error:
+        print(f"the crash reports cannot be read: {error!r}")
+        return None
 
 
 def run(a):
@@ -687,6 +745,8 @@ def run(a):
     scene = scenes.SCENES[a.scene][-1]
     setup = scene["setup"]
     system, mission, limits = setup["map"], setup["mission"], setup["limits"]
+    empty_folders(setup, a.lab)
+    atexit.register(bring_kept, setup, a.lab, a.out)
 
     def pilot(name):
         orders = dict(name=name, do="hold", **setup[name])
@@ -876,13 +936,13 @@ def run(a):
         return bots[-1]
 
     def crowd(count, seconds, ship, at, team=None, name="Gamma", address="127.0.0.3"):
-        """Bots, the name and on, that leave by themselves."""
+        """Bots, the name and on, that leave by themselves. A team of "-" is none."""
         crowds.append(None)
         program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or PORT)}",
                 "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
                 "--from", address, "--name", name, "--count", str(count),
-                *(["--team", str(team)] if team is not None else []),
+                *(["--team", str(team)] if team not in (None, "-") else []),
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
@@ -919,6 +979,10 @@ def run(a):
         return None
 
     crowds, bots = [], []   # bots: who sat in Beta's seat, the last one now
+    sides = {}              # the games being watched, by name
+    fell = None             # for a scene that watches for a crash: did that game fall?
+    if setup.get("crash_stack"):
+        fell = lambda name: stock_crash.fell(a.out, name)
     try:
         if a.server == "ours":
             # The scene's "host" steps: ours reads them from a file, as a bot seat does.
@@ -942,7 +1006,7 @@ def run(a):
                         *(["--manifest", os.path.join(data, "hashes.json")]
                           if os.path.isfile(os.path.join(data, "hashes.json")) else []),
                         *(["--scripts", mod_scripts(a)] if mod_scripts(a) else []),
-                        "--log-file", path(f"server{again}.log"), "--track", path(f"server{again}.tsv"), "-v",
+                        "--tick-report", "--log-file", path(f"server{again}.log"), "--track", path(f"server{again}.tsv"), "-v",
                         "--record", path(f"sent{again}.tsv"), "--system", str(system),
                         *(["--lab-orders", path("host.orders")] if host_orders else []),
                         "-m", f"Multiplayer.Episode.{mission}.{mission}",
@@ -983,19 +1047,28 @@ def run(a):
         else:
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, system,
                                         mission=mission, **limits, **computer_ships(setup),
-                                        **({"seats": setup["seats"]} if "seats" in setup else {})))
-            if not dedi.state("hosting", 40):
+                                        **({"seats": setup["seats"]} if "seats" in setup else {}),
+                                        # the host's own switch, as on its options screen
+                                        **({} if setup.get("collisions", True)
+                                           else {"settings": {b"Collisions|": b"0"}})))
+            if not dedi.state("hosting", 75):
+                where_it_stands(dedi, a.out)
                 raise SystemExit("the original server did not start")
         lose = getattr(a, "lose", 0.0)
         faults = link_faults(a)
         if "other_version" in setup:    # the games at that address claim another version
             faults["version"] = setup["other_version"]
+        if "cut_one" in setup:          # [address, from, seconds]: nothing of theirs arrives
+            address, begins, seconds = setup["cut_one"]
+            faults["cut"] = (begins, seconds, address)
+        if "rebind" in setup:           # that address's port as the server sees it, changed once
+            faults["rebind"] = tuple(setup["rebind"])
         if a.link or a.tap or lose or faults:             # the players go through it, the server not
             link = a.port + 500
             links.append(slow_link.Link(
                 link, a.port, *(a.link or (0, 0)), lose=lose / 100,
                 seed=slow_link.SEEDS[getattr(a, "link_seed", 0)], **faults,
-                record=path("wire.tsv") if a.tap else None).__enter__())
+                record=path("wire.tsv") if a.tap or "rebind" in setup or "cut_one" in setup else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
         if "enter" in setup and a.server == "ours":
             # Nobody comes until so many whole rounds are over, then so long after.
@@ -1012,6 +1085,10 @@ def run(a):
         watch(5)
         # A bot has no game to look into: it is no side.
         sides = {"alpha": alpha, **({"beta": beta} if beta and a.other == "client" else {})}
+        if setup.get("crash_stack"):     # a fault's stack, which the game's report lacks
+            for name, game in sides.items():
+                if game.role != "dedi" and getattr(game, "process", None):
+                    stock_crash.watch(game.process.pid, "stbc.exe", a.out, name)
         for name, game in sides.items() if setup.get("still") else ():
             threading.Thread(target=look_when_still, args=(name, game, a.out, scene_over),
                              daemon=True).start()
@@ -1176,15 +1253,20 @@ def run(a):
                 left.append(gone.crashes())
                 games.remove(gone)
                 answer = "killed"
-            elif words[0] == "return":      # return Beta [with Gamma]: in again
-                again = start(client(a.lab, log_of("Beta"), copy="client2", **pilot("Beta")),
-                              "127.0.0.2")
+            elif words[0] == "return":      # return Beta [with Gamma] [choosing]: in again
+                # choosing: they stay at the ship menu until "ship NAME N", so that two
+                # whose games load at different speeds can take their ships together
+                choosing = words[-1] == "choosing"
+                state = "choosing" if choosing else "flying"
+                menu = {"ship": 0} if choosing else {}
+                again = start(client(a.lab, log_of("Beta"), copy="client2",
+                                     **{**pilot("Beta"), **menu}), "127.0.0.2")
                 since = game_clock.now()
                 other = None
-                if words[2:] == ["with", "Gamma"]:  # both at once: needs --third
+                if words[2:4] == ["with", "Gamma"]:     # both at once: needs --third
                     other = start(client(a.third, log_of("Gamma"), copy="client",
-                                         **pilot("Gamma")), "127.0.0.3")
-                got = bool(again.state("flying", patience))
+                                         **{**pilot("Gamma"), **menu}), "127.0.0.3")
+                got = bool(again.state(state, patience))
                 if got:
                     step["in after"] = round(game_clock.now() - since, 1)
                     in_now(again)
@@ -1199,7 +1281,7 @@ def run(a):
                     games.remove(again)
                 answer = "got in" if got else "not let in"
                 if other:
-                    step["Gamma got in"] = bool(other.state("flying", patience))
+                    step["Gamma got in"] = bool(other.state(state, patience))
                     step["Gamma heard"] = [f[2:4] for f in other.lines
                                            if f[2] in ("told", "network", "state")]
                     print(f"Gamma {'got in' if step['Gamma got in'] else 'was not let in'}")
@@ -1285,6 +1367,12 @@ def run(a):
                         float(f[1]) > after)
                     answer = "lost" if alpha.wait(lost, 150) else "never lost"
                     alpha.order(do="hold", target="Beta")   # the next ship is left alone
+            elif words[0] == "later" and words[2] == "crowd":   # later SECONDS crowd ...
+                pending.append((step, join_later(
+                    float(words[1]) / game_clock.SPEED,
+                    lambda w=words[3:]: crowd(int(w[0]), int(w[1]),
+                                              *(w[2:] or ["galaxy", "300,0,0"])))))
+                answer = "scheduled"
             elif words[0] == "later":       # later SECONDS WHAT: Alpha's, during a later step
                 pending.append((step, order_later(
                     alpha, float(words[1]) / game_clock.SPEED, " ".join(words[2:]))))
@@ -1350,8 +1438,14 @@ def run(a):
                     else f"no job: {type(g).__name__}" for n, g in sides.items()}
             done.append(step)
             print(f"{what}: {answer}")
-        crashes = sum(left) + sum(g.crashes() for g in games)
+        # a watched game that fell wrote no report: the debugger had the fault first
+        crashes = games_crashed(left, games, sides, fell)
         print(f"{crashes} crash reports")
+        # A report names where the game fell: kept with the run, the folder is used again.
+        for n, g in enumerate(games):
+            report = os.path.join(getattr(g, "folder", ""), "stbc.RPT")
+            if g.crashes() and os.path.exists(report):
+                shutil.copyfile(report, os.path.join(a.out, f"crash{n}.RPT"))
     finally:
         scene_over.set()
         # Before anything is closed: what stopped by itself. A run in which no game ever
@@ -1360,7 +1454,8 @@ def run(a):
             about["server stopped"] = bool(
                 programs and a.server == "ours" and programs[0].poll() is not None
                 or any(g.role == "dedi" and g.process.poll() is not None for g in games))
-            about["games crashed"] = sum(left) + sum(g.crashes() for g in games)
+            about["games crashed"] = games_crashed(left, games, sides, fell)
+            about["games hung"] = silent(games)
         # First the orders still to come: none may reach a game that is closing.
         stopped = tear_down(pending, games, programs, links)
         how = [p.how for p in programs if getattr(p, "how", None)]
@@ -1784,6 +1879,47 @@ def paths(runs, i, side, name):
             all(sure for _, sure, _ in far))
 
 
+def from_own(run, i, side, name):
+    """How far this screen has another player's ship from where that ship's own game has
+    it, and whether that is more than the room a path has. None if that cannot be told."""
+    own = name.lower()
+    here, there = run[i].get(side), run[i].get(own)
+    if side == own or not here or not there:
+        return None
+    at, true = here["ships"][name]["at"], there["ships"][name]["at"]
+    if not at or not true:
+        return None
+    then = run[i - 1][own]["ships"][name]["at"] if i and run[i - 1].get(own) else None
+    room = AT_REST
+    if then and apart(then, true) > 0.5:
+        room = UNDER_WAY + A_SECOND * abs((here.get("silent") or 0.0) -
+                                          (there.get("silent") or 0.0))
+    off = apart(at, true)
+    return off, off > room
+
+
+def by_own_game(runs, i, side, name):
+    """DIFF-48: after a restart the original can fly another player's ship off although it
+    stands still in its own game. Where every one of the original's runs has it off, ours is
+    held to that ship's own game instead: (what is wrong or None,). None if the rule does
+    not apply here."""
+    seen_by = [from_own(run, i, side, name) for run in runs[:-1]]
+    if not seen_by or not all(x and x[1] for x in seen_by):
+        return None
+    ours = from_own(runs[-1], i, side, name)
+    if not ours:
+        return None
+    off, wrong = ours
+    at = runs[-1][i][side]["ships"][name]["at"]
+    if not wrong:
+        return (None,)
+    true = runs[-1][i][name.lower()]["ships"][name]["at"]
+    axis = max(range(3), key=lambda k: abs(at[k] - true[k]))
+    way = ("+" if at[axis] > true[axis] else "-") + "xyz"[axis]
+    return (f"{side} sees {name}'s path {off:.0f} from its own game's (DIFF-48), "
+            f"towards {way}: {at}",)
+
+
 def happened(event, before, s, side):
     """Whether something a scene is about shows on a screen. Before is what the same screen
     showed after the step before, None if nothing."""
@@ -1793,8 +1929,8 @@ def happened(event, before, s, side):
     if what in ("here", "gone"):
         return (number(s, name) is not None) == (what == "here")
     own, words = side == name.lower(), what.split()
-    ship = s["ships"][name]
-    old = before["ships"][name] if before else None
+    ship = s["ships"].get(name)     # a third player's ship is not read, only its score
+    old = before["ships"].get(name) if before else None
     if words[0] in ("hears", "misses"):
         return not own or (words[1] in [m[0] for m in s["messages"]]) == (words[0] == "hears")
     if what == "alive":
@@ -1990,6 +2126,24 @@ def order_later(game, seconds, what):
     return timer, due, errors, (game, what, given)
 
 
+def join_later(seconds, join):
+    """Bots that come in after so many seconds, beside the steps that follow, as while a
+    game stands still. No pilot answers it; order_later()'s shape, for settle_later()."""
+    errors, due = [], threading.Event()
+
+    def give():
+        due.set()
+        try:
+            join()
+        except Exception as e:          # it would end the timer's thread and no more
+            errors.append(str(e) or type(e).__name__)
+
+    timer = threading.Timer(seconds, give)
+    timer.daemon = True
+    timer.start()
+    return timer, due, errors, (None, "join", [])
+
+
 def answer_to(number, what):
     """A reader of a pilot's lines, one after another: gives what it said of order NUMBER
     at the line that says it, else None. The pilot reads its orders once a second, so a
@@ -2039,7 +2193,7 @@ def settle_later(pending):
             timer.cancel()
             errors.append("the scene ended before it was due")
         timer.join()
-        if not errors:
+        if not errors and game is not None:
             said = answered(game, given[0], what)
             if said != "done":
                 errors.append("the pilot never answered it" if said is None
@@ -2481,18 +2635,21 @@ def recorded(differences, step, do, key, ours, amounts):
 
 
 def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differences=(),
-          found_known=None):
+          found_known=None, own_game=None):
     """Hold the last of these runs against the others, which are the original's. Gives for
     each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
     the ships and the evidence that is not there. within counts, by what was read, the
-    readings on which the original's runs differ and ours is as one of them."""
+    readings on which the original's runs differ and ours is as one of them. own_game: a
+    set, for a run of ours: DIFF-48 applies, and what was judged by it is put there."""
     # By (name, ours' id of the ship), so that both hold for one life of it only:
     unread = set()      # condition so far only read while it was under fire
     read = set()        # condition read with nobody firing at it
     apart = set()       # had another fight in ours than in the original this run pairs
+    restarted = False   # from the scene's "restart" on
     for i, rule in enumerate(rules):
         steps = [run[i] for run in runs]
         fired_at = under_fire(steps, players[i])
+        restarted = restarted or rule["do"].split()[:1] == ["restart"]
         events, numbers, path, evidence = ([], []), ([], []), ([], []), ([], [])
         lacking = missing(rules, players, runs, i)
         for (side, name, field), who in sorted(lacking.items()):
@@ -2517,6 +2674,13 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
             for name in [] if over else sorted(players[i]):
                 if (side, name, "at") not in lacking \
                         and not run_has_it_on_its_way(steps, side, name):
+                    judged = (by_own_game(runs, i, side, name)
+                              if own_game is not None and restarted else None)
+                    if judged:
+                        own_game.add((side, name, rule["do"]))
+                        if judged[0]:
+                            path[0].append(judged[0])
+                        continue
                     found = paths(runs, i, side, name)
                     if found:
                         path[0 if found[1] else 1].append(found[0])
@@ -2549,6 +2713,10 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                       for step, run in zip(steps, runs)]
             for key in dict.fromkeys(k for v in values for k in v):
                 if of_ship(key) in fired_at:
+                    continue
+                # The paths above already hold ours to the ship's own game.
+                if key.endswith(SAME_PLACE) and own_game and any(
+                        (x, key[:-len(SAME_PLACE)], rule["do"]) in own_game for x in SCREENS):
                     continue
                 *known, ours = [v.get(key) for v in values]
                 line = f"{side} sees {key}: original {either(known)} | ours {ours}"
@@ -2936,7 +3104,8 @@ SURE = re.compile(r" sees (players|messages|ships there|kills|deaths|team|round|
                   r"(kills|deaths|points) [+-]?\w+)|round \w+)' did not happen on ours")
 
 
-PATH = re.compile(r"(.+'s path) \d+ from the original's, towards (\S+): ")
+PATH = re.compile(r"(.+'s path) \d+ from (?:the original's|its own game's \(DIFF-48\)), "
+                  r"towards (\S+): ")
 
 
 def readings(found):
@@ -3215,8 +3384,11 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
                                            {}, collections.Counter())))
         print(f"an original differs from the others in {odd} of {len(picks)}")
     # What is recorded as known neither needs confirming nor confirms.
+    # Only for a run of ours: not where a run of the original stands in its place.
+    own_game = (set() if not calibrate and about[-1].get("server") == "ours"
+                and not about[-1].get("stands for ours") else None)
     mine = readings(grade(rules, scene.get("tolerance", {}), runs, there, names, {},
-                          collections.Counter(), differences, []))
+                          collections.Counter(), differences, [], own_game))
     if found is not None:
         found.update({key: way for key, (way, _) in mine.items()})
     confirmed = {key for key, (_, sure) in mine.items() if sure}
@@ -3245,7 +3417,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
             continue
         theirs = readings(grade(rules, scene.get("tolerance", {}), originals + [steps],
                                 there, names[:-1] + [run], {}, collections.Counter(),
-                                differences, []))
+                                differences, [],
+                                None if own_game is None else set()))
         confirmed |= {key for key, (way, _) in mine.items()
                       if key in theirs and theirs[key][0] == way}
 
@@ -3254,7 +3427,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
                                  "all evidence")}
     in_groups, within, open_ones = {}, collections.Counter(), []
     for rule, parts in zip(rules, grade(rules, scene.get("tolerance", {}), runs, there, names,
-                                        in_groups, within, differences, open_ones)):
+                                        in_groups, within, differences, open_ones,
+                                        own_game)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
         for part, n in zip(parts, count.values()):
             n[0] += bool(part[0])
@@ -3303,6 +3477,11 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE
     notes = list(in_groups.values())
+    if own_game:
+        judged = sorted({f"{side} of {name}" for side, name, _ in own_game})
+        notes.append("DIFF-48: the place after the restart was judged by the ship's own game, "
+                     f"not the original's screen ({', '.join(judged)}): no check about where "
+                     "ships are can close as Matched from this comparison")
     if lone:
         notes.append(f"{about[-1].get('machine')}, same machine; shield values not compared")
         held = paired_verdict(verdict, (name or about[0]["scene"]).split()[0], scene)
@@ -3418,6 +3597,9 @@ def main():
     for port in [a.port] + ([a.port + 500] if linked else []):
         stock_lab.refuse_port(port, a.launcher)
     about = run(a)
+    if about.get("games hung"):       # 4: a game hung; failed, and not flown again
+        print("HUNG: " + ", ".join(about["games hung"]))
+        return 4
     # 3: a run at speed that does not count and another flight might, for whoever
     # flies it to fly it again
     if about["speed"] and not limit_for(about)[1] and \

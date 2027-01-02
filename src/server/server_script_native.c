@@ -649,7 +649,8 @@ static void fire_system(py_vm *vm, native *it, py_val script, const bc_script_sh
     if (fires && which == BC_GUNS_TUBES && says_so(vm, script, "bChooseTorpsWisely"))
         load_wisely(own, ship, cls, bc_vec3_dist(to, ship->pos),
                     bc_helm_limits(its_cls, bc_ship_engine_power(its, its_cls)).speed, !too);
-    if (fires && which != BC_GUNS_PHASERS) fires = good_shot(ship, cls, which, its, to, (f32)says(vm, script, "fFireDotThreshold", 0.9848));
+    const bool aimed = which == BC_GUNS_TUBES ? !cls->torpedoes_unaimed : which == BC_GUNS_CANNONS && !cls->pulses_unaimed;
+    if (fires && aimed) fires = good_shot(ship, cls, which, its, to, (f32)says(vm, script, "fFireDotThreshold", 0.9848));
     if (!fires) {
         bc_script_guns_cease(own, which, target->id);
         return;

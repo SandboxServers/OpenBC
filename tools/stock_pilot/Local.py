@@ -21,6 +21,7 @@
 #   at=X Y Z      where to put the ship when it appears
 #   face=random   which way the game turned it; else along the map's Y axis
 #   do=WHAT       hold, ram, phasers, pulse, torpedoes or attack (with all of them)
+#   tunnelfire=1  go on firing from the Warp button to the arrival, which no person can
 #   target=NAME   whom; "nearest" for the nearest other ship
 #   survey=1      when hosting: write down every ship's size and mass, once
 #   survey=2      when hosting: write down the shape of the hulls, from "ship" on
@@ -34,6 +35,7 @@
 #   collisions=1  write down every collision this copy raises, or is told of
 #   apart=10      every second ship of this player is put that far to the side of "at",
 #                 so that no new ship appears on the wreck of the last one
+#   overlap=1     appear at "at" even where a ship already is, instead of further back
 #   draws=1       on a flying client: what each system of its ship draws, once a second
 #   shots=1       on a flying client: every torpedo and pulse in its set, at every tick
 #   senses=1      on a flying client: how far its sensors reach and what they see of
@@ -47,6 +49,7 @@
 # Python 1.5.
 
 import App
+import math
 import string
 import time
 
@@ -56,8 +59,8 @@ TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
-         "join", "collisions", "draws", "apart", "dialog", "nones",
-         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race")
+         "join", "collisions", "draws", "apart", "overlap", "dialog", "nones",
+         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire", "census")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -73,6 +76,9 @@ g_kFindLocation = None
 g_kCreateShip = None
 g_fImpulse = None
 g_sFiring = ""
+g_lVolley = None                        # a "volley" order under way
+g_sWarpFrom = ""                        # the set the Warp button was pressed in
+g_iWarpUntil = 0
 g_sError = ""
 g_sActed = ""
 g_dGear = {}
@@ -408,6 +414,19 @@ class Escape:
         return 1
 
 
+# What the panel of the selected game says: its system, its limits, as the player reads it.
+def Info(pMenus):
+    try:
+        kText = App.TGString()
+        pMenus.g_pClientGameInfoPara.GetString(kText)
+        sText = kText.GetCString()
+        for sBreak in ("\r", "\n", "\t"):
+            sText = string.join(string.split(sText, sBreak), "|")
+        Log("info", sText)
+    except:
+        Log("info", "?")
+
+
 # What the game found says in the other columns of its row, as the player reads it.
 def Listed(pMenus):
     lCells = []
@@ -465,6 +484,7 @@ def Join():
         pButton.SendActivationEvent()
         Joined("found", kName.GetCString())
     elif g_iJoin == 5:
+        Info(pMenus)
         pMenus.g_pClientStartButton.SendActivationEvent()
         Joined("start")
 
@@ -634,6 +654,7 @@ def Pilot():
             State("round over")
         else:
             State("hosting")
+            Added(pMenus)
         if Order("survey", "0") == "1":
             Survey()
         elif Order("survey", "0") == "2":
@@ -1265,7 +1286,7 @@ def PlaceShip(pSet, fRadius):
     while fBack < 200.0:                # further off if somebody is there
         kPos.SetXYZ(string.atof(lAt[0]) + fSide - fBack, string.atof(lAt[1]),
                     string.atof(lAt[2]))
-        if pSet.IsLocationEmptyTG(kPos, fRadius, 1):
+        if Order("overlap", "") != "" or pSet.IsLocationEmptyTG(kPos, fRadius, 1):
             break
         fBack = fBack + 5.0
     if fBack > 0.0:
@@ -1286,6 +1307,25 @@ def Computers(pMenus):
             for sShip in string.split(Order(sOrder, ""), ","):
                 kGroup[len(kGroup)] = string.atoi(sShip)
     Log("computers", len(pMenus.groupTeam1), len(pMenus.groupTeam2))
+
+
+# A mod whose host adds such ships during the game, one by one with the button of a side.
+g_bAdded = 0
+def Added(pMenus):
+    global g_bAdded
+    import sys
+    if g_bAdded:
+        return
+    g_bAdded = 1
+    pMission = sys.modules[pMenus.__name__[:-len("Menus")]]
+    if hasattr(pMenus, "groupTeam1") or not hasattr(pMission, "AddToTeam1"):
+        return
+    for sOrder, pAdd in (("team1ships", pMission.AddToTeam1), ("team2ships", pMission.AddToTeam2)):
+        if Order(sOrder, ""):
+            for sShip in string.split(Order(sOrder, ""), ","):
+                pMission.g_iSpecies = string.atoi(sShip)
+                pAdd()
+                Log("added", sOrder, sShip)
 
 
 # A mod's menu that takes a side and not a ship: the mod then gives the smallest of that
@@ -1523,9 +1563,87 @@ def PickTarget(pShip):
     return pBest
 
 
+def InWarp(pShip):
+    global g_sWarpFrom
+    pSet = pShip.GetContainingSet()
+    if pSet is None or App.IsNull(pSet):
+        return g_sWarpFrom != ""
+    sAt = pSet.GetName()
+    if sAt == "warp":
+        return 1
+    # arrived elsewhere, or the warp never began
+    if sAt != g_sWarpFrom or g_iTicks > g_iWarpUntil:
+        g_sWarpFrom = ""
+    return g_sWarpFrom != ""
+
+
+# volley WEAPON HOLD [HEADING DX DY DZ DELAY]: the trigger held for HOLD seconds of
+# game time on the target, the same in every run. With a HEADING (degrees, of the
+# target as this game shows it, falling past it) the ship is first put DX DY DZ from
+# the target at that moment, and fires DELAY seconds later. What the tubes hold is
+# written down at the trigger and at its release.
+def Volley(pShip):
+    global g_lVolley
+    if g_lVolley is None:
+        return None
+    pTarget = PickTarget(pShip)
+    if pTarget is None:
+        return None
+    fNow = App.g_kUtopiaModule.GetGameTime()
+    sPhase, sWeapon, fHold = g_lVolley[0], g_lVolley[1], g_lVolley[2]
+    vFwd = pTarget.GetWorldForwardTG()
+    fHeading = math.atan2(vFwd.y, vFwd.x) * 180.0 / math.pi
+    if sPhase == "turning":
+        fOff = fHeading - g_lVolley[3]
+        while fOff > 180.0:
+            fOff = fOff - 360.0
+        while fOff < -180.0:
+            fOff = fOff + 360.0
+        fWas = g_lVolley[6]
+        g_lVolley[6] = fOff
+        if fWas is not None and fWas > 0.0 and fOff <= 0.0 and fWas - fOff < 20.0:
+            vAt, lBy = pTarget.GetWorldLocation(), g_lVolley[4]
+            pShip.SetTranslateXYZ(vAt.x + lBy[0], vAt.y + lBy[1], vAt.z + lBy[2])
+            pShip.UpdateNodeOnly()
+            g_lVolley[0], g_lVolley[5] = "set", fNow + g_lVolley[5]
+        return None
+    if sPhase == "set":
+        if fNow < g_lVolley[5]:
+            return None
+        Face(pShip, pTarget)
+        g_lVolley[0], g_lVolley[5] = "held", fNow + fHold
+        VolleyLog(pShip, pTarget, "trigger", fNow, fHeading)
+    elif fNow >= g_lVolley[5]:
+        VolleyLog(pShip, pTarget, "released", fNow, fHeading)
+        g_lVolley = None
+        return None
+    return sWeapon
+
+
+def VolleyLog(pShip, pTarget, sWhat, fNow, fHeading):
+    lReady, lLeft = [], []
+    pTorpedoes = pShip.GetTorpedoSystem()
+    if Is(pTorpedoes):
+        for iType in range(pTorpedoes.GetNumAmmoTypes()):
+            lLeft.append(str(pTorpedoes.GetNumAvailableTorpsToType(iType)))
+        for iTube in range(pTorpedoes.GetNumChildSubsystems()):
+            pTube = App.TorpedoTube_Cast(pTorpedoes.GetChildSubsystem(iTube))
+            if Is(pTube):
+                lReady.append(str(pTube.GetNumReady()))
+    Log("volley", sWhat, "%.3f" % fNow, "%.1f" % fHeading,
+        "%.2f" % Distance(pShip, pTarget), string.join(lLeft, ","), string.join(lReady, ","))
+
+
 def Fly(pShip):
     global g_sFiring, g_fImpulse
     sDo = Order("do", "hold")
+    sVolley = Volley(pShip)
+    if sVolley is not None:
+        sDo = sVolley
+    # A person's keys and mouse are off from the Warp button to the arrival.
+    bAway = InWarp(pShip) and Order("tunnelfire", "0") != "1"
+    if bAway:
+        sDo = "hold"
     pTarget = None
     if sDo != "hold":
         pTarget = PickTarget(pShip)
@@ -1540,6 +1658,8 @@ def Fly(pShip):
             sWant = sDo
             if sDo == "attack" and Distance(pShip, pTarget) > 40.0:
                 fSpeed = 0.5
+    if bAway:
+        fSpeed = g_fImpulse             # neither steered nor throttled
     if fSpeed != g_fImpulse:            # once, as a player sets it
         g_fImpulse = fSpeed
         pShip.SetImpulse(fSpeed, App.TGPoint3_GetModelForward(),
@@ -1849,7 +1969,15 @@ def Gone(pShip):
 
 
 def Act(pShip, sWhat, lArgs):
-    global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
+    global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed, g_lVolley
+    if sWhat == "volley":               # see Volley
+        if len(lArgs) > 2:
+            g_lVolley = ["turning", lArgs[0], string.atof(lArgs[1]), string.atof(lArgs[2]),
+                         (string.atof(lArgs[3]), string.atof(lArgs[4]), string.atof(lArgs[5])),
+                         string.atof(lArgs[6]), None]
+        else:
+            g_lVolley = ["set", lArgs[0], string.atof(lArgs[1]), 0.0, None, 0.0, None]
+        return "done"
     if sWhat == "gone":                 # the distance check, told of a ship that is no more
         if pShip is None or App.IsNull(pShip):
             return "no ship"
@@ -2184,6 +2312,9 @@ def Act(pShip, sWhat, lArgs):
         else:
             if not pButton.IsEnabled():
                 return "disabled"
+            global g_sWarpFrom, g_iWarpUntil
+            g_sWarpFrom = pShip.GetContainingSet().GetName()
+            g_iWarpUntil = g_iTicks + 900
             pButton.SendActivationEvent()
         Log("course", pShip.GetName(), pButton.IsEnabled(), pShip.IsDoingInSystemWarp())
     elif sWhat == "warp":               # the helm's Intercept button: NAME, or off
@@ -2260,6 +2391,15 @@ def Act(pShip, sWhat, lArgs):
     elif sWhat == "battery":
         pPower = pShip.GetPowerSubsystem()
         return "%.0f %.0f" % (pPower.GetMainBatteryPower(), pPower.GetBackupBatteryPower())
+    elif sWhat == "tractorheard":        # start alike: see below
+        # Whether a ship tells the other games of its own tractor beam is a flag
+        # the original never sets when it makes the ship, only once a message about
+        # the beam has been handled. Handle a "stop firing" of our own: the beam is
+        # off, nothing is sent, and from here on the flag is set in every game.
+        pEvent = App.TGEvent_Create()
+        pEvent.SetDestination(pShip.GetTractorBeamSystem())
+        pEvent.SetEventType(App.ET_STOP_FIRING)
+        App.g_kEventManager.AddEvent(pEvent)
     elif sWhat == "tractor":
         pShip.GetTractorBeamSystem().SetMode(string.atoi(lArgs[0]))
     elif sWhat == "alert":
@@ -2417,6 +2557,24 @@ def Percent(pSystem):
     return "%.2f" % fPercent
 
 
+# part: ship group index name id-counted-from-the-ship's most-condition
+# With the order "census": what this game built of each ship, once.
+def Census(pShip):
+    global LINES
+    LINES = 2000                        # one ship is some fifty lines at once
+    iGroup = 0
+    for pSystem in pShip.GetSubsystems():
+        lParts = [pSystem]
+        for i in range(pSystem.GetNumChildSubsystems()):
+            lParts.append(pSystem.GetChildSubsystem(i))
+        for i in range(len(lParts)):
+            pPart = lParts[i]
+            if pPart is not None and not App.IsNull(pPart):
+                Log("part", pShip.GetName(), iGroup, i, pPart.GetName(),
+                    pPart.GetObjID() - pShip.GetObjID(), "%.2f" % pPart.GetMaxCondition())
+        iGroup = iGroup + 1
+
+
 # ship: name id player x y z vx vy vz hull six-facings dead
 # parts: id last health,... health of each system and its parts, in the order of
 #        the game's own messages, * for 100%; over several lines, the last has 1
@@ -2441,6 +2599,8 @@ def Report():
             g_dMeasured[pOther.GetObjID()] = 1
             Log("size", pOther.GetName(), pOther.GetObjID(),
                 "%.4f" % pOther.GetRadius(), "%.3f" % pOther.GetMass())
+            if Order("census", "0") == "1":
+                Census(pOther)
         # The radius is the model's bounding sphere, which damage may change
         sRadius = "%.4f" % pOther.GetRadius()
         if g_dRadius.get(pOther.GetObjID()) != sRadius:

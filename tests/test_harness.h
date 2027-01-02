@@ -408,6 +408,9 @@ static void tc_keep_line_alive(bc_test_client_t *c)
 static u8 tc_new_player_bits = 0x20;
 /* A third byte after them, as a program that is not the original adds; 0: none. */
 static u8 tc_ready_mark = 0;
+/* When set, connect without sending the name, so the server has no identity when
+ * the client says it is ready -- the client sends its name itself afterwards. */
+static bool tc_skip_name = false;
 
 /* Internal: receive and decrypt a packet from the server. Returns length, 0 if none.
  * What others send to this port is not for this client. */
@@ -532,7 +535,7 @@ static bool tc_accept(bc_test_client_t *c, const bc_transport_msg_t *msg)
         return false;
     }
     if (msg->type == BC_TRANSPORT_RELIABLE && msg->payload_len >= 18 &&
-        msg->payload[0] == BC_OP_DELETE_PLAYER_UI && msg->payload[5] == 0xF1 &&
+        msg->payload[0] == BC_OP_PLAYER_JOINED && msg->payload[5] == 0xF1 &&
         (msg->payload[17] >= 16 || c->introductions[msg->payload[17]] == 0))
         c->strangers++;
     if (msg->type == BC_TRANSPORT_ACK || msg->payload_len <= 0) return false;
@@ -648,10 +651,12 @@ static bool tc_connect(bc_test_client_t *c, u16 port,
         return false;
     }
 
-    /* 3. Send keepalive with name */
-    len = bc_client_build_keepalive_name(pkt, sizeof(pkt), c->slot,
-                                          htonl(0x7F000001), name);
-    if (len > 0) tc_send_raw(c, pkt, len);
+    /* 3. Send keepalive with name (unless the test drives the name itself later) */
+    if (!tc_skip_name) {
+        len = bc_client_build_keepalive_name(pkt, sizeof(pkt), c->slot,
+                                              htonl(0x7F000001), name);
+        if (len > 0) tc_send_raw(c, pkt, len);
+    }
 
     /* 4. Handle checksum rounds with real hashes.
      * Round 0 is already parsed from the batched packet above.

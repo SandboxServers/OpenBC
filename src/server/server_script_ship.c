@@ -1,8 +1,12 @@
 /* The ships as a mission's script sees them, their one set, and groups of ships by name. */
 #include "server_script_inside.h"
+#include "server_script_mission.h"
 #include "server_ships.h"
 
+#include "openbc/collision.h"
+#include "openbc/log.h"
 #include "openbc/movement.h"
+#include "openbc/server_dispatch.h"
 #include "openbc/server_state.h"
 
 #include <stdio.h>
@@ -110,13 +114,20 @@ FN(ship_set_player)
 {
     WITH_SHIP;
     const i32 id = whole(arg, n, 0);
-    if (s->slot >= BC_BASE_SLOT && id <= 0) s->player = id;
+    if (s->slot < BC_BASE_SLOT || id > 0 || id < -128) return py_none();
+    s->player = id;
+    bc_server_ships_side(s->slot, id);
     return py_none();
 }
 FN(ship_is_players) { WITH_SHIP; return py_int(s->player != 0); }
 FN(ship_radius) { WITH_SHIP; return py_float(s->radius); }
 FN(ship_dying) { WITH_SHIP; return py_int(s->state == BURNING); }
-FN(ship_set) { IDLE; return bc_script_the_set(vm); }
+FN(ship_set)
+{
+    WITH_SHIP;
+    return bc_script_story_on() ? bc_script_story_set_of(vm, g_peers.peers[s->slot].ship.place)
+                                : bc_script_the_set(vm);
+}
 FN(ship_is_a) { IDLE; return py_int(whole(arg, n, 0) == 1); }       /* CT_SHIP */
 FN(ship_put)
 {
@@ -126,6 +137,78 @@ FN(ship_put)
     if (g_in_play && s->slot >= BC_BASE_SLOT && s->state == HERE) bc_server_ships_put(s->slot, *to);
     return py_none();
 }
+/* --- running into each other --- */
+
+enum { MANY_THROUGH = (int)(sizeof(g_script_ships[0].through) / sizeof(i32)) };
+static int through_at(const bc_script_ship_t *s, i32 id)        /* -1: it does run into that one */
+{
+    int i = 0;
+    while (i < MANY_THROUGH && s->through[i] != id) i++;
+    return i < MANY_THROUGH ? i : -1;
+}
+FN(ship_collides) { WITH_SHIP; s->passes = !whole(arg, n, 0); return py_none(); }
+FN(ship_unhurt) { WITH_SHIP; s->unhurt = whole(arg, n, 0) != 0; return py_none(); }
+FN(ship_collides_with)                              /* EnableCollisionsWith(other, yes): both agree */
+{
+    WITH_SHIP;
+    bc_script_ship_t *other = n && py_host_type(arg[0]) == &SHIP ? bc_script_ship_by_id(py_host_id(arg[0])) : NULL;
+    if (!other || other == s) return py_none();
+    bc_script_ship_t *const both[2] = { s, other };
+    for (int i = 0; i < 2; i++) {
+        const i32 id = both[!i]->id;
+        int at = through_at(both[i], id);
+        if (whole(arg, n, 1)) { if (at >= 0) both[i]->through[at] = 0; }
+        else if (at < 0 && (at = through_at(both[i], 0)) >= 0) both[i]->through[at] = id;
+    }
+    return py_none();
+}
+
+/* One the server flies, whole or burning. One with a number is a player's to the original's host,
+ * which then does no damage itself: that player's game tells of it, or, where a mod gives a side's
+ * number to ships nobody flies, the mod's own script sees to it. */
+static bool runs_into_others(const bc_script_ship_t *s)
+{
+    const bc_peer_t *p = &g_peers.peers[s->slot];
+    return (s->state == HERE || s->state == BURNING) && s->slot >= BC_BASE_SLOT && s->player <= 0 && !s->passes &&
+           (!s->player || g_collision_dmg) &&
+           p->ship.object_id == s->id && (p->has_ship ? p->ship.alive : p->ship.dying_time > 0.0f);
+}
+/* Those without a number also with collisions off: on the original that is about players' ships,
+ * and it takes one with a number for such a ship. */
+void bc_script_ships_collide(f32 dt)
+{
+    static bool touching[BC_SCRIPT_SHIPS][BC_SCRIPT_SHIPS];
+    if (!g_in_play) return;
+    for (int i = 0; i < BC_SCRIPT_SHIPS; i++) {
+        const bc_script_ship_t *a = &g_script_ships[i];
+        for (int j = i + 1; j < BC_SCRIPT_SHIPS; j++) {
+            const bc_script_ship_t *b = &g_script_ships[j];
+            bc_peer_t *pa = &g_peers.peers[a->slot], *pb = &g_peers.peers[b->slot];
+            const bool meet = runs_into_others(a) && runs_into_others(b) && through_at(a, b->id) < 0 &&
+                              bc_same_place(&pa->ship, &pb->ship);
+            const bc_ship_class_t *ca = meet ? bc_registry_get_ship(&g_registry, pa->class_index) : NULL;
+            const bc_ship_class_t *cb = meet ? bc_registry_get_ship(&g_registry, pb->class_index) : NULL;
+            bc_contact_t hit;
+            if (!ca || !cb) { touching[i][j] = false; continue; }
+            const bool before = touching[i][j];
+            const bc_vec3_t rest = { 0.0f, 0.0f, 0.0f };
+            if (!bc_ships_collide(&pa->ship, ca, &pb->ship, cb, &touching[i][j], dt, &hit)) continue;
+            /* a station stays where it is */
+            if (ca->server_only) pa->ship.vel = pa->ship.spin = rest; else bc_script_helm_pushed(a);
+            if (cb->server_only) pb->ship.vel = pb->ship.spin = rest; else bc_script_helm_pushed(b);
+            if (!before) LOG_INFO("script", "%s runs into %s", a->name, b->name);
+            if (!a->player && !b->player) {
+                if (!a->unhurt) bc_ship_collided(a->slot, hit.force_a, hit.at, before);
+                if (!b->unhurt) bc_ship_collided(b->slot, hit.force_b, hit.at, before);
+            }
+            /* Both hear of it, the older ship first, and what comes of that waits for the second. */
+            bc_script_mission_collided(b->slot, a->slot, hit.force_a, hit.at);
+            bc_script_mission_collided(a->slot, b->slot, hit.force_b, hit.at);
+            bc_script_parts_settle();
+        }
+    }
+}
+
 FN(ship_attach)                                     /* what looks at who is near it */
 {
     WITH_SHIP;
@@ -136,11 +219,12 @@ static py_val ship_attr(py_vm *vm, py_val self, const char *name)
     static const entry LIST[] = {
         { "GetObjID", ship_id }, { "GetName", ship_name }, { "GetNetType", ship_kind },
         { "GetNetPlayerID", ship_player }, { "SetNetPlayerID", ship_set_player }, { "IsPlayerShip", ship_is_players },
-        { "GetScript", ship_script }, { "SetScript", ship_set_script }, { "SetCollisionsOn", no_answer }, { "SetTargetable", no_answer },
+        { "GetScript", ship_script }, { "SetScript", ship_set_script }, { "SetCollisionsOn", ship_collides }, { "SetTargetable", no_answer },
         { "GetRadius", ship_radius }, { "GetClonedModelRadius", ship_radius },
         { "IsDying", ship_dying }, { "IsDead", no },
         { "IsTypeOf", ship_is_a }, { "GetContainingSet", ship_set }, { "SetTranslate", ship_put },
-        { "AttachObject", ship_attach }, { "UpdateNodeOnly", no_answer }, { "DisableCollisionDamage", no_answer },
+        { "AttachObject", ship_attach }, { "UpdateNodeOnly", no_answer }, { "DisableCollisionDamage", ship_unhurt },
+        { "EnableCollisionsWith", ship_collides_with },
         { "CallNextHandler", no_answer },
     };
     py_val v = FIND(LIST);
@@ -153,21 +237,35 @@ static const py_type SHIP = { "ShipClass", ship_attr };
 
 /* --- the set --- */
 
-/* What is near is asked of ships only: no map has a body where the script puts one. A ship
- * the script is still moving stands where it was made, and is in its own way there. */
-FN(set_is_empty)
+/* A ship the script is still moving stands where it was made, and is in its own way there.
+ * A planet, a sun with its glow and an asteroid count as on the original, a nebula never does.
+ * A mod's script can look for ever where a sun covers all it would take (the original hangs in
+ * that); the limit on its steps ends it here, and the log says what came of it. */
+enum { MANY_TRIES = 1000 };
+static int g_taken;
+py_val bc_script_place_is_free(py_vm *vm, const py_val *arg, int n, int place)
 {
-    IDLE;
     const bc_vec3_t *to = n > 1 ? bc_script_point_of(arg[0]) : NULL;
     if (!to) return py_raise(vm, "TypeError", "not a point");
     const f32 need = real(arg, n, 1);
     for (int i = 0; i < BC_SCRIPT_SHIPS; i++) {
         const bc_script_ship_t *s = &g_script_ships[i];
-        if (s->state != HERE || g_peers.peers[s->slot].ship.place != 0) continue;
+        if (s->state != HERE || g_peers.peers[s->slot].ship.place != place) continue;
         if (bc_vec3_len(bc_vec3_sub(g_peers.peers[s->slot].ship.pos, *to)) <= need + s->radius)
             return py_int(0);
     }
-    return py_int(1);
+    const bool is_free = bc_world_is_free(&g_world, (u8)place, *to, need);
+    g_taken = is_free ? 0 : g_taken + 1;
+    if (g_taken == MANY_TRIES)
+        LOG_WARN("script", "%d places in a row for a ship lie in a planet or sun of %s: the script finds none, and the "
+                 "ship stays where it was made, in it perhaps. This mission doesn't suit the map", MANY_TRIES, g_world.name);
+    return py_int(is_free);
+}
+/* The server's own set: the map's, and in a campaign mission where the players are. */
+FN(set_is_empty)
+{
+    IDLE;
+    return bc_script_place_is_free(vm, arg, n, bc_script_story_on() ? bc_script_story_players_place() : 0);
 }
 FN(set_space) { IDLE; return bc_script_space(vm); }
 /* A campaign mission knows the set by the name it gave the players' region */
@@ -177,6 +275,9 @@ FN(set_object)
 {
     IDLE;
     const bc_script_ship_t *s = n ? bc_script_ship_named(py_text(arg[0])) : NULL;
+    /* a story's players' set: not one that has left for another region */
+    if (s && bc_script_story_on() && !bc_script_story_in_players(g_peers.peers[s->slot].ship.place))
+        return py_none();
     return s ? bc_script_a_ship(vm, s) : py_none();
 }
 static py_val set_attr(py_vm *vm, py_val self, const char *name)
@@ -266,6 +367,7 @@ FN(group_ships)
     }
     return py_tuple(vm, there, count);
 }
+FN(group_count) { const py_val there = group_ships(vm, self, arg, n); return py_int(py_len(there)); }
 FN(group_ships_in)
 {
     return n && py_host_type(arg[0]) == &SET ? group_ships(vm, self, arg, n) : py_tuple(vm, NULL, 0);
@@ -286,6 +388,7 @@ static py_val group_attr(py_vm *vm, py_val self, const char *name)
         { "AddName", group_add }, { "RemoveName", group_remove }, { "RemoveAllNames", group_clear },
         { "IsNameInGroup", group_has }, { "GetNameTuple", group_names },
         { "GetActiveObjectTuple", group_ships }, { "GetActiveObjectTupleInSet", group_ships_in },
+        { "GetNumActiveObjects", group_count },
         { "SetEventFlag", group_tell }, { "ClearEventFlag", group_tell_not },
     };
     if (bc_script_story_on() && !strcmp(name, "__setitem__"))

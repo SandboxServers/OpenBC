@@ -15,7 +15,7 @@
 
 ## Proof
 
-Three pairs (rejoinscores 2, read from the wire): scoreboards as on the original except that ours keeps a returning player's score (JOIN-22); nothing passes to another name in the same seat. Seen on the way (rejoinscores 1, three times): about 13 s after a leave the original refused the same player again, ours let them in. Not tried: a changed name from the same machine, kills and points (only deaths scored), shots still flying at the leave.
+Three pairs (rejoinscores 2, read from the wire): scoreboards as on the original except that ours keeps a returning player's score (JOIN-22); nothing passes to another name in the same seat. Seen on the way (rejoinscores 1, three times): about 13 s after a leave the original refused the same player again, ours let them in. Not tried: a changed name from the same machine, kills and points (only deaths scored), shots still flying at the leave. Two back at once, scene twoback 1 (fights-life tb1* and tb2*, new pilot, 1 January): all three screens agree, no score lost or doubled; ours let both back in 3 of 3 with deaths kept (DIFF-01), the original let neither in 2 of 7 tries (cause not known). Twoback 2 (menus, fresh keys, fights-life tm*): the original failed to let both back in 2 of 12 attempts (tm5 and its first repeat), ours 3 of 3; returns about 2 s apart (twobackapart 1, ta1 to ta8): the original 8 of 8. So it is the same moment, not the connect key (JOIN-24).
 
 **Test or tool:** docs/planning/gamemode-system.md
 

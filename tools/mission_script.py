@@ -17,6 +17,9 @@ ORIGINAL = ", ".join((*STARTS, "sent"))
 # Several maps at once: where one starts, all there are, and a 0 at the end of the list.
 SYSTEMS = ", ".join((*STARTS[:2], *LIMITS, "int lastSystem", "for each in g_iSystem (int it)",
                      "int 0", "sent"))
+# First which ships the host lets the players have, and a longer number for the last limit.
+DEFENDERS = ", ".join((STARTS[0], "int g_iDefenders", *STARTS[1:4],
+                       LIMITS[1].replace("byte", "int"), "sent"))
 SPECTATORS = ", ".join((*STARTS, "byte g_SpecMode", "sent"))    # may players only watch?
 OWN_MESSAGES = 43                   # the game's: App.MAX_MESSAGE_TYPES, see opcodes.h
 MOST_SECONDS = 60                   # what the server takes for a timing
@@ -142,9 +145,10 @@ def makers_of_ships(tree):
             and any(dotted(c.func)[-1:] == ["CreateShip"] for c in calls(n))]
 
 
-def starbase(files, tree):
+def starbase(files, tree, folder=()):
     """The name of the ship a mission makes its starbase of, or None if it has none. Which
-    one may hang on a setting in another script."""
+    one may hang on a setting in another script, in the mission's own `folder` if it is there:
+    that is where the game looks first."""
     words, ships = {}, []
 
     def word(node):
@@ -156,7 +160,8 @@ def starbase(files, tree):
         if len(name) != 2:
             return None
         with contextlib.suppress(Unreadable):
-            body = files.tree(name[0]).body
+            beside = folder and files.script(*folder, name[0])
+            body = files.tree(*(folder if beside else ()), name[0]).body
             given = [n for n in body if gives(n, name[1])]
             if given and isinstance(given[-1], ast.Assign) and isinstance(
                     given[-1].value, ast.Constant) and dotted(given[-1].targets[0]) == name[1:]:

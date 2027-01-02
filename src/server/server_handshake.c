@@ -89,17 +89,23 @@ static void store_reconnect_score(int slot)
     saved->old_slot = slot;
 }
 
-static void tell_score_of(int slot)
+/* The seat's score as a message to the games; 0 for a seat without a number. */
+static int score_of(int slot, u8 score_buf[32])
 {
     const i32 player_id = bc_player_id_of(&g_player_ids, slot);
-    if (!bc_is_valid_player_id(player_id)) return;
-    u8 score_buf[32];
-    const int slen = g_team_mode
-        ? bc_build_score_init(score_buf, sizeof(score_buf), player_id, g_player_kills[slot],
+    if (!bc_is_valid_player_id(player_id)) return 0;
+    return g_team_mode
+        ? bc_build_score_init(score_buf, 32, player_id, g_player_kills[slot],
                               g_player_deaths[slot], g_player_scores[slot],
                               g_player_teams[slot])
-        : bc_build_score(score_buf, sizeof(score_buf), player_id, g_player_kills[slot],
+        : bc_build_score(score_buf, 32, player_id, g_player_kills[slot],
                          g_player_deaths[slot], g_player_scores[slot]);
+}
+
+static void tell_score_of(int slot)
+{
+    u8 score_buf[32];
+    const int slen = score_of(slot, score_buf);
     if (slen > 0) bc_send_to_all(score_buf, slen, true);
 }
 
@@ -386,7 +392,7 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
 void bc_handle_file_received(int slot)
 {
     if (g_peers.peers[slot].state != PEER_CHECKSUMMING || g_fix[slot] != FIX_OFFERED) return;
-    const u8 completed = BC_OP_UNKNOWN_28;      /* the original's "no more files" */
+    const u8 completed = BC_OP_NO_FILES_LEFT;      /* the original's "no more files" */
     bc_queue_reliable(slot, &completed, 1);
     TEL("clientfix.received", slot, TEL_N("parts", offered_parts()));
     /* The box has been answered: from here on the game answers by itself again. */
@@ -637,13 +643,20 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     if (peer->state == PEER_REFUSED) return;
     if (peer->renamed && !first) return;     /* the old name does not come back */
     if (body && len >= 10) {
-        int n = len < room ? len : room;
-        memcpy(peer->keepalive_data, body, (size_t)n);
-        if (n < len) {                       /* very long name: cut it short */
-            peer->keepalive_data[room - 2] = 0;
-            peer->keepalive_data[room - 1] = 0;
+        /* The name is set when the player joins and kept as it was, as in the
+         * original. The one exception is the "P<seat>" placeholder stored when a
+         * client says it is ready before its name arrives: the first real name
+         * replaces that, and from then on the name stays. */
+        if (first || peer->unnamed) {
+            int n = len < room ? len : room;
+            memcpy(peer->keepalive_data, body, (size_t)n);
+            if (n < len) {                       /* very long name: cut it short */
+                peer->keepalive_data[room - 2] = 0;
+                peer->keepalive_data[room - 1] = 0;
+            }
+            peer->keepalive_len = n;
+            peer->unnamed = false;
         }
-        peer->keepalive_len = n;
     } else if (first) {
         u8 *d = peer->keepalive_data;
         d[0] = 0xC0;
@@ -654,6 +667,7 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         d[10] = (u8)('0' + slot);  d[11] = 0;
         d[12] = 0;   d[13] = 0;
         peer->keepalive_len = 14;
+        peer->unnamed = true;                    /* a placeholder until the real name */
     }
     if (peer->keepalive_len >= 8)
         told_address(peer->keepalive_data + 4, slot);
@@ -1086,14 +1100,14 @@ void bc_torpedo_launched(int index, int shooter_slot)
     const bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     int len = 0;
     const u8 *system = bc_star_system_of(shooter, &len);
-    t->place = shooter->ship.place;
+    t->place = bc_shot_place(&shooter->ship);
+    t->shooter_ship = shooter->ship.object_id;  /* which it never meets */
     const i32 number = bc_player_id_of(&g_player_ids, shooter_slot);
     if (shooter_slot < BC_BASE_SLOT && !bc_is_valid_player_id(number)) return;
     t->shooter_number = (u8)number;     /* whose it is, also when they have left */
     if (!system || len > (int)sizeof(t->system)) return;
     memcpy(t->system, system, (size_t)len);
     t->system_len = (u8)len;
-    t->shooter_ship = shooter->ship.object_id;
     send_named(t);
 }
 
@@ -1202,6 +1216,19 @@ void bc_send_late_join_state(int peer_slot, bool listed)
         }
     }
 
+    /* One who came back with a score: it was told when their name was heard, to those
+     * playing then. Who got in since, as another coming back beside them, heard it
+     * neither then nor with their own sync, which leaves out who is not in yet. */
+    if (!listed && !bc_script_mission_on() &&
+        (g_player_kills[peer_slot] || g_player_deaths[peer_slot] ||
+         g_player_scores[peer_slot])) {
+        u8 score_buf[32];
+        const int slen = score_of(peer_slot, score_buf);
+        for (int i = 1; i < BC_MAX_PLAYERS && slen > 0; i++)
+            if (i != peer_slot && g_peers.peers[i].state >= PEER_IN_GAME)
+                bc_queue_reliable(i, score_buf, slen);
+    }
+
     bc_forget_unseen(peer_slot);
     /* Forward cached ObjCreateTeam for every already-spawned ship */
     for (int i = 1; i < bc_ship_slots(); i++) {
@@ -1234,7 +1261,7 @@ static void send_settings_and_gameinit(int peer_slot)
     /* Opcode 0x28 -- sent before Settings (observed in all stock dedi traces).
      * Purpose unclear (possibly "checksum exchange complete" signal).
      * Wire format: 1 byte, just the opcode, no payload. */
-    payload[0] = BC_OP_UNKNOWN_28;
+    payload[0] = BC_OP_NO_FILES_LEFT;
     bc_queue_reliable(peer_slot, payload, 1);
     LOG_DEBUG("handshake", "slot=%d sending opcode 0x28", peer_slot);
 

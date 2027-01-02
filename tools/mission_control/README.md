@@ -147,6 +147,21 @@ is taken from the validation tables' history, the findings and the page's own lo
 `repeats`. A cause's `stream` (who has it) and `state` (one short sentence) are shown where that list
 gives them, else "nobody named yet".
 
+## How a flight ended
+
+An exit code says only that the lab's program got through. `outcomes.py` reads each recording of the last day once and says whether
+a game or the server crashed, a game hung, or an order found no ship, so that the scene missed what it was for. A hang is what the lab wrote
+(`games hung` in run.json); in older recordings three signs have to agree. A server
+of ours that refused to start is told as broke, with its reason, and not as a crash. What else a scene may have missed only the scene knows: it isn't told.
+
+## Asked for, and did it happen?
+
+A scene names the events that must happen at its steps. `asked.py` takes the very version a flight flew, lets the lab's own judge
+(`happened()` in `stock_controls.py`) say of each whether it did, and the tests page shows both, by scene and for our server and the original
+apart. A `run.json` may have a list `asked` of its own, for what no event can say, such as "the towed ship moves": entries
+`{"what", "wanted", "happened", "met": true, false or null, "step"}`; then that list counts. It changes no outcome. Nothing is shown where the
+version flown isn't in this tree or asks for nothing.
+
 ## Which flights everybody may see
 
 Any server can be pointed at the telemetry store, with people on it. The public page tells of the lab's own flights

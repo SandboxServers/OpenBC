@@ -1002,7 +1002,7 @@ TEST(ui_collision_build)
     u8 buf[16];
     int len = bc_ui_collision_build(buf, sizeof(buf), true);
     ASSERT(len > 0);
-    ASSERT_EQ(buf[0], BC_OP_UI_SETTINGS);
+    ASSERT_EQ(buf[0], BC_OP_COLLISION_SETTING);
 
     /* Parse back */
     bc_buffer_t b;
@@ -1010,7 +1010,7 @@ TEST(ui_collision_build)
 
     u8 opcode;
     ASSERT(bc_buf_read_u8(&b, &opcode));
-    ASSERT_EQ(opcode, BC_OP_UI_SETTINGS);
+    ASSERT_EQ(opcode, BC_OP_COLLISION_SETTING);
 
     bool collision;
     ASSERT(bc_buf_read_bit(&b, &collision));
@@ -1044,7 +1044,7 @@ TEST(delete_player_build)
     len = bc_delete_player_ui_build(buf, sizeof(buf),
                                      BC_EVENT_NEW_PLAYER, 0, ship_id, 2);
     ASSERT_EQ_INT(len, 18);
-    ASSERT_EQ(buf[0], BC_OP_DELETE_PLAYER_UI);
+    ASSERT_EQ(buf[0], BC_OP_PLAYER_JOINED);
     /* Factory 0x00000866 LE */
     ASSERT_EQ(buf[1], 0x66);
     ASSERT_EQ(buf[2], 0x08);
@@ -1082,7 +1082,7 @@ TEST(delete_player_build)
     /* DeletePlayerAnim: [0x18][name_len:u32][name:bytes] */
     len = bc_delete_player_anim_build(buf, sizeof(buf), "Nova");
     ASSERT_EQ_INT(len, 9);  /* 1 + 4 + 4 */
-    ASSERT_EQ(buf[0], BC_OP_DELETE_PLAYER_ANIM);
+    ASSERT_EQ(buf[0], BC_OP_PLAYER_LEFT);
     ASSERT_EQ(buf[1], 4);  /* name_len, four bytes */
     ASSERT_EQ(buf[2] | buf[3] | buf[4], 0);
     ASSERT_EQ(buf[5], 'N');

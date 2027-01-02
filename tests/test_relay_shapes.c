@@ -130,11 +130,11 @@ TEST(kinds_no_client_sends_reach_nobody)
     ASSERT_EQ_INT(reaches(msg, (int)sizeof(STOP)), 0);
     msg[0] = BC_OP_CLIENT_EVENT;
     ASSERT_EQ_INT(reaches(msg, (int)sizeof(STOP)), 0);
-    msg[0] = BC_OP_EXPLOSION;
+    msg[0] = BC_OP_HULL_HOLE;
     ASSERT_EQ_INT(reaches(msg, 14), 0);
     /* What only a host says. The original's host takes these from a player, and with them
      * its game time, its collision setting and its player number. */
-    static const u8 host_only[] = { BC_OP_SETTINGS, BC_OP_GAME_INIT, BC_OP_UI_SETTINGS,
+    static const u8 host_only[] = { BC_OP_SETTINGS, BC_OP_GAME_INIT, BC_OP_COLLISION_SETTING,
                                     BC_MSG_END_GAME };
     for (int i = 0; i < (int)sizeof(host_only); i++) {
         msg[0] = host_only[i];

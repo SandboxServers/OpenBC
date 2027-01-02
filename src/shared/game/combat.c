@@ -347,6 +347,25 @@ static bool in_arc(const bc_subsystem_def_t *ss, f32 width, f32 height)
            height >= ss->arc_height[0] && height < ss->arc_height[1];
 }
 
+/* Some banks, nearly all of them mods', have a forward and an up that are not at right
+ * angles, or not of length 1. The original measures with them as they are, which makes
+ * the arc another than the two limits say. */
+static bool is_askew(const bc_subsystem_def_t *ss)
+{
+    return fabsf(bc_vec3_dot(ss->forward, ss->up)) > 0.01f ||
+           fabsf(bc_vec3_dot(ss->forward, ss->forward) - 1.0f) > 0.02f;
+}
+
+/* The angle from an axis to what is left of d without its share along the other one,
+ * with the sign of the side it lies on. */
+static f32 askew_angle(bc_vec3_t axis, bc_vec3_t d, bc_vec3_t without, bc_vec3_t side)
+{
+    bc_vec3_t flat = bc_vec3_normalize(
+        bc_vec3_sub(d, bc_vec3_scale(without, bc_vec3_dot(d, without))));
+    f32 angle = acosf(fmaxf(-1.0f, fminf(1.0f, bc_vec3_dot(axis, flat))));
+    return bc_vec3_dot(flat, side) < 0.0f ? -angle : angle;
+}
+
 /* How high a point, given from the arc's centre, lies seen from where the beam
  * would leave the arc at this width angle. */
 static f32 height_from_arc(const bc_subsystem_def_t *ss, bc_vec3_t d, f32 width)
@@ -361,6 +380,10 @@ static f32 height_from_arc(const bc_subsystem_def_t *ss, bc_vec3_t d, f32 width)
         d = bc_vec3_sub(d, from);
         out = bc_vec3_normalize(from);
     }
+    if (is_askew(ss)) {
+        out = bc_vec3_normalize(out);
+        return askew_angle(out, d, bc_vec3_cross(out, ss->up), ss->up);
+    }
     return atan2f(bc_vec3_dot(d, ss->up), bc_vec3_dot(d, out));
 }
 
@@ -370,7 +393,9 @@ static bool phaser_bears(const bc_subsystem_def_t *ss, bc_vec3_t local, f32 *at)
 {
     bc_vec3_t d = bc_vec3_sub(local, ss->arc_centre);
     bc_vec3_t right = bc_vec3_cross(ss->forward, ss->up);
-    f32 width = atan2f(bc_vec3_dot(d, right), bc_vec3_dot(d, ss->forward));
+    f32 width = is_askew(ss)
+              ? askew_angle(ss->forward, d, ss->up, right)
+              : atan2f(bc_vec3_dot(d, right), bc_vec3_dot(d, ss->forward));
     if (!in_arc(ss, width, height_from_arc(ss, d, width))) {
         width += width > 0.0f ? -3.14159265f : 3.14159265f;
         if (!in_arc(ss, width, height_from_arc(ss, d, width))) return false;
@@ -732,8 +757,11 @@ void bc_combat_check_lost(bc_ship_state_t *target, const bc_ship_class_t *cls)
 {
     if (!target->alive) return;
 
-    /* An invincible ship keeps its hull and every critical system at a hundredth. */
-    if (target->arriving > 0.0f) {
+    /* An invincible ship keeps its hull and every critical system at a hundredth. The
+     * original's is invincible from the warp effect's start until the arrival is over. */
+    if (target->arriving > 0.0f ||
+        (target->place == BC_PLACE_WARPING &&
+         target->warp_for >= BC_WARP_INVINCIBLE_AFTER)) {
         const int hull = bc_ship_hull_index(cls);
         for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
             if (target->subsystem_hp[i] > 0.0f) continue;

@@ -1586,3 +1586,178 @@ Starbase 12 also got its real outline, measured on the original game. We drew 40
 > On the original, a new round brings no new computer ships. On ours every round starts with all of them. We think that's what you'd want, but it isn't decided yet.
 
 > The rest was a broom again: guide pages checked against the code, new test scenes, and records. Three more questions are answered, one of them by choice: during the results, a full server of ours tells a newcomer why they can't come in. That makes 89 of 347.
+
+## pr 350 355 363 369 | merged | 2027-01-01T05:42Z | Nineteen lines and a fight
+= The first mission of the original campaign gets going on our server: its opening plays and its ships fight. You still can't play it, because it stops after a few minutes.
+
+Yesterday it stopped while loading. Today it waits for its first captain, puts its ships in place, and plays its opening: nineteen lines, and three looks through the camera. Then the shooting starts. For some minutes you could almost think we were done.
+
+Then the mission asks for something our server doesn't know, and that's the end of it. We'd like a story to stop and say why, and not to carry on with half of the plot missing.
+
+So far only a computer captain has sat in that chair, in our tests, and we had to tell the server to overlook a thing or two to get that far. The next big piece is warping. Skipping it would be quicker, but what's Star Trek without it?
+
+> For hosts: the page about the campaign lists what the server lacks. Some things a mission can do without, and the log names each one once.
+
+## pr 325 383 | merged | 2027-01-01T06:13Z | You're back already?
+= If your connection drops and you're back within a few seconds, your points now come back too.
+
+You drop out in the middle of a fight. You're back in ten seconds. The server hasn't noticed that you were gone, so your old self is still sitting in your chair. You get another one, a "1" behind your name, and no points.
+
+The other chair is given up when it's been silent for long enough. That's when your points, kills and deaths now move over to you, on top of what you've made since. Your team too, if you haven't picked another.
+
+Our tests cover it. Nobody has fallen out of a real game for it yet.
+
+## pr 352 360 367 380 384 | merged | 2027-01-01T06:14Z | All twenty-one waves
+= Wave Defense from BC Remastered runs to the end on our server, boss included. In AI Deathmatch, whoever comes to an empty server finds all the computer ships waiting. Both are experimental.
+
+Twenty-one waves, and then the boss. Our test pilots went through all of it three times out of three. We helped them along, though: the waves were ended by order, so this says nothing yet about how hard they are.
+
+On the original server, we didn't get past wave 17 in four tries. Lose your ship in the pause between two waves, and the mod's script starts the next wave twice, trips over itself, and the server stops for good. On ours the script trips in the same place. The server writes it down, and the game goes on.
+
+AI Deathmatch had another problem. With nobody there, the computer ships went on fighting, and they only come back with a new round. So the first guest found a few leftovers, or nobody at all. Now the round begins again when somebody comes to an empty server.
+
+> Going on where the original stops is a difference, and it isn't decided yet whether we keep it.
+
+> AI Deathmatch again: play it in full screen. In a window, your game can stand still at the end of a round.
+
+## pr 373 378 386 389 394 398 | merged | 2027-01-01T08:26Z | Caught in the web
+= For people who play the Orion Delta mod: its special weapons now do on our server what they do on the original's. Experimental, and the host has to turn the mod's scripts on.
+
+Some weapons don't just make a hole. The Tholian web weakens your engines, torpedoes and cannons, and lets you go after 25 seconds. A plasma cannon slows you down for 20. The Breen torpedo takes half of your reactor for a while, unless you're Klingon. Klingons shrug it off.
+
+Our server could do the hole. It couldn't do "for a while", so most of this was lost. Now it keeps the time, and it knows that Klingons don't care.
+
+We fired seven of these weapons on both servers, three times at each target. Shields came out within half a point of each other, and the web and the plasma let go at the same second.
+
+And in the mod's oldest era, Romulan torpedoes hit something again. They used to vanish the moment they were fired. The mod's file gives them a life of a hundredth of a second, but the game never uses that number. We did.
+
+> For hosts: if you've already made Orion Delta's data with our tool, make it again. That's where the Romulan torpedoes were lost.
+
+> Not tried: two ships caught within the same few seconds, and most other ships as shooter or target.
+
+## pr 349 368 371 382 399 | merged | 2027-01-01T08:26Z | Look where you're going
+= Computer captains fly around a starbase now instead of into it. Their wrecks stop when they hit something. And after a warp, you see every ship that's there.
+
+In fifty minutes of fighting around Starbase 12, our captains hit the station 24 times. Ten of them didn't walk away. They knew exactly where it was. They just started to brake too late, and then turned away from one arm and into the next.
+
+Now they look ahead, fly no faster than they can stop, and turn to the side that's free. In the next fifty minutes: no hits at all.
+
+Dead captains had a habit, too. Their wrecks flew straight on, through ships. If one drifted through yours, it hit you again and again, and in two of three tries that was the end of you. Now a captain's wreck behaves like a player's: you take one hit, and it stops or bounces off.
+
+And if you warped to a place where a ship had been made before you came, that ship could stand still on your screen, and you could fly right through it. That's mended.
+
+> The braking was tried at Starbase 12 only. Asteroids are as dangerous to captains as ever.
+
+## pr 343 321 346 347 348 351 353 354 356 357 358 359 361 362 364 365 366 370 372 374 375 376 377 379 385 387 388 390 391 393 395 396 397 400 402 403 404 405 | merged | 2027-01-01T10:25Z | Lower decks
+= Thirty-eight changes you won't see in the game: more questions answered, more of the guide put right, and a test lab that tests itself.
+
+Most of the night belonged to the people who ask "and is that the same on the original?". Ten more of our questions are answered, which makes 99 of 347. A game with another version number is turned away with the same words on both servers. If your game stands still for 44 seconds, both servers keep your seat. After 46 seconds, both have given it up. And if you land on a planet very, very slowly, you explode all the same.
+
+Dozens of pages about how the server works were read again beside the code, and mended where the code had moved on. And when a change goes through its checks, the lab's own tests can now run there too.
+
+One of our tools got hungry. It works out which of our answers still hold, and last night it ate more than ten gigabytes of memory doing that. Now it takes about a third of one.
+
+> We're still not done with the other 248.
+
+## pr 411 412 | merged | 2027-01-01T12:26Z | I'm right here
+= After a round restart, our server shows your ship where it is. The original sends it drifting off on other people's screens.
+
+The round starts over. You get a new ship, you sit still, you have a look around. On the original, everybody else sees you leave.
+
+You haven't moved. Your own game knows that. But on the other player's screen, and on the host's, your ship flies off by itself. We flew it six times on the original, and it happened every single time. In six flights on ours, it never did.
+
+We found it because our comparison said that our server had put a ship in the wrong place. It hadn't. The ship was where its captain was sitting. It was the original that was wrong, and our tools now know that this can happen.
+
+> We're keeping it our way. We watched for 28 seconds, so we can't say how long the original goes on like that, or whether you could hit a ship that isn't there.
+
+## pr 413 414 | merged | 2027-01-01T12:47Z | Hold your fire
+= Our server no longer passes on orders to fire at or from a ship in warp. Our test pilots did that, and it took their games down.
+
+Two games fell over in the same second, in the middle of a long match, in the middle of a warp. And not only once.
+
+It was us. When you go to warp, your controls are off until you arrive. Our test pilots never got that memo. They had an order to attack, so they went on attacking, in a place where the game isn't made for it.
+
+They now keep their hands off the trigger until they're out. And our server asks for calm as well: it passes on no order to fire from a ship in warp, or at one. In 20 flights without that, four lost a game. In 20 flights with it, none did.
+
+> Could it happen to you? We made 101 trips through the tunnel in the ways a person could try it: fire button held, let go, autopilot, the officer told to attack. No phaser came on and no game went down. We found no way for a player to do it.
+
+## pr 408 416 417 418 | merged | 2027-01-01T13:52Z | Everything's fine, he said
+= You won't see these in the game. Our test lab now tells us when a flight only looks as if it went well.
+
+Seventeen flights came home and reported that all was well. In each of them, a game had frozen halfway through and never said another word.
+
+The lab had only asked whether its own program got to the end. It did. So now this page looks at what really happened: the game froze, something crashed, or the flight never got around to what it was for. In another seven of the same sixty flights, the ship it was all about never turned up.
+
+We also flew fifteen ships and thirteen kinds of projectile again, beside the original. The torpedoes fly, turn and hurt as they should. Some of the ships' shields and parts still come out differently, so none of those questions is answered yet.
+
+> You can see it for yourself under Tests. It isn't flattering.
+
+## pr 406 409 410 415 419 | merged | 2027-01-01T13:54Z | The other mod's waves
+= For people who play the Orion Delta mod: its AI Deathmatch and Wave Defense run on our server. Experimental, and the host has to turn the mod's scripts on.
+
+BC Remastered's waves were done. Orion Delta has its own, in three eras, with its own ideas of how a computer ship should behave. Sixteen of those ships keep a server busy: between them they wait for some four thousand things to happen. We had room for a few less, so most of their orders simply never came.
+
+There's room now. We sent test pilots through the waves of all three eras, four flights on each server. On ours, all four saw twenty waves, the boss and the next round. On the original, one got through the twenty. The other three stood still for good in wave 16 or 17. As last time, we ended the waves by order, so this says nothing about how hard they are.
+
+Then we looked at how the computer ships shoot, and found three things that were ours. Their cannons fired in bundles, where the original lets one bolt go every third of a second. And a Borg Cube could fire its beams in about a quarter more directions than it should. A Cube doesn't need the help.
+
+Then again, it was also too polite. Its launchers don't have to be aimed, but ours waited for a good angle anyway, and fired about a third less than the original's. Now it doesn't wait.
+
+> All three have been flown since. The bolts come one after the other, and the beams are mostly right. The Cube may now fire a little too often; three flights are too few to say. And in a fight of three ships, ours still does more damage than the original. The guns weren't all of it, and we haven't found the rest.
+
+## pr 422 423 | merged | 2027-01-01T14:57Z | You can't die in there
+= A ship in warp can't be destroyed, and now that holds for the whole trip. Just like on the original.
+
+You press Warp with almost nothing left of your hull. Somebody is still shooting at you. On the original there's a moment, about a second after you've given the order, from which you're going to make it. Shots still land. They still hurt. But they stop at one percent.
+
+We had that rule for the last two seconds of the trip, when you come out at the other end. The original has it from the first flash to the last. We went through its recordings to be sure: fourteen hits on a ship that had no business being alive, and it stayed alive.
+
+So now ours does the same. In the first second you can still be caught. After that, sit back and enjoy the lights.
+
+> And no, you can't blow yourself up in there either. On the original, it's the same.
+
+## pr 428 | merged | 2027-01-01T15:59Z | Both of us came back
+= When two players drop out and return at the same moment, each now sees the other's points.
+
+If you come back to our server, your points come back with you. If two of you came back together, one saw everybody's score and the other saw a friend with nothing. The server had told everybody while one of them was still standing in the doorway.
+
+Now it says it again once you're inside.
+
+> The original keeps no points for people who leave. This is one of ours, so there was nothing to compare it with.
+
+## milestone hundred | 2027-01-01T17:11Z | One hundred
+= A hundred of our 347 questions about the original game now have an answer.
+
+The hundredth was this one: when you're being shot at while you shoot, who decides what your ship looks like? You, the server, or whoever is watching? We hurt a ship in every way we could think of and read what each side told the others. It's the same on both servers.
+
+On the evening of 27 December it was six.
+
+The next two came the same day. Engines: whole, boosted, starved, damaged, dead, and with somebody's tractor beam on you, ours fly like the original's. And whoever joins late sees your ship as you see it, whether it's hurt, or already on its way somewhere else.
+
+> An answer doesn't always mean "the same". Some of the hundred are differences we've decided to keep, and some are things we've decided not to do. They all say which.
+
+## pr 426 432 436 442 444 447 449 | merged | 2027-01-01T20:31Z | Friend or foe?
+= For people who play BC Remastered or Orion Delta: you can tell which side a computer ship is on, and you see it cloak. Experimental, and the host has to turn the mod's scripts on.
+
+In BC Remastered's AI Deathmatch, every computer ship was grey. In the list, over the ship, everywhere. Which one is trying to kill you? You found out.
+
+On the original, enemies are red and friends are blue. The mod tells the server which side each ship is on, and ours kept that to itself. Now it passes it on.
+
+It also kept quiet about cloaking. A Bird of Prey would vanish for the server and for the other computer ships, and hang there in plain sight for you. You could shoot at it as much as you liked. Nothing happened. Now it fades away in front of you, and some seconds later it's back. Mind your stern.
+
+Computer ships have also learned to look for the weak spot. Ours took the average of all six shields. The original goes by the weakest one.
+
+And a server with these mods needs about 130 megabytes less memory, and doesn't ask for more while nobody is there.
+
+> The weak spot is the original's rule, but it didn't make the big three-ship fight more alike. Ours still deals more damage there. We're still looking.
+
+## pr 420 421 424 425 427 429 430 431 433 434 435 437 438 439 440 441 443 445 446 450 451 | merged | 2027-01-01T21:41Z | The rules come first
+= Twenty-one changes you won't see in the game. Most of them are about asking better questions.
+
+It's easy to look at a result and then decide what would have counted as good. So we don't. For each of today's questions, somebody wrote down the rule first, and only then did the ships take off. When a flight missed its rule, it stayed missed, even when we'd have liked it otherwise.
+
+That's harder than it sounds. One of our scenes was meant to show a damaged ship and only ever scratched its shields. Another tested engines before the power had reached them. One wanted two ships to appear on the same spot, and our pilot politely moved one of them aside. All three were written again.
+
+The fifteen ships flew once more as well, this time with a longer look at each. The big differences in their shields, which had worried us, were gone. Eleven of them now show nothing we couldn't also find on the original. Four still have something small. None is ticked off yet: the rule for that was written today, and it only counts for flights after it.
+
+> The server also stands up a little better to nonsense.

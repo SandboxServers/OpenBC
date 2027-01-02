@@ -52,6 +52,28 @@ Cancelling and choosing again at the menu is not flown: the game sends nothing b
 Start is pressed (`MissionMenusShared.py`, the ship window only sets the chosen species).
 The places the game picks are its own draw, so they are not compared between servers.
 
+### Version 3: the two returners near each other (set 1 January 2027, before flying)
+
+The scene puts Beta at `0 60 0` and Gamma at `0 72 0`, at their first join and at their
+return; Alpha stays at the origin. Three pairs, drawn, link tapped.
+
+Version 3 created the two 6.4 s apart in its first pair (one game loads slower), so no run of it
+counts. Version 4, set before flying it: they wait at the ship menu and are given their ships one
+after the other; the rules below are unchanged.
+
+| Reading | A run counts if |
+|---|---|
+| The two returners' creation | within 1 s of each other |
+| Where they appear | within 20 units of each other, not overlapping, and the pilot moved neither (no "moved over" in its log) |
+
+| Reading | Ours passes if, in every counting run |
+|---|---|
+| Listed and seen | every screen lists both and shows both ships |
+| Place and facing | every screen within 1 unit of the owner's own |
+| Team, player number, ship numbers | alike on every screen, no number twice |
+| Hull and shields | within the original's, margin 5 points of hull, 6 of shield |
+| The old ships | nothing of them on any screen |
+
 ## SPAWN-02 and VIEW-07, scene `m2damaged` (link tapped)
 
 Two ships fire on each other while one asks its beams for 125 percent and fires
@@ -73,3 +95,57 @@ The readings of MOTION-03 and the field kinds of VIEW-07 need a short script eac
 committed with a test before the runs are judged, and it takes its rules from this page;
 if a rule here turns out not to be computable as written, the page is changed and the
 change said in the result, before the original's and ours are compared.
+
+## MOTION-03: a rule proposed on 1 January, for new flights only
+
+The runs of 1 January are judged by the rules above and stay so; this was written after
+seeing them and judges none of them. Adopted the same day (the orchestrator) for flights made
+after that; the flights of 1 January before it are judged by the rules above.
+
+- Scene: 10 s between each power order and `fly 100`, so that a part measures a steady
+  state and not the power still moving (on the original the 25 percent part's top speed
+  ran from 0.54 to 1.90 units/s).
+- Acceleration and braking, in place of the speed 3 s after the order: the change of
+  speed per second between the first and last rows with a speed between 5 and 95 percent
+  of that run's top speed. Ours' median within the original's range, margin 10%.
+- The other player's screen, in place of "within 5% of the owner's": its top speed over
+  the owner's own; ours' median within the original's range of that ratio, margin 0.05.
+- Top speed and rate of turn: as above.
+
+## SPAWN-02, scene `m2moving`: joining onto a ship under way
+
+Written on 1 January before it was flown. The host leaves one ship with half its hull and
+two hurt systems, the ship flies full ahead, the other player leaves and comes back while
+it flies, and then it stops. Three flights on each server. Version 2 (1 January) waits 20 s between the leave and the rejoin, not 5: the lab's client repeats its connect key, and the original did not answer it after 5 s. The readings below are unchanged.
+
+| Reading, the late joiner's screen against the owner's at the same moment | Ours passes if |
+|---|---|
+| Species, name, ship number, cloak | the same |
+| Place, while under way and after stopping | no further apart than in the original's three runs, margin 1 unit |
+| Velocity and facing | no further apart than in the original's runs, margin 0.3 units/s and 2 degrees |
+| Hull, shields, every system's health | within 2 points, or no further apart than in the original's runs |
+
+## A run that did its steps but has a reading that cannot be taken
+
+Written on 1 January, for flights made after it. Such a run is never replaced, and its
+other readings count. The reading it cannot give is judged on the other runs where at
+least three of the original's give it, and the result names the run; otherwise one more
+pair is flown and every run so far stays.
+
+## SPAWN-02, scene `m2moving`: the place reading at set times
+
+Written on 1 January, after three pairs had been flown and seen, before the pairs it
+judges. It replaces the one "Place, while under way" line of the table above; every other
+line, and "after stopping", stands. Flights before it stay judged by the table as it was.
+
+The joiner's copy appears far ahead of the ship and closes the gap at over 100 units a
+second, then the reading of the largest gap is the first row, and that depends on the
+tenth of a second at which the row was written. So the place is read at set times. Rows
+are one a second; the time is counted from the joiner's first row with the ship, and the
+owner's place is taken at the moment of that row.
+
+| Reading | Ours passes if |
+|---|---|
+| Gap at 2, 4, 8 and 10 s | each at most the original's largest at that time, margin 1 unit |
+| Gap at the first row | at most the original's largest at the first row, margin 25 units (a quarter second of the closing) |
+

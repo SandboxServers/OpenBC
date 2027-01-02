@@ -1,6 +1,6 @@
 # GameSpy Protocol Specification
 
-> **Revision 2026-05-29**: Multiple corrections from binary RE. Gamever is asymmetric (status=60, validate=1.6). Heartbeat is 5 minutes, 30s only while unanswered (corrected 2026-12-27). qr_t struct layout corrections. See STBC-Dedicated-Server companion `docs/networking/gamespy-discovery.md` for full evidence.
+> **Revision 2026-05-29**: Multiple corrections from binary RE. Heartbeat is 5 minutes, 30s only while unanswered (corrected 2026-12-27). qr_t struct layout corrections. See STBC-Dedicated-Server companion `docs/networking/gamespy-discovery.md` for full evidence.
 
 Bridge Commander uses the GameSpy Query & Reporting (QR1) protocol for server discovery, both on LAN and over the internet via master servers. GameSpy traffic shares the same UDP socket as game traffic but is transmitted in plaintext (not encrypted).
 
@@ -11,7 +11,7 @@ Bridge Commander uses the GameSpy Query & Reporting (QR1) protocol for server di
 Game traffic and GameSpy traffic share a single UDP socket. They are distinguished by the first byte:
 
 - **GameSpy**: First byte is `\` (0x5C) -- plaintext, NOT encrypted
-- **Game**: First byte is `0x01`, `0x02`, or `0xFF` -- encrypted with AlbyRules cipher
+- **Game**: First byte is `0x01` (server), `0x02` and up (a client) or `0xFF` (not yet connected) -- encrypted with AlbyRules cipher
 
 The server peeks at the first byte of each incoming packet to route it to the correct handler.
 
@@ -31,7 +31,7 @@ Any server listening on a port in this range responds with its server informatio
 
 ### Server Response
 
-The server responds with a single unfragmented UDP packet containing backslash-delimited key-value pairs. The response includes fields from four callback categories assembled in this order:
+The server responds with backslash-delimited key-value pairs, in one UDP datagram when they fit. A longer answer is split into several, each ending in its own `\queryid\N.M`, M counting the parts. The response includes fields from four callback categories assembled in this order:
 
 **Verified field order** (from packet capture, 267 bytes):
 ```
@@ -59,17 +59,16 @@ The server responds with a single unfragmented UDP packet containing backslash-d
 | Field | Values | Notes |
 |-------|--------|-------|
 | gamename | `bcommander` | Hardcoded, never changes |
-| gamever (status response) | `60` | Numeric version used in `\status\` LAN/QR responses |
-| gamever (validate response) | `1.6` | String version used in `\validate\` master-auth response (a literal in .rdata) |
+| gamever | `60` | The version in `\basic\` and `\status\` answers |
 | location | `1` | Region code; the original always says 1 (GameSpy basic query, and three lab runs) |
 | hostname | string | Prefixed with `*` if password-protected |
 | missionscript | string | e.g. `Multiplayer.Episode.Mission1.Mission1` |
 | mapname | string | Human-readable display name |
 | numplayers | integer | Currently connected players |
 | maxplayers | integer | Server's player limit |
-| gamemode | string | `openplaying` (in-game) or `settings` (lobby) |
+| gamemode | string | `openplaying`, or `debriefing` from the end of a round until new players are taken again |
 | timelimit | integer | Minutes, -1 = no limit |
-| fraglimit | integer | Kills, -2 = no limit |
+| fraglimit | integer | Kill limit, -1 = none. With a score limit: the points times 10000, -2 = none |
 | system | string | Star system script name |
 | password | `0` or `1` | 0 = no password |
 | player_N | string | Player name (one entry per connected player) |
@@ -91,7 +90,7 @@ captains are neither counted nor named, so people are numbered from 0.
 
 - `\final\` marks the end of response data
 - `\queryid\N.M` follows immediately after `\final\` (no trailing backslash)
-- The queryid echoes back whatever the client sent in its query, or defaults to `1.1`
+- The queryid is the server's own: a counter that rises with each query (the first answered is 2), then the part number
 
 ### Query Types
 
@@ -104,7 +103,7 @@ The QR1 protocol supports 8 query types. BC clients typically send `\status\` wh
 | `\rules\` | timelimit, fraglimit, system, password |
 | `\players\` | player_0, player_1, ... |
 | `\status\` | All of the above |
-| `\packets\` | Not used by BC |
+| `\packets\` | The four parts of `\status\`, each in its own datagram |
 | `\echo\` | Echo query back |
 | `\secure\` | Challenge-response (see Section 4) |
 
@@ -160,13 +159,13 @@ The original writes port 0, because its game socket is shared with the query cod
 ### Master Server Handshake
 
 ```
-1. Server  →  Master:27900   \heartbeat\<port>\gamename\bcommander\
+1. Server  →  Master:27900   \heartbeat\<port>\gamename\bcommander
 2. Master  →  Server:game    \secure\<6-char challenge>
-3. Server  →  Master         \gamename\bcommander\gamever\1.6\location\0\validate\<response>\final\\queryid\1.1
+3. Server  →  Master         \validate\<response>\final\\queryid\N.1
 4. Master registers the server (may also send \status\ queries)
 ```
 
-Note the gamever asymmetry: the `\status\` LAN response uses `gamever\60` (numeric), while the `\validate\` master-auth response uses `gamever\1.6` (string literal in .rdata).
+A query that holds only `\secure\` gets only `\validate\` and the end marks. Asked for `\status\` with it, the answer carries the fields above, then `\validate\`. An older analysis had the answer carry `gamever\1.6` and `location\0`; the compared runs show neither ([HOST-13](../validation/pages/checks/HOST-13.md)).
 
 ### Heartbeat Timing
 
@@ -237,10 +236,8 @@ Encode each 3-byte group into 4 base64 characters
 
 ```
 Master → Server:  \secure\ABCDEF
-Server → Master:  \gamename\bcommander\gamever\1.6\location\0\validate\XyZ12345\final\\queryid\1.1
+Server → Master:  \validate\XyZ12345\final\\queryid\2.1
 ```
-
-The validate response is embedded in a full GameSpy response packet including gamename, gamever, and location fields. Note: `\gamever\1.6\` on the validate path (string literal in .rdata), NOT `60` as used in the `\status\` response. See Section 2 field table.
 
 ---
 

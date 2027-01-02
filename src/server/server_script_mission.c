@@ -23,6 +23,7 @@
 #include "openbc/server_state.h"
 #include "openbc/telemetry.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,7 +33,8 @@
  * and choices of a team. See server_script_game.c for what that is in time. A new game walks
  * its starbase out of the middle step by step, and is no tick's. */
 #define CALL_STEPS   100000u
-#define CLOCK_STEPS  500000u                        /* what its own clocks start: a wave with all its orders */
+#define CLOCK_STEPS  500000u                        /* what its own clocks start: a wave with all its orders, and a
+                                                     * new ship: a script may give all ships new ones */
 #define DEAR_STEPS 20000u           /* what the clocks took: the rest of such a tick is kept short */
 #define HITS_STEPS   200000u
 #define ORDERS_STEPS 100000u                        /* no further ship's orders are asked after these */
@@ -65,7 +67,7 @@ typedef struct { int type; char fn[PATH_ROOM]; bool said, own; i32 about; } hand
 typedef struct { bool on; i32 id; int type; f32 at, every, until; } timer;
 typedef struct { i32 no; u8 data[STREAM_ROOM]; int len, at, room; } stream;
 typedef struct { f32 used, at; } allowance;
-typedef struct { i32 no, dest, by, player, message; int type; f32 damage; bool hull; i32 from; } event;
+typedef struct { i32 no, dest, by, player, message; int type; f32 damage; bool hull; i32 from; bc_vec3_t at; f32 force; } event;
 
 static struct {
     py_vm *vm;
@@ -73,6 +75,7 @@ static struct {
     bool on, begun, renewed;
     bool waits;                                     /* a story, for its first captain */
     bool picks;                                     /* its host picks ships, see pick_ships() */
+    bool adds;                                      /* its host adds them one by one, see add_ships() */
     char module[PATH_ROOM];                         /* Multiplayer.Episode.Mission6.Mission6 */
     char menus[PATH_ROOM + 8];
 
@@ -94,6 +97,7 @@ static struct {
     bool put_off;                               /* the last tick did much and left the rest for this one */
     allowance asks[BC_MAX_PLAYERS], tells[BC_MAX_PLAYERS];
     u32 tick_steps;
+    u32 came_steps;                                 /* what this tick's new ships took */
     bool full_said, refused_said, call_said, asks_said;
     bool told_init;                                 /* what became of the start message */
     int telling;
@@ -215,14 +219,22 @@ static bc_script_ship_t *tried_ship(const bc_ship_class_t *cls, const char *name
     return s;
 }
 
+/* The case of a script's name is nothing to the game. */
+static bool same_script(const char *a, const char *b)
+{
+    while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b)) a++, b++;
+    return !*a && !*b;
+}
+
 /* loadspacehelper.CreateShip(script, set, name, place, ...) */
 FN(create_ship)
 {
     IDLE;
     const char *kind = text(arg, n, 0), *name = text(arg, n, 2);
-    if (n > 1 && bc_script_story_elsewhere(arg[1])) return py_none();    /* a story's other region */
+    const int place = n > 1 ? bc_script_story_place_of(arg[1]) : -2;
+    if (place == -1) return py_none();      /* a story's region the server has no place for */
     int idx = 0;
-    while (idx < g_registry.ship_count && strcmp(g_registry.ships[idx].name, kind)) idx++;
+    while (idx < g_registry.ship_count && !same_script(g_registry.ships[idx].name, kind)) idx++;
     if (idx == g_registry.ship_count) return py_raise(vm, "ImportError", "No module named ships.%.60s", kind);
     if (!g_m.begun) return bc_script_a_ship(vm, tried_ship(&g_registry.ships[idx], name));
     /* A name is in a set once: the game makes no second one. No player's, who could stop a wave so. */
@@ -232,6 +244,7 @@ FN(create_ship)
     bc_script_ship_t *s = slot >= 0 ? new_ship(slot) : NULL;
     if (!s) return py_raise(vm, "RuntimeError", "there is no room for another ship");
     if (name[0]) snprintf(s->name, sizeof(s->name), "%s", name);
+    if (place >= 0) g_peers.peers[slot].ship.place = (u8)place;     /* before anybody is told */
     bc_vec3_t pos, fwd, up;
     if (n > 3 && bc_script_story_place(bc_script_story_region_of(arg[1]), text(arg, n, 3), &pos, &fwd, &up)) {
         bc_server_ships_put(slot, pos);
@@ -593,9 +606,9 @@ FN(ship_handler_off)
 }
 py_val bc_script_mission_ship_attr(py_vm *vm, py_val self, const char *name)
 {
-    static const entry LIST[] = { { "AddPythonFuncHandlerForInstance", ship_handler },
-                                  { "RemoveHandlerForInstance", ship_handler_off } };
-    if (!bc_script_story_on()) return nothing();
+    static const entry LIST[] = { { "RemoveHandlerForInstance", ship_handler_off },
+                                  { "AddPythonFuncHandlerForInstance", ship_handler } };
+    if (!bc_script_story_on() && strcmp(name, LIST[0].name)) return nothing();   /* orders take off what none put on */
     return FIND(LIST);
 }
 static py_val mission_attr(py_vm *vm, py_val self, const char *name)
@@ -643,15 +656,25 @@ FN(event_firer)
     return s ? bc_script_a_ship(vm, s) : py_none();
 }
 FN(event_region) { WITH_EVENT; return py_str(vm, bc_script_story_players_region()); }
+FN(event_force) { WITH_EVENT; return py_float(e->force); }
+FN(event_points) { IDLE; return py_int(1); }
+FN(event_point) { WITH_EVENT; return bc_script_point(vm, e->at); }
 static py_val event_attr(py_vm *vm, py_val self, const char *name)
 {
+    /* These are a collision's */
+    static const entry MEETING[] = {
+        { "GetSource", event_firer }, { "GetCollisionForce", event_force }, { "GetNumPoints", event_points },
+        { "GetPoint", event_point },
+    };
     static const entry LIST[] = {
         { "GetDestination", event_ship }, { "GetFiringPlayerID", event_by },
         { "GetPlayerID", event_player }, { "GetDamage", event_damage }, { "IsHullHit", event_hull },
         { "GetMessage", event_message }, { "GetEventType", event_type },
     };
     static const entry STORY[] = { { "GetFiringObject", event_firer }, { "GetCString", event_region } };
-    const py_val v = FIND(LIST);
+    const event *e = &g_m.events[py_host_id(self) % RING];
+    py_val v = FIND(LIST);
+    if (!v.kind && e->no == py_host_id(self) && e->type && e->type == bc_script_event_known("ET_OBJECT_COLLISION")) v = FIND(MEETING);
     return v.kind || !bc_script_story_on() ? v : FIND(STORY);
 }
 static const py_type EVENT = { "TGEvent", event_attr };
@@ -812,6 +835,7 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
         if (!strcmp(NUMBERS[i].name, name)) return py_int(NUMBERS[i].value);
     for (size_t i = 0; i < COUNT(MANAGERS); i++)
         if (!strcmp(MANAGERS[i], name)) return py_host_obj(vm, &MANAGER, 0, 0);
+    if (!strcmp(name, "g_kIconManager")) return py_host_obj(vm, &THING, 0, 0);      /* only for the eye */
     if (!strcmp(name, "TGNetwork")) return py_host_obj(vm, &NETWORK_NUMBERS, 0, 0);
     py_val its = bc_script_math(vm, name);
     if (!its.kind) its = bc_script_orders_app(vm, name);
@@ -828,8 +852,6 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
         return py_native_named(vm, "of the menus", a_thing, self);
     if (begins(name, "SPECIES_") || begins(name, "MWT_")) return py_int(0);  /* a picture's, a window's */
     if (finishes(name, "_Cast")) return py_native_named(vm, "a cast", same, self);
-    if (!strcmp(name, "TGSequence_Create") || !strcmp(name, "TGScriptAction_Create"))
-        return py_native_named(vm, "of a scene", a_thing, py_none());
     return FIND(LIST);
 }
 static const py_type APP = { "App", app_attr };
@@ -870,6 +892,18 @@ static py_val station_attr(py_vm *vm, py_val self, const char *name)
     return FIND(LIST);
 }
 static const py_type STATION = { "module", station_attr };
+/* A mod's host without a player takes its settings from this module: here they are the server's. */
+static py_val settings_attr(py_vm *vm, py_val self, const char *name)
+{
+    const struct { const char *name; i32 value; } LIST[] = {
+        { "PlayerLimit", g_max_players }, { "System", g_system_index }, { "UseScoreLimit", g_use_score_limit },
+        { "FragLimit", g_frag_limit > 0 ? g_frag_limit : -1 }, { "TimeLimit", g_time_limit > 0 ? g_time_limit : -1 },
+    };
+    (void)vm; (void)self;
+    for (size_t i = 0; i < COUNT(LIST); i++) if (!strcmp(LIST[i].name, name)) return py_int(LIST[i].value);
+    return nothing();
+}
+static const py_type SETTINGS = { "module", settings_attr };
 
 /* A module and those it is in; a package that is the mod's own is read. */
 static const struct { const char *name; const py_type *type; } MODULES[] = {
@@ -883,6 +917,7 @@ static const struct { const char *name; const py_type *type; } MODULES[] = {
     { "Tactical", &WINDOWS }, { "Tactical.Interface", &WINDOWS },
     { "Tactical.Interface.ShieldPercentages", &WINDOWS }, { "Tactical.Interface.ShipDisplay", &WINDOWS },
     { "AI.Compound.StarbaseAttack", &STATION },     /* the server's own gunnery */
+    { "DedicatedServer", &SETTINGS },
     { "Multiplayer.MissionMenusShared", &WINDOWS }, { "Multiplayer.MultiplayerMenus", &WINDOWS },
 };
 
@@ -1012,18 +1047,27 @@ static void let_go_who_leaves(void)
 static void after_a_call(void)
 {
     int kept = 0;
+    bc_script_parts_settle();
     let_go_who_leaves();
     for (int i = 0; i < g_m.created_count; i++) {
         const i32 id = g_m.created[i];
         const bc_script_ship_t *s = bc_script_ship_by_id(id);
         if (!s) continue;                           /* gone again */
-        if (s->player > 0 && !may_ask(s->slot)) {
+        /* What a new ship takes is no part of the time for hits. The rest wait for the next tick. */
+        if (g_m.came_steps > CALL_STEPS || (s->player > 0 && !may_ask(s->slot))) {
             g_m.created[kept++] = id;
             continue;
         }
         bc_script_ship_came(s);
         bc_script_natives_ship_came(s);
+        const u32 before = g_m.tick_steps;
+        if (g_m.begun) py_budget(g_m.vm, CLOCK_STEPS);
         happens("ET_OBJECT_CREATED_NOTIFY", about(id));
+        if (g_m.begun) {
+            py_budget(g_m.vm, CALL_STEPS);
+            g_m.came_steps += g_m.tick_steps - before;
+            g_m.tick_steps = before;
+        }
     }
     g_m.created_count = kept;
     bc_script_events_deliver();
@@ -1046,7 +1090,8 @@ static bool has_time(void)
 /* The windows of the mission's own: they are built and filled for a host without eyes. */
 static const char *const FOR_THE_EYE[] = { "RebuildPlayerList", "RebuildInfoPane", "ResetLimitInfo",
                                            "RebuildShipSelectWindow", "UpdateStartButton",
-                                           "RebuildEnemyMenu", "RebuildFriendlyMenu", "LoadQBautostart" };
+                                           "RebuildEnemyMenu", "RebuildFriendlyMenu", "LoadQBautostart",
+                                           "StartMission" };      /* the server does that itself */
 
 static void held(py_vm *vm)
 {
@@ -1065,10 +1110,16 @@ static void gone(py_val v)
 }
 
 /* The scripts of a ship's orders name one another in texts, so what they need is looked for
- * there, while files are still read. */
+ * there, while files are still read. And a ship's own file names the one it attacks with. */
 static void load_orders(void)
 {
     static const char *const FOLDERS[] = { "AI.Compound", "AI.PlainAI", "Conditions" };
+    for (int i = 0; i < g_registry.ship_count; i++) {
+        char name[NAME_ROOM];
+        if (!g_registry.ships[i].attack_script[0]) continue;
+        snprintf(name, sizeof(name), "AI.Compound.%s", g_registry.ships[i].attack_script);
+        (void)py_import(g_m.vm, name, NULL);        /* one that isn't there is missed when a ship wants it */
+    }
     py_import_named(g_m.vm, FOLDERS, COUNT(FOLDERS));
 }
 
@@ -1151,6 +1202,7 @@ static bool load(bool first, char *why, size_t room)
     set_in("Multiplayer.MissionShared", "g_pStartingSet", bc_script_the_set(g_m.vm));
     if (g_frag_limit > 0) set_in(g_m.menus, "g_iFragLimit", py_int(g_frag_limit));
     set_in("Multiplayer.MissionMenusShared", "g_iFragLimit", py_int(g_frag_limit > 0 ? g_frag_limit : -1));
+    set_in("Multiplayer.MissionMenusShared", "g_SpecMode", py_int(0));      /* nobody just watches */
     return true;
 }
 
@@ -1175,6 +1227,23 @@ static void pick_ships(void)
     }
 }
 
+/* A host who adds the computer's ships during the game chooses one and presses the button of a
+ * side. The server does so for each that its owner named, and adds none of its own accord, like
+ * the mod's own host without a player. */
+static bool add_ships(void)
+{
+    bool good = true, said = false;
+    for (int side = 0; side < 2; side++) {
+        char path[PATH_ROOM + 32];
+        snprintf(path, sizeof(path), "%.*s.AddToTeam%d", PATH_ROOM, g_m.module, side + 1);
+        for (int i = 0; good && g_picked[side].asked && i < g_picked[side].count; i++) {
+            set_in(g_m.module, "g_iSpecies", py_int(g_picked[side].species[i]));
+            good = call(path, NULL, 0, &said);
+        }
+    }
+    return good;
+}
+
 /* As the host's StartMission does once its menus are through: the mission is told of, and
  * then it makes its starbase, which starts everything else, or the ships that were picked. */
 static bool initialize(void)
@@ -1197,6 +1266,10 @@ static bool make_ships(void)
     if (bc_script_story_on()) return true;          /* its Initialize makes them */
     py_val m, fn;
     const bool starbase = py_import(g_m.vm, g_m.module, &m) && py_get(g_m.vm, m, "CreateStarbase", &fn);
+    if (!starbase && !py_get(g_m.vm, m, "CreateShips", &fn)) {
+        g_m.adds = py_get(g_m.vm, m, "AddToTeam1", &fn) && py_get(g_m.vm, m, "AddToTeam2", &fn);
+        return !g_m.adds || add_ships();
+    }
     g_m.picks = !starbase;
     if (g_m.picks) pick_ships();
     snprintf(path, sizeof(path), "%.*s.%s", PATH_ROOM, g_m.module, starbase ? "CreateStarbase" : "CreateShips");
@@ -1238,7 +1311,7 @@ bool bc_script_mission_start(const py_host *host, char *why, size_t room)
         snprintf(why, room, "The script %s does not run here: %.300s", g_m.module, py_error(g_m.vm));
         return false;
     }
-    if (!g_m.picks && (g_picked[0].asked || g_picked[1].asked))
+    if (!g_m.picks && !g_m.adds && (g_picked[0].asked || g_picked[1].asked))
         LOG_WARN("script", "team1_ships and team2_ships are not used: %s makes its own ships", g_m.module);
     g_m.on = true;
     LOG_INFO("init", "The rules of this mission are run from the script %s", g_m.module);
@@ -1287,6 +1360,7 @@ bool bc_script_mission_deserted(void)
 /* Any on either side: without one there is nothing that could be lost. */
 bool bc_script_mission_has_picked(void)
 {
+    if (g_m.adds) return g_m.begun && (g_picked[0].asked || g_picked[1].asked);
     return g_m.begun && g_m.picks && (g_picked[0].count || g_picked[1].count);
 }
 
@@ -1320,7 +1394,7 @@ static bool burns_still(const bc_script_ship_t *s)
 void bc_script_mission_tick(void)
 {
     if (!g_m.begun) return;
-    g_m.tick_steps = 0;
+    g_m.tick_steps = g_m.came_steps = 0;
     u32 clocks = 0;
     py_tidy_later(g_m.vm, true);                /* once a tick is enough, and not in one that did much */
     if (!g_game_ended) {                            /* the round is over: nothing more comes */
@@ -1357,7 +1431,7 @@ void bc_script_mission_tick(void)
     after_a_call();
     /* A wave has come, say, or a ship is gone: the orders get the time of both next tick. Never
      * twice in a row, or a mission that always does much would leave its ships without any. */
-    g_m.put_off = !g_m.put_off && (gone || clocks + (g_m.tick_steps - before) > DEAR_STEPS);
+    g_m.put_off = !g_m.put_off && (gone || clocks + g_m.came_steps + (g_m.tick_steps - before) > DEAR_STEPS);
     if (g_m.put_off) return;
     py_tidy_later(g_m.vm, false);
     /* Then the ships' orders, which have a time of their own; what they cause is told at once. */
@@ -1368,7 +1442,12 @@ void bc_script_mission_tick(void)
     after_a_call();
 }
 
-bool bc_script_mission_flies(int slot, f32 dt) { return g_m.begun && bc_script_helm_step(slot, dt); }
+bool bc_script_mission_flies(int slot, f32 dt)
+{
+    if (!g_m.begun) return false;
+    if (bc_script_story_on() && bc_server_warp_step(slot, dt)) return true;    /* nobody steers it */
+    return bc_script_helm_step(slot, dt);
+}
 
 bool bc_script_mission_may_ask(int slot) { return !g_m.begun || may_ask(slot); }
 
@@ -1495,6 +1574,17 @@ void bc_script_mission_hurt(i32 by, int from, int slot, f32 shields, f32 hull)
     e.damage = hull;
     e.hull = true;
     if (hull > 0.0f) happens("ET_WEAPON_HIT", e);
+}
+
+void bc_script_mission_collided(int from, int to, f32 force, bc_vec3_t at)
+{
+    const bc_script_ship_t *who = g_m.begun ? bc_script_ship_in(from) : NULL, *whom = g_m.begun ? bc_script_ship_in(to) : NULL;
+    if (!who || !whom || !bc_script_event_known("ET_OBJECT_COLLISION") || !has_time()) return;
+    event e = about(whom->id);
+    e.from = who->id;
+    e.force = force;
+    e.at = at;
+    happens("ET_OBJECT_COLLISION", e);
 }
 
 void bc_script_mission_lost(i32 by, int from, int slot, f32 burns)

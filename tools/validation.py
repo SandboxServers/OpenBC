@@ -223,12 +223,20 @@ def git(*words):
 
 @functools.lru_cache(maxsize=None)
 def is_commit(word):
-    """Is this a commit here? A copy without git or without its history cannot say,
-    and takes the word for it."""
+    """Is this a commit here that others can have: in what is checked out, or on a
+    branch of origin? A copy without git or without its history cannot say, and takes
+    the word for it."""
     shallow = git("rev-parse", "--is-shallow-repository")
     if not shallow or shallow.returncode or shallow.stdout.strip() != "false":
         return True
-    return git("cat-file", "-e", word + "^{commit}").returncode == 0
+    if git("cat-file", "-e", word + "^{commit}").returncode != 0:
+        return False
+    if git("merge-base", "--is-ancestor", word, "HEAD").returncode == 0:
+        return True
+    if not git("for-each-ref", "--count=1", "refs/remotes/origin").stdout.strip():
+        return True                             # no branches of origin to hold it against
+    return bool(git("for-each-ref", "--count=1", "--contains", word,
+                    "refs/remotes/origin").stdout.strip())
 
 
 def names_no_commit(run, commit):
@@ -337,6 +345,13 @@ def rule_files():
             rows = list(reader)
         out.append((os.path.basename(path)[:-4], first, reader.fieldnames, rows))
     return out
+
+
+def difference_problems(text):
+    """deliberate-differences.md: a difference's number stands once, in one table."""
+    seen = collections.Counter(re.findall(r"^\| *(DIFF-\d+) *\|", text, re.MULTILINE))
+    return [f"deliberate-differences.md: {name} is used {n} times"
+            for name, n in sorted(seen.items()) if n > 1]
 
 
 def rule_problems(files, checks, runs, closures=(), root=ROOT):
@@ -517,6 +532,30 @@ def stale(files, reference):
     return out
 
 
+def name_problems(folder, names=None):
+    """The repository is public and says nothing of whose computers fly: where the records
+    use a test machine's real name, and what to write instead. The list, a line each of
+    real name, tab, neutral name, is kept outside the repository; without it nothing is
+    looked for."""
+    names = names or os.environ.get("OPENBC_NAMES") or os.path.join(
+        validation_screen.shared_folder(), "machine-names.tsv")
+    try:
+        with open(names, encoding="utf-8") as f:
+            known = [line.split("\t") for line in f.read().splitlines() if "\t" in line]
+    except OSError:
+        return []
+    out = []
+    for top, _, files in os.walk(folder):
+        for name in sorted(files):
+            path = os.path.join(top, name)
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            out += [f"{os.path.relpath(path, folder)}: a test machine's real name, write {neutral}"
+                    for real, neutral in known
+                    if re.search(rf"\b{re.escape(real)}\b", text, re.IGNORECASE)]
+    return out
+
+
 def cell(text):
     return text.replace("|", "\\|").replace("\n", " ")
 
@@ -629,6 +668,8 @@ def main():
         return 1
     wrong = problems(checks, runs, closures=closures)
     wrong += rule_problems(rules, checks, runs, closures)
+    with open(os.path.join(HOME, "deliberate-differences.md"), encoding="utf-8") as f:
+        wrong += difference_problems(f.read())
     wrong += release_problems(validation_pages.table("releases.csv"), checks)
     wrong += [f"scene {name}: in scenes.json and in scenes/{name}.json" for name in scenes.TWICE]
     pages = {"STATUS.md": status_page(checks, runs, closures, rules),
@@ -661,6 +702,8 @@ def main():
         elif old:
             wrong.append(f"{len(old)} pages of the checks are out of date ({old[0]} ...): "
                          "run tools/validation.py report")
+    # after the pages are written: old ones are not held against new records
+    wrong += name_problems(HOME)
     lab = validation_screen.names(os.path.join(validation_screen.shared_folder(), "proven-scenes"))
     if lab is not None:
         ours = proven_undrawn()

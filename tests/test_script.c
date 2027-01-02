@@ -13,11 +13,17 @@
 #include <time.h>
 #ifdef _WIN32
 #  include <direct.h>
+#  include <malloc.h>
 #  define MAKE_DIR(p) _mkdir(p)
 #  define DROP_DIR(p) _rmdir(p)
 #  include <sys/utime.h>
 #  define SET_TIME(p) _utime(p, &(struct _utimbuf){ WHEN, WHEN })
 #else
+#  ifdef __APPLE__
+#    include <malloc/malloc.h>
+#  elif defined(__GLIBC__)
+#    include <malloc.h>
+#  endif
 #  include <utime.h>
 #  define SET_TIME(p) utime(p, &(struct utimbuf){ WHEN, WHEN })
 #  include <sys/stat.h>
@@ -163,6 +169,7 @@ TEST(text_and_lists)
                 "'3 x  2.50|ab  |0007|ff|z|%'"));
     ASSERT(same("r = '%(a)s-%(b)d' % {'a': 1, 'b': 2}\n", "'1-2'"));
     ASSERT(same("r = 'it\\'s\\n\\x41\\101', r'\\n', \"\"\"a\nb\"\"\"\n", "(\"it's\\nAA\", '\\\\n', 'a\\nb')"));
+    ASSERT(same("r = []\nr.append(5, None)\nr.append(6)\nr = r, r.index(5, None)\n", "([(5, None), 6], 0)"));
     ASSERT(same("r = [3, 1, 2]\nr.sort()\nr.append(9)\nr.insert(0, 5)\nr.remove(2)\nr[1:2] = [7, 8]\ndel r[0]\nr.reverse()\n",
                 "[9, 3, 8, 7]"));
     ASSERT(same("def down(a, b):\n\treturn cmp(b, a)\nr = [3, 1, 2, 5, 4]\nr.sort(down)\n", "[5, 4, 3, 2, 1]"));
@@ -629,6 +636,28 @@ static char g_why[600];
 static char g_passed[200];      /* the first of them */
 static int g_passing;            /* unknown files passed over: in the first call, 2: and a call after it */
 
+static size_t g_takes;           /* what the files and the runner together ask for, 0: not known here */
+
+/* What the program has asked for and not given back. */
+static size_t asked_for(void)
+{
+#ifdef _WIN32
+    size_t all = 0;
+    _HEAPINFO at = { 0 };
+    while (_heapwalk(&at) == _HEAPOK) if (at._useflag == _USEDENTRY) all += at._size;
+    return all;
+#elif defined(__APPLE__)
+    malloc_statistics_t now;
+    malloc_zone_statistics(NULL, &now);
+    return now.size_in_use;
+#elif defined(__GLIBC__) && (__GLIBC__ > 2 || __GLIBC_MINOR__ >= 33)
+    const struct mallinfo2 now = mallinfo2();
+    return now.uordblks + now.hblkhd;
+#else
+    return 0;
+#endif
+}
+
 static on_disk *disk(const char *path)
 {
     for (int i = 0; i < 8; i++)
@@ -692,6 +721,7 @@ static int go(bool any, int *unknown)
     MAKE_DIR(GAME "/PACK");                     /* the same one on some systems */
     for (int i = 0; i < 8; i++)
         if (g_disk[i].path && g_disk[i].there) write_out(g_disk[i].path, g_disk[i].text, g_disk[i].len);
+    const size_t before = asked_for();
     script_files *f = script_files_open(GAME, LIST, START, starts, any, g_why, sizeof(g_why));
     const char *wrong = NULL;
     py_host h = { 0 };
@@ -715,6 +745,8 @@ static int go(bool any, int *unknown)
         wrong = script_files_fix(f);
         if (wrong) snprintf(g_why, sizeof(g_why), "%s", wrong);
         if (unknown) *unknown = script_files_unknown(f);
+        const size_t now = asked_for();
+        g_takes = now > before ? now - before : 0;
     }
     for (int i = 0; i < 8; i++) {               /* gone, or changed, once the server runs */
         char full[200];
@@ -782,6 +814,20 @@ TEST(known_files_are_run_and_no_others)
     g_disk[0].text[g_disk[0].len - 1] ^= 1;
     g_disk[0].len--;                            /* cut short */
     ASSERT_EQ_INT(go(false, NULL), 0);
+}
+
+/* Each is read into room for the largest there may be, and kept: 512 KB, and 4 MB for the
+ * list. A mod has hundreds. */
+TEST(a_small_file_keeps_no_more_room_than_it_needs)
+{
+    start_over();
+    ASSERT_EQ_INT(go(false, NULL), 42);
+    if (!g_takes) {
+        printf("SKIPPED, this system does not say what was asked for: ");
+        return;
+    }
+    printf("(%u KB) ", (unsigned)(g_takes / 1024));
+    ASSERT(g_takes < 2u * 1024 * 1024);
 }
 
 TEST(a_file_put_beside_the_known_ones_is_not_run)
@@ -1636,6 +1682,7 @@ TEST_MAIN_BEGIN()
     RUN(the_server_takes_no_source);
     RUN(hashes);
     RUN(known_files_are_run_and_no_others);
+    RUN(a_small_file_keeps_no_more_room_than_it_needs);
     RUN(a_file_put_beside_the_known_ones_is_not_run);
     RUN(the_case_of_a_files_name_is_nothing);
     RUN(a_script_can_have_a_space_in_its_name);

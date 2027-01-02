@@ -3,8 +3,12 @@
 #include "test_util.h"
 #include "script_compiler.h"
 #include "openbc/server_handshake.h"
+#include "openbc/ship_power.h"
 #include "openbc/torpedo_tracker.h"
+#include "openbc/viewer_update.h"
 #include "openbc/world.h"
+#include "openbc/movement.h"
+#include <math.h>
 
 /* The server takes compiled scripts only; these come as they are written. */
 static py_vm *new_with_compiler(const py_host *host)
@@ -54,6 +58,18 @@ static const char FIRST_HALF[] =
     "hurt = {}\n"
     "teams = {}\n"
     "seen = []\n"
+    "def Tell(action, what, more):\n"
+    "\tseen.append('told ' + what)\n"
+    "\tif more: PutOff(what + '+', more - 1, 1)\n"
+    "\treturn 0\n"
+    "def Trips(action): return action.nothing + None\n"
+    "def PutOff(what, more, seconds):\n"
+    "\tline = App.TGSequence_Create()\n"
+    "\tline.AppendAction(App.TGScriptAction_Create('Actions.CameraScriptActions', 'Look', 1))\n"
+    "\tline.AppendAction(App.TGScriptAction_Create(__name__, 'Trips'))\n"
+    "\tline.AppendAction(App.TGScriptAction_Create(__name__, 'Tell', what, more), seconds)\n"
+    "\tline.SetAnythingElse(1)\n"
+    "\tline.Play()\n"
     "def Initialize(mission):\n"
     "\tglobal raiders, players\n"
     "\tshared.Start(mission)\n"
@@ -332,6 +348,29 @@ static const char FLY[] =
     "\tfirst.SetPreprocessingMethod(what, 'Update')\n"
     "\tfirst.SetContainedAI(order)\n"
     "\treturn first\n"
+    "def Passes(): ship('Raider 1').SetCollisionsOn(0)\n"
+    "def Solid(): ship('Raider 1').SetCollisionsOn(1)\n"
+    "def Through(): ship('Raider 1').EnableCollisionsWith(ship('Raider 2'), 0)\n"
+    "def Against(): ship('Raider 2').EnableCollisionsWith(ship('Raider 1'), 1)\n"
+    "def Unhurt(): ship('Raider 1').DisableCollisionDamage(1)\n"
+    "def Later():\n"
+    "\timport Multiplayer.Episode.Waves.Waves\n"
+    "\tmission = Multiplayer.Episode.Waves.Waves\n"
+    "\tdel mission.seen[:]\n"
+    "\tmission.PutOff('a', 2, 5)\n"
+    "def Many():\n"
+    "\tfor i in range(3000): App.TGSequence_Create()\n"
+    "def Sides():\n"
+    "\tship('Raider 1').SetNetPlayerID(-1)\n"
+    "\tship('Raider 2').SetNetPlayerID(-2)\n"
+    "def Listens():\n"
+    "\timport MissionLib\n"
+    "\tApp.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_OBJECT_COLLISION, MissionLib.GetMission(), __name__ + '.Met')\n"
+    "def Met(it, event):\n"
+    "\ta, b = App.ShipClass_Cast(event.GetSource()), App.ShipClass_Cast(event.GetDestination())\n"
+    "\tlog.append('%s into %s, %d point, %d' % (a.GetName(), b.GetName(), event.GetNumPoints(), event.GetCollisionForce() > 0 and event.GetPoint(0).x > 4000))\n"
+    "\tb.GetHull().SetCondition(b.GetHull().GetCondition() - 100.0)\n"
+    "def Breaks(): ship('Raider 1').DestroySystem(ship('Raider 1').GetHull())\n"
     "def Goes(): \n"
     "\ts = ship('Raider 1')\n"
     "\ts.SetAI(plain(s, 'Go', 'Depot'))\n"
@@ -371,6 +410,9 @@ static const char FLY[] =
     "\tt = ship('Raider 1').GetTarget()\n"
     "\tif t: log.append('at ' + t.GetName())\n"
     "\telse: log.append('at none')\n"
+    "def Full():\n"
+    "\tshields = ship('Pilot 2').GetShields()\n"
+    "\tlog.append('%d%% and %d%%' % (100 * shields.GetShieldPercentage() + 0.5, 100 * shields.GetSingleShieldPercentage(1) + 0.5))\n"
     "def Avoids():\n"
     "\ts = ship('Raider 1')\n"
     "\ts.SetAI(before(s, AI.Preprocessors.AvoidObstacles(), plain(s, 'Go', 'Depot')))\n"
@@ -389,6 +431,23 @@ static const char FLY[] =
     "\thunts.append(AI.Preprocessors.FireScript(s, 'Pilot 1'))\n"
     "\ts.SetAI(before(s, hunts[0], stands))\n"
     "def Spares(): hunts[0].SetTarget('Nobody')\n"
+    "def Cloak(): return App.ShipClass_GetObject(App.SetClass_GetNull(), 'Hunter').GetCloakingSubsystem()\n"
+    "def Hides(): Cloak().StartCloaking()\n"
+    "def Shows(): Cloak().StopCloaking()\n"
+    "def Hidden():\n"
+    "\tc = Cloak()\n"
+    "\tlog.append('%d%d%d%d' % (c.IsTryingToCloak(), c.IsCloaking(), c.IsCloaked(), c.IsDecloaking()))\n"
+    "def Crowd():\n"                 /* as the orders of two dozen ships have */
+    "\tkept = []\n"
+    "\tfor i in range(2000): kept.append(App.ConditionScript_Create('Conditions.ConditionTimer', 'Never'))\n"
+    "\tcreator = App.ConditionEventCreator()\n"
+    "\tfor i in range(300): creator.AddCondition(kept[i])\n"
+    "\tlog.append('%d at once' % len(kept))\n"
+    "def Stock():\n"
+    "\ttubes = hunts[0].ship.GetTorpedoSystem()\n"
+    "\tlog.append('%d of %d kinds' % (tubes.GetNumAvailableTorpsToType(0), tubes.GetNumAmmoTypes()))\n"
+    "\ttubes.FillAmmoType(99)\n"
+    "\tfor kind in range(tubes.GetNumAmmoTypes()): tubes.FillAmmoType(kind)\n"
     /* Its fire is told of the target its order picks, though it began with another. */
     "def HuntsBoth():\n"
     "\ts = App.ShipClass_GetObject(App.SetClass_GetNull(), 'Hunter')\n"
@@ -689,6 +748,34 @@ static const char EAR_CALLS[] =
     "\theard.append('%d %d' % (tube.GetNumReady(), tube.CalculateRoughDirection().GetY()))\n"
     "\theard.append('%d%%' % int(100 * s.GetShields().GetShieldPercentage()))\n";
 
+/* One whose host adds ships during the game, and that has its settings from a module when
+ * there is nobody at the host */
+static const char ADDS[] =
+    "import App\n"
+    "import loadspacehelper\n"
+    "import WavesMenus\n"
+    "import Multiplayer.MissionShared\n"
+    "import string\n"
+    "icons = App.g_kIconManager.GetIconGroup('ShipIcons')\n"
+    "icons.SetIconLocation(1, icons.LoadIconTexture('a.tga'), 0, 0, 8, 8)\n"
+    "NAMES = {3: 'Galaxy', 8: 'Warbird'}\n"
+    "made = []\n"
+    "set = []\n"
+    "def Initialize(mission):\n"
+    "\timport DedicatedServer\n"
+    "\tfor name in ('PlayerLimit', 'System', 'UseScoreLimit', 'FragLimit', 'TimeLimit'):\n"
+    "\t\tset.append(str(getattr(DedicatedServer, name)))\n"
+    "\tWavesMenus.StartMission(0, DedicatedServer.System)\n"
+    "def add(side):\n"
+    "\tname = '%s %d' % (NAMES[g_iSpecies], len(made))\n"
+    "\tship = loadspacehelper.CreateShip(string.upper(NAMES[g_iSpecies]), Multiplayer.MissionShared.g_pStartingSet, name, '')\n"
+    "\tat = App.TGPoint3()\n"
+    "\tat.SetXYZ(300.0 * side, 100.0 * len(made), 0.0)\n"
+    "\tship.SetTranslate(at)\n"
+    "\tmade.append('%s %d' % (name, side))\n"
+    "def AddToTeam1(it = None, event = None): add(1)\n"
+    "def AddToTeam2(it = None, event = None): add(2)\n";
+
 /* A mission without a starbase, whose host picks ships for both sides by their numbers */
 static const char FLEETS[] =
     "import App\n"
@@ -721,6 +808,9 @@ static const char FLEETS[] =
     "\t\t\tship.SetNetPlayerID(side)\n"
     "\t\t\tif side == -1: MissionLib.GetFriendlyGroup().AddName(name)\n"
     "\t\t\telse: MissionLib.GetEnemyGroup().AddName(name)\n"
+    "\t\t\tall = MissionLib.GetFriendlyGroup()\n"
+    "\t\t\tif all.GetNumActiveObjects() != len(all.GetActiveObjectTuple()): made.append('wrong')\n"
+    "\t\t\tif side == -1 and not all.GetNumActiveObjects(): made.append('wrong')\n"
     "\t\t\tif ship.GetShipProperty().IsStationary():\n"
     "\t\t\t\timport AI.Compound.StarbaseAttack\n"
     "\t\t\t\tAI.Compound.StarbaseAttack.CreateAI(ship, MissionLib.GetFriendlyGroup())\n"
@@ -744,7 +834,7 @@ static const char FLEETS[] =
     "\tstream.WriteChar(chr(App.MAX_MESSAGE_TYPES + 10))\n"
     "\tstream.WriteInt(WavesMenus.lastSystem)\n"
     "\tfor one in WavesMenus.g_iSystem: stream.WriteInt(one)\n"
-    "\tstream.WriteInt(0)\n"
+    "\tstream.WriteInt(Multiplayer.MissionMenusShared.g_SpecMode)\n"
     "\tstream.WriteInt(Multiplayer.MissionMenusShared.g_iFragLimit)\n"
     "\tmessage = App.TGMessage_Create()\n"
     "\tmessage.SetDataFromStream(stream)\n"
@@ -753,6 +843,7 @@ static const char FLEETS[] =
 static char LISTENS[sizeof(EAR) + sizeof(EAR_CALLS)];
 static char WAVES[sizeof(FIRST_HALF) + sizeof(OTHER_HALF)];
 static const char *g_mission;
+static const char *g_attack = "";    /* what the Galaxy's own file says it attacks with */
 static bool g_shut;                 /* the server is up: only what was read then */
 static char g_read[48][64];
 static int g_read_count;
@@ -778,6 +869,7 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
         !strcmp(path, "AI/Compound/__init__.py") || !strcmp(path, "AI/PlainAI/__init__.py") ||
         !strcmp(path, "Conditions/__init__.py")) text = "x = 1\n";
     else if (!strcmp(path, "Conditions/ConditionTimer.py")) text = CLOCK;
+    else if (!strcmp(path, "AI/Compound/Charge.py")) text = "def CreateAI(ship): return 'charges'\n";
     else if (!strcmp(path, "AI/PlainAI/Go.py")) text = GO;
     else if (!strcmp(path, "AI/PlainAI/Jump.py")) text = JUMP;
     else if (!strcmp(path, "AI/Preprocessors.py")) text = BEFORE;
@@ -839,6 +931,8 @@ static bool begin(const char *mission)
     g_shut = false;
     g_read_count = 0;
     g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    bc_ship_class_t *galaxy = (bc_ship_class_t *)bc_registry_get_ship(&g_registry, bc_registry_find_ship_index(&g_registry, 3));
+    if (galaxy) snprintf(galaxy->attack_script, sizeof(galaxy->attack_script), "%s", g_attack);
     make_dir(FOLDER);
     make_dir(FOLDER "/maps");
     make_dir(FOLDER "/gamemodes");
@@ -981,6 +1075,26 @@ TEST(its_starbase_stands_where_the_script_puts_it)
     ASSERT(p->ship.pos.x > 30.0f + radius && p->ship.pos.x <= 40.0f + radius && p->ship.pos.y == 0.0f);
     ASSERT_EQ_INT(1, waits(1, BC_OP_OBJ_CREATE, NULL));
     ASSERT(!strcmp(says("seen"), "Depot"));
+}
+
+/* A place for a ship must be a real number within the world's bounds. One that is not a
+ * number, or lies beyond the limit, is refused and the ship stays where it was; a real one
+ * inside the limit still takes. */
+TEST(a_place_that_is_no_number_or_too_far_is_refused)
+{
+    ASSERT(round_begins(WAVES));
+    bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
+    ASSERT(p->has_ship);
+    const bc_vec3_t was = p->ship.pos;
+
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ NAN, was.y, was.z });
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ was.x, INFINITY, was.z });
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ was.x, was.y, BC_POS_LIMIT });
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ 2.0e9f, 0.0f, 0.0f });
+    ASSERT(p->ship.pos.x == was.x && p->ship.pos.y == was.y && p->ship.pos.z == was.z);
+
+    bc_server_ships_put(BC_BASE_SLOT, (bc_vec3_t){ was.x + 25.0f, was.y, was.z });
+    ASSERT(p->ship.pos.x == was.x + 25.0f && p->ship.pos.y == was.y && p->ship.pos.z == was.z);
 }
 
 TEST(its_waves_come_when_it_says)
@@ -1461,6 +1575,25 @@ TEST(hits_are_told_apart_and_one_that_hangs_is_ended)
     ASSERT(g_m.tick_steps <= CALL_STEPS + HITS_STEPS && g_m.full_said);
 }
 
+/* A script that gives every ship new orders whenever one comes: each gets its time, in a tick of its own. */
+TEST(what_new_ships_take_is_spread_over_ticks)
+{
+    static char slow[sizeof(WAVES) + 400];
+    snprintf(slow, sizeof(slow), "%sheard = []\nMakes = Made\ndef Made(it, event):\n"
+             "\tfor i in range(150):\n\t\tfor j in range(150): pass\n"
+             "\theard.append('%%.1f' %% App.g_kUtopiaModule.GetGameTime())\n\tMakes(it, event)\n", WAVES);
+    ASSERT(round_begins(slow));
+    time_goes(5.5f);
+    ASSERT_EQ_INT(2, g_peers.more_ships);               /* two raiders at once */
+    py_val m, heard;
+    ASSERT(py_import(g_m.vm, "Multiplayer.Episode.Waves.Waves", &m) && py_get(g_m.vm, m, "heard", &heard));
+    const int count = py_len(heard);
+    ASSERT(count >= 2);
+    ASSERT(strcmp(py_text(py_at(heard, count - 1)), py_text(py_at(heard, count - 2))));
+    for (int i = 0; i < g_m.handler_count; i++) ASSERT(!g_m.handlers[i].said);
+    ASSERT(!g_m.full_said);
+}
+
 TEST(its_station_fires_at_whom_the_script_names)
 {
     i32 who[8];
@@ -1556,6 +1689,26 @@ TEST(what_a_handler_imports_is_read_at_the_start)
     bc_server_ships_start();
     bc_script_mission_joined(3);
     ASSERT(!strcmp(says("seen"), "Depot, late"));
+}
+
+/* A ship's own file names the script it attacks with, and no script does: read at the start too. */
+TEST(what_a_ship_attacks_with_is_read_at_the_start)
+{
+    static char asks[sizeof(WAVES) + 400];
+    snprintf(asks, sizeof(asks), "%sdef Joined(it, event):\n"
+             "\tfor kind in ('Galaxy', 'Galor'):\n"
+             "\t\tship = loadspacehelper.CreateShip(kind, None, 'New ' + kind, '')\n"
+             "\t\tname = ship.GetShipProperty().GetAIString()\n"
+             "\t\tif name: seen.append(__import__('AI.Compound.' + name).CreateAI(ship))\n"
+             "\t\telse: seen.append('none')\n", WAVES);
+    g_attack = "Charge";
+    const bool ok = begin(asks);
+    g_attack = "";
+    ASSERT(ok);
+    g_shut = true;
+    bc_server_ships_start();
+    bc_script_mission_joined(3);
+    ASSERT(strstr(says("seen"), "charges") && strstr(says("seen"), "none"));     /* and the new ships' names */
 }
 
 /* What is sent comes when the script is through: to the one it is for, the newest handler
@@ -1841,6 +1994,38 @@ TEST(a_ship_picks_its_target)
     LOGS("Raider 1 to Pilot 2, at Pilot 2");
 }
 
+/* All that is left of a ship's shields is what its weakest side has: one that is open on one
+ * side is a better target than one that lost more in all. */
+TEST(shields_are_as_good_as_their_weakest_side)
+{
+    const bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const bc_vec3_t ahead = bc_vec3_add(ship->pos, bc_vec3_scale(ship->fwd, 300.0f));
+    const bc_vec3_t aside = bc_vec3_scale(bc_vec3_cross(ship->fwd, ship->up), 20.0f);
+    bc_ship_state_t *whole = &g_peers.peers[1].ship, *open = &g_peers.peers[2].ship;
+    const bc_vec3_t left = bc_vec3_sub(ahead, aside), right = bc_vec3_add(ahead, aside);
+    bc_ship_place(whole, left.x, left.y, left.z);
+    bc_ship_place(open, right.x, right.y, right.z);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, g_peers.peers[2].class_index);
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) {
+        whole->shield_hp[i] = bc_registry_get_ship(&g_registry, g_peers.peers[1].class_index)->shield_hp[i] * 0.7f;
+        open->shield_hp[i] = cls->shield_hp[i] * (i == 1 ? 0.1f : 1.0f);
+    }
+    ASSERT(runs("Fly", "Full") && runs("Fly", "Picks"));
+    LOGS("10% and 10%");
+    time_goes(1.0f);
+    ASSERT(runs("Fly", "Told"));
+    LOGS("active, Raider 1 to Pilot 2, at Pilot 2");
+    /* Switched off they count for nothing. */
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) open->shield_hp[i] = cls->shield_hp[i];
+    ASSERT(runs("Fly", "Full"));
+    LOGS("100% and 100%");
+    for (int i = 0; i < cls->ser_list.count; i++)
+        if (!strcmp(cls->subsystems[cls->ser_list.entries[i].hp_index].type, "shield")) open->subsys_enabled[i] = 0;
+    ASSERT(runs("Fly", "Full"));
+    LOGS("0% and 0%");
+}
+
 TEST(a_ship_keeps_clear_of_what_is_in_its_way)
 {
     f32 nearest[2] = { 1e9f, 1e9f };
@@ -1855,6 +2040,259 @@ TEST(a_ship_keeps_clear_of_what_is_in_its_way)
     }
     printf("(%.0f and %.0f from it) ", nearest[0], nearest[1]);
     ASSERT(nearest[0] < 10.0f && nearest[1] > 25.0f);
+}
+
+/* Two of a script's ships, so far apart, flying at each other for two seconds: the hull each loses */
+static bool meet(f32 apart, f32 speed, f32 lost[2], f32 *fastest)
+{
+    bc_ship_state_t *ship[2];
+    for (int i = 0; i < 2; i++) {
+        const bc_script_ship_t *s = bc_script_ship_named(i ? "Raider 2" : "Raider 1");
+        if (!s) return false;
+        ship[i] = &g_peers.peers[s->slot].ship;
+        for (int k = 0; k < BC_MAX_SUBSYSTEMS; k++) ship[i]->subsystem_hp[k] = 1e6f;      /* nothing ends it */
+        ship[i]->hull_hp = 1e6f;
+        bc_ship_place(ship[i], 5000.0f, i ? apart : 0.0f, 0.0f);
+    }
+    bc_script_ships_collide(1.0f / 30.0f);          /* whatever touched before is forgotten, or rests */
+    ship[0]->vel.y = speed;
+    ship[1]->vel.y = -speed;
+    for (int k = 0; k < 60; k++) {
+        for (int i = 0; i < 2; i++) ship[i]->pos = bc_vec3_add(ship[i]->pos, bc_vec3_scale(ship[i]->vel, 1.0f / 30.0f));
+        bc_script_ships_collide(1.0f / 30.0f);
+    }
+    for (int i = 0; i < 2; i++) lost[i] = 1e6f - ship[i]->hull_hp;
+    *fastest = fmaxf(ship[0]->vel.y, -ship[1]->vel.y);
+    return true;
+}
+
+/* What no player reports the server does itself: two ships of a script that run into each other
+ * are pushed apart and hurt, unless the script says they pass or take no harm. */
+TEST(ships_of_a_script_that_meet_are_hurt)
+{
+    f32 lost[2], fastest;
+    ASSERT(raider() && bc_script_ship_named("Raider 2"));
+    ASSERT(meet(20.0f, 8.0f, lost, &fastest));
+    printf("(hull %.0f and %.0f, then %.1f) ", lost[0], lost[1], fastest);
+    ASSERT(lost[0] > 500.0f && lost[1] > 500.0f && fastest < 0.0f);     /* and they fly apart */
+    ASSERT(meet(1.0f, 0.0f, lost, &fastest));       /* made in one place: nothing while both rest */
+    ASSERT(lost[0] == 0.0f && lost[1] == 0.0f);
+    ASSERT(meet(1.0f, 0.5f, lost, &fastest));       /* and as soon as they move, again and again */
+    printf("(in each other %.0f) ", lost[0]);
+    ASSERT(lost[0] > 2000.0f && lost[1] > 2000.0f);
+
+    static const char *const SAYS_NO[][2] = { { "Passes", "Solid" }, { "Through", "Against" } };
+    for (int i = 0; i < 2; i++) {
+        ASSERT(runs("Fly", SAYS_NO[i][0]) && meet(20.0f, 8.0f, lost, &fastest));
+        ASSERT(lost[0] == 0.0f && lost[1] == 0.0f && fastest == 8.0f);
+        ASSERT(runs("Fly", SAYS_NO[i][1]) && meet(20.0f, 8.0f, lost, &fastest));
+        ASSERT(lost[0] > 500.0f && lost[1] > 500.0f);
+    }
+    ASSERT(runs("Fly", "Unhurt") && meet(20.0f, 8.0f, lost, &fastest));
+    ASSERT(lost[0] == 0.0f && lost[1] > 500.0f && fastest < 0.0f);
+
+    /* The server's setting is about players' ships */
+    g_collision_dmg = false;
+    const bool met = meet(20.0f, 8.0f, lost, &fastest);
+    g_collision_dmg = true;
+    ASSERT(met && lost[1] > 500.0f);
+
+    /* A player's ship in the way: that player's game tells of it, not this */
+    bc_script_ship_t *second = bc_script_ship_named("Raider 2");
+    second->player = 2;
+    ASSERT(meet(20.0f, 8.0f, lost, &fastest));
+    ASSERT(lost[0] == 0.0f && lost[1] == 0.0f && fastest == 8.0f);
+    second->player = 0;
+}
+
+/* On the original a ship whose orders have not begun yet drifts off after a hit and slows down.
+ * It does not come back to where it stood, into the other once more. */
+TEST(a_ship_nobody_steers_yet_drifts_off_when_hit)
+{
+    f32 lost[2], fastest;
+    ASSERT(raider() && bc_script_ship_named("Raider 2"));
+    const bc_script_ship_t *const s[2] = { bc_script_ship_named("Raider 1"), bc_script_ship_named("Raider 2") };
+    for (int i = 0; i < 2; i++) bc_script_flight(s[i])->flown = false;
+    ASSERT(!bc_script_mission_flies(s[0]->slot, 0.033f));
+    ASSERT(meet(20.0f, 3.0f, lost, &fastest) && lost[0] == 0.0f);   /* not there yet */
+    ASSERT(meet(12.0f, 3.0f, lost, &fastest) && lost[0] > 500.0f);
+    bc_ship_state_t *ship = &g_peers.peers[s[0]->slot].ship, *other = &g_peers.peers[s[1]->slot].ship;
+    const f32 hull = ship->hull_hp, apart = bc_vec3_dist(ship->pos, other->pos), speed = bc_vec3_len(ship->vel);
+    for (int k = 0; k < 150; k++) {
+        ASSERT(bc_script_mission_flies(s[0]->slot, 1.0f / 30.0f) && bc_script_mission_flies(s[1]->slot, 1.0f / 30.0f));
+        bc_script_ships_collide(1.0f / 30.0f);
+    }
+    printf("(%.1f apart, then %.1f; speed %.1f, then %.1f) ", apart, bc_vec3_dist(ship->pos, other->pos), speed, bc_vec3_len(ship->vel));
+    ASSERT(ship->hull_hp == hull && bc_vec3_dist(ship->pos, other->pos) > apart && bc_vec3_len(ship->vel) < 0.5f * speed);
+}
+
+/* A mission of a mode can have a function of its own called later. The camera's steps are not run. */
+TEST(a_mission_calls_itself_later)
+{
+    ASSERT(raider() && runs("Fly", "Later"));
+    time_goes(4.0f);
+    SAYS("Multiplayer.Episode.Waves.Waves", "seen", "");
+    time_goes(1.5f);                                /* a step that fails does not hold up the next */
+    SAYS("Multiplayer.Episode.Waves.Waves", "seen", "told a");
+    ASSERT(runs("Fly", "Many"));                    /* what nobody plays takes no room from the rest */
+    time_goes(3.0f);
+    SAYS("Multiplayer.Episode.Waves.Waves", "seen", "told a+, told a++");
+}
+
+/* Ships of a side: on the original a mod's own script says what comes of it, not the host */
+TEST(a_script_hears_of_ships_of_a_side_that_meet)
+{
+    f32 lost[2], fastest;
+    ASSERT(raider() && bc_script_ship_named("Raider 2"));
+    ASSERT(runs("Fly", "Sides") && meet(20.0f, 8.0f, lost, &fastest));
+    ASSERT(lost[0] == 0.0f && lost[1] == 0.0f && fastest < 0.0f);       /* pushed apart, and no more */
+    LOGS("");
+    ASSERT(runs("Fly", "Listens") && meet(20.0f, 8.0f, lost, &fastest));
+    printf("(hull %.0f and %.0f) ", lost[0], lost[1]);
+    LOGS("Raider 2 into Raider 1, 1 point, 1, Raider 1 into Raider 2, 1 point, 1");
+    g_collision_dmg = false;
+    const bool met = meet(20.0f, 8.0f, lost, &fastest);
+    g_collision_dmg = true;
+    ASSERT(met && fastest == 8.0f);                 /* and with collisions off they pass */
+    LOGS("");
+
+    /* What the script does to a ship counts when its call is over */
+    const int slot = bc_script_ship_named("Raider 1")->slot;
+    ASSERT(g_peers.peers[slot].ship.alive && runs("Fly", "Breaks"));
+    bc_script_mission_tick();
+    ASSERT(!g_peers.peers[slot].ship.alive && g_peers.peers[bc_script_ship_named("Raider 2")->slot].ship.alive);
+}
+
+/* One that is destroyed by it is lost to nobody */
+TEST(a_script_ship_lost_by_running_into_another_is_nobodys_kill)
+{
+    f32 lost[2], fastest;
+    ASSERT(raider() && bc_script_ship_named("Raider 2"));
+    const int slot = bc_script_ship_named("Raider 1")->slot;
+    ASSERT(meet(20.0f, 8.0f, lost, &fastest));
+    g_peers.peers[slot].ship.hull_hp = 10.0f;
+    bc_ship_state_t *ship = &g_peers.peers[slot].ship, *other = &g_peers.peers[bc_script_ship_named("Raider 2")->slot].ship;
+    bc_ship_place(ship, 5000.0f, 0.0f, 0.0f);
+    bc_ship_place(other, 5000.0f, 1.0f, 0.0f);
+    other->vel.y = -0.5f;
+    const i32 kills = g_peers.peers[1].kills + g_peers.peers[2].kills;
+    bc_script_ships_collide(1.0f / 30.0f);
+    ASSERT(!ship->alive && other->alive);
+    ASSERT_EQ_INT(kills, g_peers.peers[1].kills + g_peers.peers[2].kills);
+}
+
+/* Planets and nebulae do to a script's ship what they do to a player's, and its loss is
+ * nobody's kill. One that burns down is not lost again. */
+TEST(a_scripts_ship_is_harmed_by_a_nebula_and_a_planet)
+{
+    bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const int slot = bc_script_ship_named("Raider 1")->slot;
+    ASSERT(slot >= BC_BASE_SLOT);
+    bc_world_t *was = malloc(sizeof(*was));
+    ASSERT(was);
+    *was = g_world;
+    memset(&g_world, 0, sizeof(g_world));
+    gets_ship(1);
+
+    g_world.nebula_count = 1;
+    bc_nebula_t *n = &g_world.nebulae[0];
+    n->place = ship->place;
+    n->sphere_count = 1;
+    n->centre[0] = ship->pos;
+    n->radius[0] = 50.0f;
+    n->shield_damage = 20.0f;
+    f32 side[BC_MAX_SHIELD_FACINGS];
+    memcpy(side, ship->shield_hp, sizeof(side));
+    f32 hull = ship->hull_hp;
+    ASSERT(bc_world_step(slot, 1.0f));
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++)
+        ASSERT(fabsf(side[i] - ship->shield_hp[i] - 20.0f) < 0.01f);
+    ASSERT(ship->hull_hp == hull);
+    n->hull_damage = 5.0f;
+    ship->shield_hp[0] = 0.0f;
+    ASSERT(bc_world_step(slot, 1.0f) && fabsf(hull - ship->hull_hp - 5.0f) < 0.01f);
+
+    /* out of it again, nothing more */
+    n->centre[0].x += 5000.0f;
+    hull = ship->hull_hp;
+    ASSERT(bc_world_step(slot, 1.0f) && ship->hull_hp == hull);
+
+    bc_body_t *b = &g_world.bodies[0];
+    b->kind = BC_BODY_PLANET;
+    b->place = ship->place;
+    b->pos = ship->pos;
+    b->radius = 50.0f;
+    g_world.body_count = 1;
+    const i32 id = ship->object_id, kills = g_player_kills[1];
+    const int losses = (int)g_ship_losses[slot];
+    ASSERT(!bc_world_step(slot, 0.1f));
+    ASSERT(!g_peers.peers[slot].has_ship && ship->dying_time > 0.0f && bc_script_ship_by_id(id));
+    ASSERT_EQ_INT(losses + 1, (int)g_ship_losses[slot]);
+
+    const f32 burns = ship->dying_time;
+    g_world.body_count = 0;
+    n->centre[0] = ship->pos;
+    ASSERT(!bc_world_step(slot, 1.0f) && ship->dying_time == burns);
+    ASSERT_EQ_INT(losses + 1, (int)g_ship_losses[slot]);
+    ASSERT_EQ_INT((int)kills, (int)g_player_kills[1]);
+    g_world = *was;
+    free(was);
+}
+
+/* The depot's script looks along a line, 10 further each time, for a place with 30 around it. A
+ * sun there counts with its glow, one of another place not at all. */
+TEST(a_free_place_is_free_of_planets_too)
+{
+    f32 stands[3];
+    for (int sun = 0; sun < 3; sun++) {
+        ASSERT(begin(WAVES));
+        if (sun) g_world.bodies[g_world.body_count++] = (bc_body_t){ .kind = BC_BODY_SUN, .place = (u8)(sun - 1),
+            .pos = { stands[0], 0.0f, 0.0f }, .radius = 20.0f, .extent = 45.0f };
+        bc_server_ships_start();
+        ASSERT(g_peers.peers[BC_BASE_SLOT].has_ship);
+        stands[sun] = g_peers.peers[BC_BASE_SLOT].ship.pos.x;
+    }
+    ASSERT(fabsf(stands[1] - stands[0] - 80.0f) < 0.01f && stands[2] == stands[0]);
+}
+
+/* A sun that covers every place the script would take: the search has no end of its own, and the
+ * original hangs in it. Here it is ended, and the log says once that the ship may stand in the sun. */
+static int g_no_place_said;
+static void hears_no_place(bc_log_level_t level, const char *tag, const char *fmt, va_list args)
+{
+    (void)level; (void)args;
+    if (!strcmp(tag, "script") && strstr(fmt, "places in a row")) g_no_place_said++;
+}
+TEST(a_search_for_a_place_that_finds_none_is_ended)
+{
+    ASSERT(begin(WAVES));
+    g_world.bodies[g_world.body_count++] = (bc_body_t){ .kind = BC_BODY_SUN, .radius = 1e6f, .extent = 2e6f };
+    g_no_place_said = 0;
+    bc_log_set_hook(hears_no_place, LOG_WARN);
+    bc_server_ships_start();
+    bc_log_set_hook(NULL, LOG_WARN);
+    ASSERT_EQ_INT(1, g_no_place_said);
+    ASSERT(g_m.tick_steps <= BEGIN_STEPS + 1000);       /* the longest a start may take, and no more */
+    ASSERT(bc_script_mission_on());
+}
+
+/* Without a script's mission the server's own ships are left alone. */
+TEST(a_station_without_a_script_is_not_harmed)
+{
+    bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const int slot = bc_script_ship_named("Raider 1")->slot;
+    const int bodies = g_world.body_count;
+    const bc_body_t first = g_world.bodies[0];
+    g_world.bodies[0] = (bc_body_t){ .kind = BC_BODY_PLANET, .place = ship->place, .pos = ship->pos, .radius = 50.0f };
+    g_world.body_count = 1;
+    g_m.on = false;
+    ASSERT(bc_world_step(slot, 1.0f) && ship->alive);
+    g_m.on = true;
+    ASSERT(!bc_world_step(slot, 1.0f));
+    g_world.bodies[0] = first;
+    g_world.body_count = bodies;
 }
 
 /* What a ship's systems are given together, and one kind of them */
@@ -1940,6 +2378,54 @@ static bc_ship_state_t *hunter(void)
     forget();
     return s ? &g_peers.peers[s->slot].ship : NULL;
 }
+/* A ship's cloak, and what a player is told of it. */
+static void cloak_goes(bc_peer_t *p, f32 seconds)
+{
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    for (f32 t = 0.0f; t < seconds; t += 0.1f) {
+        bc_ship_power_own_tick(&p->ship, cls, 0.1f);
+        bc_cloak_run((int)(p - g_peers.peers), cls, 0.1f);
+    }
+}
+static bool told_cloaked(const bc_peer_t *p)
+{
+    u8 msg[512];
+    bc_viewer_record_t rec = { 0 };
+    bc_state_update_t su;
+    const int len = bc_viewer_build_update(&rec, &p->ship, bc_registry_get_ship(&g_registry, p->class_index),
+                                           false, 1.0f, msg, sizeof(msg));
+    return len > 0 && bc_parse_state_update(msg, len, &su) && su.has_cloak && su.cloaked;
+}
+TEST(players_are_told_that_a_ship_cloaks)
+{
+    ASSERT(hunter());
+    bc_peer_t *p = &g_peers.peers[bc_script_ship_named("Hunter")->slot];
+    ASSERT(!told_cloaked(p));
+    ASSERT(runs("Fly", "Hides") && told_cloaked(p));
+    cloak_goes(p, 1.0f);
+    ASSERT(runs("Fly", "Hidden"));
+    LOGS("1100");
+    cloak_goes(p, 10.0f);                                   /* and it stays so, with power */
+    ASSERT(runs("Fly", "Hidden") && told_cloaked(p) && !bc_cloak_shields_active(&p->ship));
+    LOGS("1010");
+    ASSERT(runs("Fly", "Shows") && runs("Fly", "Hidden") && !told_cloaked(p));
+    LOGS("0001");
+    cloak_goes(p, 10.0f);
+    ASSERT(runs("Fly", "Hidden") && bc_cloak_shields_active(&p->ship));
+    LOGS("0000");
+    /* Short of power it comes out by itself. */
+    ASSERT(runs("Fly", "Hides"));
+    cloak_goes(p, 10.0f);
+    ASSERT(p->ship.cloak_state == BC_CLOAK_CLOAKED);
+    for (int i = 0; i < 20 && told_cloaked(p); i++) {
+        p->ship.main_battery = p->ship.backup_battery = 0.0f;
+        p->ship.main_conduit_remaining = p->ship.backup_conduit_remaining = 0.0f;
+        cloak_goes(p, 0.1f);
+    }
+    ASSERT(runs("Fly", "Hidden") && !told_cloaked(p));
+    LOGS("0001");
+}
+
 /* What the first pilot was told of a ship's weapons: the station fires, too. */
 static int says_of(const bc_ship_state_t *ship, u8 opcode, const u8 **last)
 {
@@ -2002,6 +2488,145 @@ TEST(a_ship_fires_as_its_order_says)
     time_goes(3.0f);
     ASSERT_EQ_INT(then, shots(ship));
     ASSERT_EQ_INT(0, says_of(ship, BC_OP_STOP_FIRING, NULL));
+}
+
+/* When the ship's cannons fired within a time: how many at each of those moments */
+static int volleys(const bc_ship_state_t *ship, f32 seconds, f32 when[], int many[], int most)
+{
+    const f32 until = g_game_time + seconds;
+    int n = 0, before = says_of(ship, BC_OP_PULSE_FIRE, NULL);
+    while (g_game_time < until) {
+        time_goes(0.05f);
+        const int now = says_of(ship, BC_OP_PULSE_FIRE, NULL);
+        if (now > before && n < most) { when[n] = g_game_time; many[n++] = now - before; }
+        before = now;
+    }
+    return n;
+}
+
+/* A ship's weapon systems are stepped every 0.33 s. Cannons that fire one at a time fire one
+ * in a step, each in its turn; the others all that can. Steps without a target are lost. */
+TEST(cannons_fire_in_steps)
+{
+    enum { MOST = 40 };
+    for (int single = 0; single < 2; single++) {
+        bc_ship_state_t *ship = hunter();
+        ASSERT(ship && runs("Fly", "Spares"));
+        const bc_script_ship_t *s = bc_script_ship_named("Hunter");
+        bc_ship_class_t *cls = (bc_ship_class_t *)bc_registry_get_ship(&g_registry, ship->class_index);
+        const bc_ship_class_t was = *cls;
+        const i32 pilot = g_peers.peers[1].ship.object_id;
+        const bc_vec3_t middle = { 0.0f, 0.0f, 0.0f };
+        f32 when[3][MOST];
+        int many[3][MOST], n[3], cannons = 0;
+        cls->pulses_single = single != 0;
+        for (int i = 0; i < cls->subsystem_count; i++) {
+            bc_subsystem_def_t *w = &cls->subsystems[i];
+            if (strcmp(w->type, "pulse_weapon")) continue;
+            cannons++;
+            w->max_charge = 5.0f;
+            w->min_firing_charge = w->discharge_rate = 1.0f;
+            w->cooldown_time = 0.1f;
+        }
+        for (int i = 0; i < 3; i++) {
+            time_goes(3.0f);                        /* nine steps without a target */
+            for (int k = 0; k < BC_MAX_PHASER_BANKS; k++) ship->phaser_charge[k] = 5.0f;
+            forget();
+            bc_script_guns_fire_at(s, BC_GUNS_CANNONS, pilot, middle);
+            n[i] = volleys(ship, 1.5f, when[i], many[i], MOST);
+            bc_script_guns_cease(s, BC_GUNS_CANNONS, pilot);
+        }
+        *cls = was;
+        ASSERT(cannons >= 2);
+        for (int i = 0; i < 3; i++) {
+            ASSERT(n[i] >= 4 && n[i] <= 5);
+            for (int k = 0; k < n[i]; k++) {
+                ASSERT_EQ_INT(single ? 1 : cannons, many[i][k]);
+                ASSERT(k == 0 || (when[i][k] - when[i][k - 1] > 0.25f && when[i][k] - when[i][k - 1] < 0.45f));
+            }
+        }
+    }
+}
+
+/* Where in its step a ship's weapon system begins is left to chance: how long the first bolt
+ * takes differs from ship to ship, and is never more than a step. */
+TEST(weapon_systems_begin_anywhere_in_their_step)
+{
+    f32 least = 1.0f, most = 0.0f;
+    for (int ships = 0; ships < 40; ships++) {
+        bc_ship_state_t *ship = hunter();
+        ASSERT(ship && runs("Fly", "Spares"));
+        time_goes(1.0f);
+        for (int k = 0; k < BC_MAX_PHASER_BANKS; k++) ship->phaser_charge[k] = 5.0f;
+        forget();
+        bc_script_guns_fire_at(bc_script_ship_named("Hunter"), BC_GUNS_CANNONS, g_peers.peers[1].ship.object_id,
+                               (bc_vec3_t){ 0.0f, 0.0f, 0.0f });
+        const f32 asked = g_game_time;
+        while (g_game_time - asked < 1.0f && !says_of(ship, BC_OP_PULSE_FIRE, NULL)) time_goes(0.05f);
+        const f32 waits = g_game_time - asked;
+        if (waits < least) least = waits;
+        if (waits > most) most = waits;
+    }
+    printf("(%.2f to %.2f s) ", least, most);
+    ASSERT(most < 0.45f && most - least > 0.12f);
+}
+
+/* Shots of each kind within three seconds, with the target this far off its nose */
+static void shots_at(bc_ship_state_t *ship, f32 degrees, int *bolts, int *torpedoes)
+{
+    const f32 off = degrees * 3.14159265f / 180.0f;
+    bc_ship_place(&g_peers.peers[1].ship, ship->pos.x + 100.0f * sinf(off), ship->pos.y + 100.0f * cosf(off), ship->pos.z);
+    time_goes(2.0f);                                /* what it was at before is over */
+    for (int k = 0; k < BC_MAX_PHASER_BANKS; k++) ship->phaser_charge[k] = 5.0f;
+    bc_script_guns_load(bc_script_ship_named("Hunter"), ship->torpedo_type, true);
+    forget();
+    time_goes(3.0f);
+    *bolts = says_of(ship, BC_OP_PULSE_FIRE, NULL);
+    *torpedoes = says_of(ship, BC_OP_TORPEDO_FIRE, NULL);
+}
+
+/* Only weapons that have to be aimed wait until one of them points at the target. */
+TEST(unaimed_weapons_wait_for_no_angle)
+{
+    for (int unaimed = 0; unaimed < 4; unaimed++) { /* 1: the cannons, 2: the torpedoes, 3: both */
+        bc_ship_state_t *ship = hunter();
+        ASSERT(ship);
+        bc_ship_class_t *cls = (bc_ship_class_t *)bc_registry_get_ship(&g_registry, ship->class_index);
+        const bc_ship_class_t was = *cls;
+        int ahead[2], aside[2], past[2];
+        cls->pulses_unaimed = (unaimed & 1) != 0;
+        cls->torpedoes_unaimed = (unaimed & 2) != 0;
+        for (int i = 0; i < cls->subsystem_count; i++)
+            if (!strcmp(cls->subsystems[i].type, "pulse_weapon")) cls->subsystems[i].max_charge = 5.0f;
+        shots_at(ship, 0.0f, &ahead[0], &ahead[1]);
+        shots_at(ship, 16.0f, &aside[0], &aside[1]); /* past the order's 0.98, within every arc */
+        shots_at(ship, 80.0f, &past[0], &past[1]);
+        *cls = was;
+        printf("(%d: %d %d, %d %d, %d %d) ", unaimed, ahead[0], ahead[1], aside[0], aside[1], past[0], past[1]);
+        ASSERT(ahead[0] > 0 && ahead[1] > 0);
+        ASSERT((aside[0] > 0) == ((unaimed & 1) != 0));
+        ASSERT((aside[1] > 0) == ((unaimed & 2) != 0));
+        ASSERT(past[0] == 0 && past[1] == 0);       /* each still keeps to its arc */
+    }
+}
+
+/* Nobody on and nothing to do for any script: what the server asks for itself every tick is
+ * given back all the same, for as long as it runs. */
+TEST(a_quiet_mission_takes_no_more_memory)
+{
+    ASSERT(hunter());
+    time_goes(5.0f);
+    size_t most = 0;
+    for (int i = 0; i < 2000; i++) bc_script_mission_tick();    /* the clock stands still */
+    const size_t before = py_memory(g_m.vm);
+    for (int i = 0; i < 60000; i++) {
+        bc_script_mission_tick();
+        if (py_memory(g_m.vm) > most) most = py_memory(g_m.vm);
+    }
+    printf("(%u KB, at most %u) ", (unsigned)(before / 1024), (unsigned)(most / 1024));
+    ASSERT(most < before + 2u * 1024 * 1024);
+    time_goes(5.0f);                                /* and the ships still have their orders */
+    ASSERT(waits(1, BC_OP_TORPEDO_FIRE, NULL) + waits(1, BC_OP_PULSE_FIRE, NULL) > 0);
 }
 
 /* Its shots count as a player's do: past the mark, a game they don't concern gets them by name. */
@@ -2185,6 +2810,36 @@ TEST(each_torpedo_loaded_and_fired_is_told_of)
     printf("(%d in the tubes, %d out, %d in) ", ready, fired, loaded);
     ASSERT_EQ_INT(ready, fired);
     ASSERT_EQ_INT(ready, loaded);
+}
+
+/* A wave that gives everybody torpedoes again */
+TEST(a_ship_is_given_all_its_torpedoes_again)
+{
+    bc_ship_state_t *ship = hunter();
+    ASSERT(ship);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, ship->class_index);
+    const bc_script_ship_t *s = bc_script_ship_named("Hunter");
+    const i32 store = cls->torpedo_store[0];
+    int kinds = 0;
+    char want[40];
+    for (int i = 0; i < BC_MAX_AMMO_TYPES; i++) if (cls->torpedo_types[i]) kinds = i + 1;
+    ASSERT(runs("Fly", "Spares") && store > 1);
+    bc_script_guns_fire_ahead(s, first_tube(cls));
+    ASSERT_EQ_INT(store - 1, bc_script_guns_left(s, 0));
+    (void)heard("Fly", "log");
+    ASSERT(runs("Fly", "Stock"));
+    snprintf(want, sizeof(want), "%d of %d kinds", (int)store - 1, kinds);
+    ASSERT(strstr(heard("Fly", "log"), want));
+    ASSERT_EQ_INT(store, bc_script_guns_left(s, 0));
+}
+
+TEST(the_orders_of_many_ships_have_room)
+{
+    ASSERT(hunter());
+    py_budget(g_m.vm, CLOCK_STEPS);
+    const bool good = runs("Fly", "Crowd");
+    py_budget(g_m.vm, CALL_STEPS);
+    ASSERT(good && strstr(heard("Fly", "log"), "2000 at once"));
 }
 
 TEST(what_a_ship_cannot_hit_it_does_not_fire_at)
@@ -2371,6 +3026,41 @@ static bool fleets_meet(const char *one, const char *other)
     bc_server_ships_start();
     return true;
 }
+/* Only those its owner names: a host who adds nothing has none. */
+TEST(the_ships_a_host_adds_come_each_round)
+{
+    memset(g_picked, 0, sizeof(g_picked));
+    ASSERT(bc_script_mission_pick(0, "", g_why, sizeof(g_why)) && bc_script_mission_pick(1, "", g_why, sizeof(g_why)));
+    ASSERT(begin(ADDS));
+    bc_server_ships_start();
+    ASSERT(!strcmp(says("made"), "") && !bc_script_mission_has_picked());
+    ASSERT(!g_peers.peers[FIRST].has_ship);
+
+    memset(g_picked, 0, sizeof(g_picked));
+    g_time_limit = 15;
+    ASSERT(begin(ADDS) && bc_script_mission_pick(0, "Galaxy", g_why, sizeof(g_why)) &&
+           bc_script_mission_pick(1, "Warbird,Warbird", g_why, sizeof(g_why)));
+    bc_server_ships_start();
+    for (int round = 0; round < 2; round++) {
+        ASSERT(!strcmp(says("made"), "Galaxy 0 1, Warbird 1 2, Warbird 2 2"));
+        ASSERT(g_peers.peers[FIRST + 2].has_ship && !g_peers.peers[FIRST + 3].has_ship);
+        ASSERT(bc_script_mission_has_picked());
+        bc_script_mission_renew();
+        bc_server_ships_leave(false);
+        bc_server_ships_start();
+    }
+    char want[64];
+    snprintf(want, sizeof(want), "%d, 1, 1, -1, 15", g_max_players);
+    ASSERT(!strcmp(says("set"), want));
+    g_use_score_limit = false;                          /* kills end the round, not points */
+    const bool begun = begin(ADDS);
+    bc_server_ships_start();
+    g_use_score_limit = true;
+    snprintf(want, sizeof(want), "%d, 1, 0, -1, 15", g_max_players);
+    ASSERT(begun && !strcmp(says("set"), want));
+    g_time_limit = 0;
+}
+
 #define MADE "Galaxy 0 -1 ships.Galaxy, Warbird 1 -2 ships.Warbird, Warbird 2 -2 ships.Warbird"
 
 /* Each round has the ships that were picked, though the script lets go of the list. */
@@ -2430,6 +3120,40 @@ TEST(the_first_to_come_finds_all_picked_ships)
 
 /* Every other game goes on as it was: one without such a script, as all of the game's own modes
  * and a mod's Deathmatch are, and one whose script brings its own ships. */
+/* A ship that a script gave a side is sent with it, as the original does: who plays when it
+ * comes is told, and who joins later; in the next round too. One without has no such number. */
+TEST(players_are_told_which_side_a_ship_is_on)
+{
+    static const char *const NAME[] = { "Galaxy 0", "Warbird 1", "Warbird 2" };
+    ASSERT(fleets_meet("Galaxy", "Warbird,Warbird"));
+    for (int round = 0; round < 2; round++) {
+        for (int viewer = 1; viewer <= 2; viewer++) {
+            ASSERT_EQ_INT(3, waits(viewer, BC_OP_OBJ_CREATE_TEAM, NULL));
+            ASSERT_EQ_INT(0, waits(viewer, BC_OP_OBJ_CREATE, NULL));
+        }
+        for (int k = 0; k < 3; k++) {
+            const u8 *m = NULL;
+            bc_server_ships_put(FIRST + k, (bc_vec3_t){ 10.0f, 20.0f, 30.0f });     /* moved, it keeps its side */
+            forget();
+            ASSERT(bc_send_ship_as_it_is(1, FIRST + k));
+            ASSERT_EQ_INT(1, waits(1, BC_OP_OBJ_CREATE_TEAM, &m));
+            ASSERT_EQ_INT(k ? 0xFE : 0xFF, m[2]);
+            ASSERT_EQ_INT(g_peers.peers[FIRST + k].ship.object_id, long_at(m + 7));
+            ASSERT(m[47] == strlen(NAME[k]) && !memcmp(m + 48, NAME[k], m[47]));
+        }
+        bc_script_mission_renew();
+        bc_server_ships_leave(false);
+        forget();
+        bc_server_ships_start();
+    }
+    /* A ship in the same place of a round without sides */
+    ASSERT(round_begins(WAVES));
+    forget();
+    time_goes(6.0f);
+    ASSERT_EQ_INT(2, waits(1, BC_OP_OBJ_CREATE, NULL));
+    ASSERT_EQ_INT(0, waits(1, BC_OP_OBJ_CREATE_TEAM, NULL));
+}
+
 TEST(other_rounds_wait_as_they_did)
 {
     bc_script_mission_stop();
@@ -2573,6 +3297,7 @@ TEST_MAIN_BEGIN()
     snprintf(LISTENS, sizeof(LISTENS), "%s%s", EAR, EAR_CALLS);
     RUN(trying_it_out_makes_nothing);
     RUN(its_starbase_stands_where_the_script_puts_it);
+    RUN(a_place_that_is_no_number_or_too_far_is_refused);
     RUN(its_waves_come_when_it_says);
     RUN(wrecks_go_one_a_tick);
     RUN(who_joins_is_told_what_the_script_says);
@@ -2596,12 +3321,14 @@ TEST_MAIN_BEGIN()
     RUN(who_chose_a_team_is_said_by_the_server);
     RUN(a_new_game_is_left_alone_for_a_while);
     RUN(hits_are_told_apart_and_one_that_hangs_is_ended);
+    RUN(what_new_ships_take_is_spread_over_ticks);
     RUN(its_station_fires_at_whom_the_script_names);
     RUN(a_script_sends_only_scripts_messages);
     RUN(more_ships_than_there_is_room_for_are_not_made);
     RUN(one_that_does_not_run_stops_the_start);
     RUN(who_is_called_for_an_event);
     RUN(what_a_handler_imports_is_read_at_the_start);
+    RUN(what_a_ship_attacks_with_is_read_at_the_start);
     RUN(an_object_of_a_script_hears_of_events);
     RUN(its_clocks_ring_and_what_it_looks_at_is_looked_at);
     RUN(what_a_script_lets_go_of_is_over_at_once);
@@ -2619,9 +3346,24 @@ TEST_MAIN_BEGIN()
     RUN(who_hurt_it_most_is_not_forgotten);
     RUN(an_order_is_built_of_its_blocks);
     RUN(a_ship_picks_its_target);
+    RUN(shields_are_as_good_as_their_weakest_side);
+    RUN(players_are_told_that_a_ship_cloaks);
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
+    RUN(ships_of_a_script_that_meet_are_hurt);
+    RUN(a_ship_nobody_steers_yet_drifts_off_when_hit);
+    RUN(a_mission_calls_itself_later);
+    RUN(a_script_hears_of_ships_of_a_side_that_meet);
+    RUN(a_script_ship_lost_by_running_into_another_is_nobodys_kill);
+    RUN(a_scripts_ship_is_harmed_by_a_nebula_and_a_planet);
+    RUN(a_free_place_is_free_of_planets_too);
+    RUN(a_search_for_a_place_that_finds_none_is_ended);
+    RUN(a_station_without_a_script_is_not_harmed);
     RUN(a_ship_shares_out_its_power);
     RUN(a_ship_fires_as_its_order_says);
+    RUN(cannons_fire_in_steps);
+    RUN(weapon_systems_begin_anywhere_in_their_step);
+    RUN(unaimed_weapons_wait_for_no_angle);
+    RUN(a_quiet_mission_takes_no_more_memory);
     RUN(a_ships_shots_are_counted);
     RUN(a_ship_fires_at_the_target_it_picks);
     RUN(a_target_dropped_while_it_fires_stays_dropped);
@@ -2630,6 +3372,8 @@ TEST_MAIN_BEGIN()
     RUN(a_new_ships_tubes_hold_what_it_carries);
     RUN(it_ceases_at_a_target_a_script_replaces_and_when_it_is_off);
     RUN(each_torpedo_loaded_and_fired_is_told_of);
+    RUN(a_ship_is_given_all_its_torpedoes_again);
+    RUN(the_orders_of_many_ships_have_room);
     RUN(what_a_ship_cannot_hit_it_does_not_fire_at);
     RUN(a_ship_aims_at_a_system);
     RUN(nothing_a_script_asks_of_weapons_does_harm);
@@ -2638,7 +3382,9 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_jumps_to_a_planet_and_as_a_wreck);
     RUN(an_order_that_fails_does_no_harm);
     RUN(the_ships_a_host_picks_come_each_round);
+    RUN(the_ships_a_host_adds_come_each_round);
     RUN(the_first_to_come_finds_all_picked_ships);
+    RUN(players_are_told_which_side_a_ship_is_on);
     RUN(other_rounds_wait_as_they_did);
     RUN(what_a_host_picks_is_looked_at_first);
     RUN(a_side_counts_as_who_did_it);

@@ -314,8 +314,28 @@ def lag():
             validation.HOME, validation.validation_pages.out_of_date, sys.argv = home, old, argv
 
 
+def names():
+    """A real name of a test machine in the records fails the check; the list is outside."""
+    with tempfile.TemporaryDirectory() as tmp:
+        records = os.path.join(tmp, "records")
+        os.makedirs(os.path.join(records, "pages"))
+        listed = os.path.join(tmp, "names.tsv")
+        with open(listed, "w", encoding="utf-8") as f:
+            f.write("zebedee\tmachine-a\n")
+        with open(os.path.join(records, "pages", "one.md"), "w", encoding="utf-8") as f:
+            f.write("flown on machine-a and zebedees\n")
+        yield "a neutral name is let be", validation.name_problems(records, listed) == [], ""
+        with open(os.path.join(records, "pages", "one.md"), "a", encoding="utf-8") as f:
+            f.write("flown on Zebedee.\n")
+        said = validation.name_problems(records, listed)
+        yield "a real name is told with its neutral one", len(said) == 1 and "machine-a" in said[0] \
+            and "zebedee" not in said[0], said
+        yield "no list, nothing looked for", \
+            validation.name_problems(records, os.path.join(tmp, "none")) == [], ""
+
+
 def main():
-    results = list(lag())
+    results = list(lag()) + list(names())
     for name, status, finding, build, want in FINDINGS:
         one = {**check(status), "finding": finding, "build": build}
         found = validation.problems([one], [])
@@ -387,6 +407,10 @@ def main():
                              ("a comma that is not quoted", "a,b\n1,2, 3\n", 1),
                              ("a column too few", "a,b\n1\n", 1)):
         found = validation.misshapen("t.csv", list(csv.DictReader(io.StringIO(text))))
+        results.append((name, len(found) == want, found))
+    for name, text, want in (("differences numbered once", "| DIFF-1 | a |\n| DIFF-2 | b |\n", 0),
+                             ("a difference number used twice", "| DIFF-1 | a |\n| DIFF-1 | b |\n", 1)):
+        found = validation.difference_problems(text)
         results.append((name, len(found) == want, found))
     page = validation.status_page(
         [{**check("Deviation"), "id": "X-77", "action": "a", "milestone": "M1", "finding": "seen",

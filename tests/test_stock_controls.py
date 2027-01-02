@@ -13,6 +13,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 from concurrent.futures import ProcessPoolExecutor
 from unittest import mock
 
@@ -72,6 +73,22 @@ def test_switching_that_fails_ends_the_run():
         assert "nobody" in str(e)
     else:
         raise AssertionError("the block's own failure was lost")
+
+
+def test_games_crashed():
+    """Also counted for a run that failed at a join: run()'s finally once read a count
+    that only the last step set, and died of that in place of saying why."""
+    game = mock.Mock()
+    game.crashes.return_value = 2
+    assert stock_controls.games_crashed([], []) == 0
+    assert stock_controls.games_crashed([1], [game]) == 3
+    # A watched game that fell without a report counts once; one with a report not twice.
+    quiet = mock.Mock()
+    quiet.crashes.return_value = 0
+    sides = {"alpha": quiet, "beta": game}
+    assert stock_controls.games_crashed([], [quiet, game], sides, lambda name: True) == 3
+    game.crashes.side_effect = PermissionError("the report is held")
+    assert stock_controls.games_crashed([1], [game]) is None
 
 
 def test_shared_addresses():
@@ -656,6 +673,51 @@ def test_ineligible_repeats():
         assert "map" in unfit([{"alpha": {"map": "Multi7"}}], {"server": "ours"}, scene)
 
 
+def test_a_ship_after_a_restart_is_held_to_its_own_game():
+    """DIFF-48: where every original flies another player's ship off although it stands
+    in its own game, ours has to have it where that game does, and is different if not."""
+    def screen(beta):
+        ships = {name: {"at": at, "hull": None, "shields": None, "dead": "0", "gear": None,
+                        "id": None} for name, at in (("Alpha", [0.0, 0.0, 0.0]),
+                                                     ("Beta", beta))}
+        return {"state": "flying", "silent": 0.0, "messages": [], "scores": "",
+                "players": "2:Alpha,3:Beta", "ships": ships}
+
+    still, off = [0.0, 30.0, 0.0], [0.0, -170.0, 0.0]
+
+    def run(alpha_has):
+        return [{"alpha": screen(still), "beta": screen(still)},
+                {"alpha": screen(alpha_has), "beta": screen(still)}]
+
+    def grade(originals, ours, first="restart"):
+        rules = [{"do": do, "look": "place", "events": []} for do in (first, "wait")]
+        judged = set()
+        out = list(stock_controls.grade(
+            rules, {}, [*originals, ours], [["Alpha", "Beta"]] * 2,
+            [str(n) for n in range(len(originals) + 1)], {},
+            stock_controls.collections.Counter(), own_game=judged))
+        lines = [line for _, numbers, path, _ in out
+                 for line in numbers[0] + numbers[1] + path[0] + path[1]]
+        return lines, judged
+
+    flown_off = [run(off), run(off), run(off)]
+    wrong, judged = grade(flown_off, run(still))
+    assert not wrong and judged, wrong      # neither different nor unclear
+    # ours wrong: where the originals have it, or anywhere else, is a difference
+    for at in (off, [0.0, 40.0, 0.0]):
+        wrong, _ = grade(flown_off, run(at))
+        assert any("from its own game's (DIFF-48)" in line for line in wrong), at
+    # before a restart, and where one original has it right, the originals are the measure
+    assert not grade(flown_off, run(off), first="wait")[1]
+    wrong, judged = grade([run(off), run(still), run(off)], run(still))
+    assert not judged and not any("path" in line for line in wrong), wrong
+    # the distance does not tell two runs' readings apart
+    read = [stock_controls.readings([(([line], []),)]) for line in grade(
+        flown_off, run([0.0, 40.0, 0.0]))[0] + grade(flown_off, run([0.0, 41.0, 0.0]))[0]
+        if "path" in line]
+    assert len(read) == 2 and read[0] == read[1], read
+
+
 def test_path_reading():
     """A path is one reading per screen and ship: the distance does not tell two apart."""
     def read(n, way):
@@ -970,6 +1032,23 @@ def test_a_later_order_that_fails():
         assert game.given == ([] if fails or seconds else ["selfdestruct"])
 
 
+def test_bots_that_come_in_later_need_no_pilot():
+    def broken():
+        raise RuntimeError("no bot")
+    came = []
+    for seconds, join, answer in (
+            (0, lambda: came.append(1), "scheduled"),
+            (0, broken, "failed: no bot"),
+            (600, lambda: came.append(2), "failed: the scene ended before it was due")):
+        step = {"what": "later", "answer": "scheduled"}
+        pending = stock_controls.join_later(seconds, join)
+        if not seconds:
+            pending[0].join()
+        stock_controls.settle_later([(step, pending)])
+        assert step["answer"] == answer, step
+    assert came == [1]
+
+
 def test_an_answer_is_waited_for_reading_each_line_once():
     looked = []
 
@@ -1043,27 +1122,33 @@ def play(name):
     scene, steps = scenes.SCENES[name][0], []
     there = list(scene["players"])
     numbers = dict(NUMBERS)
+    # a third player is listed and scored only where the scene grades their score
+    if any(e.split()[:2] in (["Gamma", k] for k in ("kills", "deaths", "points"))
+           for r in scene["steps"] for e in r["events"]):
+        numbers["Gamma"] = 4
     ships = {n: {"gear": {"power": ["100"] * 12}, "hull": 100.0, "shields": [100.0] * 6,
                  "at": [0.0, 0.0, 0.0], "id": 1, "dead": "0"} for n in NUMBERS}
-    score = {n: {"kills": 0, "deaths": 0, "points": 0} for n in NUMBERS}
+    score = {n: {"kills": 0, "deaths": 0, "points": 0} for n in numbers}
     state, bots = "flying", []
     removed = set()         # out of every list, its own game still on a screen
     for rule in scene["steps"]:
-        heard = {n: [] for n in NUMBERS}
+        heard = {n: [] for n in numbers}
         words = rule["do"].split()
         if words[0] == "stall" and f"{words[1]} gone" in rule["events"]:
             removed.add(words[1])
-        if words[0] in ("join", "return") and words[1] in NUMBERS:  # others: no screen graded
+        if words[0] in ("join", "return") and words[1] in numbers:  # others: no screen graded
             there.append(words[1])
-        elif words[0] == "leave" and words[1] not in NUMBERS:
+            if words[2:] == ["with", "Gamma"] and "Gamma" in numbers:
+                there.append("Gamma")
+        elif words[0] == "leave" and words[1] not in numbers:
             pass
         elif (words[0] in ("leave", "drop", "close", "kill") or words[:2] == ["host", "boot"]) \
-                and words[-1] in NUMBERS:
+                and words[-1] in numbers:
             there.remove(words[-1])
             numbers[words[-1]] += 1         # the next one to come gets another
         for event in rule["events"]:
             who, *what = event.split()
-            if who not in NUMBERS and who != "round":      # a bot of a crowd
+            if who not in numbers and who != "round":      # a bot of a crowd
                 if what[0] == "here":
                     bots.append(who)
                 elif who in bots:
@@ -1075,7 +1160,7 @@ def play(name):
             elif what[0] == "shield" and what[2] == "falls":
                 ships[who]["shields"][int(what[1])] -= 16.0
             elif what[0] in ("kills", "deaths"):
-                score[who][what[0]] += int(what[1])
+                score[who][what[0]] += int({"rise": "1", "fall": "-1"}.get(what[1], what[1]))
             elif what[0] == "points":
                 score[who]["points"] += 1600 if what[1] == "rise" else -1600
             elif what[0] == "hears":
@@ -1648,8 +1733,10 @@ def scene_by_itself(name):
     whole = compare(name, run, run, starbase=middle)
     if not any(r["events"] for r in steps):
         return name, whole, None
-    if name == "contribreturns":
-        return name, whole, None    # by packets too; flown before its events named the leave
+    if name in ("contribreturns", "leaveralive", "leaverwreck", "leaverbeam", "leaverseat",
+                "leaverseatfree", "twoback", "twobackapart"):
+        # by packets too, or by what the shots did; flown before its events named the leave
+        return name, whole, None
     # What the screens listed was held together just above and is the same for every step.
     with mock.patch.object(stock_controls.world_check, "against_originals", return_value=[]):
         return name, whole, [
@@ -1745,6 +1832,23 @@ def test_watch_join():
         assert len([x for x in os.listdir(folder) if x.endswith(".png")]) == 3
 
 
+def test_silent_games(results):
+    """A game still running and long silent at a scene's end has hung."""
+    class Game:
+        def __init__(self, role, folder, ended=None):
+            self.role, self.folder = role, folder
+            self.process = type("P", (), {"poll": lambda s: ended})()
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "pilot.cfg")
+        with open(path, "w", encoding="utf-8"):
+            pass
+        said = [Game("client", folder), Game("dedi", folder), Game("client2", folder, ended=0)]
+        results.append(stock_controls.silent(said) == [])
+        os.utime(path, (time.time() - 60, time.time() - 60))
+        results.append(stock_controls.silent(said) == ["client"])
+
+
 def main():
     # A hundred scenes and the cases take minutes in a row
     with ProcessPoolExecutor(4) as together:
@@ -1753,18 +1857,53 @@ def main():
         return checks(ahead, scenes_ahead)
 
 
+def ships_the_host_adds(check):
+    """The pilot presses a mod's own buttons once for every ship, and only where there are any."""
+    with open(os.path.join(os.path.dirname(stock_controls.__file__), "stock_pilot", "Local.py"),
+              encoding="latin-1") as f:
+        text = f.read().replace("\r\n", "\n")
+    text = text[text.index("g_bAdded = 0\n"):]
+    text = text[:text.index("\n\n\n")]
+
+    def added(mission, menus=()):
+        pressed, orders = [], {"team1ships": "5,7", "team2ships": "9"}
+        module = types.SimpleNamespace(g_iSpecies=0)
+        for name in mission:
+            setattr(module, name, lambda name=name: pressed.append((name, module.g_iSpecies)))
+        sys.modules["Made.Mission"] = module
+        space = {"Order": lambda word, other: orders.get(word, other), "Log": lambda *_: None,
+                 "string": types.SimpleNamespace(split=str.split, atoi=int)}
+        exec(text, space)
+        try:
+            for _ in range(2):
+                space["Added"](types.SimpleNamespace(__name__="Made.MissionMenus",
+                                                     **dict.fromkeys(menus)))
+        finally:
+            del sys.modules["Made.Mission"]
+        return pressed
+    check("each ship is added once", added(("AddToTeam1", "AddToTeam2")),
+          [("AddToTeam1", 5), ("AddToTeam1", 7), ("AddToTeam2", 9)])
+    check("a mode without such buttons", added(()), [])
+    check("a mode with a list of its own", added(("AddToTeam1", "AddToTeam2"), ("groupTeam1",)), [])
+
+
 # scenes with a ship the original game does not have
 OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground", "breenhit",
             "breendown", "boprearmod", "krenimhit", "krenimdown", "krenimlast", "wavedefense",
             "wavebase", "captainsfight",
             "aideathmatch", "aideathmatchfleet",
             "aideathmatchscreen", "aideathmatchwindow", "wavewhole", "wavetwice",
-            "aidmliveone8", "aidmlivetwo8", "aidmlivewindow8", "aidmhits", "orionborg", "orionbreen",
+            "aidmliveone8", "aidmlivetwo8", "aidmlivewindow8", "aidmhits", "aidmplanet",
+            "orionborg", "orionbreen",
             "orionbreenklingon", "orionplasma", "orionround",
             "orionbreenborg", "orionfmpa", "orionhellbore", "orionsnare", "orionweb",
             "orionroundfirst", "orionroundfilm", "orionsidesfrags", "orionteamfrags",
             "orionentbird", "orionentnx", "orionentraptor", "orionfest7", "orionfest8",
             "orionfilmalone", "orionfilmkill", "orionteams10",
+            "orionaidmalone", "orionaidmadds", "orionaidmcrowd", "orionaidmaddsfilm",
+            "orionaidmaddsfirst", "orionwaves", "orionwavesfilm", "orionwavesfirst", "captainduel",
+            "orionbanks", "orionbeamslong", "orionbeamsshort", "orionentnxhits",
+            "orionaidmduel", "aidmrectangle", "aidmcube",
             "orionbasefires", "orionbasefiresfilm", "orionbasehits", "orionsiege", "orionsiegefilm",
             *(f"orionmap{n:02}" for n in range(1, 37) if n not in (16, 21)))
 
@@ -1776,6 +1915,7 @@ def checks(verdicts, by_scene):
         results.append(got == want)
         print("ok  " if got == want else f"FAIL ({got} instead of {want})", name)
 
+    test_games_crashed()
     test_shared_addresses()
     test_switching_that_fails_ends_the_run()
     test_watch_join()
@@ -1784,6 +1924,7 @@ def checks(verdicts, by_scene):
     test_an_answer_is_waited_for_reading_each_line_once()
     test_past_ghosts()
     test_ghost_no_number()
+    test_a_ship_after_a_restart_is_held_to_its_own_game()
     test_past_returns()
     test_ghost_place()
     test_server_rounds()
@@ -1884,6 +2025,28 @@ def checks(verdicts, by_scene):
               INCONCLUSIVE if name in OF_A_MOD else MATCHED)
         if idle is not None:
             check(f"{name}: no step may come to nothing on both", idle, [])
+    # What a mod's copy lacks is made, and what the original wrote comes along
+    with tempfile.TemporaryDirectory() as lab, tempfile.TemporaryDirectory() as out:
+        setup = {"folders": ["scripts/Waves/Empty"], "keep": ["scripts/made.pyc", "scripts/not.pyc"]}
+        stock_controls.empty_folders(setup, lab)
+        check("the empty folders are in every copy",
+              [os.path.isdir(os.path.join(lab, copy, "scripts", "Waves", "Empty"))
+               for copy in ("client", "client2", "dedi")], [True] * 3)
+        with open(os.path.join(lab, "dedi", "scripts", "made.pyc"), "wb") as f:
+            f.write(b"made")
+        stock_controls.bring_kept(setup, lab, out)
+        check("what it wrote is kept", os.listdir(out), ["made.pyc"])
+        for name in ("../beside", "scripts/../../beside", os.path.abspath(out), "."):
+            for act in (lambda: stock_controls.empty_folders({"folders": [name]}, lab),
+                        lambda: stock_controls.bring_kept({"keep": [name]}, lab, out)):
+                try:
+                    act()
+                    said = "done"
+                except ValueError:
+                    said = "refused"
+                check(f"a scene does not lead out of the game: {name}", said, "refused")
+        check("and nothing was made there", sorted(os.listdir(lab)), ["client", "client2", "dedi"])
+    ships_the_host_adds(check)
     # Both servers are told of the same ships nobody flies: ours by name, the original by number
     with tempfile.TemporaryDirectory() as data:
         for number, name in ((7, "Falke"), (9, "Habicht"), (12, "Turm")):
@@ -2089,6 +2252,7 @@ def checks(verdicts, by_scene):
     test_nothing_is_excused_between_originals()
     test_tractor_announced()
     test_orders_name_one_system()
+    test_bots_that_come_in_later_need_no_pilot()
     results.append(True)
 
     test_ineligible_repeats()
@@ -2101,6 +2265,7 @@ def checks(verdicts, by_scene):
     test_fine_time()
     test_names()
     test_confirm_readings()
+    test_silent_games(results)
     results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")

@@ -227,6 +227,7 @@ static void usage(const char *prog)
         "  --clock-fix        Offer it with the part against the round clock that\n"
         "                     runs ever faster, too. One question for both\n"
         "  --no-clock-fix     Do not (default)\n"
+        "  --no-warp-beam-guard  Beams on warping ships, as the original\n"
         "  --keep-wrecks      Leave a wreck on the others' screens even where it keeps\n"
         "                     them from seeing its player's or seat's next ship\n"
         "                     right, and start a newcomer while the seat's wreck\n"
@@ -328,6 +329,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--no-collision", false },
     { "--keep-wrecks", false },
     { "--mend-first-switch", false },
+    { "--no-warp-beam-guard", false },
     { "--fresh-music", false },
     { "--no-fresh-music", false },
     { "--clock-fix", false },
@@ -584,6 +586,7 @@ int main(int argc, char **argv)
     g_friendly_fire  = g_server_cfg.friendly_fire;
     g_clear_wrecks   = g_server_cfg.clear_wrecks;
     g_mend_first_switch = g_server_cfg.mend_first_switch;
+    g_warp_beam_guard = g_server_cfg.warp_beam_guard;
     g_fresh_music    = g_server_cfg.fresh_music;
     g_all_maps       = g_server_cfg.all_maps;
     g_all_systems    = g_server_cfg.all_systems;
@@ -734,6 +737,8 @@ int main(int argc, char **argv)
             g_clear_wrecks = false;
         } else if (strcmp(argv[i], "--mend-first-switch") == 0) {
             g_mend_first_switch = true;
+        } else if (strcmp(argv[i], "--no-warp-beam-guard") == 0) {
+            g_warp_beam_guard = false;
         } else if (strcmp(argv[i], "--fresh-music") == 0) {
             g_fresh_music = true;
         } else if (strcmp(argv[i], "--no-fresh-music") == 0) {
@@ -1474,7 +1479,8 @@ int main(int argc, char **argv)
     if (g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
         g_system_table[g_system_index].key) {
         snprintf(g_info.system, sizeof(g_info.system), "%s",
-                 g_system_table[g_system_index].key);
+                 bc_rotation_listed_system(g_system_table[g_system_index].key,
+                                           g_system_table[g_system_index].name));
         snprintf(g_info.maptitle, sizeof(g_info.maptitle), "%s",
                  g_all_maps ? "All maps" : g_system_table[g_system_index].name);
     } else {
@@ -1762,7 +1768,7 @@ int main(int argc, char **argv)
                     if (i < BC_BASE_SLOT || !bc_script_mission_flies(i, dt))
                         bc_ship_follow_tick(&p->ship, cls,
                                             bc_ship_engine_power(&p->ship, cls), dt);
-                    if (i < BC_BASE_SLOT && !bc_world_step(i, dt)) continue;
+                    if (!bc_world_step(i, dt)) continue;
 
                     /* Shield recharge */
                     bc_combat_shield_tick(&p->ship, cls, 1.0f, dt);
@@ -1787,9 +1793,7 @@ int main(int argc, char **argv)
                     bc_combat_charge_step(&p->ship, cls, 1.0f, cannons_dt);
 
                     /* Cloak state machine (energy-failure auto-decloak) */
-                    f32 clk_eff = bc_powered_efficiency(&p->ship, cls, "cloak");
-                    int shields = bc_cloak_step(&p->ship, cls, clk_eff, dt);
-                    if (shields) bc_cloak_switches_shields(&p->ship, cls, shields > 0);
+                    bc_cloak_run(i, cls, dt);
 
                     /* Repair, three times a second like the weapons: a ship that burns is
                      * hurt all the time, and would be repaired and reported as often.
@@ -1822,6 +1826,7 @@ int main(int argc, char **argv)
                 bc_wrecks_tick();
                 bc_seat_wait_tick();
                 bc_updates_bounce(dt);
+                bc_script_ships_collide(dt);
 
                 bc_stel_part("us.world");
 

@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| OpenBC wire inventory |  | 6 | 22 |  |  | 17 |  | 45 |
+| OpenBC wire inventory |  | 6 | 21 | 1 |  | 17 |  | 45 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -34,8 +34,8 @@
 | [TX-0x2C](../checks/TX-0x2C.md) | To renew | Measured: the messages of both servers compared | Chat reaches everybody, the sender included, as on the original. |
 | [TX-0x2D](../checks/TX-0x2D.md) | To renew | Measured: the messages of both servers compared | Team chat reaches the team, the sender included, as on the original. |
 | [TX-0x35](../checks/TX-0x35.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
-| [TX-0x38](../checks/TX-0x38.md) | To renew | Measured: the messages of both servers compared | The end of a game is announced to the same players as by the original; a player's own such message is passed to nobody by either. |
 | [TX-0x41](../checks/TX-0x41.md) | To renew | Measured: the messages of both servers compared | A player's choice of team reaches everybody as on the original. |
+| [TX-0x38](../checks/TX-0x38.md) | Different | Measured in paired games, not complete | The end of a game goes to players in the game on ours; the original also sends it to somebody still joining. Most likely nothing a player sees. A player's own is passed to nobody by either. |
 | [TX-0x02](../checks/TX-0x02.md) | In progress | Recorded notes, no paired runs | Ship creation messages look alike. What a newcomer gets is not yet compared field by field. |
 | [TX-0x03](../checks/TX-0x03.md) | In progress | Recorded notes, no paired runs | A player's ship creation is passed on alike. What a newcomer gets is not yet compared field by field. |
 | [TX-0x06](../checks/TX-0x06.md) | In progress | Recorded notes, no paired runs | Repair and death events look alike; ours sent a few to only one player, which is not explained. |

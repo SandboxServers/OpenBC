@@ -32,6 +32,18 @@
 
 #define BC_PLACE_WARPING 0xFF
 
+/* A warp on the original's host, in seconds from its game's order: the ship is invincible
+ * from the warp effect's start and until the arrival is over, and is in the warp set from
+ * the effect's flash. */
+#define BC_WARP_INVINCIBLE_AFTER 1.0f
+#define BC_WARP_SET_AFTER        3.5f
+/* When the original's warping ship is out of reach. It stands where it was for about 1.2 s
+ * after the warp message, then the warp effect throws it 100 units and more within 0.2 s
+ * (read from recordings of an original server: docs/validation/warp-reachable.md). We do
+ * not fly that path: a named approximation. A shot that chases the ship past this moment
+ * may hit on the original and does not on ours. */
+#define BC_WARP_GONE_AFTER       1.2f
+
 typedef struct {
     int        class_index;      /* index into registry->ships[] */
     i32        object_id;
@@ -43,7 +55,9 @@ typedef struct {
      * bc_same_place(). */
     u8         place;
     u8         warp_to;          /* where it will be, while place is BC_PLACE_WARPING */
+    u8         warp_from;        /* where it was, see bc_shot_place() */
     f32        warp_left;        /* seconds */
+    f32        warp_for;         /* seconds the way has taken so far */
     /* Out of warp, and the arrival not over: as long as this, nothing destroys the ship.
      * The original's warp engines keep it invincible until then. */
     f32        arriving;         /* seconds */
@@ -178,6 +192,14 @@ typedef struct {
 /* Whether two things at these places can meet: see, hit, bump or hurt each other. A
  * ship on the way to another place meets nothing. */
 static inline bool bc_places_meet(u8 a, u8 b) { return a == b && a != BC_PLACE_WARPING; }
+/* Where torpedoes, pulse shots and another's tractor beam find a ship, and where its own
+ * are fired: where it left, until BC_WARP_GONE_AFTER. Beams do not: they are stopped at
+ * once, see stop_beams_of_warp(). */
+static inline u8 bc_shot_place(const bc_ship_state_t *s)
+{
+    return s->place == BC_PLACE_WARPING && s->warp_for < BC_WARP_GONE_AFTER ? s->warp_from
+                                                                            : s->place;
+}
 static inline bool bc_same_place(const bc_ship_state_t *a, const bc_ship_state_t *b)
 {
     return bc_places_meet(a->place, b->place);
