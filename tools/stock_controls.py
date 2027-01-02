@@ -1095,8 +1095,13 @@ def run(a):
                     raise SystemExit("the server's rounds did not go on")
                 watch(0.2)
             watch(after)
-        alpha = join_alpha()
-        beta = join_beta() if "Beta" in scene["players"] else None
+        # "beta_first": the two come in the other order, and the first is then Beta.
+        if setup.get("beta_first"):
+            beta = join_beta()
+            alpha = join_alpha()
+        else:
+            alpha = join_alpha()
+            beta = join_beta() if "Beta" in scene["players"] else None
         watch(5)
         # A bot has no game to look into: it is no side.
         sides = {"alpha": alpha, **({"beta": beta} if beta and a.other == "client" else {})}
@@ -1119,7 +1124,8 @@ def run(a):
             step = {"what": what, "began": game_clock.now()}
             if words[0] == "restart":
                 # Only the host has a button for it; to ours the first player is that.
-                answer = (alpha if a.server == "ours" else dedi).act("restart")
+                first = beta if setup.get("beta_first") else alpha
+                answer = (first if a.server == "ours" else dedi).act("restart")
             elif "until the round is over" in what:
                 began = game_clock.now()
                 ended = lambda f, after=began: (f[2] == "state" and
