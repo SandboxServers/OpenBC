@@ -1520,6 +1520,13 @@ def run(a):
             json.dump(done, f, indent=1)
         for log, g in flown.items():        # what a game that closed wrote of it
             g.keep_reports(path(log + ".rpt"))
+        gaps = {log: g.dropped for log, g in flown.items() if getattr(g, "dropped", 0)}
+        if gaps:                    # by log: lines the pilot wrote and nobody read
+            about["log lines lost"] = gaps
+        failed = {log: g.reader_failed for log, g in flown.items()
+                  if getattr(g, "reader_failed", None)}
+        if failed:
+            about["log reader failed"] = failed
         lost = {log: g.lost for log, g in flown.items() if g.lost}
         if lost:                    # by log: whose ship was at no place, and from when
             about["no number"] = lost
