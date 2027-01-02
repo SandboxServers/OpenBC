@@ -8,7 +8,7 @@
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [NET-09](../checks/NET-09.md) | To renew | Measured in paired games | A player whose router changes their port mid-match plays on, as on the original. Waiting for the pilot's proof. |
+| [NET-09](../checks/NET-09.md) | To renew | Measured in paired games | A player whose router changes their port mid-match plays on, as on the original. |
 | [NET-11](../checks/NET-11.md) | To renew | Measured: the messages of both servers compared | An idle player's line is kept the same way: one small message every five seconds, each way. |
 | [NET-13](../checks/NET-13.md) | To renew | Measured: the messages of both servers compared | The two unused message types never appear in any recorded game traffic. |
 | [NET-01](../checks/NET-01.md) | Different | Recorded notes, no paired runs | Connecting looks the same on the wire; the original repeats each receipt nine times, ours sends it once. |

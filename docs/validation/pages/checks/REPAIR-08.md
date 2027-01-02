@@ -1,4 +1,4 @@
-# REPAIR-08: After a hit, both players are told to queue the same damaged systems for repair as on the original, each once. Waiting for the pilot's proof.
+# REPAIR-08: After a hit, both players are told to queue the same damaged systems for repair as on the original, each once.
 
 [All checks](../README.md) > [Damage control](../categories/damage-control.md) > REPAIR-08
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-1 January, scene repairtold version 1, three drawn, tapped pairs (da1, db1, dc1), build c24bc48a, rule committed before flying (repair-told.md): shot 1 names parts 1, 6, 7, 8, 9, 13, 16 and 34 once each to owner and other, shot 2 names none, alike in all six; the shield generator the host takes out first is named once as well. Each shot lowers a system and the ship lives. The same systems fall on both; in shot 2 three of them lose 51.8 points on ours and about 37 on the original (a damage difference, held under DAMAGE-05). 2 January: waiting for the pilot's proof. Its runs flew pilot 347f5f79d2a5, never the farm's reference and with no proof found (to be proven); both servers of each pair flew the same one.
+1 January, scene repairtold version 1, three drawn, tapped pairs (da1, db1, dc1), build c24bc48a, rule committed before flying (repair-told.md): shot 1 names parts 1, 6, 7, 8, 9, 13, 16 and 34 once each to owner and other, shot 2 names none, alike in all six; the shield generator the host takes out first is named once as well. Each shot lowers a system and the ship lives. The same systems fall on both; in shot 2 three of them lose 51.8 points on ours and about 37 on the original (a damage difference, held under DAMAGE-05). 2 January: its runs' pilot is proven (pilot-proofs.md), so they count.
 
 **Note:** Added 1 January: no check covered the announcements
 

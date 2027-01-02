@@ -8,7 +8,7 @@
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [MOTION-03](../checks/MOTION-03.md) | To renew | Measured in paired games | Speed, acceleration, braking and turning alike with engines whole, boosted, underpowered, damaged, disabled and under a tractor beam. Waiting for the pilot's proof. |
+| [MOTION-03](../checks/MOTION-03.md) | To renew | Measured in paired games | Speed, acceleration, braking and turning alike with engines whole, boosted, underpowered, damaged, disabled and under a tractor beam. |
 | [MOTION-04](../checks/MOTION-04.md) | To renew | Measured in paired games | A turning ship is hit where the original hits it, with graphics. |
 | [MOTION-01](../checks/MOTION-01.md) | In progress | Recorded notes, no paired runs | Speeding up, stopping and reversing look the same on both. An emergency stop is not tried. |
 | [MOTION-02](../checks/MOTION-02.md) | In progress | Measured in paired games, not complete | Turning looks the same on both, standing and at full speed with a whole ship. Rolling and banking could not be measured. |
