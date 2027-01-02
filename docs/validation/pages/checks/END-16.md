@@ -1,4 +1,4 @@
-# END-16: A round that ends on the clock and restarts behaves like the original.
+# END-16: A round that ends on the clock and restarts behaves like the original. Waiting for the pilot's proof.
 
 [All checks](../README.md) > [Death, scoring and next round](../categories/death-scoring-and-next-round.md) > END-16
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Scene time, three pairs on 0880846 (fights-20261227-m0, q): the same as on the original at every step, with the ships where the original has them. When the round ends is not compared (END-14, END-15)
+Scene time, three pairs on 0880846 (fights-20261227-m0, q): the same as on the original at every step, with the ships where the original has them. When the round ends is not compared (END-14, END-15) 2 January: waiting for the pilot's proof. Its runs flew pilot 24789e, never the farm's reference and with no proof found (no proof; to be flown anew); both servers of each pair flew the same one.
 
 **Test or tool:** tools/stock_controls.py
 

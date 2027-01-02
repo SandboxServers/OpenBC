@@ -8,7 +8,7 @@
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [POWER-02](../checks/POWER-02.md) | To renew | Measured in paired games | Draining and refilling the batteries matches the original, tried with one ship type. |
+| [POWER-02](../checks/POWER-02.md) | To renew | Measured in paired games | Draining and refilling the batteries matches the original, tried with one ship type. Waiting for the pilot's proof. |
 | [POWER-01](../checks/POWER-01.md) | In progress | Measured in paired games, not complete | With every system at full demand, power drains and recovers alike. Single systems and damaged generators are untried. |
 | [POWER-03](../checks/POWER-03.md) | In progress | Measured in paired games, not complete | A newcomer sees a draining ship's batteries as its own player does. A late slider change and low engine power seen at first happen with the original server too. |
 | [POWER-04](../checks/POWER-04.md) | In progress | Measured in paired games, not complete | Power sliders at four settings are reported the same. The extremes, reordering and their effect on the ship are untried. |
