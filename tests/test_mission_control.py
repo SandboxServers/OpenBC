@@ -33,7 +33,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
-from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, outcomes, public, records, repo, scoreboard, seen, sessions, standing, telemetry, views, web  # noqa: E402
+from mission_control import actions, alarms, asked, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, outcomes, public, records, repo, scoreboard, seen, sessions, standing, telemetry, views, web  # noqa: E402
 
 # The board runs git below the others' priority, so as not to disturb flights. On a full machine such a git may wait for
 # minutes, and here it is its answer that counts.
@@ -165,6 +165,23 @@ class Alarms(unittest.TestCase):
             self.assertEqual(told('main-' + first), (True, 2, 3050))
             self.assertEqual(told('main-' + git('rev-parse', 'HEAD')[:8], False), (False, 0, 0))
             self.assertEqual([told(n)[1] for n in ('trial-' + first, 'main-0000000', '')], [None] * 3)
+            # a build with more in it than main had: counted from where it left main, and said to be beside it
+            self.assertEqual(told('main-' + first + '-wreck-warp'), (True, 2, 3050))
+            git('checkout', '-q', '-b', 'own', first)
+            with open(os.path.join(d, 'src/a.c'), 'a') as f:
+                f.write('own\n')
+            git('commit', '-q', '-a', '-m', 'own', at=3500)
+            own = git('rev-parse', 'HEAD')[:8]
+            git('checkout', '-q', 'main')
+            self.assertEqual([builds.behind(c, x) for x in (own, first)], [{'missing': 2, 'since': 3050, 'beside': True}, {'missing': 2, 'since': 3050, 'beside': False}])
+            # and the pages written out of the records
+            self.assertIsNone(builds.ages(c, None)['pages'])
+            change('docs/validation/STATUS.md', 5000, 'pages')
+            change('docs/validation/runs.csv', 6000, 'records')
+            git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+            live = lambda build, server: {'campaign': {'live': {'build': build, 'server': server}}}
+            got = builds.ages(c, {'machines': [live('main-' + first, 'ours'), live('main-' + first, 'ours'), live('other', 'original'), {'campaign': {'live': None}}]})
+            self.assertEqual(got, {'pages': {'made': 5050, 'newer': 1}, 'flying': [{'name': 'main-' + first, 'machines': 2, 'missing': 2, 'since': 3050, 'beside': False}]})
 
     def test_the_schedulers_last_refusal_is_read_from_its_log(self):
         with tempfile.TemporaryDirectory() as d:
@@ -1283,6 +1300,26 @@ class Reading(unittest.TestCase):
             self.assertEqual((got['per_hour'][-1], got['hour_modded']), ([3, 0], 2))
             self.assertEqual([j['modded'] for j in got['queues'][0]['jobs']], [True, False, True])
 
+    def test_what_became_of_a_job(self):
+        """The scheduler says "failed" of everything that did not end well; only its note tells them apart."""
+        says = lambda note, rc=None, **more: flights.ending(dict({'state': 'failed', 'note': note, 'rc': rc}, **more))
+        for note, how in (('cancelled', 'off'), ("refused: its pilot ab is not the references' cd: submit", 'refused'), ('Refused: the tools have no such scene, not x 1 ab', 'refused'),
+                          ('refused: no such job', 'refused'), ('broken off: it was told to end, and did not end by itself', 'cut'), ('broken off: the worker was restarted', 'cut'),
+                          ('broken off: less than 15 GB free', 'cut'), ('alpha was not heard from', 'cut'), ('broken off: the server ended with 3221225477', 'bad'),
+                          ('broken off: 20 joins failed one after another', 'bad'), ('machine too slow: did not keep up', 'bad'), ('ended after too long', 'bad'), ('', 'bad')):
+            self.assertEqual(says(note)[0], how, note)
+        self.assertEqual((says('', 4), says('', 1)), (('bad', 'a game hung'), ('bad', 'the lab’s program ended with code 1')))
+        secret = "broken off: PermissionError: [Errno 13] Permission denied: 'Q:/some/place'"
+        self.assertEqual(says(secret), ('bad', 'a fault of the lab’s own'))       # everybody may read the reason
+        self.assertIsNone(says('', state='queued'))
+        self.assertEqual(says('the hours are up', 0, state='done'), ('done', ''))
+        job = {'state': 'failed', 'note': 'cancelled', 'ended': NOW - 9, 'runner': 'scene'}
+        refused = dict(job, note='refused: its pilot ab', ended=None, submitted=NOW - 50)
+        jobs = [job, job, refused, dict(job, note=''), dict(job, state='done', note=''), dict(job, ended=NOW - 90000), dict(job, state='queued', ended=None)]
+        self.assertEqual(flights.endings(jobs, NOW), {'count': {'done': 1, 'bad': 1, 'cut': 0, 'refused': 1, 'off': 2},
+                         'why': [['bad', 'no reason on record', 1], ['refused', 'its pilot isn’t the one the comparisons use', 1], ['off', 'called off', 2]]})
+        self.assertEqual([j['state'] for j in flights.ended_jobs(jobs + [dict(job, note='alpha was not heard from')])], ['failed', 'done'])
+
     def test_every_fight_that_ended_is_counted_once(self):
         """The scheduler's recordings may lie outside the trees, so its list is what counts for them."""
         with tempfile.TemporaryDirectory() as d:
@@ -1305,7 +1342,8 @@ class Reading(unittest.TestCase):
             of.ends = {'/t/fights-a/x1-ram-ours-r2': (now - 90, 60, False, False), '/t/fights-b/x2-ram-ours': (now - 85, 60, False, False), '/t/fights-a/by-hand': (now - 80, 60, False, False)}
             got = of.look({}, [])
             self.assertEqual((got['per_hour'][-1], got['on_record']), ([3, 1], 4))        # x2 of another folder is another fight
-            self.assertEqual([j['state'] for j in got['queues'][0]['jobs']], ['done', 'bad', 'bad', 'run', 'wait'])
+            self.assertEqual([j['state'] for j in got['queues'][0]['jobs']], ['done', 'bad', 'off', 'run', 'wait'])
+            self.assertEqual(got['day_jobs']['count'], {'done': 2, 'bad': 1, 'cut': 0, 'refused': 0, 'off': 1})      # the long match is a job too
             self.assertEqual(got['hour_kinds'], {'accelerated': 1, '': 2})      # those by hand have no run.json
             self.assertEqual([j['kind'] for j in got['queues'][0]['jobs']][1:], ['drawn', 'headless', 'headless', 'headless'])
             m = machines.farm(c)['machines'][0]
@@ -1676,6 +1714,52 @@ class HowItEnded(unittest.TestCase):
         with unittest.mock.patch.object(outcomes, 'AT_ONCE', 2):
             fresh = outcomes.Outcomes(lambda d: said.get(d))
             self.assertEqual([fresh.look(ended[:5], NOW)[1]['unread'] for _ in range(3)], [1, 0, 0])
+
+
+class AskedFor(unittest.TestCase):
+    """What a scene asked for, beside what happened: by the lab's own judge."""
+    SCENE = {'players': ['Alpha', 'Beta'], 'steps': [
+        {'do': 'fire', 'look': 'hurt', 'events': ['Beta shield 1 falls', 'Alpha target=Beta']},
+        {'do': 'end', 'look': 'lost', 'events': ['Beta deaths +1', 'round over']}]}
+
+    def step(self, shield, target, deaths, state='flying'):
+        ship = lambda gear, shields: {'gear': gear, 'hull': '*', 'shields': shields, 'at': [0, 0, 0], 'id': '5', 'player': None, 'age': 0.1, 'dead': '0'}
+        side = {'ships': {'Alpha': ship('target=' + target, '100,100'), 'Beta': ship('target=Alpha', f'100,{shield}')}, 'scores': f'2:0,3:0 2:0,3:{deaths} ', 'state': state, 'players': '2:Alpha,3:Beta', 'messages': []}
+        return {'alpha': side, 'beta': json.loads(json.dumps(side))}
+
+    def judge(self, steps):
+        import stock_controls
+        return [(x['what'], x['met']) for x in asked.judged(self.SCENE, steps, stock_controls)]
+
+    def test_the_labs_judge_says_what_happened(self):
+        what = ['Beta’s rear shield is hit', 'Alpha targets Beta', 'Beta is destroyed', 'the round ends']
+        self.assertEqual(self.judge([self.step(60, 'Beta', 0), self.step(60, 'Beta', 1, 'round over')]), list(zip(what, [True] * 4)))
+        self.assertEqual(self.judge([self.step(100, '-', 0), self.step(100, '-', 0)]), list(zip(what, [False] * 4)))
+        self.assertEqual(self.judge([self.step(60, 'Beta', 0)]), list(zip(what, [True, True, False, False])))         # it ended before
+        unknown = self.step(60, 'Beta', 0)
+        for side in unknown.values():
+            side['ships']['Beta']['shields'] = None
+        self.assertEqual(self.judge([unknown])[0], (what[0], None))
+
+    def test_a_run_that_says_it_itself_is_believed(self):
+        rows = [{'what': 'the towed ship moves', 'wanted': 'at least 20', 'happened': '0.0', 'met': False, 'step': 5}, {'what': 'a', 'met': True}, {'what': 'b', 'met': None}]
+        got = asked.of({'scene': 'tow 1 ab', 'asked': rows}, None)
+        self.assertEqual(got, {'scene': 'tow', 'of': 3, 'met': 1, 'unknown': 1, 'unmet': [rows[0] and {k: rows[0][k] for k in ('what', 'wanted', 'happened', 'step')}]})
+        for run in ({}, {'asked': []}, {'asked': ['x'], 'scene': 'nosuch 1 abcdef12'}):
+            self.assertIsNone(asked.of(run, [{}]))
+        one = dict(got, unmet=[]), dict(got)
+        self.assertEqual(asked.table([(one[1], True, False), (one[0], True, False), (one[1], False, False)]),
+                         [{'scene': 'tow', 'what': 'the towed ship moves', 'wanted': 'at least 20', 'step': 5, 'modded': False, 'ours': [1, 2], 'original': [1, 1]}])
+
+    def test_every_event_of_every_scene_can_be_said(self):
+        import scenes
+        said = {asked.words(e) for versions in scenes.SCENES.values() for v in versions for s in v['steps'] for e in s.get('events', ())}
+        self.assertTrue(said)
+        self.assertEqual([x for x in said if '{}' in x or not x.strip()], [])
+        self.assertEqual([asked.words('Alpha ' + x) for x in ('phasers=1/1', 'tractor=2/0', 'hears 44', 'kills +2')], ['Alpha’s phasers are on', 'Alpha’s tractor beam is off', 'Alpha’s game gets message 44', 'Alpha: kills +2'])
+        name, version = next((n, v[-1]) for n, v in scenes.SCENES.items())
+        self.assertEqual(asked.scene_of(scenes.name_of(name, version)), version)
+        self.assertIsNone(asked.scene_of(name + ' 1 00000000'))
 
 
 class Handover(unittest.TestCase):
