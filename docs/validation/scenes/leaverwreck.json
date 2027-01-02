@@ -1,0 +1,138 @@
+[{
+    "version": 1,
+    "about": "A leaver's wreck: Alpha fires torpedoes at Gamma through Beta's place: with Beta alive, destroyed and still connected, destroyed and gone (three volleys), and back again.",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0,
+            "often": 1,
+            "shots": 1
+        },
+        "Beta": {
+            "apart": 10,
+            "ship": 5,
+            "at": "35 90 0",
+            "team": 0,
+            "shots": 1
+        },
+        "Gamma": {
+            "apart": 10,
+            "ship": 5,
+            "at": "70 180 0",
+            "team": 0
+        },
+        "limits": {}
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {
+        "hull": 3.0,
+        "shield": 5.0
+    },
+    "tolerance_from": "A first guess, to be set from repeats of the original.",
+    "steps": [
+      {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "beta selfdestruct", "watch": 6, "answer": "done", "look": "hurt lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "leave Beta", "watch": 3, "answer": "left", "look": "lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "return Beta", "watch": 8, "answer": "got in", "look": "lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []}
+    ]
+},
+{
+    "version": 2,
+    "about": "A leaver's wreck: Alpha fires torpedoes at Gamma through Beta's place: with Beta alive, destroyed and still connected, destroyed and gone (three volleys), and back again. Version 2: all three on one straight line ahead of Alpha (in version 1 the torpedoes curved past Beta). Beta leaves seconds after the destroyed-and-connected volley, before taking a new ship.",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0,
+            "often": 1,
+            "shots": 1
+        },
+        "Beta": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 90 0",
+            "team": 0,
+            "shots": 1
+        },
+        "Gamma": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 180 0",
+            "team": 0
+        },
+        "limits": {}
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {
+        "hull": 3.0,
+        "shield": 5.0
+    },
+    "tolerance_from": "A first guess, to be set from repeats of the original.",
+    "steps": [
+      {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "beta selfdestruct", "watch": 1, "answer": "done", "look": "hurt lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 5, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "leave Beta", "watch": 3, "answer": "left", "look": "lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []},
+      {"do": "return Beta", "watch": 8, "answer": "got in", "look": "lost", "events": []},
+      {"do": "target Gamma", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Gamma"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt lost", "events": []}
+    ]
+}]

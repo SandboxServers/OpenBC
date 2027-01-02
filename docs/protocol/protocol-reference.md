@@ -31,7 +31,7 @@ Complete table of observed game-level opcodes. Frequency data from the "Battle o
 
 Names, directions and notes were corrected on 1 January 2027 against later recordings of both servers and the server's
 code; the counts are still those of that one trace. What our server does with each message, and which check covers it,
-is in [message reconciliation](coverage.md).
+is in [message reconciliation](coverage.md), and what stays [not known](coverage.md#not-known) below it.
 
 ### C++ Dispatcher Opcodes (0x00 - 0x2A)
 
