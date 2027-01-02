@@ -6099,18 +6099,21 @@ TEST(late_speed_and_up_and_a_lost_whole_position)
                   bc_buf_write_f32(&b, 0.0f) && bc_buf_write_bit(&b, false))
     SAYS(10.0f, 0x01, WHOLE(6.0f));
     SAYS(10.0f, 0x10, bc_buf_write_cf16(&b, 4.0f));
-    SAYS(10.0f, 0x08, bc_buf_write_cv3(&b, 0.0f, 0.0f, 1.0f));
+    SAYS(10.0f, 0x08, bc_buf_write_cv3(&b, 1.0f, 0.0f, 0.0f));
     ASSERT(fabsf(p->ship.told.speed - 4.0f) < 0.1f);
     SAYS(9.0f, 0x10, bc_buf_write_cf16(&b, 1.0f));
-    SAYS(9.0f, 0x08, bc_buf_write_cv3(&b, 1.0f, 0.0f, 0.0f));
+    SAYS(9.0f, 0x08, bc_buf_write_cv3(&b, 0.0f, 0.0f, 1.0f));
     ASSERT(fabsf(p->ship.told.speed - 4.0f) < 0.1f);
-    ASSERT(p->ship.told.up.z > 0.9f);
+    ASSERT(p->ship.told.up.x > 0.9f);
 
     SAYS(10.4f, 0x02, bc_buf_write_cv4(&b, 2.0f, 0.0f, 0.0f));
     ASSERT(fabsf(p->ship.told.pos.x - 8.0f) < 0.1f);
     /* The whole position due at 11 s never comes. */
     SAYS(12.5f, 0x02, bc_buf_write_cv4(&b, 1.0f, 0.0f, 0.0f));
     ASSERT(fabsf(p->ship.told.pos.x - 9.0f) < 0.1f);
+    /* Offsets from one base, not added up. */
+    SAYS(12.7f, 0x02, bc_buf_write_cv4(&b, 1.5f, 0.0f, 0.0f));
+    ASSERT(fabsf(p->ship.told.pos.x - 9.5f) < 0.1f);
     SAYS(13.0f, 0x01, WHOLE(20.0f));
     ASSERT(fabsf(p->ship.told.pos.x - 20.0f) < 0.1f);
 #undef SAYS
