@@ -152,13 +152,12 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 
 /* --- Static combat/utility helpers --- */
 
-/* The player limit MissionInit tells: 8, whatever smaller number the server takes,
- * or the server's own where it takes more, as the original's host sends its own. The
- * captains count: a client only shows it, beside a list that has them on it. */
+/* The player limit MissionInit tells: the server's own, as the original's host sends the
+ * one it has set. The captains count: a client only shows it, beside a list that has them
+ * on it. */
 static int bc_mission_init_total_slots(void)
 {
-    const int all = g_info.maxplayers + bc_captains_seats();
-    return all > BC_MISSION_INIT_PLAYER_LIMIT ? all : BC_MISSION_INIT_PLAYER_LIMIT;
+    return g_info.maxplayers + bc_captains_seats();
 }
 
 /* Return a player's name for log output. Falls back to "slot N" if unnamed. */
