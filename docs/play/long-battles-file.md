@@ -11,6 +11,7 @@ except on a server with the single-player systems, which [can't be played withou
 | Single-player systems | Not a mend: it puts the single-player game's star systems into your Set Course menu. | `--all-systems`, with `--torpedo-fix` |
 | Stations | Not a mend: it adds the Starbase 12 and Vesuvi systems with their stations, and [docking at Starbase 12](#docking-at-starbase-12). | `--stations`, with `--all-systems` |
 | Round end | In BC Remastered's AI Deathmatch, a game in a window can stop at an error console as a round ends. | Nothing of its own: it comes with any of the others where the mod needs it |
+| Torpedo light | About a minute after a ship that fired a torpedo has warped, your game can close with `Runtime Error! R6025`. | `--light-fix` (experimental), which brings the torpedo part too |
 
 They come in the same file and the same box, so you're asked once. The torpedo part has helped with BC Remastered
 ([long battles](../modding/remastered.md#long-battles)) and, tried once, with Orion Delta; the round clock part hasn't
@@ -154,6 +155,17 @@ is passed over. Every other notice goes to the mod as before, and no file of the
 
 A server puts this part in only when it runs a mod whose menu needs it. Without the file, play that mode in full screen:
 the error comes there too, but the game goes on.
+
+## The crash a minute after a warp
+
+*Experimental.* A torpedo lights up the ship that fired it, and the ship it flies at when it is close. When the torpedo
+ends, after up to 60 seconds, the game takes the light off both, but looks for them only in the torpedo's own region. A
+ship that has gone to another region keeps a light that is no more. As your game draws that ship, it can close with
+`Runtime Error! R6025 - pure virtual function call`. It doesn't matter who fired. This is a fault of the original game,
+and it happens on the original server too.
+
+With this part, your game makes its lists of lights anew before each picture, for a little over a minute after any ship
+has changed region. How torpedoes fly, what they hit and the damage they do stay the same.
 
 ## It stays on your PC
 
