@@ -29,7 +29,7 @@ def main():
         with open(os.path.join(folder, "hang.dmp"), "wb"):
             pass
         check("a second dump replaces none", stock_hang.dump_name(folder) == "hang-2.dmp")
-    print(f"=== {sum(CHECKS)}/{len(CHECKS)} passed ===")
+    print(f"{sum(CHECKS)}/{len(CHECKS)} passed")
     return 0 if all(CHECKS) else 1
 
 
