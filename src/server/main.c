@@ -1948,6 +1948,9 @@ int main(int argc, char **argv)
              * acknowledged in time */
             for (int i = 1; i < BC_MAX_PLAYERS; i++) {
                 if (g_peers.peers[i].state == PEER_EMPTY) continue;
+                if (bc_ack_again_put(&g_peers.peers[i].ack_again,
+                                     &g_peers.peers[i].outbox, bc_ms_now()) > 0)
+                    LOG_TRACE("send", "slot=%d acknowledgements said again", i);
                 bc_flush_peer(i);
                 bc_resend_overdue(i, now);
             }

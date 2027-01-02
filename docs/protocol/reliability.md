@@ -53,6 +53,10 @@ The flags byte of an ACK:
 The server acknowledges at once and puts the ACK in its next packet. It acknowledges a repeat again without handling
 it again.
 
+As the original does, it then says each ACK eight more times, about 0.68 s apart, so that on a line that loses packets
+the sender seldom has to send its message again. At most 64 are held per player. Code:
+[`ack_again.c`](../../src/server/network/ack_again.c).
+
 ## Resending
 
 An unacknowledged message is sent again after 1, 2, 3, 4 and 5 seconds, then after 1 again, and so on, counted from
