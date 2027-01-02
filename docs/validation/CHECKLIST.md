@@ -313,11 +313,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | Do | Expect | Start from | Status |
 |---|---|---|---|---|
-| OPS-01 | Cross CLI, configuration and defaults for name, port, mission, system, capacity, limits, collision and master settings | Confirm precedence and effective settings in listing, client and actual match | [test_config.c](../../tests/test_config.c) | Open |
+| OPS-01 | Cross CLI, configuration and defaults for name, port, mission, system, capacity, limits, collision and master settings | Confirm precedence and effective settings in listing, client and actual match | [test_config.c](../../tests/test_config.c) | Proven |
 | OPS-02 | Choose explicit stock data and manifest, then ambiguous, absent, oversized or incomplete registry | Require clear failure or declared fallback, exact loaded counts, no silently reduced simulation | [test_config.c](../../tests/test_config.c) | In progress |
 | OPS-03 | Compare verified stock startup with explicitly unchecked private test profile | Confirm validation status is visible, policy isolation and default restored on restart | [test_config.c](../../tests/test_config.c) | Open |
-| OPS-04 | Run auto restart default 30 seconds, custom delay, disabled zero, early restart and everyone leaving | One next round at intended time, no double reset. Record deviation from stock dedicated behavior | [test_config.c](../../tests/test_config.c) | In progress |
-| OPS-05 | Repeat stock timing with legacy friendly-fire flags, custom kill mode, modules and extensions disabled | No accidental changes to connection profile or base rules. Separate extensions from stock scoring | [test_config.c](../../tests/test_config.c) | Open |
+| OPS-04 | Run auto restart default 30 seconds, custom delay, disabled zero, early restart and everyone leaving | One next round at intended time, no double reset. Record deviation from stock dedicated behavior | [test_config.c](../../tests/test_config.c) | Proven |
+| OPS-05 | Repeat stock timing with legacy friendly-fire flags, custom kill mode, modules and extensions disabled | No accidental changes to connection profile or base rules. Separate extensions from stock scoring | [test_config.c](../../tests/test_config.c) | Proven |
 | OPS-06 | Run quiet, verbose, file logging, tracking, replay recording and no disk logging on supported platforms | Compare behavior and timing, usable records, clean exit and no orphan processes | [test_config.c](../../tests/test_config.c) | In progress |
 | OPS-07 | Repeat decisive smoke tests on native Windows, Linux and supported macOS builds | Record toolchain, warnings, suites, stock interoperability, CPU and sustained tick stability | [test_config.c](../../tests/test_config.c) | Open |
 
