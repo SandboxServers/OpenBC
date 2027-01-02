@@ -1987,6 +1987,15 @@ def Gone(pShip):
 
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed, g_lVolley
+    if sWhat == "collisions":           # 0 or 1, the host only: as its options menu does
+        App.ProximityManager_SetMultiplayerPlayerCollisionsEnabled(string.atoi(lArgs[0]))
+        return "done"
+    if sWhat == "forget":               # this copy alone loses another ship, as if never told
+        for pOther in Ships(pShip):
+            if pOther.GetName() == lArgs[0]:
+                pOther.GetContainingSet().DeleteObjectFromSet(pOther.GetName())
+                return "done"
+        return "no such ship"
     if sWhat == "volley":               # see Volley
         if len(lArgs) > 2:
             g_lVolley = ["turning", lArgs[0], string.atof(lArgs[1]), string.atof(lArgs[2]),
