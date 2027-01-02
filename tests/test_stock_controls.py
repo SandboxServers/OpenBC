@@ -2275,6 +2275,7 @@ def checks(verdicts, by_scene):
     test_path_reading()
     test_confirm()
     test_what_stops()
+    test_a_stopped_game_is_no_clean_run()
     test_capture()
     test_player_name()
     test_quiet_round()
