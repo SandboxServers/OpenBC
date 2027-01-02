@@ -4920,7 +4920,7 @@ void bc_server_blast(int from_slot)
 
 /* --- Set from outside the game --- */
 
-void bc_set_condition(int slot, int hp_index, f32 value)
+void bc_set_condition(int slot, int hp_index, f32 value, const char *by)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
     bc_ship_state_t *ship = &peer->ship;
@@ -4935,7 +4935,7 @@ void bc_set_condition(int slot, int hp_index, f32 value)
     else ship->subsystem_hp[hp_index] = value;
     bc_combat_check_lost(ship, cls);
     if (ship->alive) generate_damage_events(slot, hp_snap, cls);
-    else lose_ship(slot, cls, hp_snap, -1, 0, "lab order");
+    else lose_ship(slot, cls, hp_snap, -1, 0, by);
 }
 
 void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)

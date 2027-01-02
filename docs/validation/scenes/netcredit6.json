@@ -1,7 +1,7 @@
 [
  {
-  "version": 1,
-  "about": "NET-04, the kill's credit. Rule, set 1 January before these flights: the same kill with Beta's hull at six values 12.5 apart, over one half-second lump of beam damage (75), repair off, one pair each. The figure is Alpha's score for the kill. If the mean of the six on ours is within 3 points of the original's mean, the low runs were chance (where the last lump fell) and nothing is mended; if not, the difference of the means is a steady offset and is told with its size. This one: hull 662.5.",
+  "version": 3,
+  "about": "NET-04, the kill's credit. Rule, set 1 January before these flights: the same kill with Beta's hull at six values 12.5 apart, over one half-second lump of beam damage (75), repair off, one pair each. The figure is Alpha's score for the kill. If the mean of the six on ours is within 3 points of the original's mean, the low runs were chance (where the last lump fell) and nothing is mended; if not, the difference of the means is a steady offset and is told with its size. Version 2: version 1 named the part wrongly and flew with repair on; the step is mended, the rule unchanged. Version 3: the Galaxy calls it Engineering; version 2 flew with repair on too. This one: hull 662.5.",
   "setup": {
    "mission": "Mission1",
    "map": 1,
@@ -41,7 +41,7 @@
     "events": []
    },
    {
-    "do": "host condition Beta 0 Repair_System",
+    "do": "host condition Beta 0 Engineering",
     "watch": 2,
     "answer": "done",
     "look": "",
