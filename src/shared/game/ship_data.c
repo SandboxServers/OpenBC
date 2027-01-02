@@ -626,13 +626,13 @@ static void load_subsystems(bc_ship_class_t *ship, const json_value_t *arr)
         over("torpedo tubes", ship->name, tubes, BC_MAX_TORPEDO_TUBES);
 }
 
+/* Of the cannons only: the game aims every ship's torpedoes, whatever the ship's own file says. */
 static void load_aiming(bc_ship_class_t *ship, const json_value_t *obj)
 {
-    const json_value_t *pulses = json_get(obj, "pulses_aimed"), *torpedoes = json_get(obj, "torpedoes_aimed");
-    const bool said[2] = { pulses && pulses->type == JSON_BOOL, torpedoes && torpedoes->type == JSON_BOOL };
-    ship->aiming_not_said = !said[0] || !said[1];
-    ship->pulses_unaimed = said[0] && !json_bool(pulses);
-    ship->torpedoes_unaimed = said[1] && !json_bool(torpedoes);
+    const json_value_t *pulses = json_get(obj, "pulses_aimed");
+    const bool said = pulses && pulses->type == JSON_BOOL;
+    ship->aiming_not_said = !said;
+    ship->pulses_unaimed = said && !json_bool(pulses);
 }
 
 /* Without it, or where it is no blast a ship could have, the server reckons as the unmodded

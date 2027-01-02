@@ -2594,17 +2594,16 @@ static void shots_at(bc_ship_state_t *ship, f32 degrees, int *bolts, int *torped
     *torpedoes = says_of(ship, BC_OP_TORPEDO_FIRE, NULL);
 }
 
-/* Only weapons that have to be aimed wait until one of them points at the target. */
-TEST(unaimed_weapons_wait_for_no_angle)
+/* Cannons that need no aiming wait for no angle. Torpedoes always do, until a tube points at the target. */
+TEST(unaimed_cannons_wait_for_no_angle)
 {
-    for (int unaimed = 0; unaimed < 4; unaimed++) { /* 1: the cannons, 2: the torpedoes, 3: both */
+    for (int unaimed = 0; unaimed < 2; unaimed++) {
         bc_ship_state_t *ship = hunter();
         ASSERT(ship);
         bc_ship_class_t *cls = (bc_ship_class_t *)bc_registry_get_ship(&g_registry, ship->class_index);
         const bc_ship_class_t was = *cls;
         int ahead[2], aside[2], past[2];
-        cls->pulses_unaimed = (unaimed & 1) != 0;
-        cls->torpedoes_unaimed = (unaimed & 2) != 0;
+        cls->pulses_unaimed = unaimed != 0;
         for (int i = 0; i < cls->subsystem_count; i++)
             if (!strcmp(cls->subsystems[i].type, "pulse_weapon")) cls->subsystems[i].max_charge = 5.0f;
         shots_at(ship, 0.0f, &ahead[0], &ahead[1]);
@@ -2613,8 +2612,8 @@ TEST(unaimed_weapons_wait_for_no_angle)
         *cls = was;
         printf("(%d: %d %d, %d %d, %d %d) ", unaimed, ahead[0], ahead[1], aside[0], aside[1], past[0], past[1]);
         ASSERT(ahead[0] > 0 && ahead[1] > 0);
-        ASSERT((aside[0] > 0) == ((unaimed & 1) != 0));
-        ASSERT((aside[1] > 0) == ((unaimed & 2) != 0));
+        ASSERT((aside[0] > 0) == (unaimed != 0));
+        ASSERT(aside[1] == 0);
         ASSERT(past[0] == 0 && past[1] == 0);       /* each still keeps to its arc */
     }
 }
@@ -3431,7 +3430,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_fires_as_its_order_says);
     RUN(cannons_fire_in_steps);
     RUN(weapon_systems_begin_anywhere_in_their_step);
-    RUN(unaimed_weapons_wait_for_no_angle);
+    RUN(unaimed_cannons_wait_for_no_angle);
     RUN(a_quiet_mission_takes_no_more_memory);
     RUN(a_ships_shots_are_counted);
     RUN(a_ship_fires_at_the_target_it_picks);
