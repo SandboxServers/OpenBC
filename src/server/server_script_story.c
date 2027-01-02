@@ -1148,7 +1148,7 @@ py_val bc_script_story_app(py_vm *vm, const char *name)
         { "LightPlacement_Create", for_the_eye },
         /* what only draws on a captain's screen: docs/host/campaign.md */
         { "SortedRegionMenu_ClearSetCourseMenu", nothing_to_do }, { "SortedRegionMenu_SetPauseSorting", nothing_to_do },
-        { "STTopLevelMenu_Cast", a_widget }, { "STButton_CreateW", a_widget }, { "STButton_Cast", a_widget },
+        { "STTopLevelMenu_Cast", same_place }, { "STButton_CreateW", a_widget }, { "STButton_Cast", same_place },
         { "CharacterClass_Cast", same_place },
         { "TGActionManager_KillActions", kill_actions }, { "WarpSequence_Create", new_warp },
     };
