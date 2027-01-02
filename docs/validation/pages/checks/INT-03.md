@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** 9 of the 12 runs listed here (scene seatgalaxy, torpedofarstay, torpedokillseat) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-Three pairs on d93e8ea4: fights-m0 IC1-3 (torpedokillseat, undrawn). The drawn pairs ID1-3 do not count: the newcomer mostly joined at or after the death. 2 January: at 400 units a Shuttle dies on ours and survives on the original, with the shooter staying (RC1-3, torpedofarstay) and leaving (IF, drawn): a damage difference, not one of leaving. fights-m0 RF1-3 (seatgalaxy 2, ebd431b4), undrawn, the Shuttle replaced by a Galaxy: credit alike on all six; drawn pairs queued.
+Three pairs on d93e8ea4: fights-m0 IC1-3 (torpedokillseat, undrawn). The drawn pairs ID1-3 do not count: the newcomer mostly joined at or after the death. 2 January: at 400 units a Shuttle dies on ours and survives on the original, with the shooter staying (RC1-3, torpedofarstay) and leaving (IF, drawn): a damage difference, not one of leaving. fights-m0 RF1-3 (seatgalaxy 2, ebd431b4), undrawn, the Shuttle replaced by a Galaxy: credit alike on all six; drawn pairs queued. Rule for the drawn pairs, set 2 January 02:25 before any had landed: kill and deaths credited alike, and the points of the kill within 2 of the paired original's (the original's own spread in RF1-3 and RE3 is 207 to 209).
 
 **Test or tool:** tools/staged_fights.py
 

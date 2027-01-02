@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** Every run listed here (scene pileup) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-fights-m0 SB1-3 (pileup, ebd431b4) and KA1-3 (d9c16759), undrawn.
+fights-m0 SB1-3 (pileup, ebd431b4) and KA1-3 (d9c16759), undrawn. Rule for 20 further undrawn pairs (scene pileup, ebd431b4), set 2 January 02:25 before flying: for each run, the hull lost by each of the three ships and the number of ships destroyed; the 20 runs of ours against the 20 of the original by rank (Mann-Whitney, two-sided), on the total hull lost, each ship's hull lost and the number destroyed; any p below 0.01 is a difference.
 
 **Test or tool:** tests/test_collision_damage.c
 
