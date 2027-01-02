@@ -32,6 +32,9 @@ bc_script_ship_t *bc_script_ship_named(const char *name)
 }
 py_val bc_script_place_is_free(py_vm *vm, const py_val *arg, int n, int place)
 { (void)vm; (void)arg; (void)n; (void)place; return py_int(1); }
+void bc_script_ship_left(const bc_script_ship_t *ship) { (void)ship; }
+py_val bc_script_space(py_vm *vm) { (void)vm; return py_none(); }
+void bc_script_ship_arrived(const bc_script_ship_t *ship) { (void)ship; }
 static char g_warped[160];
 bool bc_server_warp_ship(int slot, const char *module, int to, bc_vec3_t at, bc_vec3_t fwd,
                          bc_vec3_t up, f32 seconds)

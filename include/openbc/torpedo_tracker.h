@@ -25,6 +25,7 @@ typedef struct {
     bool      active;
     int       shooter_slot;
     u8        net_type;         /* what kind of projectile, as clients number them */
+    bool      pulse;            /* a pulse cannon's bolt, not a tube's torpedo */
     /* Who fired it and where, as they were then: a player who joins is told this,
      * whatever has become of the shooter. No system: nobody can be told of it. */
     i32       shooter_ship;

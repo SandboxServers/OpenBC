@@ -673,7 +673,8 @@ static py_val event_attr(py_vm *vm, py_val self, const char *name)
         { "GetPlayerID", event_player }, { "GetDamage", event_damage }, { "IsHullHit", event_hull },
         { "GetMessage", event_message }, { "GetEventType", event_type },
     };
-    static const entry STORY[] = { { "GetFiringObject", event_firer }, { "GetCString", event_region } };
+    static const entry STORY[] = { { "GetFiringObject", event_firer }, { "GetCString", event_region },
+                                   { "GetSource", event_firer } };
     const event *e = &g_m.events[py_host_id(self) % RING];
     py_val v = FIND(LIST);
     if (!v.kind && e->no == py_host_id(self) && e->type && e->type == bc_script_event_known("ET_OBJECT_COLLISION")) v = FIND(MEETING);
@@ -1010,6 +1011,12 @@ static void happens(const char *kind, event e)
     if (e.type) fire(e);
 }
 static event about(i32 ship_id) { return (event){ .dest = ship_id, .message = -1 }; }
+void bc_script_mission_news(const char *kind, i32 ship_id)
+{
+    event e = about(ship_id);
+    e.from = ship_id;                   /* a warp's end names the ship as its source */
+    if (g_m.vm && g_m.begun) happens(kind, e);
+}
 
 /* It is out of the game: whoever waits for that hears of it while its row is still there. */
 static void lets_go(bc_script_ship_t *s)

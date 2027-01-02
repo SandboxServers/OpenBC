@@ -12,6 +12,7 @@
 #include "openbc/server_dock.h"
 #include "openbc/server_mode.h"
 #include "openbc/server_scripts.h"
+#include "openbc/script_order.h"
 #include "server_script_mission.h"
 #include "server_ships.h"
 #include "openbc/transport.h"
@@ -667,10 +668,14 @@ bool bc_ff_record(f32 damage_amount)
     return out.warned;
 }
 
+/* In the order the original's script walks its teams, which is not 0, 1. */
 static void broadcast_team_scores(void)
 {
     if (!g_team_mode) return;
-    for (int t = 0; t < 2; t++) {
+    i32 teams[2] = { 0, 1 };
+    bc_script_score_order(teams, 2);
+    for (int i = 0; i < 2; i++) {
+        const int t = teams[i];
         u8 pkt[16];
         int len = bc_build_team_score(pkt, sizeof(pkt), (u8)t,
                                        g_team_kills[t], g_team_scores[t]);
@@ -2073,12 +2078,13 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
                                 ship->vel);
     bc_projectile_def_t pulse = *kind;
     pulse.damage *= BC_PULSE_DAMAGE;
-    bc_torpedo_launched(
-        bc_torpedo_spawn(&g_torpedoes, &pulse, shooter_slot,
-                         aimed ? ev->target_id : -1, centre, aimed ? &target : NULL,
-                         bc_combat_ship_to_world(ship, weapon->damage_point),
-                         bc_vec3_normalize(vel), bc_vec3_len(vel)),
-        shooter_slot);
+    const int bolt = bc_torpedo_spawn(&g_torpedoes, &pulse, shooter_slot,
+                                      aimed ? ev->target_id : -1, centre,
+                                      aimed ? &target : NULL,
+                                      bc_combat_ship_to_world(ship, weapon->damage_point),
+                                      bc_vec3_normalize(vel), bc_vec3_len(vel));
+    if (bolt >= 0) g_torpedoes.torpedoes[bolt].pulse = true;
+    bc_torpedo_launched(bolt, shooter_slot);
     return true;
 }
 

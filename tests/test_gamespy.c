@@ -1,4 +1,4 @@
-/* ports: 29741-29742 29830 */
+/* ports: 29741-29743 29830 */
 /*
  * GameSpy query/response tests.
  *
@@ -660,7 +660,8 @@ TEST(server_responds_to_secure_challenge)
 
 /* Start a server that heartbeats to our mock master */
 static bool start_server_with_master(bc_test_server_t *srv, u16 game_port,
-                                      u16 master_port, const char *manifest)
+                                      u16 master_port, const char *manifest,
+                                      const char *const *more)  /* NULL, or up to 10 */
 {
     bc_test_take_children_with_us();
     memset(srv, 0, sizeof(*srv));
@@ -672,6 +673,10 @@ static bool start_server_with_master(bc_test_server_t *srv, u16 game_port,
              "build\\openbc-server.exe --manifest %s -v --log-file server_test.log "
              "--master 127.0.0.1:%u --bind 127.0.0.1 --no-lan -p %u",
              manifest, master_port, game_port);
+    for (int i = 0; more && more[i]; i++) {
+        size_t used = strlen(cmd);
+        snprintf(cmd + used, sizeof(cmd) - used, " %s", more[i]);
+    }
 
     STARTUPINFO si;
     memset(&si, 0, sizeof(si));
@@ -698,15 +703,12 @@ static bool start_server_with_master(bc_test_server_t *srv, u16 game_port,
         return false;
     }
     if (pid == 0) {
-        execl("build/openbc-server", "build/openbc-server",
-              "--manifest", manifest,
-              "-v",
-              "--log-file", "server_test.log",
-              "--master", arg_master,
-              "--bind", "127.0.0.1",
-              "--no-lan",
-              "-p", arg_port,
-              (char *)NULL);
+        const char *args[24] = { "build/openbc-server", "--manifest", manifest, "-v",
+                                 "--log-file", "server_test.log", "--master", arg_master,
+                                 "--bind", "127.0.0.1", "--no-lan", "-p", arg_port };
+        for (int i = 0, n = 13; more && more[i] && i < 10; i++)
+            args[n++] = more[i];
+        execv(args[0], (char *const *)args);
         _exit(1);
     }
 
@@ -718,19 +720,95 @@ static bool start_server_with_master(bc_test_server_t *srv, u16 game_port,
     return true;
 }
 
-TEST(mock_master_full_handshake)
-{
-    bc_socket_t master;
-    bc_test_server_t srv;
-    bool net_ok = false, sock_ok = false, srv_ok = false;
-    int fail = 0;
-
 #define CHECK(cond) do { \
     if (!(cond)) { \
         printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
         fail++; goto cleanup; \
     } \
 } while(0)
+
+/* Mission, system, collision and master given both ways: the command line's hold, in
+ * what a browser is told, what the server records of itself, and who it tells of
+ * itself. Both masters are sockets of this test. */
+TEST(the_command_line_beats_the_file_for_map_collision_and_master)
+{
+    static const char *const more[] = {
+        "--config", "test_both_ways.toml", "-m", "Multiplayer.Episode.Mission2.Mission2",
+        "--system", "3", "--no-collision", "--telemetry", "file:test_both_ways.jsonl", NULL
+    };
+    bc_socket_t of_line, of_file, asker;
+    bc_test_server_t srv;
+    bool line_ok = false, file_ok = false, asker_ok = false, srv_ok = false;
+    char status[1500] = { 0 }, record[4096] = { 0 };
+    u8 buf[2048];
+    bc_addr_t from;
+    int fail = 0, to_line = 0, to_file = 0;
+
+    FILE *f = fopen("test_both_ways.toml", "w");
+    ASSERT(f != NULL);
+    fprintf(f, "[game]\nmap = \"Multiplayer.Episode.Mission1.Mission1\"\nsystem = 5\n"
+               "collision_damage = true\n[gamespy]\nmaster = [\"127.0.0.1:%u\"]\n",
+            MOCK_MASTER_PORT + 2);
+    fclose(f);
+    remove("test_both_ways.jsonl");
+
+    CHECK(bc_net_init());
+    CHECK(bc_socket_open_at(&of_line, htonl(0x7F000001), MOCK_MASTER_PORT));
+    line_ok = true;
+    CHECK(bc_socket_open_at(&of_file, htonl(0x7F000001), MOCK_MASTER_PORT + 2));
+    file_ok = true;
+    CHECK(bc_socket_open(&asker, 0));
+    asker_ok = true;
+    CHECK(start_server_with_master(&srv, MOCK_GAME_PORT, MOCK_MASTER_PORT,
+                                   MANIFEST_PATH, more));
+    srv_ok = true;
+
+    {
+        const bc_addr_t at = { htonl(0x7F000001), htons(MOCK_GAME_PORT) };
+        const u8 query[] = "\\status\\";
+        for (int i = 0; i < 50 && (!status[0] || !to_line); i++) {
+            bc_socket_send(&asker, &at, query, sizeof(query) - 1);
+            Sleep(100);
+            const int got = bc_socket_recv(&asker, &from, buf, sizeof(buf));
+            if (got > 0 && got < (int)sizeof(status)) memcpy(status, buf, (size_t)got);
+            while (bc_socket_recv(&of_line, &from, buf, sizeof(buf)) > 0) to_line++;
+            while (bc_socket_recv(&of_file, &from, buf, sizeof(buf)) > 0) to_file++;
+        }
+    }
+    CHECK(strstr(status, "\\missionscript\\Multiplayer.Episode.Mission2.Mission2\\"));
+    CHECK(strstr(status, "\\system\\Multi3\\"));
+    CHECK(to_line > 0);
+    CHECK(to_file == 0);
+
+    /* The record is written as the server goes: give it a few seconds. */
+    bool off = false;
+    for (int i = 0; i < 50 && !off; i++) {
+        Sleep(100);
+        FILE *r = fopen("test_both_ways.jsonl", "rb");
+        if (!r) continue;
+        while (!off && fgets(record, sizeof(record), r))
+            off = strstr(record, "\"server.start\"") && strstr(record, "\"collision\":0");
+        fclose(r);
+    }
+    CHECK(off);
+
+cleanup:
+    if (srv_ok) test_server_stop(&srv);
+    if (asker_ok) bc_socket_close(&asker);
+    if (file_ok) bc_socket_close(&of_file);
+    if (line_ok) bc_socket_close(&of_line);
+    remove("test_both_ways.toml");
+    remove("test_both_ways.jsonl");
+    bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+
+TEST(mock_master_full_handshake)
+{
+    bc_socket_t master;
+    bc_test_server_t srv;
+    bool net_ok = false, sock_ok = false, srv_ok = false;
+    int fail = 0;
 
     CHECK(bc_net_init());
     net_ok = true;
@@ -741,7 +819,7 @@ TEST(mock_master_full_handshake)
 
     /* Step 2: Start server with our mock master */
     CHECK(start_server_with_master(&srv, MOCK_GAME_PORT, MOCK_MASTER_PORT,
-                                     MANIFEST_PATH));
+                                     MANIFEST_PATH, NULL));
     srv_ok = true;
 
     /* Step 3: Wait for heartbeat from server */
@@ -1088,5 +1166,6 @@ TEST_MAIN_BEGIN()
 
     /* Mock master server test */
     RUN(mock_master_full_handshake);
+    RUN(the_command_line_beats_the_file_for_map_collision_and_master);
 
 TEST_MAIN_END()

@@ -69,9 +69,10 @@ void bc_manifest_free(bc_manifest_t *manifest);
  * On failure, returns false and prints error to stderr. */
 bool bc_manifest_load(bc_manifest_t *manifest, const char *path);
 
-/* Whether players' multiplayer scripts can be checked with it. Lists made by our tool
- * until the end of 2026 lack them. */
-bool bc_manifest_has_multiplayer(const bc_manifest_t *manifest);
+/* The folders of the game that players are asked about and that it lists nothing for, so
+ * that their files go unchecked: written to out as "a, b", and counted. Lists made by our
+ * tool until the end of 2026 lack scripts/Multiplayer. */
+int bc_manifest_unlisted(const bc_manifest_t *manifest, char *out, size_t size);
 
 /* Print a summary of the loaded manifest (for startup diagnostics). */
 void bc_manifest_print_summary(const bc_manifest_t *manifest);

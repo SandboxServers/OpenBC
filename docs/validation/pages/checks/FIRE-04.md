@@ -1,4 +1,4 @@
-# FIRE-04: Firing with no target, out of range, or through a cloak behaves alike. Manual aim and subsystem aim are not tried.
+# FIRE-04: Firing with no target, out of range, through a cloak or at a moving ship's subsystem behaves alike as far as measured; manual aim is not tried.
 
 [All checks](../README.md) > [Shared weapon controls](../categories/shared-weapon-controls.md) > FIRE-04
 
@@ -15,9 +15,9 @@
 
 ## Proof
 
-**Undrawn, not proven the same as drawn:** 4 of the 13 runs listed here (scene nolock) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+**Undrawn, not proven the same as drawn:** 7 of the 16 runs listed here (scene aimmoving, nolock) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-The three fire buttons with no target and with one 400 units off (scene nolock 3 and 4, three pairs each with the wire recorded). No step differs in what is fired or sent. The one difference in readings, whether the torpedoes from 400 units have landed by the last reading, the original's own runs show too (nolock 4). nolock 1 on 81c5a65 (four ours against four originals, nk): the shields agree; single systems differ by 0.4 to 0.8 either way, unconfirmed. A lock lost to a cloak (29 Dec, scene cloaklock 1, four pairs, fights-combat CK1 to CK4): phasers and torpedoes held on a Warbird through its cloak and decloak; on both the lock drops at the cloak, the phasers stop and do not start again by themselves, and the target is back after the decloak. To do: manual aim, a moving subsystem
+The three fire buttons with no target and with one 400 units off (scene nolock 3 and 4, three pairs each with the wire recorded). No step differs in what is fired or sent. The one difference in readings, whether the torpedoes from 400 units have landed by the last reading, the original's own runs show too (nolock 4). nolock 1 on 81c5a65 (four ours against four originals, nk): the shields agree; single systems differ by 0.4 to 0.8 either way, unconfirmed. A lock lost to a cloak (29 Dec, scene cloaklock 1, four pairs, fights-combat CK1 to CK4): phasers and torpedoes held on a Warbird through its cloak and decloak; on both the lock drops at the cloak, the phasers stop and do not start again by themselves, and the target is back after the decloak. To do: manual aim, a moving subsystem fights-m0 RA1-3 (aimmoving, d9c16759), undrawn: shields alike within 1, grader inconclusive.
 
 **Test or tool:** tests/test_held_weapons.c
 
@@ -25,6 +25,7 @@ The three fire buttons with no target and with one 400 units off (scene nolock 3
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-aimmoving-RA1-FIRE-04"></a>aimmoving-RA1-FIRE-04<br><a id="run-aimmoving-RA2-FIRE-04"></a>aimmoving-RA2-FIRE-04<br><a id="run-aimmoving-RA3-FIRE-04"></a>aimmoving-RA3-FIRE-04 | 2027-01-01 | aim at a subsystem of a moving ship | aimmoving 1 489254da | original 1.1 dedicated server 81d884e1922c | d9c16759 | Inconclusive | the target's shields alike within 1 point on all three; the grader finds one step unclear (the ship hurt on one side only, as in some games of the original) |
 | <a id="run-nk1"></a>nk1<br><a id="run-nk4"></a>nk4 | 2026-12-29 | nolock 1 | nolock 1 bb3a881e | original 1.1 dedicated server 81d884e1922c | work/pr-11 81c5a65 (bin30) | Inconclusive | TO BE CONFIRMED: 15 steps, the first that differs is 'fire primary 0', 4 runs of the original |
 | <a id="run-nk3"></a>nk3 | 2026-12-29 | nolock 1 | nolock 1 bb3a881e | original 1.1 dedicated server 81d884e1922c | work/pr-11 81c5a65 (bin30) | Inconclusive | INCONCLUSIVE: 15 steps, 4 runs of the original |
 | <a id="run-nk2"></a>nk2 | 2026-12-29 | nolock 1 | nolock 1 bb3a881e | original 1.1 dedicated server 81d884e1922c | work/pr-11 81c5a65 (bin30) | Inconclusive | TO BE CONFIRMED: 15 steps, the first that differs is 'fire primary 1', 4 runs of the original |
