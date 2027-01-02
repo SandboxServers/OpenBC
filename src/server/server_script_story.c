@@ -391,6 +391,7 @@ static py_val character_attr(py_vm *vm, py_val self, const char *name)
     static const entry LIST[] = { { "SayLine", say_line },
         { "GetObjID", object_id }, { "SetLocation", nothing_to_do },       /* for the eye */
         { "SetCharacterName", nothing_to_do }, { "GetMenu", no_menu }, { "SetMenu", nothing_to_do },
+        { "SetHidden", nothing_to_do },
         { "AddPythonFuncHandlerForInstance", no_orders }, { "RemoveHandlerForInstance", no_orders },
     };
     return FIND(LIST);
@@ -1174,7 +1175,7 @@ bool bc_script_story_hears(const char *event)
     static const struct { const char *name; int what; } WITHOUT[] = {
         { "ET_WARP_BUTTON_PRESSED", STORY_WARP },
         { "ET_SENSORS_SHIP_IDENTIFIED", STORY_SENSORS }, { "ET_SENSORS_SHIP_FAR_PROXIMITY", STORY_SENSORS },
-        { "ET_FRIENDLY_FIRE_REPORT", STORY_FRIENDLY_FIRE }, { "ET_FRIENDLY_FIRE_GAME_OVER", STORY_FRIENDLY_FIRE },
+        { "ET_FRIENDLY_FIRE_REPORT", STORY_FRIENDLY_FIRE }, { "ET_FRIENDLY_FIRE_DAMAGE", STORY_FRIENDLY_FIRE }, { "ET_FRIENDLY_FIRE_GAME_OVER", STORY_FRIENDLY_FIRE },
         { "ET_WEAPON_FIRED", STORY_FIRING }, { "ET_HAIL", STORY_ORDERS }, { "ET_COMMUNICATE", STORY_ORDERS },
     };
     if (strncmp(event, "ET_", 3)) return true;
