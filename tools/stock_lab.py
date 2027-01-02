@@ -367,7 +367,7 @@ class StockGame:
         self.stop = threading.Event()
 
         def read():
-            while not self.stop.wait(0.2):
+            while not self.stop.wait(0.05):   # a busy host turns its ring over in 0.2 s
                 self.collect()
 
         self.reader = threading.Thread(target=read, daemon=True)
