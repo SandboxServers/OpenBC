@@ -18,7 +18,7 @@
 
 enum { MANY_ACTIONS = 1024, MANY_NAMES = 64, MANY_DATABASES = 16, MANY_EVENTS = 64,
        MANY_ARGS = 6, STARTS_A_TICK = 32,
-       MANY_PLACES = 192, MANY_REGIONS = 16, MANY_GOALS = 16 };
+       MANY_PLACES = 192, MANY_REGIONS = 160, MANY_GOALS = 16 };
 #define STEPS_A_TICK 100000u        /* what starts its script actions in a tick, together */
 #define LINE_TAKES 4.0f             /* seconds; a voice's length is not the server's to know */
 #define ANSWER_WITHIN 60.0f         /* an action that is to say when it is done, and does not */
@@ -58,6 +58,9 @@ static struct {
     waiting_event events[MANY_EVENTS];
     bool broken, said;
     i32 lead;                       /* the player whose ship is "the player" */
+    i32 named;                      /* the ship that is called "player" */
+    int place;                      /* where the players are, as the lead's ship last arrived */
+    char home[24];                  /* the region of place 0, as the mission names it */
     bool starting;                  /* its Initialize runs and has made no player yet */
     int mission_text;               /* the mission's own text file: one more than its number */
     u32 left_out;                   /* a bit for each of LEFT_OUT that has been said */
@@ -139,7 +142,7 @@ static int g_place_count, g_region_count;
 
 /* The lead stays while connected; after that whoever has been here longest. While the lead
  * has no ship, another captain's stands in. NULL: no captain has one. */
-static const bc_script_ship_t *players_ship(void)
+static const bc_script_ship_t *choose_ship(void)
 {
     const bc_script_ship_t *lead = NULL, *stands_in = NULL, *next = NULL;
     for (int i = 0; i < BC_SCRIPT_SHIPS; i++) {
@@ -160,6 +163,19 @@ static const bc_script_ship_t *players_ship(void)
         return chosen;
     }
     return lead->state == HERE || !stands_in ? lead : stands_in;
+}
+
+/* The mission's scripts know it as "player"; the one that was is its captain's again. */
+static const bc_script_ship_t *players_ship(void)
+{
+    const bc_script_ship_t *s = choose_ship();
+    if (!s || s->id == g_s.named) return s;
+    bc_script_ship_t *was = bc_script_ship_by_id(g_s.named);
+    if (was && was->player > 0) snprintf(was->name, sizeof(was->name), "%s", g_peers.peers[was->slot].name);
+    bc_script_ship_t *now = bc_script_ship_by_id(s->id);
+    if (now) snprintf(now->name, sizeof(now->name), "player");
+    g_s.named = s->id;
+    return s;
 }
 
 /* A mission that finds a player before it made one takes it that the mission before it
@@ -366,11 +382,13 @@ FN(say_line)
              g_s.names[who]);
     return py_none();
 }
+/* No bridge officer has a menu here. The scripts ask for it and go on without. */
+FN(no_menu) { IDLE; bc_script_story_left_out(STORY_ORDERS); return py_none(); }
 static py_val character_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "SayLine", say_line },
         { "GetObjID", object_id }, { "SetLocation", nothing_to_do },       /* for the eye */
-        { "SetCharacterName", nothing_to_do },
+        { "SetCharacterName", nothing_to_do }, { "GetMenu", no_menu },
     };
     return FIND(LIST);
 }
@@ -525,18 +543,43 @@ static bool shown_not_run(const action *a)
 }
 
 /* Where the players are: the lead captain's ship says, whatever the server's map calls it. */
-static int players_place(void)
-{
-    const bc_script_ship_t *lead = players_ship();
-    if (!lead || !g_peers.peers[lead->slot].has_ship) return 0;
-    const bc_ship_state_t *ship = &g_peers.peers[lead->slot].ship;
-    const int place = ship->place == BC_PLACE_WARPING ? ship->warp_to : ship->place;
-    return place < BC_MAX_PLACES ? place : 0;
-}
+static int players_place(void) { return g_s.place; }
+/* The players' region goes where the lead captain's ship goes: the mission hears it leave
+ * its set when the warp begins, and enter the other when it has arrived. */
 /* the ship, unless it has burned out and its seat is another's by now */
 static bool still_there(const bc_script_ship_t *s)
 {
     return s && g_peers.peers[s->slot].ship.alive && g_peers.peers[s->slot].ship.object_id == s->id;
+}
+static void goes_with(int place)
+{
+    if (place >= BC_MAX_PLACES) return;
+    g_s.place = place;
+    snprintf(g_s.region, sizeof(g_s.region), "%s",
+             place ? bc_world_place_name(&g_world, (u8)place) : g_s.home);
+}
+/* Who warps: the mission hears the lead captain and the computer's ships leave their set when
+ * the warp begins, and enter the other when it is over. */
+static void follow_warps(void)
+{
+    const bc_script_ship_t *lead = g_s.starting ? NULL : players_ship();
+    for (int i = 0; !g_s.starting && i < BC_SCRIPT_SHIPS; i++) {
+        bc_script_ship_t *s = &g_script_ships[i];
+        const bc_peer_t *p = &g_peers.peers[s->slot];
+        if (!still_there(s) || (s->player > 0 && s != lead) || !p->has_ship) continue;
+        const bool warping = p->ship.place == BC_PLACE_WARPING;
+        if (warping && !s->in_warp) {
+            s->in_warp = true;
+            bc_script_ship_left(s);
+        } else if (!warping) {
+            /* the players' region goes where the lead's ship goes, also to another lead's */
+            const bool arrived = s->in_warp || (s == lead && p->ship.place != g_s.place);
+            s->in_warp = false;
+            if (!arrived) continue;
+            if (s == lead) goes_with(p->ship.place);
+            bc_script_ship_arrived(s);
+        }
+    }
 }
 /* A computer ship's warp: where the mission put a place of that name, else where it is. */
 static bool start_warp(action *a)
@@ -627,6 +670,7 @@ static void away(u32 number)
 
 void bc_script_story_tick(void)
 {
+    if (g_s.on && !g_s.broken) follow_warps();
     if (!g_s.used || g_s.broken) return;
     int starts = 0;
     g_s.steps = 0;
@@ -718,13 +762,16 @@ static py_val a_region(py_vm *vm, const char *name)
         if (i == MANY_REGIONS) return py_raise(vm, "RuntimeError", "too many regions");
         snprintf(g_regions[g_region_count++], sizeof(g_regions[0]), "%s", name);
     }
-    return !strcmp(g_regions[i], g_world.name) ? bc_script_the_set(vm) : py_host_obj(vm, &REGION, i, 0);
+    /* The server's own set goes with the players: it is the map's only while they are there. */
+    return !strcmp(g_regions[i], g_world.name) && players_place() == 0 ? bc_script_the_set(vm)
+                                                                       : py_host_obj(vm, &REGION, i, 0);
 }
 static int place_of_region(const char *region)
 {
     if (!strcmp(region, bc_script_story_players_region())) return players_place();
+    if (!strcmp(region, g_s.home)) return 0;        /* where the mission began */
     const int place = bc_world_place(&g_world, region, (int)strlen(region));
-    return place >= 0 && place < BC_MAX_PLACES && place != players_place() ? place : -1;
+    return place >= 0 && place < BC_MAX_PLACES ? place : -1;
 }
 bool bc_script_story_in_players(int place) { return place == players_place(); }
 int bc_script_story_players_place(void) { return players_place(); }
@@ -749,16 +796,23 @@ FN(region_is_empty)
     const int place = place_of_region(g_regions[py_host_id(self) % MANY_REGIONS]);
     return place < 0 ? py_int(1) : bc_script_place_is_free(vm, arg, n, place);
 }
+/* the orders of a ship in any region ask for it */
+FN(region_space) { IDLE; return bc_script_space(vm); }
 static py_val region_attr(py_vm *vm, py_val self, const char *name)
 {
-    static const entry LIST[] = { { "GetName", region_name } };
+    static const entry LIST[] = { { "GetName", region_name }, { "GetProximityManager", region_space } };
+    const char *region = g_regions[py_host_id(self) % MANY_REGIONS];
     const py_val own = FIND(LIST);
     py_val v;
-    if (!own.kind && !strcmp(name, "IsLocationEmptyTG") &&
-        strcmp(g_regions[py_host_id(self) % MANY_REGIONS], bc_script_story_players_region()))
-        return py_native(vm, "IsLocationEmptyTG", region_is_empty, self);
-    if (own.kind || strcmp(g_regions[py_host_id(self) % MANY_REGIONS], bc_script_story_players_region()))
-        return own.kind || strcmp(name, "GetObject") ? own : py_native(vm, "GetObject", region_object, self);
+    if (own.kind) return own;
+    if (strcmp(region, bc_script_story_players_region())) {
+        if (!strcmp(name, "IsLocationEmptyTG")) return py_native(vm, "IsLocationEmptyTG", region_is_empty, self);
+        if (!strcmp(name, "GetObject")) return py_native(vm, "GetObject", region_object, self);
+        /* where the mission began, its ships' orders go on as when the players were there */
+        /* anywhere, they look for what is coming at them */
+        return (!strcmp(region, g_s.home) || !strcmp(name, "GetClassObjectList")) &&
+               py_get(vm, bc_script_the_set(vm), name, &v) ? v : own;
+    }
     /* The players' own, though not named as the map is: it has all the set has. */
     return py_get(vm, bc_script_the_set(vm), name, &v) ? v : nothing();
 }
@@ -774,7 +828,8 @@ FN(setup_region)
 
 int bc_script_story_place_of(py_val set)
 {
-    return py_host_type(set) == &REGION ? place_of_region(g_regions[py_host_id(set) % MANY_REGIONS]) : -2;
+    if (py_host_type(set) == &REGION) return place_of_region(g_regions[py_host_id(set) % MANY_REGIONS]);
+    return g_s.on ? players_place() : -2;              /* the server's set: where the players are */
 }
 
 const char *bc_script_story_region_of(py_val set)
@@ -786,8 +841,12 @@ const char *bc_script_story_region_of(py_val set)
  * what it says is which region they play in. */
 FN(create_player_ship)
 {
-    if (n > 1 && py_host_type(arg[1]) == &REGION)
+    /* Only the first says where: a mission may make "the player" anew, and the players are
+     * then wherever the lead captain has taken them. */
+    if (!g_s.home[0] && n > 1 && py_host_type(arg[1]) == &REGION) {
         snprintf(g_s.region, sizeof(g_s.region), "%s", g_regions[py_host_id(arg[1]) % MANY_REGIONS]);
+        snprintf(g_s.home, sizeof(g_s.home), "%s", g_s.region);
+    }
     g_s.starting = false;
     return get_player(vm, self, arg, n);
 }
@@ -959,14 +1018,14 @@ bool bc_script_story_hears(const char *event)
 {
     static const char *const RAISED[] = {
         "ET_CLOAK_COMPLETED", "ET_DECLOAK_BEGINNING", "ET_DELETE_OBJECT_PUBLIC", "ET_ENTERED_SET",
-        "ET_EXITED_SET", "ET_NETWORK_DELETE_PLAYER", "ET_NETWORK_MESSAGE_EVENT", "ET_NEW_PLAYER_IN_GAME",
+        "ET_EXITED_SET", "ET_EXITED_WARP", "ET_NETWORK_DELETE_PLAYER", "ET_NETWORK_MESSAGE_EVENT", "ET_NEW_PLAYER_IN_GAME",
         "ET_OBJECT_CREATED_NOTIFY", "ET_OBJECT_DESTROYED", "ET_OBJECT_EXPLODING", "ET_OBJECT_GROUP_CHANGED",
         "ET_OBJECT_GROUP_OBJECT_ENTERED_SET", "ET_OBJECT_GROUP_OBJECT_EXITED_SET", "ET_SUBSYSTEM_DISABLED",
         "ET_SUBSYSTEM_OPERATIONAL", "ET_TARGET_WAS_CHANGED", "ET_TORPEDO_ENTERED_SET",
         "ET_TORPEDO_EXITED_SET", "ET_TORPEDO_FIRED", "ET_TORPEDO_RELOAD", "ET_WEAPON_HIT",
     };
     static const struct { const char *name; int what; } WITHOUT[] = {
-        { "ET_EXITED_WARP", STORY_WARP }, { "ET_WARP_BUTTON_PRESSED", STORY_WARP },
+        { "ET_WARP_BUTTON_PRESSED", STORY_WARP },
         { "ET_SENSORS_SHIP_IDENTIFIED", STORY_SENSORS }, { "ET_SENSORS_SHIP_FAR_PROXIMITY", STORY_SENSORS },
         { "ET_FRIENDLY_FIRE_REPORT", STORY_FRIENDLY_FIRE }, { "ET_FRIENDLY_FIRE_GAME_OVER", STORY_FRIENDLY_FIRE },
         { "ET_WEAPON_FIRED", STORY_FIRING }, { "ET_HAIL", STORY_ORDERS }, { "ET_COMMUNICATE", STORY_ORDERS },
