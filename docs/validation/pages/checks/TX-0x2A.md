@@ -15,9 +15,9 @@
 
 ## Proof
 
-Shown by `packets`: Build f6ea25ea against the original 81d884e1922c, farm with --tap, 1 January 2027, msg-rows2 and msg-rows3, 24 pairs of the scenes forgotship, holes, torpedojoin, pulsejoin, contribreturns, teamfrags and collisionswitch. The joining games send 0x2A reliably, 72 times with the bytes 2a 20 and 6 times with 2a 20 42 on the original's side and 66 and 6 on ours (ours has two scenes' fewer runs), the same number in the two runs of every pair, and neither server passes any on. Rule: rules/message-rows.md, values.
+Shown by `packets`: Build f6ea25ea against the original 81d884e1922c, farm with --tap, 1 January 2027, msg-rows2 and msg-rows3, 24 pairs of the scenes forgotship, holes, torpedojoin, pulsejoin, contribreturns, teamfrags and collisionswitch. The joining games send 0x2A reliably, 72 times with the bytes 2a 20 and 6 times with 2a 20 42 on the original's side and 66 and 6 on ours (the six more are the three collisionswitch runs, flown on the original only), the same number in the two runs of every pair, and neither server passes any on. Rule: rules/message-rows.md, values.
 
-Build f6ea25ea against the original 81d884e1922c, farm with --tap, 1 January 2027, msg-rows2 and msg-rows3, 24 pairs of the scenes forgotship, holes, torpedojoin, pulsejoin, contribreturns, teamfrags and collisionswitch. The joining games send 0x2A reliably, 72 times with the bytes 2a 20 and 6 times with 2a 20 42 on the original's side and 66 and 6 on ours (ours has two scenes' fewer runs), the same number in the two runs of every pair, and neither server passes any on.
+Build f6ea25ea against the original 81d884e1922c, farm with --tap, 1 January 2027, msg-rows2 and msg-rows3, 24 pairs of the scenes forgotship, holes, torpedojoin, pulsejoin, contribreturns, teamfrags and collisionswitch. The joining games send 0x2A reliably, 72 times with the bytes 2a 20 and 6 times with 2a 20 42 on the original's side and 66 and 6 on ours (the six more are the three collisionswitch runs, flown on the original only), the same number in the two runs of every pair, and neither server passes any on.
 
 **Finding:** checked
 
