@@ -468,6 +468,44 @@ TEST(hull_hits_are_in_the_middle_of_a_cell)
     ASSERT(fabsf(at.y + 1.5f) < 0.001f);
 }
 
+/* The underside of a Galaxy's neck is steep, and one column of cells spans 0.08 of its
+ * height. A torpedo from straight below stops where the original's does: 0.002 behind the
+ * middle it met the hull at z -0.071 (scene repairhits), where ours said -0.116, near
+ * enough to the torpedo tubes for its second strike to hurt them. */
+TEST(a_steep_hull_is_met_where_the_original_meets_it)
+{
+    const bc_ship_class_t *galaxy = NULL;
+    for (int i = 0; i < g_reg.ship_count; i++)
+        if (strcmp(g_reg.ships[i].name, "Galaxy") == 0) galaxy = &g_reg.ships[i];
+    ASSERT(galaxy != NULL);
+    bc_vec3_t at;
+    ASSERT(bc_hull_trace(galaxy, (bc_vec3_t){ 0.001f, -0.003f, -5.0f },
+                         (bc_vec3_t){ 0.001f, -0.003f, 5.0f }, &at));
+    ASSERT(fabsf(at.z + 0.072f) < 0.006f);
+    /* A torpedo is traced a step at a time: a step that ends short of the hull has not met
+     * it, and the next one does, at the same place. */
+    ASSERT(!bc_hull_trace(galaxy, (bc_vec3_t){ 0.001f, -0.003f, -1.0f },
+                          (bc_vec3_t){ 0.001f, -0.003f, -0.09f }, &at));
+    ASSERT(bc_hull_trace(galaxy, (bc_vec3_t){ 0.001f, -0.003f, -0.09f },
+                         (bc_vec3_t){ 0.001f, -0.003f, 0.8f }, &at));
+    ASSERT(fabsf(at.z + 0.072f) < 0.006f);
+    /* Whole and in steps of any length, the same point */
+    bc_vec3_t whole;
+    ASSERT(bc_hull_trace(galaxy, (bc_vec3_t){ 0.4f, -0.2f, -3.0f },
+                         (bc_vec3_t){ -0.3f, 0.3f, 3.0f }, &whole));
+    for (int n = 5; n < 120; n += 7) {
+        bool met = false;
+        for (int i = 0; i < n && !met; i++) {
+            const f32 a = (f32)i / (f32)n, b = (f32)(i + 1) / (f32)n;
+            met = bc_hull_trace(galaxy,
+                      (bc_vec3_t){ 0.4f - 0.7f * a, -0.2f + 0.5f * a, -3.0f + 6.0f * a },
+                      (bc_vec3_t){ 0.4f - 0.7f * b, -0.2f + 0.5f * b, -3.0f + 6.0f * b }, &at);
+        }
+        ASSERT(met);
+        ASSERT(bc_vec3_dist(at, whole) < 0.002f);
+    }
+}
+
 /* A grid can be very fine along a line. A trace through it stops after a fixed number of
  * steps, so one shot costs no more than a small bound however many cells the line would
  * cross: a hull within that reach is still found, one past it is not. */
@@ -994,6 +1032,7 @@ TEST_MAIN_BEGIN()
     RUN(shots_stop_at_the_hull);
     RUN(hits_count_with_their_full_strength);
     RUN(hull_hits_are_in_the_middle_of_a_cell);
+    RUN(a_steep_hull_is_met_where_the_original_meets_it);
     RUN(a_trace_through_a_fine_grid_is_bounded);
     RUN(a_budget_bound_trace_still_strikes_the_hull);
     RUN(damage_left_over_hits_again);

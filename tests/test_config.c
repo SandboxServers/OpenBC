@@ -225,6 +225,23 @@ TEST(test_every_wrong_number_refuses_the_file)
     ASSERT(!cfg.refused);
 }
 
+/* A misspelled mode would otherwise mean "off" without a word. */
+TEST(test_a_friendly_fire_mode_is_one_of_three)
+{
+    obc_server_cfg_t cfg;
+    obc_config_defaults(&cfg);
+    ASSERT(!obc_config_load_str("[game]\nfriendly_fire_mode = \"warn\"\n", &cfg));
+    ASSERT(cfg.refused);
+    static const char *const right[] = { "permissive", "warning", "strict" };
+    for (int i = 0; i < 3; i++) {
+        char toml[64];
+        snprintf(toml, sizeof(toml), "[game]\nfriendly_fire_mode = \"%s\"\n", right[i]);
+        obc_config_defaults(&cfg);
+        ASSERT(obc_config_load_str(toml, &cfg));
+        ASSERT(strcmp(cfg.friendly_fire_mode, right[i]) == 0);
+    }
+}
+
 TEST(test_load_str_int_range_valid_boundaries)
 {
     obc_server_cfg_t cfg;
@@ -624,6 +641,7 @@ int main(void)
     RUN(test_load_str_game_section);
     RUN(test_load_str_int_range_validation);
     RUN(test_every_wrong_number_refuses_the_file);
+    RUN(test_a_friendly_fire_mode_is_one_of_three);
     RUN(test_load_str_int_range_valid_boundaries);
     RUN(test_load_str_data_section);
     RUN(test_load_str_gamespy_section);

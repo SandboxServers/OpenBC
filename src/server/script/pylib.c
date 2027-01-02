@@ -703,6 +703,12 @@ static py_val load(py_vm *vm, const char *full, py_val parent)
     if (m.kind == PY_NONE) return NUL;
     if (m.kind) return m;
     if (parent.kind && !pyi_named(vm, MOD(parent)->dict, "__path__").kind) return NUL;
+    const py_type *ours = vm->host.stands ? vm->host.stands(vm->host.ctx, full) : NULL;
+    if (ours) {
+        m = py_module(vm, full, ours);
+        if (parent.kind) pyi_name(vm, MOD(parent)->dict, strrchr(full, '.') + 1, m);
+        return m;
+    }
     snprintf(path, sizeof(path), "%.420s/__init__", full);
     for (char *p = path; *p; p++) if (*p == '.') *p = '/';
     bool package = true;

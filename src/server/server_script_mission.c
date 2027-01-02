@@ -76,6 +76,7 @@ static struct {
     bool waits;                                     /* a story, for its first captain */
     bool picks;                                     /* its host picks ships, see pick_ships() */
     bool adds;                                      /* its host adds them one by one, see add_ships() */
+    bool menu_asks;                                 /* see bc_script_mission_menu_asks() */
     char module[PATH_ROOM];                         /* Multiplayer.Episode.Mission6.Mission6 */
     char menus[PATH_ROOM + 8];
 
@@ -105,6 +106,7 @@ static struct {
 } g_m;
 
 bool bc_script_mission_on(void) { return g_m.on; }
+bool bc_script_mission_menu_asks(void) { return g_m.on && g_m.menu_asks; }
 
 /* The ships nobody flies on each side, for a mission whose host picks them. */
 static struct { int count; u16 species[BC_SCRIPT_PICKED]; bool asked; } g_picked[2];
@@ -143,6 +145,7 @@ static const py_type THING, TEXT, STREAM, MESSAGE, EVENT,
 
 FN(a_thing) { IDLE; return py_host_obj(vm, &THING, 0, 0); }
 FN(no_answer) { IDLE; return py_none(); }
+py_val bc_script_for_the_eye(py_vm *vm) { return py_host_obj(vm, &THING, 0, 0); }
 FN(yes) { IDLE; return py_int(1); }
 FN(no) { IDLE; return py_int(0); }
 
@@ -226,6 +229,25 @@ static bool same_script(const char *a, const char *b)
     return !*a && !*b;
 }
 
+/* loadspacehelper.PreloadShip(script, count), in a campaign mission: said at its start, before
+ * the ship is wanted. The campaign has ships of its own that multiplayer data does not. */
+py_val bc_script_preload_ship(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    (void)vm; (void)self;
+    const char *kind = text(arg, n, 0);
+    int idx = 0;
+    while (idx < g_registry.ship_count && !same_script(g_registry.ships[idx].name, kind)) idx++;
+    static char said[256];                          /* the ships already named, once each */
+    char tag[64];
+    snprintf(tag, sizeof(tag), "|%.60s|", kind);
+    if (kind[0] && idx == g_registry.ship_count && !strstr(said, tag)) {
+        const size_t had = strlen(said);
+        if (had + strlen(tag) < sizeof(said)) snprintf(said + had, sizeof(said) - had, "%s", tag);
+        LOG_WARN("script", "The ship data has no %.60s, which this mission wants: make it from your own game with "
+                 "tools/mod_data.py, which does not yet make variants of another ship (docs/host/campaign.md)", kind);
+    }
+    return py_none();
+}
 /* loadspacehelper.CreateShip(script, set, name, place, ...) */
 FN(create_ship)
 {
@@ -523,19 +545,24 @@ FN(game_ship)
     }
     return bc_script_a_ship(vm, found);
 }
-FN(game_delete)
+void bc_script_mission_delete(bc_script_ship_t *s)
 {
-    IDLE;
-    bc_script_ship_t *s = n ? bc_script_ship_of(vm, arg[0]) : NULL;
-    if (!s) return n ? nothing() : py_raise(vm, "TypeError", "which ship");
     /* An old wreck's seat may be another ship's by now. */
     if (g_m.begun && s->slot >= BC_BASE_SLOT && g_peers.peers[s->slot].ship.object_id == s->id)
         bc_server_ships_drop(s->slot);
     bc_script_orders_ship_goes(s->id);
     s->state = g_m.begun ? LEAVING : FREE;          /* and see after_a_call() */
+}
+FN(game_delete)
+{
+    IDLE;
+    bc_script_ship_t *s = n ? bc_script_ship_of(vm, arg[0]) : NULL;
+    if (!s) return n ? nothing() : py_raise(vm, "TypeError", "which ship");
+    bc_script_mission_delete(s);
     return py_none();
 }
 FN(game_mission) { IDLE; return py_host_obj(vm, &MISSION, 0, 0); }
+py_val bc_script_the_mission(py_vm *vm) { return py_host_obj(vm, &MISSION, 0, 0); }
 static py_val game_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -671,7 +698,8 @@ static py_val event_attr(py_vm *vm, py_val self, const char *name)
         { "GetPlayerID", event_player }, { "GetDamage", event_damage }, { "IsHullHit", event_hull },
         { "GetMessage", event_message }, { "GetEventType", event_type },
     };
-    static const entry STORY[] = { { "GetFiringObject", event_firer }, { "GetCString", event_region } };
+    static const entry STORY[] = { { "GetFiringObject", event_firer }, { "GetCString", event_region },
+                                   { "GetSource", event_firer } };
     const event *e = &g_m.events[py_host_id(self) % RING];
     py_val v = FIND(LIST);
     if (!v.kind && e->no == py_host_id(self) && e->type && e->type == bc_script_event_known("ET_OBJECT_COLLISION")) v = FIND(MEETING);
@@ -809,7 +837,7 @@ static bool finishes(const char *s, const char *with)
 static py_val app_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
-        { "IsNull", is_null }, { "Mission_GetNextEventType", next_event },
+        { "IsNull", is_null }, { "Mission_GetNextEventType", next_event }, { "Episode_GetNextEventType", next_event },
         { "TGMessage_Create", new_message }, { "TGBufferStream", new_stream },
         { "TGString", new_text },
         { "Game_GetCurrentGame", get_game },
@@ -867,6 +895,19 @@ static py_val windows_attr(py_vm *vm, py_val self, const char *name)
                                : py_native_named(vm, "of the windows", no_answer, py_none());
 }
 static const py_type WINDOWS = { "module", windows_attr };
+static py_val bridge_attr(py_vm *vm, py_val self, const char *name)
+{
+    const py_val story = bc_script_story_bridge(vm, name);
+    return story.kind ? story : windows_attr(vm, self, name);
+}
+static const py_type BRIDGE_UTILS = { "module", bridge_attr };
+/* where a script goes on to use what it was given: a menu it builds for an officer */
+static py_val menus_attr(py_vm *vm, py_val self, const char *name)
+{
+    (void)self;
+    return name[0] == '_' ? nothing() : py_native_named(vm, "of the menus", a_thing, py_none());
+}
+static const py_type OFFICER_MENUS = { "module", menus_attr };
 static py_val mission_lib_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -910,12 +951,22 @@ static const struct { const char *name; const py_type *type; } MODULES[] = {
     { "App", &APP }, { "MissionLib", &MISSION_LIB }, { "loadspacehelper", &HELPER },
     { "bcdebug", &WINDOWS }, { "DynamicMusic", &WINDOWS },
     { "LoadBridge", &WINDOWS }, { "UIHelpers", &WINDOWS },
-    { "Bridge", &WINDOWS }, { "Bridge.BridgeUtils", &WINDOWS },
+    { "Bridge", &WINDOWS }, { "Bridge.BridgeUtils", &BRIDGE_UTILS },
+    /* a campaign mission's officers: what they do and their menus are for the eye */
+    { "Bridge.Characters", &WINDOWS }, { "Bridge.Characters.CommonAnimations", &WINDOWS },
+    { "Bridge.HelmMenuHandlers", &WINDOWS }, { "Bridge.ScienceMenuHandlers", &WINDOWS },
+    { "Bridge.EngineerMenuHandlers", &WINDOWS }, { "Bridge.TacticalMenuHandlers", &WINDOWS },
+    { "Bridge.XOMenuHandlers", &WINDOWS }, { "Bridge.BridgeMenus", &OFFICER_MENUS },
+    { "Bridge.ScienceCharacterHandlers", &WINDOWS },
+    { "Bridge.EngineerCharacterHandlers", &WINDOWS }, { "Bridge.TacticalCharacterHandlers", &WINDOWS },
+    { "Bridge.XOCharacterHandlers", &WINDOWS }, { "Bridge.HelmCharacterHandlers", &WINDOWS },
+    { "Bridge.Characters.Data", &WINDOWS },
     { "Fixes20030217", &WINDOWS },                  /* a mod's view of the bridge */
     { "struct", &WINDOWS },                         /* for a sum over files, in menus only */
     { "MainMenu", &WINDOWS }, { "MainMenu.mainmenu", &WINDOWS },
     { "Tactical", &WINDOWS }, { "Tactical.Interface", &WINDOWS },
     { "Tactical.Interface.ShieldPercentages", &WINDOWS }, { "Tactical.Interface.ShipDisplay", &WINDOWS },
+    { "Tactical.Interface.TacticalControlWindow", &WINDOWS },
     { "AI.Compound.StarbaseAttack", &STATION },     /* the server's own gunnery */
     { "DedicatedServer", &SETTINGS },
     { "Multiplayer.MissionMenusShared", &WINDOWS }, { "Multiplayer.MultiplayerMenus", &WINDOWS },
@@ -1008,6 +1059,12 @@ static void happens(const char *kind, event e)
     if (e.type) fire(e);
 }
 static event about(i32 ship_id) { return (event){ .dest = ship_id, .message = -1 }; }
+void bc_script_mission_news(const char *kind, i32 ship_id)
+{
+    event e = about(ship_id);
+    e.from = ship_id;                   /* a warp's end names the ship as its source */
+    if (g_m.vm && g_m.begun) happens(kind, e);
+}
 
 /* It is out of the game: whoever waits for that hears of it while its row is still there. */
 static void lets_go(bc_script_ship_t *s)
@@ -1188,6 +1245,8 @@ static bool load(bool first, char *why, size_t room)
     }
     if (good) load_ship_list();
     good = good && py_import(g_m.vm, g_m.module, &m) && py_import(g_m.vm, g_m.menus, &m);
+    py_val asks;
+    g_m.menu_asks = good && py_get(g_m.vm, m, "myObjectDestroyedHandler", &asks);
     for (size_t i = 0; good && i < COUNT(NEEDED); i++) good = py_import(g_m.vm, NEEDED[i], &m);
     if (!good) {
         snprintf(why, room, "The script %s does not run here: %.300s", g_m.module, py_error(g_m.vm));
@@ -1303,6 +1362,7 @@ bool bc_script_mission_start(const py_host *host, char *why, size_t room)
         return false;
     }
     g_m.host = *host;
+    g_m.host.stands = bc_script_story_stands;
     g_m.dice = bc_ms_now();
     if (!load(true, why, room)) return false;
     /* A story is not tried out: it expects its first captain to be there. */

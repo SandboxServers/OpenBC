@@ -1,0 +1,146 @@
+[
+ {
+  "version": 4,
+  "about": "INT-04: Alpha's and Beta's ships both destroy themselves 1 s after Gamma's game is told to join, so Gamma comes in while two wrecks are there. What each screen lists and the scores are held against the original. A run counts only if both die with Gamma still coming in or just in.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 7,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 100 0",
+    "team": 0
+   },
+   "Gamma": {
+    "ship": 3,
+    "at": "300 0 0",
+    "team": 0,
+    "apart": 10
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is measured.",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 3,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "later 1 selfdestruct",
+    "watch": 0,
+    "answer": "scheduled",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "later 1 beta selfdestruct",
+    "watch": 0,
+    "answer": "scheduled",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Gamma",
+    "watch": 30,
+    "answer": "joined",
+    "look": "scores lost",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "scores lost",
+    "events": []
+   }
+  ]
+ },
+ {
+  "version": 5,
+  "about": "INT-04: Alpha's and Beta's ships both destroy themselves as soon as Alpha's screen lists Gamma, so Gamma comes in while two wrecks are there. What each screen lists, the newcomer's own included, and the scores are held against the original. A run counts only if both die no more than 2 s before Gamma is listed and no more than 3 s after Gamma's own game has its ship; the tool refuses any other run.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 7,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 100 0",
+    "team": 0
+   },
+   "Gamma": {
+    "ship": 3,
+    "at": "300 0 0",
+    "team": 0,
+    "apart": 10
+   },
+   "limits": {},
+   "dies_as_joins": {
+    "ships": [
+     "Alpha",
+     "Beta"
+    ],
+    "before": 2,
+    "after": 3
+   }
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is measured.",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 3,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "when Gamma listed selfdestruct",
+    "watch": 0,
+    "answer": "scheduled",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "when Gamma listed beta selfdestruct",
+    "watch": 0,
+    "answer": "scheduled",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Gamma",
+    "watch": 30,
+    "answer": "joined",
+    "look": "scores lost",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "scores lost",
+    "events": []
+   }
+  ]
+ }
+]

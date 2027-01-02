@@ -50,6 +50,12 @@ OURS = {"App", "math", "nt", "string"}      # the runner has these itself (scrip
 # and a mission's script is given these (MODULES in server_script_mission.c; NEEDED there too)
 GIVEN = {n.lower() for n in (
     "MissionLib", "loadspacehelper", "bcdebug", "DynamicMusic", "LoadBridge", "UIHelpers", "struct",
+    "Bridge.Characters", "Bridge.Characters.CommonAnimations", "Bridge.Characters.Data", "Bridge.BridgeMenus",
+    "Bridge.HelmMenuHandlers", "Bridge.ScienceMenuHandlers", "Bridge.EngineerMenuHandlers",
+    "Bridge.TacticalMenuHandlers", "Bridge.XOMenuHandlers", "Bridge.ScienceCharacterHandlers",
+    "Bridge.EngineerCharacterHandlers", "Bridge.TacticalCharacterHandlers", "Bridge.XOCharacterHandlers",
+    "Bridge.HelmCharacterHandlers",
+    "Tactical.Interface.TacticalControlWindow",
     "Fixes20030217", "Bridge", "Bridge.BridgeUtils", "MainMenu", "MainMenu.mainmenu",
     "Tactical", "Tactical.Interface",
     "Tactical.Interface.ShieldPercentages", "Tactical.Interface.ShipDisplay", "AI.Compound.StarbaseAttack",

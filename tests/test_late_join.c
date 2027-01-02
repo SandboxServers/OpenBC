@@ -1693,7 +1693,12 @@ TEST(a_leavers_torpedo_on_a_team_mate_costs_and_counts_no_kill)
     leavers_torpedo(1, 300.0f);
     const f32 hurt = g_gone_damage[1][GONE_NUMBER];
     bc_ship_set_hull_hp(&mate->ship, cls, 1.0f);
+    g_peers.peers[2].state = PEER_IN_GAME;
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
     leavers_torpedo(1, 1000000.0f);
+    int told[4], tells = 0;     /* the team of each team score, as sent */
+    for (const bc_reliable_entry_t *e = g_peers.peers[2].reliable_out.first; e; e = e->next)
+        if (e->data[5] == BC_MSG_TEAM_SCORE && tells < 4) told[tells++] = e->data[6];
     const bool lost = !mate->ship.alive;
     const int kills = g_gone_scores[GONE_NUMBER].kills;
     const int score = g_gone_scores[GONE_NUMBER].score;
@@ -1702,9 +1707,56 @@ TEST(a_leavers_torpedo_on_a_team_mate_costs_and_counts_no_kill)
     mission1();
     ASSERT(hurt < 0.0f);
     ASSERT(lost);
+    ASSERT_EQ_INT(tells, 2);
+    ASSERT_EQ_INT(told[0], 1);      /* as the original's script orders them */
+    ASSERT_EQ_INT(told[1], 0);
     ASSERT_EQ_INT(kills, 0);
     ASSERT_EQ_INT(team, 0);
     ASSERT(score < 0);
+}
+
+/* The modes of friendly fire change what is said and when the round ends, not what a
+ * team kill costs. */
+TEST(friendly_fire_modes_leave_the_score_as_it_is)
+{
+    ASSERT(mission5());
+    const int idx = bc_registry_find_ship_index(&g_registry, 15);    /* a Shuttle */
+    ASSERT(idx >= 0);
+    static const bc_ff_mode_t modes[3] = { BC_FF_MODE_PERMISSIVE, BC_FF_MODE_WARNING,
+                                           BC_FF_MODE_STRICT };
+    int score[3], team[3];
+    bool over[3];
+    for (int m = 0; m < 3; m++) {
+        ASSERT(mission5());                     /* the mate of the last turn is gone */
+        teams();
+        memset(g_gone_scores, 0, sizeof(g_gone_scores));
+        bc_ff_configure(modes[m], 500.0f, 100.0f);
+        /* each mission5() loads the ship data anew */
+        const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+        bc_peer_t *mate = &g_peers.peers[1];
+        bc_ship_init(&mate->ship, cls, idx, 0x4000000e, 1, 0);
+        bc_ship_assign_subsystem_ids(&mate->ship, cls);
+        mate->class_index = idx;
+        g_player_teams[1] = 0;
+        bc_ship_set_hull_hp(&mate->ship, cls, 1.0f);
+        leavers_torpedo(1, 1000000.0f);
+        score[m] = g_gone_scores[GONE_NUMBER].score;
+        team[m] = g_team_kills[0];
+        over[m] = g_game_ended;
+    }
+    bc_ff_configure(BC_FF_MODE_PERMISSIVE, 0.0f, 0.0f);
+    g_team_mode = false;
+    g_game_ended = false;
+    g_accept_new_players = true;
+    mission1();
+    ASSERT(score[0] < 0);
+    ASSERT_EQ_INT(score[1], score[0]);
+    ASSERT_EQ_INT(team[1], team[0]);
+    ASSERT_EQ_INT(score[2], score[0]);
+    ASSERT_EQ_INT(team[2], team[0]);
+    ASSERT(!over[0]);
+    ASSERT(!over[1]);
+    ASSERT(over[2]);
 }
 
 TEST(the_starbase_is_turned_any_way)
@@ -2208,6 +2260,31 @@ TEST(no_collision_reaches_into_another_place)
     bc_handle_payload(1, hit, sizeof(hit));
     ASSERT(own->shield_hp[0] + own->hull_hp < whole);
     one_ship();
+}
+
+/* With collision damage off, neither a game's report of a ram nor the server's own
+ * push does anything. */
+TEST(collision_damage_off_hurts_nobody)
+{
+    ASSERT(two_galaxys() != NULL);
+    bc_ship_state_t *own = &g_peers.peers[1].ship, *other = &g_peers.peers[2].ship;
+    bc_ship_place(other, 0.0f, 5.0f, 0.0f);
+    other->told.pos = other->pos;
+    u8 hit[22] = { BC_OP_COLLISION_EFFECT };
+    f32 force = 1000.0f;
+    memcpy(hit + 9, &other->object_id, 4);
+    memcpy(hit + 13, &own->object_id, 4);
+    memcpy(hit + 18, &force, 4);
+    const f32 whole = own->shield_hp[0] + own->hull_hp;
+    g_collision_dmg = false;
+    bc_handle_payload(1, hit, sizeof(hit));
+    const f32 off = own->shield_hp[0] + own->hull_hp;
+    g_collision_dmg = true;
+    bc_handle_payload(1, hit, sizeof(hit));
+    const f32 on = own->shield_hp[0] + own->hull_hp;
+    one_ship();
+    ASSERT(off == whole);
+    ASSERT(on < whole);
 }
 
 /* A game that ignores being put out must not go on hurting others until it is gone. */
@@ -5067,6 +5144,9 @@ TEST(who_came_with_an_older_file_is_told_to_restart)
         bc_handle_file_received(2);
         says_it_has_parts(2, BC_FIX_TORPEDO | g_required_parts);
         g_peers.peers[2].state = PEER_IN_GAME;
+        /* As at a real join: a line still owed to the seat from an earlier test would
+         * go out between the ticks below on a slow run. */
+        bc_shots_join(2);
         bc_client_fix_tick(bc_ms_now());
         ASSERT(!last_says(2, "quit your game"));        /* no ship yet */
         g_peers.peers[2].has_ship = true;
@@ -5428,6 +5508,89 @@ static void nobody_there_any_more(void)
     g_game_time = 0.0f;
     g_game_ended = false;
     g_accept_new_players = true;
+}
+
+/* Ticks a second at a time and says after how many a new round came; 0 for none. */
+static int next_round_after(int seconds_)
+{
+    for (int i = 1; i <= seconds_; i++) {
+        bc_next_round_tick(1.0f);
+        if (!g_game_ended) return i;
+    }
+    return 0;
+}
+
+static void round_over(int restart_after)
+{
+    one_ship();
+    mission1();
+    g_game_ended = false;
+    g_restart_after = restart_after;
+    bc_end_round(BC_END_REASON_OVER, "test");
+}
+
+/* The next round comes by itself, after the time set; 0 means never. */
+TEST(the_next_round_comes_after_the_set_time)
+{
+    const int usual = g_restart_after;
+    round_over(30);
+    const int by_default = next_round_after(100);
+    round_over(5);
+    const int custom = next_round_after(100);
+    round_over(0);
+    const int never = next_round_after(600);
+    g_game_ended = false;
+    g_accept_new_players = true;
+    g_restart_after = usual;
+    ASSERT_EQ_INT(usual, 30);
+    ASSERT_EQ_INT(by_default, 30);
+    ASSERT_EQ_INT(custom, 5);
+    ASSERT_EQ_INT(never, 0);
+}
+
+/* Asked for early, or readied because everybody left, there is one new round: the
+ * timer of the ended one does not bring a second. */
+TEST(no_second_round_after_an_early_one)
+{
+    const int usual = g_restart_after;
+    for (int left = 0; left <= 1; left++) {
+        round_over(20);
+        ASSERT_EQ_INT(next_round_after(5), 0);
+        if (left) bc_keep_empty_server_open();
+        else ASSERT(!bc_restart_round("test"));
+        ASSERT(!g_game_ended);
+        g_player_kills[1] = 7;                  /* another new round would wipe it */
+        for (int i = 0; i < 60; i++) bc_next_round_tick(1.0f);
+        ASSERT_EQ_INT(g_player_kills[1], 7);
+        g_player_kills[1] = 0;
+        /* and the round after is timed from its own end */
+        bc_end_round(BC_END_REASON_OVER, "test");
+        ASSERT_EQ_INT(next_round_after(100), 20);
+    }
+    g_restart_after = usual;
+}
+
+/* The clock ends the round when the set minutes are over, not before. */
+TEST(the_time_limit_ends_the_round_on_time)
+{
+    one_ship();
+    mission1();
+    g_game_ended = false;
+    g_time_limit = 1;
+    g_game_time = 59.0f;
+    g_round_end_time = 60.0f;
+    bc_check_time_limit();
+    const bool early = g_game_ended;
+    g_game_time = 60.0f;
+    bc_check_time_limit();
+    const bool on_time = g_game_ended;
+    g_time_limit = -1;
+    g_round_end_time = -1.0f;
+    g_game_time = 0.0f;
+    g_game_ended = false;
+    g_accept_new_players = true;
+    ASSERT(!early);
+    ASSERT(on_time);
 }
 
 /* The server's loop, a second at a time, as far as rounds and the clock go. */
@@ -6066,6 +6229,61 @@ TEST(a_warping_ship_is_not_destroyed_by_shots_or_a_collision)
     memset(&g_world, 0, sizeof(g_world));
 }
 
+/* One part of a ship's update, as its owner's game sends it at that game time. */
+static void says(int slot, f32 time, u8 dirty, const bc_buffer_t *fields)
+{
+    u8 msg[128];
+    const int n = bc_build_state_update(msg, sizeof(msg), g_peers.peers[slot].ship.object_id,
+                                        time, dirty, fields->data, (int)fields->pos);
+    if (n > 0) bc_handle_payload(slot, msg, n);
+}
+
+/* Speed and up have times of their own, as on the original. A whole position that is
+ * lost leaves the offsets after it counting from where the ship was last said to be,
+ * until the next one arrives. */
+TEST(late_speed_and_up_and_a_lost_whole_position)
+{
+    one_ship();
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    g_registry_loaded = true;
+    int species = bc_registry_find_ship_index(&g_registry, 5);
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = species;
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, species), species,
+                 0x3fffffff, 1, 0);
+    p->state = PEER_IN_GAME;
+    p->has_ship = true;
+    u8 raw[32];
+    bc_buffer_t b;
+
+#define SAYS(time, dirty, fields) \
+    do { bc_buf_init(&b, raw, sizeof(raw)); ASSERT(fields); says(1, time, dirty, &b); } while (0)
+#define WHOLE(x) (bc_buf_write_f32(&b, x) && bc_buf_write_f32(&b, 0.0f) && \
+                  bc_buf_write_f32(&b, 0.0f) && bc_buf_write_bit(&b, false))
+    SAYS(10.0f, 0x01, WHOLE(6.0f));
+    SAYS(10.0f, 0x10, bc_buf_write_cf16(&b, 4.0f));
+    SAYS(10.0f, 0x08, bc_buf_write_cv3(&b, 1.0f, 0.0f, 0.0f));
+    ASSERT(fabsf(p->ship.told.speed - 4.0f) < 0.1f);
+    SAYS(9.0f, 0x10, bc_buf_write_cf16(&b, 1.0f));
+    SAYS(9.0f, 0x08, bc_buf_write_cv3(&b, 0.0f, 0.0f, 1.0f));
+    ASSERT(fabsf(p->ship.told.speed - 4.0f) < 0.1f);
+    ASSERT(p->ship.told.up.x > 0.9f);
+
+    SAYS(10.4f, 0x02, bc_buf_write_cv4(&b, 2.0f, 0.0f, 0.0f));
+    ASSERT(fabsf(p->ship.told.pos.x - 8.0f) < 0.1f);
+    /* The whole position due at 11 s never comes. */
+    SAYS(12.5f, 0x02, bc_buf_write_cv4(&b, 1.0f, 0.0f, 0.0f));
+    ASSERT(fabsf(p->ship.told.pos.x - 9.0f) < 0.1f);
+    /* Offsets from one base, not added up. */
+    SAYS(12.7f, 0x02, bc_buf_write_cv4(&b, 1.5f, 0.0f, 0.0f));
+    ASSERT(fabsf(p->ship.told.pos.x - 9.5f) < 0.1f);
+    SAYS(13.0f, 0x01, WHOLE(20.0f));
+    ASSERT(fabsf(p->ship.told.pos.x - 20.0f) < 0.1f);
+#undef SAYS
+#undef WHOLE
+    one_ship();
+}
+
 /* A ship that is lost is told to stop its phasers before its explosion, once, to
  * everybody; the dying game's own StopFiring after that goes no further. */
 TEST(a_lost_ship_stops_firing_once)
@@ -6358,6 +6576,11 @@ TEST_MAIN_BEGIN()
     RUN(captains_alone_with_every_map_end_rounds_too);
     RUN(a_rotation_goes_without_a_map_that_is_not_fit);
     RUN(a_frag_limit_among_captains_ends_the_round_only_where_rounds_go_on);
+    RUN(the_next_round_comes_after_the_set_time);
+    RUN(no_second_round_after_an_early_one);
+    RUN(the_time_limit_ends_the_round_on_time);
+    RUN(collision_damage_off_hurts_nobody);
+    RUN(friendly_fire_modes_leave_the_score_as_it_is);
     RUN(many_empty_hours_leave_the_game_clock_small_and_rounds_on_time);
     RUN(somebody_joins_the_captains_at_any_point_of_a_round);
     RUN(captains_alone_do_not_keep_the_match_clock_old);
@@ -6376,6 +6599,7 @@ TEST_MAIN_BEGIN()
     RUN(without_the_guard_fire_orders_go_on_as_on_the_original);
     RUN(a_warping_ship_is_not_destroyed_by_shots_or_a_collision);
     RUN(a_lost_ship_stops_firing_once);
+    RUN(late_speed_and_up_and_a_lost_whole_position);
     RUN(self_destruct_in_a_warp_does_not_kill);
     RUN(a_ship_can_die_again_when_its_arrival_is_over);
     RUN(who_leaves_in_a_warp_still_loses_the_ship);

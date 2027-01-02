@@ -12,6 +12,7 @@
 #include "openbc/server_dock.h"
 #include "openbc/server_mode.h"
 #include "openbc/server_scripts.h"
+#include "openbc/script_order.h"
 #include "server_script_mission.h"
 #include "server_ships.h"
 #include "openbc/transport.h"
@@ -152,13 +153,12 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 
 /* --- Static combat/utility helpers --- */
 
-/* The player limit MissionInit tells: 8, whatever smaller number the server takes,
- * or the server's own where it takes more, as the original's host sends its own. The
- * captains count: a client only shows it, beside a list that has them on it. */
+/* The player limit MissionInit tells: the server's own, as the original's host sends the
+ * one it has set. The captains count: a client only shows it, beside a list that has them
+ * on it. */
 static int bc_mission_init_total_slots(void)
 {
-    const int all = g_info.maxplayers + bc_captains_seats();
-    return all > BC_MISSION_INIT_PLAYER_LIMIT ? all : BC_MISSION_INIT_PLAYER_LIMIT;
+    return g_info.maxplayers + bc_captains_seats();
 }
 
 /* Return a player's name for log output. Falls back to "slot N" if unnamed. */
@@ -668,10 +668,14 @@ bool bc_ff_record(f32 damage_amount)
     return out.warned;
 }
 
+/* In the order the original's script walks its teams, which is not 0, 1. */
 static void broadcast_team_scores(void)
 {
     if (!g_team_mode) return;
-    for (int t = 0; t < 2; t++) {
+    i32 teams[2] = { 0, 1 };
+    bc_script_score_order(teams, 2);
+    for (int i = 0; i < 2; i++) {
+        const int t = teams[i];
         u8 pkt[16];
         int len = bc_build_team_score(pkt, sizeof(pkt), (u8)t,
                                        g_team_kills[t], g_team_scores[t]);
@@ -2074,12 +2078,13 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
                                 ship->vel);
     bc_projectile_def_t pulse = *kind;
     pulse.damage *= BC_PULSE_DAMAGE;
-    bc_torpedo_launched(
-        bc_torpedo_spawn(&g_torpedoes, &pulse, shooter_slot,
-                         aimed ? ev->target_id : -1, centre, aimed ? &target : NULL,
-                         bc_combat_ship_to_world(ship, weapon->damage_point),
-                         bc_vec3_normalize(vel), bc_vec3_len(vel)),
-        shooter_slot);
+    const int bolt = bc_torpedo_spawn(&g_torpedoes, &pulse, shooter_slot,
+                                      aimed ? ev->target_id : -1, centre,
+                                      aimed ? &target : NULL,
+                                      bc_combat_ship_to_world(ship, weapon->damage_point),
+                                      bc_vec3_normalize(vel), bc_vec3_len(vel));
+    if (bolt >= 0) g_torpedoes.torpedoes[bolt].pulse = true;
+    bc_torpedo_launched(bolt, shooter_slot);
     return true;
 }
 

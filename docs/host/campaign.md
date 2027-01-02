@@ -8,6 +8,29 @@ The server can load and run a mission that isn't a multiplayer one. **No mission
 - A game mode file in the data folder, `gamemodes/<last part of the mission's name>.json`: `{"script": "<the mission's module>", "teams": false, "by_script": true}`.
 - Start with `-m <the mission's module>`.
 
+## The campaign's own ships and stations
+
+Multiplayer data lacks ships the campaign uses. Make the data from your own game:
+
+```
+python tools/mod_data.py "<your game folder>" -o campaign-data
+```
+
+Then add the station and single-system maps that come with the server. On Linux and macOS:
+
+```
+cp data/vanilla-1.1/maps/stations-*.json data/vanilla-1.1/maps/single-*.json campaign-data/maps/
+```
+
+On Windows:
+
+```
+copy data\vanilla-1.1\maps\stations-*.json campaign-data\maps\
+copy data\vanilla-1.1\maps\single-*.json campaign-data\maps\
+```
+
+Put your game mode file into `campaign-data/gamemodes`, and start with `--data campaign-data --all-systems --stations --torpedo-fix`. A ship that is still missing is named in the log when the mission starts; the campaign's variants of another ship (its stronger Bird of Prey, for one) are not made by the tool yet, and a mission that wants one stops. What the tool writes comes from your game: keep it to yourself.
+
 A game needs to understand what the server tells it (lines, goals, cutscenes). Original games don't.
 
 ## How it behaves
@@ -24,7 +47,7 @@ A mission goes on without these. The server's log names each one when it happens
 | Left out | What you miss |
 |---|---|
 | friendly fire limits | Nobody is warned for shooting friends, and it never loses the mission. |
-| warping to other regions | You stay where the map is. Ships the computer flies do warp between regions, but what the mission keeps elsewhere does not happen. Start the server with `--all-systems --torpedo-fix` so the regions are real places: without it, a player who joins later never sees a ship that has left. |
+| warping to other regions | The mission follows the lead captain to another region, and ships the computer flies warp between regions. Parts of a mission that expect more of a warp (its warp button, ships of other regions that act there) do not happen. Start the server with `--all-systems --torpedo-fix` so the regions are real places: without it, a player who joins later never sees a ship that has left. |
 | the viewscreen | A caller is heard and not seen. |
 | a ship's explosion, as the mission sets it | The explosion hurts those near it as any other does. |
 | which targets the mission wants its ships to prefer | Enemy and allied ships may go after another target than in the original. |
@@ -32,6 +55,7 @@ A mission goes on without these. The server's log names each one when it happens
 | knowing that a captain fired | The mission does not react to you opening fire, only to what is hit. |
 | the bridge menus' orders to the crew | You cannot hail anybody or ask your officers. |
 | the starbase's limited stock of torpedoes | It does not run out. |
+| the mission's torpedo limits | Captains carry the full load. |
 | saving the game | A mission that stops, or a server that does, begins it again from its start. |
 
 What a mission's plot needs is not left out. A mission that makes a ship safe from harm stops there, because the server cannot yet. For testing, `--story-try` goes on all the same; the ship can then be destroyed.

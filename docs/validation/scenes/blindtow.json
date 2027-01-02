@@ -1,0 +1,109 @@
+[
+ {
+  "version": 1,
+  "about": "BEAM-08: a towing beam held on a ship under way while the shooter's sensors are switched to nothing and back.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0,
+    "banks": 1
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 20 0",
+    "team": 0
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 3.0,
+   "shield": 4.0
+  },
+  "tolerance_from": "A burst takes a little more or less each time. Shields, from version 2: 4.0 as in shields; the earlier version had none, so readings under 1.5 apart during fire counted as differences.",
+  "steps": [
+   {
+    "do": "beta alert 1",
+    "watch": 4,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Beta alert=1"
+    ]
+   },
+   {
+    "do": "beta alert 0",
+    "watch": 4,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Beta alert=0"
+    ]
+   },
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Alpha target=Beta"
+    ]
+   },
+   {
+    "do": "beta fly 10",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fly 10",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "tow 1",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "power Sensor_Array 0",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fly 20",
+    "watch": 6,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "power Sensor_Array 100",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "tow 0",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]

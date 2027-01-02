@@ -3,6 +3,10 @@
 #include "test_util.h"
 #include "script_compiler.h"
 #include "openbc/server_handshake.h"
+#include "openbc/checksum.h"
+#include "openbc/client_fix.h"
+#include "openbc/client_transport.h"
+#include "openbc/handshake.h"
 #include "openbc/ship_power.h"
 #include "openbc/torpedo_tracker.h"
 #include "openbc/viewer_update.h"
@@ -185,6 +189,11 @@ static const char OTHER_HALF[] =
     "\t\tstream.WriteInt(shared.g_iTimeLeft + int(App.g_kUtopiaModule.GetGameTime()))\n"
     "\tstream.WriteChar(chr(WavesMenus.g_iFragLimit))\n"
     "\tSend(stream, who)\n";
+static bool g_menu_asks;
+static const char MENUS_THAT_ASK[] =
+    "g_iFragLimit = 25\n"
+    "def BuildWavesMenus(): raise 'windows'\n"
+    "def myObjectDestroyedHandler(it, event): event.GetDestination().IsTypeOf(1)\n";
 static const char MENUS[] =
     "g_iFragLimit = 25\n"
     "def BuildWavesMenus(): raise 'windows'\n";     /* the server has none */
@@ -876,7 +885,7 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
     else if (!strcmp(path, "Fly.py")) text = FLY;
     else if (!strcmp(path, "Multiplayer/MissionShared.py")) text = SHARED;
     else if (!strcmp(in, "Waves.py")) text = g_mission;
-    else if (!strcmp(in, "WavesMenus.py")) text = MENUS;
+    else if (!strcmp(in, "WavesMenus.py")) text = g_menu_asks ? MENUS_THAT_ASK : MENUS;
     else if (!strcmp(in, "Orders.py")) text = ORDERS;
     else if (!strcmp(path, "Ear.py")) text = LISTENS;
     else if (!strcmp(path, "Late.py")) text = "import Later\ndef f():\n\timport Last\n\treturn Last.x\n";
@@ -2585,17 +2594,16 @@ static void shots_at(bc_ship_state_t *ship, f32 degrees, int *bolts, int *torped
     *torpedoes = says_of(ship, BC_OP_TORPEDO_FIRE, NULL);
 }
 
-/* Only weapons that have to be aimed wait until one of them points at the target. */
-TEST(unaimed_weapons_wait_for_no_angle)
+/* Cannons that need no aiming wait for no angle. Torpedoes always do, until a tube points at the target. */
+TEST(unaimed_cannons_wait_for_no_angle)
 {
-    for (int unaimed = 0; unaimed < 4; unaimed++) { /* 1: the cannons, 2: the torpedoes, 3: both */
+    for (int unaimed = 0; unaimed < 2; unaimed++) {
         bc_ship_state_t *ship = hunter();
         ASSERT(ship);
         bc_ship_class_t *cls = (bc_ship_class_t *)bc_registry_get_ship(&g_registry, ship->class_index);
         const bc_ship_class_t was = *cls;
         int ahead[2], aside[2], past[2];
-        cls->pulses_unaimed = (unaimed & 1) != 0;
-        cls->torpedoes_unaimed = (unaimed & 2) != 0;
+        cls->pulses_unaimed = unaimed != 0;
         for (int i = 0; i < cls->subsystem_count; i++)
             if (!strcmp(cls->subsystems[i].type, "pulse_weapon")) cls->subsystems[i].max_charge = 5.0f;
         shots_at(ship, 0.0f, &ahead[0], &ahead[1]);
@@ -2604,8 +2612,8 @@ TEST(unaimed_weapons_wait_for_no_angle)
         *cls = was;
         printf("(%d: %d %d, %d %d, %d %d) ", unaimed, ahead[0], ahead[1], aside[0], aside[1], past[0], past[1]);
         ASSERT(ahead[0] > 0 && ahead[1] > 0);
-        ASSERT((aside[0] > 0) == ((unaimed & 1) != 0));
-        ASSERT((aside[1] > 0) == ((unaimed & 2) != 0));
+        ASSERT((aside[0] > 0) == (unaimed != 0));
+        ASSERT(aside[1] == 0);
         ASSERT(past[0] == 0 && past[1] == 0);       /* each still keeps to its arc */
     }
 }
@@ -3277,6 +3285,66 @@ TEST(changing_targets_takes_nothing_else_from_a_player)
 }
 
 /* Without such a mission all of it does nothing, whatever it is told. */
+/* What a game says of our file: it has it with these parts, or with 0, not at all. Returns
+ * whether its player is asked to take a file now. */
+static bool is_offered_a_file(int slot, u32 has)
+{
+    static u8 file[BC_CLIENT_FIX_MAX];
+    const int len = has ? bc_client_fix_text(has, file, (int)sizeof(file)) : 0;
+    bc_peer_t *p = &g_peers.peers[slot];
+    static u32 from = 0x0a00007f;
+    memset(p, 0, sizeof(*p));
+    p->state = PEER_CONNECTING;
+    p->addr.ip = from += 0x01000000;                    /* nobody who was offered one before */
+    bc_start_checksums(slot);
+    u8 resp[64];
+    bc_client_file_hash_t held = { string_hash(BC_CLIENT_FIX_NAME), file_hash(file, (size_t)len) };
+    bc_transport_msg_t msg = { 0 };
+    msg.payload = resp;
+    msg.payload_len = bc_client_build_checksum_resp(resp, sizeof(resp), BC_CLIENT_FIX_ROUND, 0, 0,
+                                                    &held, has ? 1 : 0);
+    bc_handle_checksum_response(slot, &msg);
+    /* only who reads the box has more time than that */
+    return !bc_join_first_answer_overdue(slot, bc_ms_now() + 1000 * 1000);
+}
+
+/* The guard for a mod's menu goes only to games on a server that runs such a menu, and only
+ * with the file that its owner has switched on. */
+TEST(the_guard_for_a_menu_is_offered_where_the_menu_needs_it)
+{
+    const u32 with = BC_FIX_TORPEDO | BC_FIX_MENUS;
+    ASSERT(round_begins(WAVES));
+    ASSERT(!bc_script_mission_menu_asks());
+    g_torpedo_fix = true;
+    ASSERT(is_offered_a_file(3, 0));
+    ASSERT(!is_offered_a_file(3, BC_FIX_TORPEDO));      /* has all there is for it here */
+
+    g_menu_asks = true;
+    ASSERT(round_begins(WAVES));
+    ASSERT(bc_script_mission_menu_asks());
+    ASSERT(is_offered_a_file(3, BC_FIX_TORPEDO));
+    ASSERT(!is_offered_a_file(3, with));
+    ASSERT(bc_client_has_part(3, BC_FIX_MENUS));
+    bc_script_mission_renew();                          /* and in the rounds after */
+    bc_script_mission_begin();
+    ASSERT(bc_script_mission_menu_asks());
+
+    g_torpedo_fix = false;                              /* off: nobody is asked anything */
+    bc_peer_t *p = &g_peers.peers[3];
+    memset(p, 0, sizeof(*p));
+    p->state = PEER_CONNECTING;
+    bc_start_checksums(3);
+    u8 usual[256];
+    const int n = bc_checksum_request_build(usual, sizeof(usual), 0);
+    ASSERT_EQ_INT(1, p->reliable_out.count);
+    const bc_reliable_entry_t *only = p->reliable_out.first;    /* the usual first check */
+    ASSERT(only && only->len >= n && memcmp(only->data + only->len - n, usual, (size_t)n) == 0);
+
+    g_menu_asks = false;
+    bc_script_mission_stop();
+    ASSERT(!bc_script_mission_menu_asks());
+}
+
 TEST(no_such_mission)
 {
     bc_script_mission_stop();
@@ -3362,7 +3430,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_fires_as_its_order_says);
     RUN(cannons_fire_in_steps);
     RUN(weapon_systems_begin_anywhere_in_their_step);
-    RUN(unaimed_weapons_wait_for_no_angle);
+    RUN(unaimed_cannons_wait_for_no_angle);
     RUN(a_quiet_mission_takes_no_more_memory);
     RUN(a_ships_shots_are_counted);
     RUN(a_ship_fires_at_the_target_it_picks);
@@ -3391,5 +3459,6 @@ TEST_MAIN_BEGIN()
     RUN(a_picked_station_fires_at_the_other_side);
     RUN(a_player_speaks_for_the_own_ship_only);
     RUN(changing_targets_takes_nothing_else_from_a_player);
+    RUN(the_guard_for_a_menu_is_offered_where_the_menu_needs_it);
     RUN(no_such_mission);
 TEST_MAIN_END()
