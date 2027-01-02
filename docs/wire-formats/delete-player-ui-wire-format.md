@@ -21,7 +21,7 @@ Offset  Size  Type     Field            Notes
 5       4     u32le    event_code       Event type code (context-dependent)
 9       4     u32le    src_obj_id       Source object ID (typically 0x00000000)
 13      4     u32le    tgt_obj_id       Target object ID (ship or player object)
-17      1     u8       wire_peer_id     Wire peer slot (1-based)
+17      1     u8       player_number    The player's network number
 ```
 
 **Total**: 18 bytes (1 opcode + 17 payload).
@@ -40,8 +40,8 @@ Always `0x00000866`. This identifies the base event class. The engine's factory 
 ### Source and Target Objects
 
 - `src_obj_id`: Typically `0x00000000` (no source) at a join
-- `tgt_obj_id`: A session-specific object ID. Varies per session and per player.
-- `wire_peer_id`: The player's wire peer slot (1-based index), matching the slot assigned during connection.
+- `tgt_obj_id`: The original sends a small object ID, the same at every join of a session (`0x00000359` in the recorded one). Our server sends the ID of the newcomer's ship.
+- `player_number`: The player's network number: the host is 1, the first player 2, and every join gets a new one. It is not a seat: a player who leaves and joins again gets the next number, on the original and on our server (recorded joins).
 
 ---
 
@@ -52,8 +52,8 @@ Always `0x00000866`. This identifies the base event class. The engine's factory 
 Sent by the server after receiving NewPlayerInGame (0x2A) from the client. Delivered alongside MissionInit (0x35) in the same UDP packet.
 
 ```
-[0x17][66 08 00 00][F1 00 80 00][00 00 00 00][xx xx xx xx][peer_id]
-       class_id     NEW_PLAYER   src=NULL     tgt=objID    slot
+[0x17][66 08 00 00][F1 00 80 00][00 00 00 00][xx xx xx xx][number]
+       class_id     NEW_PLAYER   src=NULL     tgt=objID    number
 ```
 
 This populates the engine's internal player list. Without this message, the player list accessed by `GetPlayerList()` remains empty, and the scoreboard UI cannot display any players.
