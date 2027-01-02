@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**132 of 353 checks are closed.** 2029 runs are on record. 3 of the closed ones wait for the proof of a test pilot. 2 more wait for a renewal to be flown again.
+**133 of 353 checks are closed.** 2029 runs are on record. 3 of the closed ones wait for the proof of a test pilot. 2 more wait for a renewal to be flown again.
 
 ## By milestone
 
@@ -14,8 +14,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M3 Ship simulation | 40 | 1 | 33 | 5 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 5 | 68 | 3 |  | 1 |  | 6 |  |
 | M5 Multiplayer completeness | 37 |  | 32 | 1 | 1 |  | 1 |  | 2 |
-| M6 Release qualification | 38 | 9 | 14 | 1 | 9 | 5 |  |  |  |
-| **All** | **353** | **17** | **188** | **29** | **67** | **15** | **1** | **19** | **17** |
+| M6 Release qualification | 38 | 8 | 14 | 1 | 10 | 5 |  |  |  |
+| **All** | **353** | **16** | **188** | **29** | **68** | **15** | **1** | **19** | **17** |
 
 ## Seen on a build, not fixed
 
@@ -171,6 +171,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TX-0x40 | TEAM_SCORE_MESSAGE — correlate 0x40 with stock captures and the dispatcher or mission script | packets | Build f6ea25ea against the original 81d884e1922c, farm with --tap, 1 January 2027, scene teamfrags (three kills to the limit, a restart, one more), three pairs, B:/openbc/farm/msg-rows2. 0x40 goes reliably, 10 bytes, to both players, 14 of them to each on every flight, same team and kill numbers. Scores, original's three runs against ours: first kill 1585, 1606, 1589 against 1600, 1595, 1599; two kills 3173, 3217, 3170 against 3206, 3207, 3206; three 4770, 4830, 4784 against 4793, 4786, 4808; after the restart 1584, 1615, 1621 against 1606, 1592, 1581 (that last 3 below the original's lowest, inside its spread of 37). One thing more differs: at a kill ours sends team 0 then team 1, the original team 1 then team 0; each message is about its own team. Evidence engineering's second reading: the order is not in the rule's may-differ list, so Different. Mended in PR #551 (merged): teamfrags again, three pairs, B:/openbc/farm/msg-rows10, build 8856b4d8: 14 messages to each player on all six flights, same teams, kills and order (team 1 then 0, observed on the original at a join and after a kill; for a score restored to a returner, which the original never does, the order is read from the script). Totals, original 4854, 4783, 4852 against ours 4824, 4816, 4778; first kill 1615, 1592, 1613 against 1580, 1603, 1590 (the two outside the original's range are 12 and 5 below it, inside its spread of 23 and 71); after the restart 1588, 1572, 1633 against 1611, 1608, 1610. Rule: rules/message-rows.md, values. |
 | OPS-02 | Choose explicit stock data and manifest, then ambiguous, absent, oversized or incomplete registry | test | tests/test_server_start.c; tests/test_registry.c data_that_does_not_fit_is_refused |
 | HOST-13 | Send a query with several keys, one with echo, one with secure and a key together, one unknown, and one whose answer passes 1350 bytes | packets | fights-m1 q8 to q10 (three pairs, the same answers, four numbered parts); the over-1350 case is not reachable in the original (limits read in MultiplayerMenus.py and GameSpy.cpp) and ours is held by tests/test_gamespy.c a_long_answer_is_split_before_1350 |
+| AUDIT-05 | Follow the paths the source index left open: callees, event registrations, role guards and timers of each relevant function | audit | audit-05.md with audit-05-code.csv and audit-05-scripts.csv: every place read twice blind, differences settled from source, one blind 40 of each; callees one level |
 
 ## Could not be settled yet
 
