@@ -61,8 +61,66 @@ TEST(a_newer_stamp_does_not_refill)
     ASSERT_EQ_INT(0, (int)bc_token_take(&b, 4, 4,  9000, &d));  /* empty -> dropped */
 }
 
+/* The same bucket stands behind the chat limit, at the depth and rate the chat limiter uses:
+ * CHAT_BURST (96) deep, g_chat_limit (8 by default) a second. These cases show that the way
+ * people actually talk never meets the limit, and only a machine flood is trimmed. */
+#define CHAT_DEPTH  96
+#define CHAT_RATE   8
+
+/* A quick human burst -- a captain rattling off, or pasting, dozens of lines at once -- is
+ * well inside the depth, so every line passes and none is held. */
+TEST(chat_a_quick_human_burst_all_passes)
+{
+    bc_token_t b;
+    memset(&b, 0, sizeof(b));
+    u32 d = 0;
+    for (int i = 0; i < 50; i++) {
+        ASSERT_EQ_INT(1, (int)bc_token_take(&b, CHAT_DEPTH, CHAT_RATE, 0, &d));
+        ASSERT_EQ_INT(0, (int)d);
+    }
+}
+
+/* Steady talk over a long evening -- a few lines a second, minute after minute -- stays at or
+ * under the refill, so it passes for as long as it goes on. */
+TEST(chat_steady_talk_never_trips)
+{
+    bc_token_t b;
+    memset(&b, 0, sizeof(b));
+    u32 d = 0;
+    for (int s = 0; s < 120; s++)
+        for (int line = 0; line < 4; line++) {
+            ASSERT_EQ_INT(1, (int)bc_token_take(&b, CHAT_DEPTH, CHAT_RATE, (u32)s * 1000, &d));
+            ASSERT_EQ_INT(0, (int)d);
+        }
+}
+
+/* A machine flood -- hundreds of lines in one instant -- passes only the depth, then the rest
+ * are held; the held count is reported once when a line next gets through a second later. */
+TEST(chat_a_machine_flood_is_trimmed)
+{
+    bc_token_t b;
+    memset(&b, 0, sizeof(b));
+    u32 d = 0;
+    int passed = 0;
+    for (int i = 0; i < 500; i++)
+        passed += (int)bc_token_take(&b, CHAT_DEPTH, CHAT_RATE, 0, &d);
+    ASSERT_EQ_INT(CHAT_DEPTH, passed);          /* only the depth got through at t=0 */
+
+    /* One second on, the refill lets CHAT_RATE more through; the first reports the held ones. */
+    ASSERT_EQ_INT(1, (int)bc_token_take(&b, CHAT_DEPTH, CHAT_RATE, 1000, &d));
+    ASSERT_EQ_INT(500 - CHAT_DEPTH, (int)d);    /* every held line, reported once */
+    for (int i = 1; i < CHAT_RATE; i++) {
+        ASSERT_EQ_INT(1, (int)bc_token_take(&b, CHAT_DEPTH, CHAT_RATE, 1000, &d));
+        ASSERT_EQ_INT(0, (int)d);
+    }
+    ASSERT_EQ_INT(0, (int)bc_token_take(&b, CHAT_DEPTH, CHAT_RATE, 1000, &d));  /* empty again */
+}
+
 TEST_MAIN_BEGIN()
     RUN(fills_drains_holds_and_refills);
     RUN(no_positive_depth_means_no_cap);
     RUN(a_newer_stamp_does_not_refill);
+    RUN(chat_a_quick_human_burst_all_passes);
+    RUN(chat_steady_talk_never_trips);
+    RUN(chat_a_machine_flood_is_trimmed);
 TEST_MAIN_END()

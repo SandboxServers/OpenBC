@@ -2407,6 +2407,24 @@ static bool fire_flood_drops(int peer_slot)
     return true;
 }
 
+/* A limit per player on the chat a client has passed on to everyone, in the manner of the
+ * one on weapon fire: a bucket CHAT_BURST deep that refills g_chat_limit a second. A quick
+ * back-and-forth passes untouched; a sender who keeps on well past that simply has the extra
+ * lines left unsent -- for that one sender, with no throwing-out. g_chat_limit <= 0 is off. */
+#define CHAT_BURST       96
+static bool chat_flood_drops(int peer_slot)
+{
+    if (g_chat_limit <= 0) return false;
+    bc_peer_t *peer = &g_peers.peers[peer_slot];
+    u32 held = 0;
+    if (bc_token_take(&peer->chat_bucket, CHAT_BURST, g_chat_limit, bc_ms_now(), &held)) {
+        if (held)
+            LOG_INFO("chat", "%s: %u lines held back", peer_name(peer_slot), held);
+        return false;
+    }
+    return true;
+}
+
 static void note_start_firing(int peer_slot, const u8 *payload, int len)
 {
     bc_peer_t *peer = &g_peers.peers[peer_slot];
@@ -3780,6 +3798,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             LOG_WARN("chat", "slot=%d malformed chat, len=%d", peer_slot, payload_len);
             break;
         }
+        if (chat_flood_drops(peer_slot)) break;
         i32 sender_id = bc_player_id_of(&g_player_ids, peer_slot);
         if (ev.sender_id != sender_id) {
             LOG_WARN("cheat", "slot=%d spoofed chat sender=%d, correcting",

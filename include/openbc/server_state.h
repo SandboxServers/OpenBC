@@ -115,6 +115,7 @@ extern int         g_time_limit;
 extern u32         g_ship_losses[BC_SHIP_SLOTS];  /* ships lost from each seat, ever */
 extern int         g_restart_after;
 extern int         g_frag_limit;
+extern int         g_chat_limit;     /* Chat lines a second per player; 0 = no limit */
 extern f32         g_game_time;
 extern f32         g_round_end_time;
 extern bool        g_use_score_limit;

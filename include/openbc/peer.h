@@ -101,6 +101,7 @@ typedef struct {
     u32                 violation_window_start; /* Window start for rate-limit tracking */
     bc_token_t          fire_bucket;     /* Paces how fast this peer's weapon shots are relayed */
     bc_token_t          patience;        /* Spent by each held-back shot; empty => thrown out */
+    bc_token_t          chat_bucket;     /* Paces how fast this peer's chat is passed on */
 
     /* Respawn */
     f32                 respawn_timer;  /* Countdown to respawn (0 = not waiting) */
