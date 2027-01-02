@@ -1456,6 +1456,9 @@ def run(a):
                 or any(g.role == "dedi" and g.process.poll() is not None for g in games))
             about["games crashed"] = games_crashed(left, games, sides, fell)
             about["games hung"] = silent(games)
+            halted = stopped_games(about, a.out)
+            if halted:      # said beside the crash count, which does not hold it
+                print(f"STOPPED GAMES: {', '.join(halted)} (hang.txt): this run is not clean")
         # First the orders still to come: none may reach a game that is closing.
         stopped = tear_down(pending, games, programs, links)
         how = [p.how for p in programs if getattr(p, "how", None)]
@@ -3133,6 +3136,19 @@ def readings(found):
     return out
 
 
+def stopped_games(about, folder):
+    """The games of a run that stood still when they should not: those the lab says hung
+    at its end, and those hang.txt was written for on the way, went on again or not."""
+    found = list(about.get("games hung") or [])
+    try:
+        with open(os.path.join(folder, "hang.txt"), encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        return found
+    named = re.findall(r"^(\S+) has said nothing for ", text, re.MULTILINE)
+    return list(dict.fromkeys(found + named)) or ["a game"]
+
+
 def broke(about, again, one, two, lone=False):
     """The verdict on a run of ours in which something stopped that should not have, else
     None. Our server stopping is no chance; games crash on the original too, so one crash
@@ -3141,12 +3157,13 @@ def broke(about, again, one, two, lone=False):
     ours = about[-1]
     if ours.get("server") != "ours":
         return None
-    theirs = sum(bool(x.get("games crashed")) for x in about[:-1])
     if ours.get("server stopped"):
         print(f"{DIFFERENT}: our server stopped ({one} | {two})")
         return DIFFERENT
-    if not ours.get("games crashed"):
+    halted = stopped_games(ours, two)
+    if not ours.get("games crashed") and not halted:
         return None
+    crash = bool(ours.get("games crashed"))
     # only a run that could confirm anything else: ours, of the same build and set up alike
     like = []
     for run in again:
@@ -3157,12 +3174,17 @@ def broke(about, again, one, two, lone=False):
         if x and not behind(x) and not outside_limit(x) and not untrusted(x, run, paired=lone) \
                 and (not lone or x.get("machine") == ours.get("machine")) and all(said(x, k) == said(ours, k)
                                         for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")):
-            like.append(x)
+            like.append((x, run))
         else:
             print(f"note: {run} cannot confirm the crash: another kind of run, or unreadable")
-    more = sum(bool(x.get("games crashed")) for x in like)
+    def same(x, run):
+        return bool(x.get("games crashed") if crash else stopped_games(x, run))
+    more = sum(same(x, run) for x, run in like)
+    theirs = sum(bool(x.get("games crashed")) for x in about[:-1]) if crash \
+        else sum(bool(x.get("games hung")) for x in about[:-1])
+    what = "a game crashed" if crash else f"STOPPED GAME ({', '.join(halted)})"
     verdict = DIFFERENT if more else TO_CONFIRM
-    print(f"{verdict}: a game crashed on ours, and in {more} of {len(like)} further runs "
+    print(f"{verdict}: {what} on ours, and in {more} of {len(like)} further runs "
           f"of ours; on the original in {theirs} of {len(about) - 1} ({one} | {two})")
     return verdict
 

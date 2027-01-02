@@ -934,6 +934,22 @@ def test_what_stops():
             assert stock_controls.broke(judged, again, "a", "b") == stock_controls.TO_CONFIRM
 
 
+def test_a_stopped_game_is_no_clean_run():
+    """A game that stood still is named like a crash, and the run is no match."""
+    ours = {"openbc_build": "a", "server": "ours", "games crashed": 0}
+    with tempfile.TemporaryDirectory() as folder:
+        runs = [record()(0), dict(record()(1), **ours)]
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            assert stock_controls.broke(runs, [], "a", folder) is None
+            assert stock_controls.broke([runs[0], dict(runs[1], **{"games hung": ["client"]})],
+                                        [], "a", folder) == stock_controls.TO_CONFIRM
+            with open(os.path.join(folder, "hang.txt"), "w", encoding="utf-8") as f:
+                f.write("beta has said nothing for 9 s\n")
+            assert stock_controls.broke(runs, [], "a", folder) == stock_controls.TO_CONFIRM
+        assert "STOPPED GAME (beta) on ours" in said.getvalue(), said.getvalue()
+
+
 def test_capture():
     """A file among the programs switches the capture on, and a run with it is not held
     against one without."""
