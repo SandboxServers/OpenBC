@@ -1134,6 +1134,13 @@ def run(a):
                     over = alpha.wait(ended, 90)
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "over" if over else "never over"
+                if not over:     # its threads, twice, before anything ends it
+                    for tag in ("freeze1", "freeze2"):
+                        where_it_stands(alpha, a.out)
+                        for end in ("txt", "dmp"):
+                            if os.path.exists(path(f"hang.{end}")):
+                                os.replace(path(f"hang.{end}"), path(f"{tag}.{end}"))
+                        time.sleep(10)
             elif what == "until the round is on":   # the server starts it by itself
                 began = game_clock.now()
                 on = alpha.wait(lambda f, after=began: round_is_on(f, after), 120)
