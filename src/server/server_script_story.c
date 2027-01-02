@@ -416,6 +416,30 @@ FN(get_character)
     return i < 0 ? py_none() : py_host_obj(vm, &CHARACTER, i, 0);
 }
 
+/* Bridge.BridgeUtils, where a mission goes on to use what it was given: an officer by their
+ * station, and the warp button, whose course is a player's own and not known here. */
+FN(officer)
+{
+    IDLE;
+    const int i = n ? name_number(g_s.names[0], MANY_NAMES, sizeof(g_s.names[0]), py_text(arg[0])) : -1;
+    return i < 0 ? py_none() : py_host_obj(vm, &CHARACTER, i, 0);
+}
+static py_val button_attr(py_vm *vm, py_val self, const char *name)
+{
+    static const entry LIST[] = { { "GetDestination", nothing_to_do }, { "AddPythonFuncHandlerForInstance", no_orders },
+                                  { "RemoveHandlerForInstance", no_orders } };
+    return FIND(LIST);
+}
+static const py_type WARP_BUTTON = { "STWarpButton", button_attr };
+FN(warp_button) { IDLE; return py_host_obj(vm, &WARP_BUTTON, 0, 0); }
+py_val bc_script_story_bridge(py_vm *vm, const char *name)
+{
+    static const entry LIST[] = { { "GetBridgeCharacter", officer }, { "GetWarpButton", warp_button } };
+    py_val self = py_none();
+    if (!g_s.on) return nothing();
+    return FIND(LIST);
+}
+
 #define AT_SAY_LINE 1
 static py_val kinds_of_character_action(py_vm *vm, py_val self, const char *name)
 {
@@ -561,6 +585,44 @@ static void goes_with(int place)
     snprintf(g_s.region, sizeof(g_s.region), "%s",
              place ? bc_world_place_name(&g_world, (u8)place) : g_s.home);
 }
+/* A deleted ship's row is let go while its seat still says alive. */
+static bool in_the_game(const bc_script_ship_t *s)
+{
+    return (s->state == HERE || s->state == BURNING) && g_peers.peers[s->slot].has_ship && still_there(s);
+}
+/* The mission hears news at once, and may do anything on it: also take that very ship out. */
+static bool news(const bc_script_ship_t *s, const char *kind)
+{
+    const i32 id = s->id;
+    bc_script_mission_news(kind, id);
+    return s->id == id && in_the_game(s);
+}
+
+/* A nebula entered or left, and what burns: the server's own world says, as its damage does. */
+static void follow_surroundings(void)
+{
+    for (int i = 0; !g_s.starting && i < BC_SCRIPT_SHIPS; i++) {
+        bc_script_ship_t *s = &g_script_ships[i];
+        const bc_ship_class_t *cls;
+        if (!in_the_game(s)) continue;
+        const bc_ship_state_t *ship = bc_script_ship_state(s, &cls);
+        if (!ship || !cls) continue;
+        const bool in = bc_world_in_nebula(&g_world, ship->place, ship->pos, cls->radius);
+        if (in != s->in_cloud) {
+            s->in_cloud = in;
+            if (!news(s, in ? "ET_ENTERED_NEBULA" : "ET_EXITED_NEBULA")) continue;
+        }
+        if (g_game_time - s->burnt_at < 1.0f && g_game_time >= s->burnt_at) continue;
+        for (int w = 0; w < bc_world_sources(&g_world); w++) {
+            f32 shields, hull;
+            if (!bc_world_burn(&g_world, w, ship, cls, &shields, &hull)) continue;
+            s->burnt_at = g_game_time;
+            news(s, "ET_ENVIRONMENT_DAMAGE");
+            break;
+        }
+    }
+}
+
 /* Who warps: the mission hears the lead captain and the computer's ships leave their set when
  * the warp begins, and enter the other when it is over. */
 static void follow_warps(void)
@@ -573,7 +635,7 @@ static void follow_warps(void)
         const bool warping = p->ship.place == BC_PLACE_WARPING;
         if (warping && !s->in_warp) {
             s->in_warp = true;
-            bc_script_ship_left(s);
+            if (news(s, "ET_START_WARP_NOTIFY")) bc_script_ship_left(s);
         } else if (!warping) {
             /* the players' region goes where the lead's ship goes, also to another lead's */
             const bool arrived = s->in_warp || (s == lead && p->ship.place != g_s.place);
@@ -673,7 +735,10 @@ static void away(u32 number)
 
 void bc_script_story_tick(void)
 {
-    if (g_s.on && !g_s.broken) follow_warps();
+    if (g_s.on && !g_s.broken) {
+        follow_warps();
+        follow_surroundings();
+    }
     if (!g_s.used || g_s.broken) return;
     int starts = 0;
     g_s.steps = 0;
@@ -1059,7 +1124,8 @@ FN(friendly_fire) { IDLE; bc_script_story_left_out(STORY_FRIENDLY_FIRE); return 
 bool bc_script_story_hears(const char *event)
 {
     static const char *const RAISED[] = {
-        "ET_CLOAK_COMPLETED", "ET_DECLOAK_BEGINNING", "ET_DELETE_OBJECT_PUBLIC", "ET_ENTERED_SET",
+        "ET_CLOAK_COMPLETED", "ET_DECLOAK_BEGINNING", "ET_DELETE_OBJECT_PUBLIC", "ET_ENTERED_NEBULA", "ET_ENTERED_SET", "ET_ENVIRONMENT_DAMAGE", "ET_EXITED_NEBULA",
+        "ET_START_WARP_NOTIFY",
         "ET_EXITED_SET", "ET_EXITED_WARP", "ET_NETWORK_DELETE_PLAYER", "ET_NETWORK_MESSAGE_EVENT", "ET_NEW_PLAYER_IN_GAME",
         "ET_OBJECT_CREATED_NOTIFY", "ET_OBJECT_DESTROYED", "ET_OBJECT_EXPLODING", "ET_OBJECT_GROUP_CHANGED",
         "ET_OBJECT_GROUP_OBJECT_ENTERED_SET", "ET_OBJECT_GROUP_OBJECT_EXITED_SET", "ET_SUBSYSTEM_DISABLED",
@@ -1115,6 +1181,7 @@ py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
         { "DeleteQueuedActions", delete_queued }, { "ShutdownFriendlyFire", friendly_fire },
         { "ViewscreenWatchObject", watch_on_viewscreen }, { "GetPlayerSet", players_set },
         { "MakeEnginesInvincible", protect_engines }, { "DamageShip", bc_script_damage_ship },
+        { "SetConditionPercentage", bc_script_set_share },
         { "ReplaceBridgeTexture", nothing_to_do },
     };
     py_val self = py_none();
@@ -1192,7 +1259,8 @@ py_val bc_script_story_ship(py_vm *vm, const char *name)
                                   { "ReplaceTexture", nothing_to_do },
                                   /* a station that stays put does so here without being told; scars are seen only */
                                   { "SetStatic", nothing_to_do }, { "AddObjectDamageVolume", nothing_to_do },
-                                  { "DamageRefresh", nothing_to_do } };
+                                  { "DamageRefresh", nothing_to_do },
+                                  { "SetHailable", no_orders } };
     py_val self = py_none();
     if (!g_s.on) return nothing();
     return FIND(LIST);

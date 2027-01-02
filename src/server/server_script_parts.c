@@ -831,6 +831,24 @@ py_val bc_script_damage_ship(py_vm *vm, py_val self, const py_val *arg, int n)
     return py_none();
 }
 
+/* MissionLib.SetConditionPercentage(system, share): of a system of several, each of them. */
+py_val bc_script_set_share(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    part_t p;
+    (void)self;
+    if (n < 2 || py_host_type(arg[0]) != &PART) return py_raise(vm, "TypeError", "a system and a share");
+    if (!part_of(vm, arg[0], &p)) return nothing();
+    const double share_left = py_number(arg[1], 1.0);
+    const int count = p.whole ? p.whole->child_count : 0;
+    for (int i = 0; i < (count ? count : 1); i++) {
+        part_t one = p;
+        f32 all = 0.0f;
+        if (count && !part_at(bc_script_ship_by_id(p.ship->id), p.whole->child_hp_index[i], &one)) continue;
+        if (bc_ship_part(one.cls, one.hp, &all)) change(&one, (f32)(share_left * (double)all));
+    }
+    return py_none();
+}
+
 py_val bc_script_parts_attr(py_vm *vm, py_val self, const char *name)
 {
     if (bc_script_story_on() && !strcmp(name, "DamageSystem"))

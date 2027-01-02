@@ -871,6 +871,12 @@ static py_val windows_attr(py_vm *vm, py_val self, const char *name)
                                : py_native_named(vm, "of the windows", no_answer, py_none());
 }
 static const py_type WINDOWS = { "module", windows_attr };
+static py_val bridge_attr(py_vm *vm, py_val self, const char *name)
+{
+    const py_val story = bc_script_story_bridge(vm, name);
+    return story.kind ? story : windows_attr(vm, self, name);
+}
+static const py_type BRIDGE_UTILS = { "module", bridge_attr };
 /* where a script goes on to use what it was given: a menu it builds for an officer */
 static py_val menus_attr(py_vm *vm, py_val self, const char *name)
 {
@@ -921,7 +927,7 @@ static const struct { const char *name; const py_type *type; } MODULES[] = {
     { "App", &APP }, { "MissionLib", &MISSION_LIB }, { "loadspacehelper", &HELPER },
     { "bcdebug", &WINDOWS }, { "DynamicMusic", &WINDOWS },
     { "LoadBridge", &WINDOWS }, { "UIHelpers", &WINDOWS },
-    { "Bridge", &WINDOWS }, { "Bridge.BridgeUtils", &WINDOWS },
+    { "Bridge", &WINDOWS }, { "Bridge.BridgeUtils", &BRIDGE_UTILS },
     /* a campaign mission's officers: what they do and their menus are for the eye */
     { "Bridge.Characters", &WINDOWS }, { "Bridge.Characters.CommonAnimations", &WINDOWS },
     { "Bridge.HelmMenuHandlers", &WINDOWS }, { "Bridge.ScienceMenuHandlers", &WINDOWS },
