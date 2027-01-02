@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**104 of 347 checks are closed.** 1801 runs are on record.
+**105 of 347 checks are closed.** 1801 runs are on record.
 
 ## By milestone
 
@@ -14,8 +14,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M3 Ship simulation | 38 |  | 33 | 4 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 12 | 60 | 4 |  | 1 |  | 6 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
-| M6 Release qualification | 37 | 25 | 10 |  | 1 | 1 |  |  |  |
-| **All** | **347** | **37** | **201** | **26** | **51** | **4** | **1** | **17** | **10** |
+| M6 Release qualification | 37 | 24 | 10 |  | 2 | 1 |  |  |  |
+| **All** | **347** | **36** | **201** | **26** | **52** | **4** | **1** | **17** | **10** |
 
 ## Seen on a build, not fixed
 
@@ -135,6 +135,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TX-0x10 | StartWarp — correlate 0x10 with stock captures and the dispatcher or mission script | packets | A player's warp reaches the other player alike from both servers. 31 December, build 124a3331 against the original 81d884e1922c, farm machine-c with --tap and the current pilot (not the reference one: the reference pilot cannot open the warp menu): scene places2 1, three pairs, B:/openbc/farm/out-warp2, message listing B:/openbc/farm/message-audit-20261231-warp.txt. Alpha warps Albirea 3 to Albirea 2, Beta follows, then both back. 12 passed on to all others on each server, 58 bytes, reliable; on the other screen the ship leaves the sender's last position. While the other player is still in the old system, their screen holds the warped ship 500 to 700 from where the warper's own screen has it on ours and 1,000 to 1,200 on the original (DIFF-31, on purpose). Second read by evidence engineering from the recordings. |
 | TX-0x1F | EnterSet — correlate 0x1F with stock captures and the dispatcher or mission script | packets | Both servers tell everybody when a ship comes out of warp, with the same bytes, and the screens then agree. 31 December, build 124a3331 against the original 81d884e1922c, farm machine-c with --tap and the current pilot (not the reference one: the reference pilot cannot open the warp menu): scene places2 1, three pairs, B:/openbc/farm/out-warp2, message listing B:/openbc/farm/message-audit-20261231-warp.txt. Alpha warps Albirea 3 to Albirea 2, Beta follows, then both back. 24 messages of 18 bytes (each of 12 arrivals to both players), byte for byte alike on all six flights. After the follower's arrival the two screens have both ships within 0.05 units of each other on ours and 0.52 on the original (12 readings each). Second read by evidence engineering from the recordings. |
 | NET-13 | Search all captures for 0x24, 0x26 and transport 6 | packets | 2442 packet taps of lab flights on both servers (about 19 million packets, every message of both directions read): message types 0x24 and 0x26 and transport type 6 never appear. Text packet logs and telemetry not searched |
+| NET-11 | Leave host and client silent. List all transport types used by both sides and their spacing | packets | Packet taps of three pairs (scene portdead): a player at the ship menu with nothing to do for 30 s. Server and client each send only transport type 2, every 5.02 s, on the original and on ours. The player had a ship before; a lobby before the first choice was not measured |
 
 ## Could not be settled yet
 

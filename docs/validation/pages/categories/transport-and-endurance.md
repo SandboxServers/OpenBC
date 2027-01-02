@@ -4,10 +4,11 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Transport and endurance |  |  | 1 | 1 |  | 5 | 7 | 14 |
+| Transport and endurance |  |  | 2 | 1 |  | 5 | 6 | 14 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
+| [NET-11](../checks/NET-11.md) | To renew | Measured: the messages of both servers compared | An idle player's line is kept the same way: one small message every five seconds, each way. |
 | [NET-13](../checks/NET-13.md) | To renew | Measured: the messages of both servers compared | The two unused message types never appear in any recorded game traffic. |
 | [NET-09](../checks/NET-09.md) | Different | Measured in paired games, not complete | A player whose router changes their port mid-match is dropped by our server; the original carries on. |
 | [NET-01](../checks/NET-01.md) | In progress | Recorded notes, no paired runs | How the servers pack messages into datagrams was measured on both; the rest of the check has not been. |
@@ -20,5 +21,4 @@
 | [NET-05](../checks/NET-05.md) | Open | Not looked at | At maximum humans cause two deaths during join while one peer lags |
 | [NET-06](../checks/NET-06.md) | Open | Not looked at | Repeat duel and respawn with 80 and 180 ms RTT, jitter, 1 and 3 percent loss, then short outage |
 | [NET-07](../checks/NET-07.md) | Open | Not looked at | Soak multiple rounds through wrap, long empty interval, mass reconnect and shutdown |
-| [NET-11](../checks/NET-11.md) | Open | Recorded notes, no paired runs | Not compared yet: which keep-alive messages each side sends when nothing happens. |
 | [NET-14](../checks/NET-14.md) | Open | Not looked at | By the source the original takes such a player back as a new network player, without telling anybody; ours ignores them. Not seen in flight: a stock client says goodbye at once. |
