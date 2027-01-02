@@ -9,7 +9,7 @@
 | Check | State | How it is known | What it says |
 |---|---|---|---|
 | [FIRE-01](../checks/FIRE-01.md) | To renew | Measured in paired games | Tapping, holding, releasing and switching targets with the fire button behaves like the original. |
-| [FIRE-02](../checks/FIRE-02.md) | In progress | Measured in paired games, not complete | Letting weapon groups go one by one and changing targets sends the same shots. Not yet read one weapon at a time. |
-| [FIRE-03](../checks/FIRE-03.md) | In progress | Measured in paired games, not complete | Torpedo spreads and phaser settings behave the same; which phaser banks fire is not compared yet. |
+| [FIRE-02](../checks/FIRE-02.md) | In progress | Measured in paired games, not complete | Letting weapon groups go one by one and changing targets sends the same shots from the same emitters. A drawn pair is still to close it. |
+| [FIRE-03](../checks/FIRE-03.md) | In progress | Measured in paired games, not complete | Torpedo spreads and phaser settings behave the same, tube by tube; which phaser banks fire per grouping is not compared yet. |
 | [FIRE-04](../checks/FIRE-04.md) | In progress | Measured in paired games, not complete | Firing with no target, out of range, or through a cloak behaves alike. Manual aim and subsystem aim are not tried. |
 | [FIRE-05](../checks/FIRE-05.md) | In progress | Measured in paired games, not complete | Holding fire through a turn and a power cut behaves alike. Damaged weapons, lost lock and death are not tried. |
