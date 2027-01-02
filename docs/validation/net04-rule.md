@@ -48,3 +48,10 @@ The difference is **real** if either holds, and then goes to combat damage with 
 
 Otherwise it stands as one low value in nine that is not explained. Three pairs cannot rule out a
 rare cause.
+
+### The control: the difference is real, and not the freeze's
+
+`B:/openbc/farm/net04-free`: original 114, 115, 115; ours 116, 116, **105**. By the rule above it is
+real. Ours' figure is the sum of the phaser hull damage up to the kill, over ten: fifteen hits in
+each run, and the fifteenth is about 130 to 140 in the usual runs (1166 to 1179 in all) and about
+80 in the low ones (1059). Why is not known; handed to combat damage.
