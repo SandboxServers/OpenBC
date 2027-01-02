@@ -832,7 +832,9 @@ const char *bc_script_story_region_of(py_val set)
  * what it says is which region they play in. */
 FN(create_player_ship)
 {
-    if (n > 1 && py_host_type(arg[1]) == &REGION) {
+    /* Only the first says where: a mission may make "the player" anew, and the players are
+     * then wherever the lead captain has taken them. */
+    if (!g_s.home[0] && n > 1 && py_host_type(arg[1]) == &REGION) {
         snprintf(g_s.region, sizeof(g_s.region), "%s", g_regions[py_host_id(arg[1]) % MANY_REGIONS]);
         snprintf(g_s.home, sizeof(g_s.home), "%s", g_s.region);
     }

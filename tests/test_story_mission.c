@@ -123,7 +123,10 @@ static const char WARPS[] =
     "\tship = App.ShipClass_Cast(event.GetDestination())\n"
     "\tif ship.GetName() != 'player' or ship.GetContainingSet().GetName() != 'Away': return\n"
     "\tif MissionLib.GetPlayerSet().GetObject('player') == None: raise ValueError\n"
-    "\tloadspacehelper.CreateShip('Galor', MissionLib.GetPlayerSet(), 'Followed', 'LoneAt')\n";
+    "\tloadspacehelper.CreateShip('Galor', MissionLib.GetPlayerSet(), 'Followed', 'LoneAt')\n"
+    "\tMissionLib.CreatePlayerShip('Galaxy', MissionLib.SetupSpaceSet('Systems.Far.Away'), 'player', 'x')\n"
+    "\tloadspacehelper.CreateShip('Galor', MissionLib.SetupSpaceSet('Systems.Made.Yard'), 'AtHome', 'Dock')\n"
+    "\tloadspacehelper.CreateShip('Galor', MissionLib.GetPlayerSet(), 'Beside', 'LoneAt')\n";
 static const char *g_mission = MISSION_NAME;
 enum { STORY = 0x60, LINE = 1, GOAL_ADD, GOAL_DONE, CUTSCENE, CUTSCENE_END, WORDS };
 
@@ -528,6 +531,10 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     for (int i = 0; i < 100; i++) { bc_world_step(1, 0.1f); time_goes(0.05f); }
     ASSERT(slot_of("Followed"));
     ASSERT_EQ_INT(away, g_peers.peers[slot_of("Followed")].ship.place);
+    /* Making "the player" anew there moves neither the start nor the players. */
+    ASSERT(slot_of("AtHome"));
+    ASSERT_EQ_INT(0, g_peers.peers[slot_of("AtHome")].ship.place);
+    ASSERT_EQ_INT(away, g_peers.peers[slot_of("Beside")].ship.place);
     /* Who joins is told the map as with no script, and nothing of the story stops at it. */
     forget();
     ASSERT(bc_script_mission_tell(2, 1, 8, -1, 0));
