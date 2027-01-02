@@ -643,8 +643,10 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     if (peer->state == PEER_REFUSED) return;
     if (peer->renamed && !first) return;     /* the old name does not come back */
     if (body && len >= 10) {
-        /* The name is set when the player joins and kept as it was, as in the
-         * original. The one exception is the "P<seat>" placeholder stored when a
+        /* The name is set when the player joins and kept as it was. The original's host
+         * takes a later one and tells the others (read in its source); a stock client
+         * sends one only after the host itself has renamed it, which the line above
+         * answers. The one exception is the "P<seat>" placeholder stored when a
          * client says it is ready before its name arrives: the first real name
          * replaces that, and from then on the name stays. */
         if (first || peer->unnamed) {

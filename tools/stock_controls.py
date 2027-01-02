@@ -617,6 +617,20 @@ def silent(games, over=HUNG):
     return found
 
 
+def look_at_silent(games, hung, folder):
+    """Each game that has hung is looked into while it still runs, not only the first
+    player's: the one that stopped is often another."""
+    for g in games:
+        if g.role in hung and g.process and g.process.poll() is None:
+            with one_look:      # a look begun while the scene ran is finished first
+                try:
+                    with open(os.path.join(folder, "hang.txt"), "a", encoding="utf-8") as out:
+                        out.write(f"{g.role} was silent at the end\n")
+                except OSError as error:    # the games still have to be closed
+                    print(f"hang.txt cannot be written: {error!r}")
+                where_it_stands(g, folder)
+
+
 def look_when_still(name, game, folder, over, nap=1.0):
     """Looks into a game whenever it has reported nothing for a while, until `over` is set."""
     looks = 0
@@ -1459,6 +1473,7 @@ def run(a):
             halted = stopped_games(about, a.out)
             if halted:      # said beside the crash count, which does not hold it
                 print(f"STOPPED GAMES: {', '.join(halted)} (hang.txt): this run is not clean")
+            look_at_silent(games, about["games hung"], a.out)
         # First the orders still to come: none may reach a game that is closing.
         stopped = tear_down(pending, games, programs, links)
         how = [p.how for p in programs if getattr(p, "how", None)]

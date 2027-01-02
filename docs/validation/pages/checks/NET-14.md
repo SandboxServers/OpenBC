@@ -1,11 +1,11 @@
-# NET-14: By the source the original takes such a player back as a new network player, without telling anybody; ours ignores them. Not seen in flight: a stock client says goodbye at once.
+# NET-14: A player removed for silence and heard again: the original keeps their game going, unseen by everybody; ours lets it end with a lost host. Keeping ours is proposed (DIFF-57), waiting for Steve.
 
 [All checks](../README.md) > [Transport and endurance](../categories/transport-and-endurance.md) > NET-14
 
 > [!WARNING]
-> **Open. This is not final.** Not looked at yet. What follows is the proof so far.
+> **Different. This is not final.** openbc-server differs here, or a later flight disagreed with the result. What follows is the proof so far.
 
-**How it is known:** Not looked at.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -15,6 +15,18 @@
 
 ## Proof
 
-None yet.
+**Undrawn, not proven the same as drawn:** Every run listed here (scene removedspeaks) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
+fights-m0 RS1-3 (removedspeaks), three pairs on d93e8ea4.
+
+**Finding:** seen
 
 **Note:** Found by the silent-client flights of 2026-12-30
+
+**Fixed or seen in:** d93e8ea4
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-removedspeaks-RS1-NET-14"></a>removedspeaks-RS1-NET-14<br><a id="run-removedspeaks-RS2-NET-14"></a>removedspeaks-RS2-NET-14<br><a id="run-removedspeaks-RS3-NET-14"></a>removedspeaks-RS3-NET-14 | 2027-01-01 | removed for silence, then heard again | removedspeaks 1 121f2718 | original 1.1 dedicated server 81d884e1922c | d93e8ea4 | Different | both remove the player after 45 s; the original sends them its do-nothing message again and their game flies on unseen by the others; ours stays silent and their game reports the host lost about 45 s later |
