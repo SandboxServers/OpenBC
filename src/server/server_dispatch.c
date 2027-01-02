@@ -2788,8 +2788,9 @@ static void tell_arrival(i32 ship_id, const char *region)
 #define ARRIVAL_FLOWN 8.0f
 #define ARRIVAL_LIMIT 20.0f
 
-/* False: the ship is gone. A script's ships are harmed as the players' are; the stations of a
- * game without one stand where nothing harms them, or in Multi6's nebula, and are left out. */
+/* False: the ship is gone. A script's ships are harmed as the players' are; stations of a
+ * game without one are left out: of them only Mission5's starbase can stand in something
+ * that harms it, Multi6's nebula (CONTACT-06, open). */
 bool bc_world_step(int slot, f32 dt)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
