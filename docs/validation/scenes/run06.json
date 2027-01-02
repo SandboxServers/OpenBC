@@ -1,0 +1,77 @@
+[
+ {
+  "version": 1,
+  "about": "RUN-06: the shortest way found to the original server stopping after a starbase restart.",
+  "setup": {
+   "mission": "Mission5",
+   "map": 3,
+   "Alpha": {
+    "apart": 10,
+    "ship": 7,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "apart": 10,
+    "ship": 5,
+    "at": "0 40 0",
+    "team": 1
+   },
+   "limits": {
+    "time": 1
+   }
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "points": 35
+  },
+  "tolerance_from": "docs/validation/run06-rule.md",
+  "steps": [
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fight until the round is over",
+    "watch": 3,
+    "answer": "over",
+    "look": "scores round messages",
+    "events": []
+   },
+   {
+    "do": "restart",
+    "watch": 15,
+    "answer": "sent",
+    "look": "scores lost messages round",
+    "events": []
+   },
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "do attack Beta Beta",
+    "watch": 3,
+    "answer": "lost",
+    "look": "scores lost",
+    "events": []
+   },
+   {
+    "do": "do hold",
+    "watch": 3,
+    "answer": "ordered",
+    "look": "scores",
+    "events": []
+   }
+  ]
+ }
+]
