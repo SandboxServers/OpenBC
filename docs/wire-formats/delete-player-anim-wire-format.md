@@ -1,4 +1,4 @@
-# DeletePlayerAnim (Opcode 0x18) Wire Format
+# PlayerLeft (Opcode 0x18) Wire Format
 
 ---
 
@@ -86,11 +86,11 @@ The stock client crashes if the TGL resource file is missing or corrupt. An Open
 3. **Provide fallback text**: If the TGL lookup fails, use a hardcoded fallback string (e.g., `"Player joined"` / `"Player left"`) rather than crashing
 4. **Handle missing file gracefully**: The dedicated server may not have `data/TGL/` files, and the notification is cosmetic — the game should continue without it
 
-### Relationship to DeletePlayerUI (0x17)
+### Relationship to PlayerJoined (0x17)
 
 Opcode 0x17 and 0x18 serve different purposes:
-- **0x17** (DeletePlayerUI) updates the **engine's internal player list** and **scoreboard** — this is functionally critical for correct game state
-- **0x18** (DeletePlayerAnim) creates a **cosmetic floating text notification** — this is visual feedback only
+- **0x17** (PlayerJoined) updates the **engine's internal player list** and **scoreboard** — this is functionally critical for correct game state
+- **0x18** (PlayerLeft) creates a **cosmetic floating text notification** — this is visual feedback only
 
 If an implementation cannot display the notification (missing resources, headless server), opcode 0x18 can be safely ignored without affecting game state.
 

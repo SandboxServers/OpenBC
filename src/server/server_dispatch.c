@@ -470,6 +470,8 @@ static void record_gone_damage(i32 number, int target_slot, f32 shields, f32 hul
 
 static bool end_held_back(int slot, i32 reason);
 
+static i32 g_end_reason;               /* of the round that is over */
+
 static void send_end_game_to(int slot, i32 reason)
 {
     u8 eg[8];
@@ -480,6 +482,7 @@ static void send_end_game_to(int slot, i32 reason)
 /* The end of a round, to everybody in the game; to who is in warp once that is over. */
 static void send_end_game(i32 reason)
 {
+    g_end_reason = reason;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (g_peers.peers[i].state >= PEER_IN_GAME && !end_held_back(i, reason))
             send_end_game_to(i, reason);
@@ -4366,6 +4369,10 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                                          (has_clock(peer_slot) || !bc_rotation_on()));
             bc_mission_init_queued(peer_slot, queued);
             owed[peer_slot] = !queued && again;
+            /* The round ended while it loaded: it hears so now. Before its MissionInit
+             * the end stops a stock game for good (flown, 12 of 12). */
+            if (queued && (first_join || missing) && g_game_ended)
+                send_end_game_to(peer_slot, g_end_reason);
         }
         if (first_join && !clock) bc_rotation_say_left(peer_slot);
 

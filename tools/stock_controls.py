@@ -936,13 +936,13 @@ def run(a):
         return bots[-1]
 
     def crowd(count, seconds, ship, at, team=None, name="Gamma", address="127.0.0.3"):
-        """Bots, the name and on, that leave by themselves."""
+        """Bots, the name and on, that leave by themselves. A team of "-" is none."""
         crowds.append(None)
         program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or PORT)}",
                 "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
                 "--from", address, "--name", name, "--count", str(count),
-                *(["--team", str(team)] if team is not None else []),
+                *(["--team", str(team)] if team not in (None, "-") else []),
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
@@ -1367,6 +1367,12 @@ def run(a):
                         float(f[1]) > after)
                     answer = "lost" if alpha.wait(lost, 150) else "never lost"
                     alpha.order(do="hold", target="Beta")   # the next ship is left alone
+            elif words[0] == "later" and words[2] == "crowd":   # later SECONDS crowd ...
+                pending.append((step, join_later(
+                    float(words[1]) / game_clock.SPEED,
+                    lambda w=words[3:]: crowd(int(w[0]), int(w[1]),
+                                              *(w[2:] or ["galaxy", "300,0,0"])))))
+                answer = "scheduled"
             elif words[0] == "later":       # later SECONDS WHAT: Alpha's, during a later step
                 pending.append((step, order_later(
                     alpha, float(words[1]) / game_clock.SPEED, " ".join(words[2:]))))
@@ -2120,6 +2126,24 @@ def order_later(game, seconds, what):
     return timer, due, errors, (game, what, given)
 
 
+def join_later(seconds, join):
+    """Bots that come in after so many seconds, beside the steps that follow, as while a
+    game stands still. No pilot answers it; order_later()'s shape, for settle_later()."""
+    errors, due = [], threading.Event()
+
+    def give():
+        due.set()
+        try:
+            join()
+        except Exception as e:          # it would end the timer's thread and no more
+            errors.append(str(e) or type(e).__name__)
+
+    timer = threading.Timer(seconds, give)
+    timer.daemon = True
+    timer.start()
+    return timer, due, errors, (None, "join", [])
+
+
 def answer_to(number, what):
     """A reader of a pilot's lines, one after another: gives what it said of order NUMBER
     at the line that says it, else None. The pilot reads its orders once a second, so a
@@ -2169,7 +2193,7 @@ def settle_later(pending):
             timer.cancel()
             errors.append("the scene ended before it was due")
         timer.join()
-        if not errors:
+        if not errors and game is not None:
             said = answered(game, given[0], what)
             if said != "done":
                 errors.append("the pilot never answered it" if said is None

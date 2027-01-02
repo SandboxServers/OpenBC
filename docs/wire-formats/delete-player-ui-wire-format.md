@@ -1,10 +1,10 @@
-# DeletePlayerUI (Opcode 0x17) Wire Format
+# PlayerJoined (Opcode 0x17) Wire Format
 
 ---
 
 ## Overview
 
-Opcode 0x17 is a **player list event transport** that carries a serialized event structure to the client's engine event system. Despite the name "DeletePlayerUI" (ours, and the code's), it **adds** a player: it is sent at a join. **Nothing of this kind is
+Opcode 0x17 is a **player list event transport** that carries a serialized event structure to the client's engine event system. Its file is named for an old and wrong name, "DeletePlayerUI": it **adds** a player: it is sent at a join. **Nothing of this kind is
 sent when a player leaves** ([measured on the original](../network-flows/disconnect-flow.md)).
 
 The client's engine deserializes the event using its factory system and dispatches it to internal handlers. At join time, this populates the engine's internal player list.

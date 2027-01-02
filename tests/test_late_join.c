@@ -3445,6 +3445,38 @@ static void says_ready(int slot)
     bc_handle_payload(slot, ready, (int)sizeof(ready));
 }
 
+/* A round that ends while a player loads is told them after their MissionInit: sooner,
+ * a stock game hangs. */
+TEST(a_player_who_loaded_through_a_rounds_end_hears_of_it_after_mission_init)
+{
+    bc_reliable_queue_t *q = a_player_loading();
+    bc_end_round(BC_END_REASON_TIME_UP, "test");
+    const int loading = told_of(2, BC_MSG_END_GAME);
+    says_ready(2);
+    const int told = told_of(2, BC_MSG_END_GAME);
+    const int init = place_of(2, BC_MSG_MISSION_INIT), end = place_of(2, BC_MSG_END_GAME);
+    says_ready(2);
+    const int again = told_of(2, BC_MSG_END_GAME);
+    wreck_done(q);
+    g_game_ended = false;
+    ASSERT_EQ(loading, 0);
+    ASSERT_EQ(told, 1);
+    ASSERT(init >= 0 && end > init);
+    ASSERT_EQ(again, 1);
+}
+
+/* With the next round begun before they are ready, the old one's end is not theirs. */
+TEST(a_player_who_loaded_through_an_end_and_a_restart_hears_neither)
+{
+    bc_reliable_queue_t *q = a_player_loading();
+    bc_restart_round("test");
+    says_ready(2);
+    const int ends_told = told_of(2, BC_MSG_END_GAME), inits = told_of(2, BC_MSG_MISSION_INIT);
+    wreck_done(q);
+    ASSERT_EQ(ends_told, 0);
+    ASSERT(inits > 0);
+}
+
 /* A ship stops a loading stock client in a window for good, so none goes there. */
 TEST(a_ship_that_appears_while_a_player_loads_reaches_them_once)
 {
@@ -6275,6 +6307,8 @@ TEST_MAIN_BEGIN()
     RUN(an_old_number_taken_again_is_no_longer_removed);
     RUN(a_seats_first_number_is_never_let_go);
     RUN(a_ship_that_appears_while_a_player_loads_reaches_them_once);
+    RUN(a_player_who_loaded_through_a_rounds_end_hears_of_it_after_mission_init);
+    RUN(a_player_who_loaded_through_an_end_and_a_restart_hears_neither);
     RUN(a_ship_replaced_while_a_player_loads_is_not_told);
     RUN(a_ship_that_comes_and_goes_while_a_player_loads_leaves_nothing);
     RUN(a_restart_removes_no_ship);

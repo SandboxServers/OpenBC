@@ -1,0 +1,128 @@
+[
+ {
+  "version": 1,
+  "about": "CONTACT-06: as nebula3, but the watcher sits where two of map 5's nebulae overlap (300 -90 -90). Do two overlapping nebulae shorten the sensors more than one? Read as docs/validation/contact06-rule.md says.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 5,
+   "Alpha": {
+    "ship": 5,
+    "at": "300 -90 -90",
+    "team": 0,
+    "senses": 1
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "300 1010 -90",
+    "team": 0
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {},
+  "tolerance_from": "The reading is what the watcher's sensors show.",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 8,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta beside Alpha 0 1150 0",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta beside Alpha 0 1250 0",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta beside Alpha 0 550 0",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta beside Alpha 0 650 0",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta beside Alpha 0 1150 0",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "power Sensor_Array 125",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta beside Alpha 0 1450 0",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta beside Alpha 0 1550 0",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "power Sensor_Array 100",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta beside Alpha 0 150 0",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta beside Alpha 0 650 0",
+    "watch": 8,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beside Beta 0 -1300 0",
+    "watch": 12,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beside Beta 0 -1100 0",
+    "watch": 12,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]

@@ -50,18 +50,18 @@ is in [message reconciliation](coverage.md), and what stays [not known](coverage
 | 0x0A | SubsysStatus | any | reliable | 63 | A player switched a system on or off (shields, weapons with the alert level); the host applies it |
 | 0x0B | AddToRepairList | -- | -- | 0 | A normal game never sends it; OpenBC drops it |
 | 0x0C | ClientEvent | -- | -- | 0 | A normal game never sends it; OpenBC drops it |
-| 0x0D | Target changed (PythonEvent2) | C->S only | reliable | 75 | A player's new target. **Not relayed**: the server keeps it. See [tgmessage-routing.md](tgmessage-routing.md#pythonevent-dispatch-0x06-vs-0x0d) |
+| 0x0D | Target changed | C->S only | reliable | 75 | A player's new target. **Not relayed**: the server keeps it. See [tgmessage-routing.md](tgmessage-routing.md#pythonevent-dispatch-0x06-vs-0x0d) |
 | 0x0E | StartCloak | C->S->others | reliable | 4 | A normal game is not known to send it: cloaking goes in the state update. The count of 4 here does not agree with later recordings and is not explained |
 | 0x0F | StopCloak | C->S->others | reliable | ~4 | As 0x0E |
 | 0x10 | StartWarp | C->S->others | reliable | 1 | Warp |
 | 0x11 | RepairListPriority | C->S->others | reliable | 0 | An engineer reorders the repair queue |
 | 0x12 | SetPhaserLevel | C->S->others | reliable | 0 | Phaser intensity |
-| 0x13 | Self-destruct (HostMsg) | C->S | reliable | 4 | A player asks to self-destruct; the server acts on it |
+| 0x13 | Self-destruct | C->S | not guaranteed | 4 | A player asks to self-destruct; the server acts on it |
 | 0x14 | DestroyObject | S->C | reliable | 0 | Removes an object, as the starbase at a restart. **Not used for ship deaths**: 0 across 59 deaths |
 | 0x15 | CollisionEffect | C->S | reliable | 317 | Collision damage report (C->S only, server never relays) |
-| 0x16 | UICollisionSetting | S->C | reliable | -- | Not seen in any later recording; by the original's code its host sends it when the collision option is changed in its menu. A joiner gets the setting in 0x00 |
-| 0x17 | New player (DeletePlayerUI) | S->C | reliable | at join | The new-player event, sent to the newcomer and everyone in the game. It removes nobody |
-| 0x18 | Player left (DeletePlayerAnim) | S->C | reliable | 0 | The name, for the "has left" notice ([wire format](../wire-formats/delete-player-anim-wire-format.md)). **Crash risk**: stock client crashes if TGL resource missing |
+| 0x16 | CollisionSetting | S->C | reliable | -- | Not seen in any later recording; by the original's code its host sends it when the collision option is changed in its menu. A joiner gets the setting in 0x00 |
+| 0x17 | Player joined | S->C | reliable | at join | The new-player event, sent to the newcomer and everyone in the game. It removes nobody |
+| 0x18 | Player left | S->C | reliable | 0 | The name, for the "has left" notice ([wire format](../wire-formats/delete-player-anim-wire-format.md)). **Crash risk**: stock client crashes if TGL resource missing |
 | 0x19 | TorpedoFire | owner->all | reliable | 1,090 | Torpedo launch |
 | 0x1A | PulseFire | owner->all | reliable | 157 | Pulse weapon fired |
 | 0x1B | TorpTypeChange | C->S->others | reliable | 13 | Torpedo type switch |
@@ -71,7 +71,7 @@ is in [message reconciliation](coverage.md), and what stays [not known](coverage
 | 0x1F | EnterSet | S->C | reliable | 1 | Enter game set |
 | 0x28 | No files left to send | S->C | reliable | 3 | Sent after the file checks, before Settings, and after our own file |
 | 0x29 | Hole in a hull (Explosion) | S->C | reliable | 60 | Draws a hole; changes no health. Sent to a player who joins, and after a warp. It is not the message of a ship's death |
-| 0x2A | NewPlayerInGame | C->S/S->C | reliable | 3 | Player join handshake |
+| 0x2A | NewPlayerInGame | C->S | reliable | 3 | Player join handshake |
 
 **Notes:**
 - Opcodes 0x04 and 0x05 are dead -- never observed on wire in any trace
@@ -96,7 +96,7 @@ These messages bypass the C++ opcode dispatcher. They are sent via Python `SendT
 | 0x39 | RESTART_GAME_MESSAGE | S->C | at restart | Game restart broadcast |
 | 0x3F | SCORE_INIT_MESSAGE | S->C | -- | Team modes only |
 | 0x40 | TEAM_SCORE_MESSAGE | S->C | -- | Team modes only |
-| 0x41 | TEAM_MESSAGE | S->C | -- | Team modes only |
+| 0x41 | TEAM_MESSAGE | C->S->all | -- | Team modes only |
 
 For detailed wire formats of script messages, see [../wire-formats/script-message-wire-format/](../wire-formats/script-message-wire-format/).
 
@@ -271,7 +271,7 @@ Field             Type       Size   Notes
 opcode            u8         1      0x39
 ```
 
-### 6.12 DeletePlayerAnim (Opcode 0x18)
+### 6.12 PlayerLeft (Opcode 0x18)
 
 Triggers a "Player X has left" floating notification on the client.
 
