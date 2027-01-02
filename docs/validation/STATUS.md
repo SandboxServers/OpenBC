@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**131 of 350 checks are closed.** 1963 runs are on record.
+**130 of 350 checks are closed.** 1963 runs are on record.
 
 ## By milestone
 
@@ -14,8 +14,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M3 Ship simulation | 40 | 1 | 33 | 5 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 5 | 68 | 3 |  | 1 |  | 6 |  |
 | M5 Multiplayer completeness | 37 |  | 32 | 1 | 1 |  | 1 |  | 2 |
-| M6 Release qualification | 37 | 12 | 10 | 2 | 10 | 3 |  |  |  |
-| **All** | **350** | **18** | **190** | **30** | **68** | **10** | **1** | **17** | **16** |
+| M6 Release qualification | 37 | 12 | 11 | 1 | 10 | 3 |  |  |  |
+| **All** | **350** | **18** | **191** | **29** | **68** | **10** | **1** | **17** | **16** |
 
 ## Seen on a build, not fixed
 
@@ -332,6 +332,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TX-0x29 | Hull hole — correlate 0x29 with stock captures and the dispatcher or mission script | The server's own to a joiner on both, 14 bytes. Missing: the holes' values held against each other for the same damage (world checks). Ours passes on no client's 0x29, as the original does not. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: own, to: one of several, (reliable) 653; bytes 14. Ours: own, to: one of several, (reliable) 125; bytes 14. |  |
 | TX-0x39 | RESTART_GAME_MESSAGE — correlate 0x39 with stock captures and the dispatcher or mission script | In the recordings of ours a client asks for the restart and ours passes it on; the original's host restarts by itself. Missing: a client's restart on the original. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: own, to: everybody, (reliable) 100; the only one in, (reliable) 3; bytes 1. Ours: clients sent: (reliable) 100; bytes 1; passed on: all others, sender too (reliable) 96; nobody else in, sender too (reliable) 4; own, to: everybody, (reliable) 11; the only one in, (reliable) 1; bytes 1. |  |
 | INT-03 | Leave with torpedoes in flight, and let another player take the seat before they hit | Three pairs on d93e8ea4: fights-m0 IC1-3 (torpedokillseat, undrawn). The drawn pairs ID1-3 do not count: the newcomer mostly joined at or after the death. 2 January: at 400 units a Shuttle dies on ours and survives on the original, with the shooter staying (RC1-3, torpedofarstay) and leaving (IF, drawn): a damage difference, not one of leaving. fights-m0 RF1-3 (seatgalaxy 2, ebd431b4), undrawn, the Shuttle replaced by a Galaxy: credit alike on all six; drawn pairs queued. Rule for the drawn pairs, set 2 January 02:25 before any had landed: kill and deaths credited alike, and the points of the kill within 2 of the paired original's (the original's own spread in RF1-3 and RE3 is 207 to 209). |  |
+| INT-04 | Join while two ships explode at once | fights-m0 JG1-3 and JD1-3 (joinboom, undrawn): deaths 0 to 2 s after the newcomer was listed; the newcomer's own screen read by hand shows the same scores, and the same ships and wrecks except where one original game missed a wreck. JF1-3 (drawn) do not count: both deaths 10 to 20 s before the join. The grader compares only the two first players' screens. |  |
 | INT-06 | Score the winning kill as the time limit runs out | Scene lastshot 4, three drawn pairs (ls15): the host ends the round with a torpedo in the air, as a limit does, then the torpedo kills. Both servers: end told, then the score change; the killer has a kill, the dead a death, on both boards. Points 99 or 139 on both, by chance. Before the fix ours dropped such a kill; that the original counts it was first seen in ls13 (one run). Flown by a PC not judged for that many games at once, so read from the logs, not graded. With a limit of one kill, a kill after the end makes the original say the end a second time (scene lastfrag, three runs); ours did not and now does (three runs). A held phaser beam also kills after the end and counts on both (scene lastbeam, three pairs). A collision after the end does nothing on both: the host flies the ship on through one with 1 hull left, and nothing dies or scores (lastram, three pairs). All these runs used a changed pilot (the order end, now in work/pilot-next): measured, not for the tables; to be flown again when the pilot changes. |  |
 
 ## Matched
@@ -360,7 +361,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | BEAM-04 | Drain first bank to exhaustion while a second is eligible, interrupt as it recharges | handoff 1 and 2, two Sovereigns, 3 runs each on both servers, all matched; bank charges read from each copy's own records and the same to two places: one bank of the two that bear fires at a time, about 5.5 s each from full; with both dry and the button held, a bank starts again at a charge of 3.0 and fires about 3.4 s; presses at up to 2.16 are refused. Not covered: other ship types, and banks in different arcs. Both sides of the threshold, from every bank record on file, the game's own answer whether an idle bank can fire: no at 2.50 to 2.99 (19928 readings of the original, 7092 of ours, never yes), yes from 3.00 up (lowest 3.00 on the original, 3.01 on ours); held, a bank starts between a reading of 2.98 and one of 3.01. Reopened 30 December: all pairs (scene handoff, versions 1 and 2) flew undrawn and handoff is not proven the same undrawn; 3 drawn pairs are missing. The flights were handed in with --new-pilot; both records of each pair name pilot fd340aaedc77, whose proof as the reference came afterwards. 30 December: five drawn handoff pairs on 32c00b3e (laptop-drawn); the bank records agree in all ten runs, three pairs match and two are inconclusive on a single instant. |  |
 | END-16 | Let a round with a limit of one minute end on the clock, ask for the next and let that end too | Scene time, three pairs on 0880846 (fights-20261227-m0, q): the same as on the original at every step, with the ships where the original has them. When the round ends is not compared (END-14, END-15) |  |
 | NET-09 | Change the source port of a client in the middle of a match, as a router does, and keep sending | fights-m0 NA, NB, NC and ND 1-3 (portchange, porttwice, portfight, portdead), twelve pairs on d9c16759 with the mend of #488; undrawn, judged on seats, places, kills and scores. 2 January: fights-m0 NE1-3 (portchange, drawn) matched on all three. Second reading (evidence engineering, 2 January): NE1 to NE3 graded again, matched 3 of 3, drawn, no crash or hang; the port change shows in ours server's log (slot 2 moved). For a second or two ours still sends to the old port; the original does not. |  |
-| INT-04 | Join while two ships explode at once | fights-m0 JF1-3 (joinboom 4, drawn) and JG1-3 (undrawn), d9c16759: all matched. |  |
 
 ## Different on purpose
 
@@ -432,9 +432,9 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | torpedokillseatfar-IF1-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | two pairs: the Shuttle dies on ours and lives on the original; one could not be graded |
 | torpedokillseatfar-IF2-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | two pairs: the Shuttle dies on ours and lives on the original; one could not be graded |
 | torpedokillseatfar-IF3-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | two pairs: the Shuttle dies on ours and lives on the original; one could not be graded |
-| joinboom-JF1-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Matched | drawn; same players, ships and scores on all screens, graded with all three originals: matched on all three |
-| joinboom-JF2-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Matched | drawn; same players, ships and scores on all screens, graded with all three originals: matched on all three |
-| joinboom-JF3-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Matched | drawn; same players, ships and scores on all screens, graded with all three originals: matched on all three |
+| joinboom-JF1-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Inconclusive | drawn; not the case the check asks for: both ships had died 10 to 20 s before the newcomer was listed (a drawn game joins slowly), so the screens agreeing shows nothing about joining during the explosions |
+| joinboom-JF2-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Inconclusive | drawn; not the case the check asks for: both ships had died 10 to 20 s before the newcomer was listed (a drawn game joins slowly), so the screens agreeing shows nothing about joining during the explosions |
+| joinboom-JF3-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Inconclusive | drawn; not the case the check asks for: both ships had died 10 to 20 s before the newcomer was listed (a drawn game joins slowly), so the screens agreeing shows nothing about joining during the explosions |
 | stopone-LB1-FIRE-02 | FIRE-02 | 2027-01-01 | d9c16759 | Inconclusive | drawn; one pair matched, one inconclusive, one to be confirmed (Beta's system 26 at 82.75 percent on ours, 76.86 or 80.0 on the original) |
 | stopone-LB2-FIRE-02 | FIRE-02 | 2027-01-01 | d9c16759 | Inconclusive | drawn; one pair matched, one inconclusive, one to be confirmed (Beta's system 26 at 82.75 percent on ours, 76.86 or 80.0 on the original) |
 | stopone-LB3-FIRE-02 | FIRE-02 | 2027-01-01 | d9c16759 | Inconclusive | drawn; one pair matched, one inconclusive, one to be confirmed (Beta's system 26 at 82.75 percent on ours, 76.86 or 80.0 on the original) |

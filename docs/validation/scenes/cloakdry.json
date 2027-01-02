@@ -1,0 +1,118 @@
+[
+ {
+  "version": 2,
+  "about": "INT-01: a Warbird cloaks with its batteries all but empty and every demand at 125 percent; torpedoes are launched at it some seconds before the cloak runs dry. The order of events (cloak falls, torpedoes arrive, damage) on each screen.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0,
+    "apart": 10
+   },
+   "Beta": {
+    "ship": 8,
+    "at": "0 400 0",
+    "team": 0,
+    "apart": 10
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 3.0,
+   "shield": 5.0
+  },
+  "tolerance_from": "As the scene controls.",
+  "steps": [
+   {
+    "do": "target Beta",
+    "watch": 3,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "beta power Impulse_Engines 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "beta power Sensor_Array 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "beta power Shield_Generator 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "beta power Torpedoes 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "beta power Disruptor_Cannons 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "beta charge Beta 2 0",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "host charge Beta 2 0",
+    "watch": 2,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "beta cloak 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 12,
+    "answer": "done",
+    "look": "gear",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 40,
+    "answer": "waited",
+    "look": "gear hurt",
+    "events": []
+   }
+  ]
+ }
+]
