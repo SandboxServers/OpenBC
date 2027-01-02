@@ -18,6 +18,9 @@ radius fits (after that it steps away from such a draw until it does). So a plac
 by this test and not by a tolerance: every spawn in all six runs (first appearance, respawn, rejoin,
 restart) lies in that box, or is accounted for by the stepping, and clear of every body of the map.
 
+**Tolerances settled** (1 January 2027, before any judged flight): three unjudged original flights per
+map (`tol-maptour`, version 3) differ from each other in no reading, so the scenes' tolerances stand.
+
 ## Parts of the check
 
 A thing that happens on neither server proves nothing: each part below has to happen in the
