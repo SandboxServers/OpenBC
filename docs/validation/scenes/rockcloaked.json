@@ -1,0 +1,72 @@
+[
+ {
+  "version": 1,
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "about": "CONTACT-08: a Warbird, cloaked, flown into a fixed asteroid of Multi1.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 1,
+   "Alpha": {
+    "ship": 8,
+    "at": "18 6 -53",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "-100 0 0",
+    "team": 0
+   },
+   "collisions": true,
+   "limits": {}
+  },
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "cloak 1",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fly 50",
+    "watch": 15,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fly 0",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alive",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]

@@ -37,7 +37,7 @@ These describe the stock game, not a fault of ours.
 | [Fragmented reliable messages](fragmented-reliable-ack-bug.md) | A stock game that keeps resending |
 | [Collision damage event chain](collision-damage-event-chain.md) | Which messages a ram causes |
 | [Unknown species in ObjCreate](objcreate-unknown-species.md) | What the original does with a ship it doesn't know |
-| [Subsystem integrity hash](subsystem-integrity-hash.md) | A check that never runs in multiplayer |
+| [Subsystem integrity hash](subsystem-integrity-hash.md) | A check that a host runs on every client's ship data |
 | [Weapon kills without a score message](bug-reports/20260222-weapon-kill-score-anomaly.md) | Seen on the original server; ours sends one |
 
 ## Add a report

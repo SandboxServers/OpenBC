@@ -1,0 +1,90 @@
+[
+ {
+  "version": 1,
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "about": "NET-14: nothing Beta sends arrives from 30 s to 85 s after the test link opens, so the server removes them; their game still hears the server until then. What happens when it is heard again?",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "-100 0 0",
+    "team": 0
+   },
+   "limits": {},
+   "cut_one": [
+    "127.0.0.2",
+    30,
+    55
+   ]
+  },
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta fly 20",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 20,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alive",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]

@@ -1064,7 +1064,7 @@ static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
                                  : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
     bool lit = false;
     if (s->holding || range_to(s, target) < s->phaser_range) {
-        bc_combat_phaser_hold_tick(&s->st, s->cls, &at, dt, NULL);
+        bc_combat_phaser_hold_own_tick(&s->st, s->cls, &at, dt);
         lit = bc_combat_phasers_ready(&s->st, s->cls, &at);
     }
     if (lit && !s->holding) {

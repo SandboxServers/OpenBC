@@ -181,7 +181,10 @@ void bc_try_restore_reconnect_score(int slot, const char *name)
     tell_score_of(slot);
 
     if (g_team_mode) {
-        for (int team = 0; team < 2; team++) {
+        i32 teams[2] = { 0, 1 };
+        bc_script_score_order(teams, 2);
+        for (int t = 0; t < 2; t++) {
+            const int team = teams[t];
             u8 team_buf[16];
             int tlen = bc_build_team_score(team_buf, sizeof(team_buf),
                                             (u8)team,
@@ -243,6 +246,7 @@ static u32 offered_parts(void)
     if (g_torpedo_fix) parts |= BC_FIX_TORPEDO;
     if (g_clock_fix) parts |= BC_FIX_TORPEDO | BC_FIX_CLOCK;
     if (g_required_parts) parts |= BC_FIX_TORPEDO | g_required_parts;
+    if (parts && bc_script_mission_menu_asks()) parts |= BC_FIX_MENUS;
     return parts;
 }
 
@@ -643,8 +647,10 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     if (peer->state == PEER_REFUSED) return;
     if (peer->renamed && !first) return;     /* the old name does not come back */
     if (body && len >= 10) {
-        /* The name is set when the player joins and kept as it was, as in the
-         * original. The one exception is the "P<seat>" placeholder stored when a
+        /* The name is set when the player joins and kept as it was. The original's host
+         * takes a later one and tells the others (read in its source); a stock client
+         * sends one only after the host itself has renamed it, which the line above
+         * answers. The one exception is the "P<seat>" placeholder stored when a
          * client says it is ready before its name arrives: the first real name
          * replaces that, and from then on the name stays. */
         if (first || peer->unnamed) {
@@ -794,7 +800,8 @@ static bool send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const cha
         .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
         .system = t->system, .system_len = t->system_len,
         .shooter_ship = t->shooter_ship, .target = t->target_id,
-        .shooter_number = t->shooter_number, .aim = t->aim, .name = name };
+        .shooter_number = t->shooter_number, .aim = t->aim, .name = name,
+        .pulse = t->pulse };
     for (int s = 1; s < bc_ship_slots(); s++) {
         const bc_peer_t *p = &g_peers.peers[s];
         const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);

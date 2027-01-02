@@ -234,17 +234,17 @@ are per-handler.
 | 0x0A | SubsysStatus | **Yes** | via `GenericEventForward` |
 | 0x0B | AddToRepairList | **Yes** | The original would, but its game never sends it; ours drops it |
 | 0x0C | ClientEvent | **Yes** | As 0x0B |
-| 0x0D | PythonEvent2 | **No** | **LOCAL-ONLY** — same handler as 0x06 |
+| 0x0D | TargetChanged | **No** | **LOCAL-ONLY** — same handler as 0x06 |
 | 0x0E | StartCloak | **Yes** | via `GenericEventForward` |
 | 0x0F | StopCloak | **Yes** | via `GenericEventForward` |
 | 0x10 | StartWarp | **Yes** | via `GenericEventForward` |
 | 0x11 | RepairListPriority | **Yes** | via `GenericEventForward` |
 | 0x12 | SetPhaserLevel | **Yes** | via `GenericEventForward` |
-| 0x13 | HostMsg / SelfDestruct | **No** | **LOCAL-ONLY**; no SendToGroup call |
+| 0x13 | SelfDestruct | **No** | **LOCAL-ONLY**; no SendToGroup call |
 | 0x14 | DestroyObject | **No** | **LOCAL-ONLY**; no SendToGroup call |
 | 0x15 | CollisionEffect | **No** | **LOCAL-ONLY** (C→S only per leaf #15); server emits 0x06 PythonEvent damage instead |
-| 0x17 | DeletePlayerUI | **No** | **LOCAL-ONLY** (S→C only per leaf #17) |
-| 0x18 | DeletePlayerAnim | **No** | **LOCAL-ONLY**; no SendToGroup call |
+| 0x17 | PlayerJoined | **No** | **LOCAL-ONLY** (S→C only per leaf #17) |
+| 0x18 | PlayerLeft | **No** | **LOCAL-ONLY**; no SendToGroup call |
 | 0x19 | TorpedoFire | **Yes** | TorpedoFireHandler — same Clone+SendToGroup pattern |
 | 0x1A | PulseFire | **Yes** — host receives client input, relays to other clients | Per Pass 1 (2026-05-29): host receives the client's message, relays to `Forward` group, then locally applies the fire. Stock host NEVER originates 0x1A from simulation. Per-tick beam damage replicates via opcode 0x1C StateUpdate. |
 | 0x1B | TorpTypeChange | **Yes** | via `GenericEventForward` |
@@ -462,7 +462,7 @@ For our server, the following behaviors must be preserved:
 
 ## PythonEvent Dispatch: 0x06 vs 0x0D
 
-A critical routing distinction: PythonEvent (0x06) and PythonEvent2 (0x0D) share the same
+A critical routing distinction: PythonEvent (0x06) and TargetChanged (0x0D) share the same
 handler on the receiving side, and BOTH are LOCAL-ONLY.
 
 ### Both Are LOCAL-ONLY (No Handler Relay)
@@ -488,7 +488,7 @@ Similarly, when a ship explodes on the server:
 
 These are **freshly constructed messages**, not relays of anything a client sent.
 
-### PythonEvent2 (0x0D) Is Client-to-Server Only
+### TargetChanged (0x0D) Is Client-to-Server Only
 
 Opcode 0x0D flows exclusively C→S. All 75 observed instances in a 33.5-minute combat
 session carried event code 0x010C (object pointer events — weapon/phaser/tractor target
@@ -513,8 +513,8 @@ A headless dedicated server reimplementation must:
 
 1. **Implement per-opcode relay inside each handler, after the local effect.** Do NOT
    implement a single transport-level relay; that produces duplicate delivery on the 7
-   local-only opcodes (0x06 PythonEvent, 0x0D PythonEvent2, 0x13 HostMsg, 0x14
-   DestroyObject, 0x15 CollisionEffect, 0x17 DeletePlayerUI, 0x18 DeletePlayerAnim).
+   local-only opcodes (0x06 PythonEvent, 0x0D TargetChanged, 0x13 SelfDestruct, 0x14
+   DestroyObject, 0x15 CollisionEffect, 0x17 PlayerJoined, 0x18 PlayerLeft).
    0x1A PulseFire DOES relay via its per-handler `Forward`-group call (the standard
    per-handler relay pattern); 0x29 Explosion is host-emit-only-from-catch-up — gated to
    `RequestObj` and `NewPlayerInGame` response paths via

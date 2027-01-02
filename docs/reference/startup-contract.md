@@ -38,6 +38,7 @@ The opening lines come before the modules, so seeing them doesn't yet mean the s
 |---|---|---|
 | `Listening on port ...` | The game port is open on this PC. | That anyone can reach it. |
 | `Checksum validation: on` | Players' files are checked. | Anything about ships. |
+| `Checksum validation: partial, not checked: ...` | Only the other folders are checked: the manifest is incomplete. | That changed files in the named folders are seen. |
 | `Damage authority: server (...)` | Ship data is loaded and the server works out damage. | That players' files are checked. |
 | `Master servers: ... registered` | Masters answered. | That the game shows in a browser. |
 

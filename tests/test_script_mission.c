@@ -3,6 +3,10 @@
 #include "test_util.h"
 #include "script_compiler.h"
 #include "openbc/server_handshake.h"
+#include "openbc/checksum.h"
+#include "openbc/client_fix.h"
+#include "openbc/client_transport.h"
+#include "openbc/handshake.h"
 #include "openbc/ship_power.h"
 #include "openbc/torpedo_tracker.h"
 #include "openbc/viewer_update.h"
@@ -58,6 +62,18 @@ static const char FIRST_HALF[] =
     "hurt = {}\n"
     "teams = {}\n"
     "seen = []\n"
+    "def Tell(action, what, more):\n"
+    "\tseen.append('told ' + what)\n"
+    "\tif more: PutOff(what + '+', more - 1, 1)\n"
+    "\treturn 0\n"
+    "def Trips(action): return action.nothing + None\n"
+    "def PutOff(what, more, seconds):\n"
+    "\tline = App.TGSequence_Create()\n"
+    "\tline.AppendAction(App.TGScriptAction_Create('Actions.CameraScriptActions', 'Look', 1))\n"
+    "\tline.AppendAction(App.TGScriptAction_Create(__name__, 'Trips'))\n"
+    "\tline.AppendAction(App.TGScriptAction_Create(__name__, 'Tell', what, more), seconds)\n"
+    "\tline.SetAnythingElse(1)\n"
+    "\tline.Play()\n"
     "def Initialize(mission):\n"
     "\tglobal raiders, players\n"
     "\tshared.Start(mission)\n"
@@ -173,6 +189,11 @@ static const char OTHER_HALF[] =
     "\t\tstream.WriteInt(shared.g_iTimeLeft + int(App.g_kUtopiaModule.GetGameTime()))\n"
     "\tstream.WriteChar(chr(WavesMenus.g_iFragLimit))\n"
     "\tSend(stream, who)\n";
+static bool g_menu_asks;
+static const char MENUS_THAT_ASK[] =
+    "g_iFragLimit = 25\n"
+    "def BuildWavesMenus(): raise 'windows'\n"
+    "def myObjectDestroyedHandler(it, event): event.GetDestination().IsTypeOf(1)\n";
 static const char MENUS[] =
     "g_iFragLimit = 25\n"
     "def BuildWavesMenus(): raise 'windows'\n";     /* the server has none */
@@ -341,6 +362,24 @@ static const char FLY[] =
     "def Through(): ship('Raider 1').EnableCollisionsWith(ship('Raider 2'), 0)\n"
     "def Against(): ship('Raider 2').EnableCollisionsWith(ship('Raider 1'), 1)\n"
     "def Unhurt(): ship('Raider 1').DisableCollisionDamage(1)\n"
+    "def Later():\n"
+    "\timport Multiplayer.Episode.Waves.Waves\n"
+    "\tmission = Multiplayer.Episode.Waves.Waves\n"
+    "\tdel mission.seen[:]\n"
+    "\tmission.PutOff('a', 2, 5)\n"
+    "def Many():\n"
+    "\tfor i in range(3000): App.TGSequence_Create()\n"
+    "def Sides():\n"
+    "\tship('Raider 1').SetNetPlayerID(-1)\n"
+    "\tship('Raider 2').SetNetPlayerID(-2)\n"
+    "def Listens():\n"
+    "\timport MissionLib\n"
+    "\tApp.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_OBJECT_COLLISION, MissionLib.GetMission(), __name__ + '.Met')\n"
+    "def Met(it, event):\n"
+    "\ta, b = App.ShipClass_Cast(event.GetSource()), App.ShipClass_Cast(event.GetDestination())\n"
+    "\tlog.append('%s into %s, %d point, %d' % (a.GetName(), b.GetName(), event.GetNumPoints(), event.GetCollisionForce() > 0 and event.GetPoint(0).x > 4000))\n"
+    "\tb.GetHull().SetCondition(b.GetHull().GetCondition() - 100.0)\n"
+    "def Breaks(): ship('Raider 1').DestroySystem(ship('Raider 1').GetHull())\n"
     "def Goes(): \n"
     "\ts = ship('Raider 1')\n"
     "\ts.SetAI(plain(s, 'Go', 'Depot'))\n"
@@ -846,7 +885,7 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
     else if (!strcmp(path, "Fly.py")) text = FLY;
     else if (!strcmp(path, "Multiplayer/MissionShared.py")) text = SHARED;
     else if (!strcmp(in, "Waves.py")) text = g_mission;
-    else if (!strcmp(in, "WavesMenus.py")) text = MENUS;
+    else if (!strcmp(in, "WavesMenus.py")) text = g_menu_asks ? MENUS_THAT_ASK : MENUS;
     else if (!strcmp(in, "Orders.py")) text = ORDERS;
     else if (!strcmp(path, "Ear.py")) text = LISTENS;
     else if (!strcmp(path, "Late.py")) text = "import Later\ndef f():\n\timport Last\n\treturn Last.x\n";
@@ -2096,6 +2135,43 @@ TEST(a_ship_nobody_steers_yet_drifts_off_when_hit)
     ASSERT(ship->hull_hp == hull && bc_vec3_dist(ship->pos, other->pos) > apart && bc_vec3_len(ship->vel) < 0.5f * speed);
 }
 
+/* A mission of a mode can have a function of its own called later. The camera's steps are not run. */
+TEST(a_mission_calls_itself_later)
+{
+    ASSERT(raider() && runs("Fly", "Later"));
+    time_goes(4.0f);
+    SAYS("Multiplayer.Episode.Waves.Waves", "seen", "");
+    time_goes(1.5f);                                /* a step that fails does not hold up the next */
+    SAYS("Multiplayer.Episode.Waves.Waves", "seen", "told a");
+    ASSERT(runs("Fly", "Many"));                    /* what nobody plays takes no room from the rest */
+    time_goes(3.0f);
+    SAYS("Multiplayer.Episode.Waves.Waves", "seen", "told a+, told a++");
+}
+
+/* Ships of a side: on the original a mod's own script says what comes of it, not the host */
+TEST(a_script_hears_of_ships_of_a_side_that_meet)
+{
+    f32 lost[2], fastest;
+    ASSERT(raider() && bc_script_ship_named("Raider 2"));
+    ASSERT(runs("Fly", "Sides") && meet(20.0f, 8.0f, lost, &fastest));
+    ASSERT(lost[0] == 0.0f && lost[1] == 0.0f && fastest < 0.0f);       /* pushed apart, and no more */
+    LOGS("");
+    ASSERT(runs("Fly", "Listens") && meet(20.0f, 8.0f, lost, &fastest));
+    printf("(hull %.0f and %.0f) ", lost[0], lost[1]);
+    LOGS("Raider 2 into Raider 1, 1 point, 1, Raider 1 into Raider 2, 1 point, 1");
+    g_collision_dmg = false;
+    const bool met = meet(20.0f, 8.0f, lost, &fastest);
+    g_collision_dmg = true;
+    ASSERT(met && fastest == 8.0f);                 /* and with collisions off they pass */
+    LOGS("");
+
+    /* What the script does to a ship counts when its call is over */
+    const int slot = bc_script_ship_named("Raider 1")->slot;
+    ASSERT(g_peers.peers[slot].ship.alive && runs("Fly", "Breaks"));
+    bc_script_mission_tick();
+    ASSERT(!g_peers.peers[slot].ship.alive && g_peers.peers[bc_script_ship_named("Raider 2")->slot].ship.alive);
+}
+
 /* One that is destroyed by it is lost to nobody */
 TEST(a_script_ship_lost_by_running_into_another_is_nobodys_kill)
 {
@@ -3210,6 +3286,66 @@ TEST(changing_targets_takes_nothing_else_from_a_player)
 }
 
 /* Without such a mission all of it does nothing, whatever it is told. */
+/* What a game says of our file: it has it with these parts, or with 0, not at all. Returns
+ * whether its player is asked to take a file now. */
+static bool is_offered_a_file(int slot, u32 has)
+{
+    static u8 file[BC_CLIENT_FIX_MAX];
+    const int len = has ? bc_client_fix_text(has, file, (int)sizeof(file)) : 0;
+    bc_peer_t *p = &g_peers.peers[slot];
+    static u32 from = 0x0a00007f;
+    memset(p, 0, sizeof(*p));
+    p->state = PEER_CONNECTING;
+    p->addr.ip = from += 0x01000000;                    /* nobody who was offered one before */
+    bc_start_checksums(slot);
+    u8 resp[64];
+    bc_client_file_hash_t held = { string_hash(BC_CLIENT_FIX_NAME), file_hash(file, (size_t)len) };
+    bc_transport_msg_t msg = { 0 };
+    msg.payload = resp;
+    msg.payload_len = bc_client_build_checksum_resp(resp, sizeof(resp), BC_CLIENT_FIX_ROUND, 0, 0,
+                                                    &held, has ? 1 : 0);
+    bc_handle_checksum_response(slot, &msg);
+    /* only who reads the box has more time than that */
+    return !bc_join_first_answer_overdue(slot, bc_ms_now() + 1000 * 1000);
+}
+
+/* The guard for a mod's menu goes only to games on a server that runs such a menu, and only
+ * with the file that its owner has switched on. */
+TEST(the_guard_for_a_menu_is_offered_where_the_menu_needs_it)
+{
+    const u32 with = BC_FIX_TORPEDO | BC_FIX_MENUS;
+    ASSERT(round_begins(WAVES));
+    ASSERT(!bc_script_mission_menu_asks());
+    g_torpedo_fix = true;
+    ASSERT(is_offered_a_file(3, 0));
+    ASSERT(!is_offered_a_file(3, BC_FIX_TORPEDO));      /* has all there is for it here */
+
+    g_menu_asks = true;
+    ASSERT(round_begins(WAVES));
+    ASSERT(bc_script_mission_menu_asks());
+    ASSERT(is_offered_a_file(3, BC_FIX_TORPEDO));
+    ASSERT(!is_offered_a_file(3, with));
+    ASSERT(bc_client_has_part(3, BC_FIX_MENUS));
+    bc_script_mission_renew();                          /* and in the rounds after */
+    bc_script_mission_begin();
+    ASSERT(bc_script_mission_menu_asks());
+
+    g_torpedo_fix = false;                              /* off: nobody is asked anything */
+    bc_peer_t *p = &g_peers.peers[3];
+    memset(p, 0, sizeof(*p));
+    p->state = PEER_CONNECTING;
+    bc_start_checksums(3);
+    u8 usual[256];
+    const int n = bc_checksum_request_build(usual, sizeof(usual), 0);
+    ASSERT_EQ_INT(1, p->reliable_out.count);
+    const bc_reliable_entry_t *only = p->reliable_out.first;    /* the usual first check */
+    ASSERT(only && only->len >= n && memcmp(only->data + only->len - n, usual, (size_t)n) == 0);
+
+    g_menu_asks = false;
+    bc_script_mission_stop();
+    ASSERT(!bc_script_mission_menu_asks());
+}
+
 TEST(no_such_mission)
 {
     bc_script_mission_stop();
@@ -3284,6 +3420,8 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
     RUN(ships_of_a_script_that_meet_are_hurt);
     RUN(a_ship_nobody_steers_yet_drifts_off_when_hit);
+    RUN(a_mission_calls_itself_later);
+    RUN(a_script_hears_of_ships_of_a_side_that_meet);
     RUN(a_script_ship_lost_by_running_into_another_is_nobodys_kill);
     RUN(a_scripts_ship_is_harmed_by_a_nebula_and_a_planet);
     RUN(a_free_place_is_free_of_planets_too);
@@ -3322,5 +3460,6 @@ TEST_MAIN_BEGIN()
     RUN(a_picked_station_fires_at_the_other_side);
     RUN(a_player_speaks_for_the_own_ship_only);
     RUN(changing_targets_takes_nothing_else_from_a_player);
+    RUN(the_guard_for_a_menu_is_offered_where_the_menu_needs_it);
     RUN(no_such_mission);
 TEST_MAIN_END()

@@ -24,6 +24,10 @@ If something goes wrong, tell me the time and what your screen said.
 The server keeps a log with addresses, names and chat. I use it only to fix problems.
 ```
 
+The notice is for the plain game. For a [BC Remastered](../modding/remastered.md) night, name the mod and its version
+instead, and ask everybody to **play in full screen**: in a window, the mod's own menu script (seen in AI Deathmatch) can stop a player's game
+when a round ends, on the original server too.
+
 ## During
 
 1. Start the server with `--console` (and `--no-master` for a private night). Check the

@@ -67,7 +67,7 @@ typedef struct { int type; char fn[PATH_ROOM]; bool said, own; i32 about; } hand
 typedef struct { bool on; i32 id; int type; f32 at, every, until; } timer;
 typedef struct { i32 no; u8 data[STREAM_ROOM]; int len, at, room; } stream;
 typedef struct { f32 used, at; } allowance;
-typedef struct { i32 no, dest, by, player, message; int type; f32 damage; bool hull; i32 from; } event;
+typedef struct { i32 no, dest, by, player, message; int type; f32 damage; bool hull; i32 from; bc_vec3_t at; f32 force; } event;
 
 static struct {
     py_vm *vm;
@@ -76,6 +76,7 @@ static struct {
     bool waits;                                     /* a story, for its first captain */
     bool picks;                                     /* its host picks ships, see pick_ships() */
     bool adds;                                      /* its host adds them one by one, see add_ships() */
+    bool menu_asks;                                 /* see bc_script_mission_menu_asks() */
     char module[PATH_ROOM];                         /* Multiplayer.Episode.Mission6.Mission6 */
     char menus[PATH_ROOM + 8];
 
@@ -105,6 +106,7 @@ static struct {
 } g_m;
 
 bool bc_script_mission_on(void) { return g_m.on; }
+bool bc_script_mission_menu_asks(void) { return g_m.on && g_m.menu_asks; }
 
 /* The ships nobody flies on each side, for a mission whose host picks them. */
 static struct { int count; u16 species[BC_SCRIPT_PICKED]; bool asked; } g_picked[2];
@@ -656,15 +658,26 @@ FN(event_firer)
     return s ? bc_script_a_ship(vm, s) : py_none();
 }
 FN(event_region) { WITH_EVENT; return py_str(vm, bc_script_story_players_region()); }
+FN(event_force) { WITH_EVENT; return py_float(e->force); }
+FN(event_points) { IDLE; return py_int(1); }
+FN(event_point) { WITH_EVENT; return bc_script_point(vm, e->at); }
 static py_val event_attr(py_vm *vm, py_val self, const char *name)
 {
+    /* These are a collision's */
+    static const entry MEETING[] = {
+        { "GetSource", event_firer }, { "GetCollisionForce", event_force }, { "GetNumPoints", event_points },
+        { "GetPoint", event_point },
+    };
     static const entry LIST[] = {
         { "GetDestination", event_ship }, { "GetFiringPlayerID", event_by },
         { "GetPlayerID", event_player }, { "GetDamage", event_damage }, { "IsHullHit", event_hull },
         { "GetMessage", event_message }, { "GetEventType", event_type },
     };
-    static const entry STORY[] = { { "GetFiringObject", event_firer }, { "GetCString", event_region } };
-    const py_val v = FIND(LIST);
+    static const entry STORY[] = { { "GetFiringObject", event_firer }, { "GetCString", event_region },
+                                   { "GetSource", event_firer } };
+    const event *e = &g_m.events[py_host_id(self) % RING];
+    py_val v = FIND(LIST);
+    if (!v.kind && e->no == py_host_id(self) && e->type && e->type == bc_script_event_known("ET_OBJECT_COLLISION")) v = FIND(MEETING);
     return v.kind || !bc_script_story_on() ? v : FIND(STORY);
 }
 static const py_type EVENT = { "TGEvent", event_attr };
@@ -842,8 +855,6 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
         return py_native_named(vm, "of the menus", a_thing, self);
     if (begins(name, "SPECIES_") || begins(name, "MWT_")) return py_int(0);  /* a picture's, a window's */
     if (finishes(name, "_Cast")) return py_native_named(vm, "a cast", same, self);
-    if (!strcmp(name, "TGSequence_Create") || !strcmp(name, "TGScriptAction_Create"))
-        return py_native_named(vm, "of a scene", a_thing, py_none());
     return FIND(LIST);
 }
 static const py_type APP = { "App", app_attr };
@@ -1000,6 +1011,12 @@ static void happens(const char *kind, event e)
     if (e.type) fire(e);
 }
 static event about(i32 ship_id) { return (event){ .dest = ship_id, .message = -1 }; }
+void bc_script_mission_news(const char *kind, i32 ship_id)
+{
+    event e = about(ship_id);
+    e.from = ship_id;                   /* a warp's end names the ship as its source */
+    if (g_m.vm && g_m.begun) happens(kind, e);
+}
 
 /* It is out of the game: whoever waits for that hears of it while its row is still there. */
 static void lets_go(bc_script_ship_t *s)
@@ -1039,6 +1056,7 @@ static void let_go_who_leaves(void)
 static void after_a_call(void)
 {
     int kept = 0;
+    bc_script_parts_settle();
     let_go_who_leaves();
     for (int i = 0; i < g_m.created_count; i++) {
         const i32 id = g_m.created[i];
@@ -1179,6 +1197,8 @@ static bool load(bool first, char *why, size_t room)
     }
     if (good) load_ship_list();
     good = good && py_import(g_m.vm, g_m.module, &m) && py_import(g_m.vm, g_m.menus, &m);
+    py_val asks;
+    g_m.menu_asks = good && py_get(g_m.vm, m, "myObjectDestroyedHandler", &asks);
     for (size_t i = 0; good && i < COUNT(NEEDED); i++) good = py_import(g_m.vm, NEEDED[i], &m);
     if (!good) {
         snprintf(why, room, "The script %s does not run here: %.300s", g_m.module, py_error(g_m.vm));
@@ -1565,6 +1585,17 @@ void bc_script_mission_hurt(i32 by, int from, int slot, f32 shields, f32 hull)
     e.damage = hull;
     e.hull = true;
     if (hull > 0.0f) happens("ET_WEAPON_HIT", e);
+}
+
+void bc_script_mission_collided(int from, int to, f32 force, bc_vec3_t at)
+{
+    const bc_script_ship_t *who = g_m.begun ? bc_script_ship_in(from) : NULL, *whom = g_m.begun ? bc_script_ship_in(to) : NULL;
+    if (!who || !whom || !bc_script_event_known("ET_OBJECT_COLLISION") || !has_time()) return;
+    event e = about(whom->id);
+    e.from = who->id;
+    e.force = force;
+    e.at = at;
+    happens("ET_OBJECT_COLLISION", e);
 }
 
 void bc_script_mission_lost(i32 by, int from, int slot, f32 burns)

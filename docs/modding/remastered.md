@@ -38,7 +38,9 @@ empty server gets a new round with all ships: they fight on while nobody is ther
 with the original server as with ours. A full-screen game goes on into the next round. A game in a window stands still,
 with an error console open. Typing `resume` there and pressing Enter brings it back only sometimes; if it doesn't, its
 player has to close the game and join again. With eight-minute rounds and four ships a side, all four tries in full
-screen on OpenBC went on into the next round, and the one in a window stopped. We don't change the mod's script.
+screen on OpenBC went on into the next round, and the one in a window stopped. We don't change the mod's files. Where you
+offer [the players' file](../play/long-battles-file.md#the-end-of-a-round-with-bc-remastered), it keeps this error away
+from the games that take it.
 
 ## What was compared
 

@@ -6,6 +6,7 @@
  * when the round is over. The server does everything else as in any other mission. Only for a
  * mode whose data says "by_script", and only with --scripts. */
 
+#include "openbc/ship_data.h"
 #include "openbc/types.h"
 
 #include <stdbool.h>
@@ -13,6 +14,10 @@
 
 /* Whether the mission is such a one. Everything below does nothing if not. */
 bool bc_script_mission_on(void);
+
+/* Its menu asks every ship that is deleted what it is, and fails on one that is gone
+ * already (BC_FIX_MENUS in client_fix.h). */
+bool bc_script_mission_menu_asks(void);
 
 /* Before the server starts, for a mission whose host picks the ships nobody flies: those of a
  * side (0 or 1) by name, "Galaxy,Warbird"; NULL or empty: the usual ones. False: why says it. */
@@ -31,6 +36,8 @@ void bc_script_mission_tick(void);
 /* Those the server flies that run into each other are pushed apart and hurt, as the original's
  * host does it. Each tick, after they have moved. Nothing without a script's ships. */
 void bc_script_ships_collide(f32 dt);
+/* The script hears of it: ship `to` was run into by ship `from`, so hard, at a point in the world. */
+void bc_script_mission_collided(int from, int to, f32 force, bc_vec3_t at);
 
 /* What the rules are and how the round stands, to one player. Returns what
  * bc_queue_reliable() does for the first message. With several maps it is said for each, so

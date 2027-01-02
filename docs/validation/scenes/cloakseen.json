@@ -1,0 +1,146 @@
+[
+    {
+        "version": 1,
+        "about": "CLOAK-06: Beta joins while Alpha's Vor'cha is hidden and asks for it as a target while it is hidden, appearing, visible and hiding again, by name and with the next-target key. Judged by docs/validation/cloak-rule.md, not by the scene's own grades.",
+        "setup": {
+            "mission": "Mission1",
+            "map": 3,
+            "Alpha": {
+                "apart": 10,
+                "ship": 7,
+                "at": "0 0 0",
+                "team": 0,
+                "often": 1,
+                "shots": 1
+            },
+            "Beta": {
+                "apart": 10,
+                "ship": 5,
+                "at": "0 18 0",
+                "team": 0,
+                "often": 1,
+                "shots": 1
+            },
+            "limits": {}
+        },
+        "players": [
+            "Alpha"
+        ],
+        "tolerance": {},
+        "tolerance_from": "docs/validation/cloak-rule.md",
+        "steps": [
+            {
+                "do": "join Beta",
+                "watch": 8,
+                "answer": "joined",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta target Alpha",
+                "watch": 3,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "leave Beta",
+                "watch": 16,
+                "answer": "left",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "cloak 1",
+                "watch": 10,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "join Beta",
+                "watch": 12,
+                "answer": "joined",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta target Alpha",
+                "watch": 3,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta cycle next",
+                "watch": 3,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "cloak 0",
+                "watch": 2,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta target Alpha",
+                "watch": 8,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta cycle next",
+                "watch": 3,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta target Alpha",
+                "watch": 3,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "cloak 1",
+                "watch": 2,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta target Alpha",
+                "watch": 10,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta cycle next",
+                "watch": 3,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "cloak 0",
+                "watch": 12,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta target Alpha",
+                "watch": 3,
+                "answer": "done",
+                "look": "",
+                "events": []
+            }
+        ]
+    }
+]

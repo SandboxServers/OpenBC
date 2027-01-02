@@ -200,10 +200,13 @@ TEST(a_measured_hulls_plane_is_not_followed_past_its_cells)
     ASSERT(bc_hull_trace(small_hull(four, 4), (bc_vec3_t){ 0.5f, 1.5f, 1.1f },
                          (bc_vec3_t){ 0.5f, 0.1f, 1.7f }, &at));
     ASSERT(at.y > 0.99f);
-    /* It ended at x = 1.2 and the plane met it at x = 2.36 */
+    /* It ends at x = 1.2, short of the points it crosses at x = 2.36: not met by this step,
+     * and met by the line that goes on */
+    ASSERT(!bc_hull_trace(small_hull(flat, 9), (bc_vec3_t){ 0.2f, 1.5f, 1.1f },
+                          (bc_vec3_t){ 1.2f, 1.5f, 1.3f }, &at));
     ASSERT(bc_hull_trace(small_hull(flat, 9), (bc_vec3_t){ 0.2f, 1.5f, 1.1f },
-                         (bc_vec3_t){ 1.2f, 1.5f, 1.3f }, &at));
-    ASSERT(at.x <= 1.2001f);
+                         (bc_vec3_t){ 3.2f, 1.5f, 1.7f }, &at));
+    ASSERT(fabsf(at.x - 2.356f) < 0.01f);
 }
 
 /* === Where the hull is === */

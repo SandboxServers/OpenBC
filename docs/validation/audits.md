@@ -20,6 +20,10 @@ again, and say why in its evidence, when since that build:
 - the scene, the pilot or the grading has changed in a way that could have failed it;
 - an audit above finds a path of it that no pair went through.
 
+A change that touches what a check measures sets it back on the day it is in main, unless the
+check has been flown again by then; code that changes on its path without touching what it
+measures leaves it `Matched`, counted as closed and listed as not current.
+
 `make test` covers our own behaviour between paired runs; it does not keep a check closed.
 
 ## Who

@@ -12,6 +12,7 @@
 #include "openbc/server_dock.h"
 #include "openbc/server_mode.h"
 #include "openbc/server_scripts.h"
+#include "openbc/script_order.h"
 #include "server_script_mission.h"
 #include "server_ships.h"
 #include "openbc/transport.h"
@@ -152,13 +153,12 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 
 /* --- Static combat/utility helpers --- */
 
-/* The player limit MissionInit tells: 8, whatever smaller number the server takes,
- * or the server's own where it takes more, as the original's host sends its own. The
- * captains count: a client only shows it, beside a list that has them on it. */
+/* The player limit MissionInit tells: the server's own, as the original's host sends the
+ * one it has set. The captains count: a client only shows it, beside a list that has them
+ * on it. */
 static int bc_mission_init_total_slots(void)
 {
-    const int all = g_info.maxplayers + bc_captains_seats();
-    return all > BC_MISSION_INIT_PLAYER_LIMIT ? all : BC_MISSION_INIT_PLAYER_LIMIT;
+    return g_info.maxplayers + bc_captains_seats();
 }
 
 /* Return a player's name for log output. Falls back to "slot N" if unnamed. */
@@ -470,6 +470,8 @@ static void record_gone_damage(i32 number, int target_slot, f32 shields, f32 hul
 
 static bool end_held_back(int slot, i32 reason);
 
+static i32 g_end_reason;               /* of the round that is over */
+
 static void send_end_game_to(int slot, i32 reason)
 {
     u8 eg[8];
@@ -480,6 +482,7 @@ static void send_end_game_to(int slot, i32 reason)
 /* The end of a round, to everybody in the game; to who is in warp once that is over. */
 static void send_end_game(i32 reason)
 {
+    g_end_reason = reason;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (g_peers.peers[i].state >= PEER_IN_GAME && !end_held_back(i, reason))
             send_end_game_to(i, reason);
@@ -665,10 +668,14 @@ bool bc_ff_record(f32 damage_amount)
     return out.warned;
 }
 
+/* In the order the original's script walks its teams, which is not 0, 1. */
 static void broadcast_team_scores(void)
 {
     if (!g_team_mode) return;
-    for (int t = 0; t < 2; t++) {
+    i32 teams[2] = { 0, 1 };
+    bc_script_score_order(teams, 2);
+    for (int i = 0; i < 2; i++) {
+        const int t = teams[i];
         u8 pkt[16];
         int len = bc_build_team_score(pkt, sizeof(pkt), (u8)t,
                                        g_team_kills[t], g_team_scores[t]);
@@ -2071,12 +2078,13 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
                                 ship->vel);
     bc_projectile_def_t pulse = *kind;
     pulse.damage *= BC_PULSE_DAMAGE;
-    bc_torpedo_launched(
-        bc_torpedo_spawn(&g_torpedoes, &pulse, shooter_slot,
-                         aimed ? ev->target_id : -1, centre, aimed ? &target : NULL,
-                         bc_combat_ship_to_world(ship, weapon->damage_point),
-                         bc_vec3_normalize(vel), bc_vec3_len(vel)),
-        shooter_slot);
+    const int bolt = bc_torpedo_spawn(&g_torpedoes, &pulse, shooter_slot,
+                                      aimed ? ev->target_id : -1, centre,
+                                      aimed ? &target : NULL,
+                                      bc_combat_ship_to_world(ship, weapon->damage_point),
+                                      bc_vec3_normalize(vel), bc_vec3_len(vel));
+    if (bolt >= 0) g_torpedoes.torpedoes[bolt].pulse = true;
+    bc_torpedo_launched(bolt, shooter_slot);
     return true;
 }
 
@@ -4366,6 +4374,10 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                                          (has_clock(peer_slot) || !bc_rotation_on()));
             bc_mission_init_queued(peer_slot, queued);
             owed[peer_slot] = !queued && again;
+            /* The round ended while it loaded: it hears so now. Before its MissionInit
+             * the end stops a stock game for good (flown, 12 of 12). */
+            if (queued && (first_join || missing) && g_game_ended)
+                send_end_game_to(peer_slot, g_end_reason);
         }
         if (first_join && !clock) bc_rotation_say_left(peer_slot);
 
@@ -4914,7 +4926,7 @@ void bc_server_blast(int from_slot)
 
 /* --- Set from outside the game --- */
 
-void bc_set_condition(int slot, int hp_index, f32 value)
+void bc_set_condition(int slot, int hp_index, f32 value, const char *by)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
     bc_ship_state_t *ship = &peer->ship;
@@ -4929,7 +4941,7 @@ void bc_set_condition(int slot, int hp_index, f32 value)
     else ship->subsystem_hp[hp_index] = value;
     bc_combat_check_lost(ship, cls);
     if (ship->alive) generate_damage_events(slot, hp_snap, cls);
-    else lose_ship(slot, cls, hp_snap, -1, 0, "lab order");
+    else lose_ship(slot, cls, hp_snap, -1, 0, by);
 }
 
 void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)

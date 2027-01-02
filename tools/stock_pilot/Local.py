@@ -418,6 +418,19 @@ class Escape:
         return 1
 
 
+# What the panel of the selected game says: its system, its limits, as the player reads it.
+def Info(pMenus):
+    try:
+        kText = App.TGString()
+        pMenus.g_pClientGameInfoPara.GetString(kText)
+        sText = kText.GetCString()
+        for sBreak in ("\r", "\n", "\t"):
+            sText = string.join(string.split(sText, sBreak), "|")
+        Log("info", sText)
+    except:
+        Log("info", "?")
+
+
 # What the game found says in the other columns of its row, as the player reads it.
 def Listed(pMenus):
     lCells = []
@@ -475,6 +488,7 @@ def Join():
         pButton.SendActivationEvent()
         Joined("found", kName.GetCString())
     elif g_iJoin == 5:
+        Info(pMenus)
         pMenus.g_pClientStartButton.SendActivationEvent()
         Joined("start")
 
@@ -600,6 +614,18 @@ def Clock():
         return
     Log("clock", "%.3f" % App.g_kUtopiaModule.GetGameTime(), pShared.g_iTimeLeft,
         pMenus.g_iTimeLimit, sys.getrefcount(None), pMenus.g_iFragLimit)
+    Log("limit", pMenus.g_iPlayerLimit)
+
+
+# As many seats as the order says, by the host menu's own button: it goes round from 2 to 8
+# and sets the number players are told with the seats. Beyond it only the seats are set.
+def Seats(pShared, pHosted, iSeats):
+    for iPress in range(8):
+        if pShared.g_iPlayerLimit == iSeats:
+            break
+        pShared.HandlePlayerLimitClicked(None, None)
+    if pHosted.GetMaxPlayers() != iSeats:
+        pHosted.SetMaxPlayers(iSeats)
 
 
 def Pilot():
@@ -644,8 +670,9 @@ def Pilot():
             Finish(pMenus, 0)
             pHosted = App.MultiplayerGame_Cast(pGame)
             if Order("seats", ""):
-                pHosted.SetMaxPlayers(string.atoi(Order("seats", "")))
-            Log("ready", pHosted.IsReadyForNewPlayers(), pHosted.GetMaxPlayers())
+                Seats(pShared, pHosted, string.atoi(Order("seats", "")))
+            Log("ready", pHosted.IsReadyForNewPlayers(), pHosted.GetMaxPlayers(),
+                pShared.g_iPlayerLimit)
         if Multiplayer.MissionShared.g_bGameOver:
             State("round over")
         else:

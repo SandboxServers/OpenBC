@@ -15,7 +15,7 @@
 
 ## Proof
 
-test_registry: data that does not fit is refused. Absent and incomplete data are not covered
+test_registry: data that does not fit is refused. Absent and incomplete data are not covered 2 January: refusals of ambiguous, absent, incomplete, damaged and oversized data and the exact loaded counts are held by test_server_start and test_registry. A file list naming only some folders is now announced as partial (PR #550), which no test holds yet.
 
 **Note:** b143b03 data selection
 

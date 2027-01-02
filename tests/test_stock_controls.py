@@ -934,6 +934,52 @@ def test_what_stops():
             assert stock_controls.broke(judged, again, "a", "b") == stock_controls.TO_CONFIRM
 
 
+def test_a_stopped_game_is_no_clean_run():
+    """A game that stood still is named like a crash, and the run is no match."""
+    ours = {"openbc_build": "a", "server": "ours", "games crashed": 0}
+    with tempfile.TemporaryDirectory() as folder:
+        runs = [record()(0), dict(record()(1), **ours)]
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            assert stock_controls.broke(runs, [], "a", folder) is None
+            assert stock_controls.broke([runs[0], dict(runs[1], **{"games hung": ["client"]})],
+                                        [], "a", folder) == stock_controls.TO_CONFIRM
+            with open(os.path.join(folder, "hang.txt"), "w", encoding="utf-8") as f:
+                f.write("beta has said nothing for 9 s\n")
+            assert stock_controls.broke(runs, [], "a", folder) == stock_controls.TO_CONFIRM
+        assert "STOPPED GAME (beta) on ours" in said.getvalue(), said.getvalue()
+        with open(os.path.join(folder, "hang.txt"), "w", encoding="utf-8") as f:
+            f.write("process 1 stbc.exe, 39 modules\n")        # a report that names no game
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert stock_controls.broke(runs, [], "a", folder) is None
+
+    # further runs: one of the same build that stopped confirms, one of another does not;
+    # a stop beside a crash is confirmed by a stop alone, and the original's are counted
+    with tempfile.TemporaryDirectory() as root:
+        def made(name, note, **about):
+            path = os.path.join(root, name)
+            os.mkdir(path)
+            with open(os.path.join(path, "run.json"), "w", encoding="utf-8") as f:
+                f.write(json.dumps(dict(record()(1), **dict(ours, **about))))
+            if note:
+                with open(os.path.join(path, "hang.txt"), "w", encoding="utf-8") as f:
+                    f.write(note)
+            return path
+        stop = "beta has said nothing for 9 s\n"
+        two = made("two", stop)
+        same, other = made("same", stop), made("other", stop, openbc_build="b")
+        original = made("original", "client was silent at the end\n", server="stock")
+        runs = [record()(0), dict(record()(1), **ours)]
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            assert stock_controls.broke(runs, [other], "a", two) == stock_controls.TO_CONFIRM
+            assert stock_controls.broke(runs, [other, same], "a", two,
+                                        originals=[original]) == DIFFERENT
+            crashed = [runs[0], dict(runs[1], **{"games crashed": 1})]
+            assert stock_controls.broke(crashed, [same], "a", two) == DIFFERENT
+        assert "on the original in 1 of 1" in said.getvalue(), said.getvalue()
+
+
 def test_capture():
     """A file among the programs switches the capture on, and a run with it is not held
     against one without."""
@@ -1030,6 +1076,23 @@ def test_a_later_order_that_fails():
         stock_controls.settle_later([(step, pending)])
         assert step["answer"] == answer, step
         assert game.given == ([] if fails or seconds else ["selfdestruct"])
+
+
+def test_bots_that_come_in_later_need_no_pilot():
+    def broken():
+        raise RuntimeError("no bot")
+    came = []
+    for seconds, join, answer in (
+            (0, lambda: came.append(1), "scheduled"),
+            (0, broken, "failed: no bot"),
+            (600, lambda: came.append(2), "failed: the scene ended before it was due")):
+        step = {"what": "later", "answer": "scheduled"}
+        pending = stock_controls.join_later(seconds, join)
+        if not seconds:
+            pending[0].join()
+        stock_controls.settle_later([(step, pending)])
+        assert step["answer"] == answer, step
+    assert came == [1]
 
 
 def test_an_answer_is_waited_for_reading_each_line_once():
@@ -1840,6 +1903,35 @@ def main():
         return checks(ahead, scenes_ahead)
 
 
+def seats_by_the_menus_button(check):
+    """The pilot sets the seats with the host menu's button, so the number told goes with them."""
+    with open(os.path.join(os.path.dirname(stock_controls.__file__), "stock_pilot", "Local.py"),
+              encoding="latin-1") as f:
+        text = f.read().replace("\r\n", "\n")
+    text = text[text.index("def Seats("):]
+    text = text[:text.index("\n\n\n")]
+
+    def seats(wanted):
+        host = types.SimpleNamespace(seats=8)
+        host.GetMaxPlayers = lambda: host.seats
+        host.SetMaxPlayers = lambda n: setattr(host, "seats", n)
+        menu = types.SimpleNamespace(g_iPlayerLimit=8)
+
+        def press(_pane, _event):       # as the original's: round from 2 to 8
+            menu.g_iPlayerLimit = 2 if menu.g_iPlayerLimit >= 8 else menu.g_iPlayerLimit + 1
+            host.seats = menu.g_iPlayerLimit
+
+        menu.HandlePlayerLimitClicked = press
+        space = {}
+        exec(text, space)
+        space["Seats"](menu, host, wanted)
+        return host.seats, menu.g_iPlayerLimit
+
+    check("four seats, and four told", seats(4), (4, 4))
+    check("two and eight", (seats(2), seats(8)), ((2, 2), (8, 8)))
+    check("more than the menu has: the seats alone", seats(12)[0], 12)
+
+
 def ships_the_host_adds(check):
     """The pilot presses a mod's own buttons once for every ship, and only where there are any."""
     with open(os.path.join(os.path.dirname(stock_controls.__file__), "stock_pilot", "Local.py"),
@@ -2030,6 +2122,7 @@ def checks(verdicts, by_scene):
                 check(f"a scene does not lead out of the game: {name}", said, "refused")
         check("and nothing was made there", sorted(os.listdir(lab)), ["client", "client2", "dedi"])
     ships_the_host_adds(check)
+    seats_by_the_menus_button(check)
     # Both servers are told of the same ships nobody flies: ours by name, the original by number
     with tempfile.TemporaryDirectory() as data:
         for number, name in ((7, "Falke"), (9, "Habicht"), (12, "Turm")):
@@ -2235,12 +2328,14 @@ def checks(verdicts, by_scene):
     test_nothing_is_excused_between_originals()
     test_tractor_announced()
     test_orders_name_one_system()
+    test_bots_that_come_in_later_need_no_pilot()
     results.append(True)
 
     test_ineligible_repeats()
     test_path_reading()
     test_confirm()
     test_what_stops()
+    test_a_stopped_game_is_no_clean_run()
     test_capture()
     test_player_name()
     test_quiet_round()

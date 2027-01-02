@@ -1026,14 +1026,15 @@ int main(int argc, char **argv)
         }
     }
 
+    char unlisted[128] = "";    /* folders whose files the list cannot check */
     if (manifest_path) {
         if (bc_manifest_load(&g_manifest, manifest_path)) {
             g_manifest_loaded = true;
             bc_manifest_print_summary(&g_manifest);
-            if (!bc_manifest_has_multiplayer(&g_manifest))
-                LOG_WARN("init", "%s does not list scripts/Multiplayer: players may join "
-                         "with changed multiplayer scripts. Make it again with "
-                         "openbc-hash generate", manifest_path);
+            if (bc_manifest_unlisted(&g_manifest, unlisted, sizeof(unlisted)))
+                LOG_WARN("init", "%s does not list %s: players may join with changed "
+                         "files there. Make it again with openbc-hash generate",
+                         manifest_path, unlisted);
         } else {
             LOG_ERROR("init", "Failed to load manifest: %s", manifest_path);
             bc_log_shutdown();
@@ -1542,7 +1543,10 @@ int main(int argc, char **argv)
            g_info.system, g_info.mapname);
     printf("Collision damage: %s\n", g_collision_dmg ? "on" : "off");
     printf("Score mode: %s\n", g_use_score_limit ? "score-limit" : "frag-limit");
-    printf("Checksum validation: %s\n", g_no_checksum ? "off (--no-checksum)" : "on");
+    if (!g_no_checksum && unlisted[0])
+        printf("Checksum validation: partial, not checked: %s\n", unlisted);
+    else
+        printf("Checksum validation: %s\n", g_no_checksum ? "off (--no-checksum)" : "on");
     if (g_registry_loaded) {
         printf("Damage authority: server (%d ships, %d projectiles)\n",
                g_registry.ship_count, g_registry.projectile_count);
