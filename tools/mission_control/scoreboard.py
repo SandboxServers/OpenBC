@@ -369,7 +369,9 @@ class Scoreboard:
         return self.lives[home][1]
 
     def sessions(self):
-        q = read_queue(self.config.farm) or {}
+        q = read_queue(self.config.farm)
+        if q is None:       # being written: the board keeps what it had, an empty list would say there was none
+            raise OSError('the queue cannot be read')
         for ident, r in q.items():
             if r['job'].get('runner') == 'campaign' and r['worker'] in self.config.campaign_hosts \
                     and not modded(job={'mod': r['job'].get('mod') or r.get('mod'), 'owner': r.get('owner')}):
