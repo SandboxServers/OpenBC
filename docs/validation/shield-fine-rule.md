@@ -62,6 +62,11 @@ them and after the undrawn ones.
 flights was the host told, so every hit had to stay on the shield, and did. Ten more pairs follow on other machines, as
 the machine seems to matter.
 
+The ten more pairs, all count, no exception: in 5 flights on the original and 4 on ours the host was told. There every
+hit reached the hull while the generator was off, and again at alert level 0, and the facing lost nothing. In the other
+5 and 6 flights every hit stayed on the shield. With the generator back on every hit stayed on the shield in all
+twenty. Over both sets, 40 flights: undrawn, SHIELD-05 reads as the rule asks.
+
 **SHIELD-09, the cause: no difference in either test.** Second leak over 1.5 points: 15 of 20 on the original, 10 of 20
 on ours (p = 0.19). Tube gets under half a point back: none on either (the limit was badly chosen: the tube gets a
 little back later even where it waited). Not asked beforehand: the tube's lowest health on the player's screen, read as
@@ -102,3 +107,7 @@ the ship's own frame. Three pairs.
 What the source leads to expect, and the trial showed on both servers: the point is right on the unturned ship, 2.07
 units off on the one turned right round and 1.47 after a quarter turn; the direction is right throughout. That is the
 player's own game. A server has no part in it, and none is asked to mend it.
+
+**Undrawn flights of 2 January 2027, three pairs, all count: as the rule asks.** The medians of every burst are 0.01
+units or less apart between the two servers, phasers and torpedoes, and the directions 0.01. Shooter's and target's
+screens agree on every phaser burst. On both servers the point is 2.07 units off on the ship turned right round.
