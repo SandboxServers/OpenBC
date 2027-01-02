@@ -269,6 +269,10 @@ class StockGame:
         self.lines = []             # every line reported, split at the tabs
         self.next = 0
         self.missed = False         # lines left the file before they were read
+        self.dropped = 0            # how many
+        self.handed = 0             # lines poll() has handed to its caller
+        self.reading = threading.RLock()
+        self.reader = None
         self.acts = 0
         self.process = None
         # The players side by side. The host has nothing to show but its messages.
@@ -297,6 +301,7 @@ class StockGame:
             finally:
                 self.lock.close()
             raise
+        self.keep_reading()
         return self
 
     def begin(self):
@@ -356,10 +361,29 @@ class StockGame:
                                                   cwd=self.folder, env=environment)
         self.began = time.monotonic()
 
+    def keep_reading(self):
+        """A pilot's file holds its last lines only, and closing or starting another game
+        holds whoever runs the flight for many seconds: read beside it."""
+        self.stop = threading.Event()
+
+        def read():
+            while not self.stop.wait(0.2):
+                self.collect()
+
+        self.reader = threading.Thread(target=read, daemon=True)
+        self.reader.start()
+
     def __exit__(self, *_):
         self.ended = time.monotonic()
         try:
+            if self.reader:
+                self.stop.set()
+                self.reader.join()
+                self.reader = None
             self.poll()         # what was reported last
+            if self.dropped:
+                print(f"LOG GAP: {self.what}: {self.dropped} lines of its pilot were lost",
+                      flush=True)
         finally:                # whatever that brings, the game is not left running
             self.end()
 
@@ -523,13 +547,43 @@ class StockGame:
              ship[13] or "-", "|".join(parts).replace("*", "100"), "-"]) + "\n")
 
     def poll(self):
-        """Collect what was reported since the last time."""
+        """Collect what was reported since the last call."""
         self.window.update()
+        with self.reading:
+            self.collect()
+            new = self.lines[self.handed:]
+            self.handed += len(new)
+        return new
+
+    def collect(self):
+        """Read the pilot's file into self.lines and the log; safe from two threads."""
+        with self.reading:
+            found = self.held()
+            if found and min(found) > self.next:
+                time.sleep(0.05)        # read again: a file half written looks like a gap
+                found = self.held() or found
+            if found and min(found) > self.next:
+                self.dropped += min(found) - self.next
+                self.next = min(found)      # more came than the file holds
+                self.missed = True
+            new = []
+            while self.next in found:
+                fine_time(found[self.next])
+                new.append(found[self.next])
+                self.log.write("\t".join(found[self.next]) + "\n")
+                self.track_line(found[self.next])
+                self.next += 1
+            self.log.flush()
+            self.track.flush()
+            self.lines += new
+
+    def held(self):
+        """{number: fields} of the lines the pilot's file holds now."""
         try:
             with open(os.path.join(self.folder, "pilot.cfg"), encoding="latin-1") as f:
                 text = f.read()
         except OSError:
-            return []
+            return {}
         found = {}
         # The game may be writing the file just now: a line without its end waits.
         for line in text.partition("[Pilot Log]")[2].split("\n")[:-1]:
@@ -538,20 +592,7 @@ class StockGame:
             fields = line.partition("=")[2].split("\t")
             if line.startswith("L") and fields[0].isdigit() and len(fields) > 2:
                 found[int(fields[0])] = fields
-        new = []
-        if found and min(found) > self.next:
-            self.next = min(found)      # more came than the file holds
-            self.missed = True
-        while self.next in found:
-            fine_time(found[self.next])
-            new.append(found[self.next])
-            self.log.write("\t".join(found[self.next]) + "\n")
-            self.track_line(found[self.next])
-            self.next += 1
-        self.log.flush()
-        self.track.flush()
-        self.lines += new
-        return new
+        return found
 
     def wait(self, test, seconds, clock=game_clock.now):
         """Wait for a reported line that passes a test, for so much of the games' time."""
@@ -560,10 +601,11 @@ class StockGame:
         while clock() < end and self.process.poll() is None:
             for game in self.together:  # a pilot's file only holds its last lines
                 game.poll()
-            for line in self.lines[seen:]:
+            count = len(self.lines)     # more may come while these are looked at
+            for line in self.lines[seen:count]:
                 if test(line):
                     return line
-            seen = len(self.lines)
+            seen = count
             game_clock.sleep(0.25)
         return None
 
