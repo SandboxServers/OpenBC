@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Headless launch and discovery |  | 1 | 10 | 1 |  | 1 |  | 13 |
+| Headless launch and discovery |  | 1 | 10 | 1 |  | 1 | 1 | 14 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -21,3 +21,4 @@
 | [HOST-13](../checks/HOST-13.md) | To renew | Measured: the messages of both servers compared | Unusual server browser questions get the same answers as from the original; answers too long for one packet are split the same way. |
 | [HOST-04](../checks/HOST-04.md) | Different | Recorded notes, no paired runs | Start, retry and play without a master server are alike. Ours says goodbye and keeps trying after a stranger asks; both await the owner. |
 | [HOST-03](../checks/HOST-03.md) | In progress | Measured in paired games, not complete | Players find both servers by LAN search, refresh and see a stopped one go alike. The internet server list is not tried with the original. |
+| [HOST-14](../checks/HOST-14.md) | Open | Not looked at | Not compared. The rebuilt source skips pausing in multiplayer. |
