@@ -16,3 +16,17 @@ A run counts if, on that run's own record, Beta dies and Eno joins while Beta is
 
 Reported, not judged: state updates sent into the freeze, and reliable messages sent to Beta more than
 once (retries).
+
+## Result: fails as written, on two readings (2 January 2027 UTC)
+
+`B:/openbc/farm/net05`, 6 runs, all counting, none crashed. Nobody dropped, the names, kills and
+deaths are the same on every screen, and Beta shows itself dead within 0.1 s of waking.
+
+| Reading that failed | What differs | Why |
+|---|---|---|
+| Reliable messages to Beta | ours also sends one `0x14` (the destroyed ship taken off) and "mission started" twice | DIFF-13 and DIFF-17, decided differences. The rule should have left them out and did not |
+| | ours also sends one `0x41` team message | the scene's own doing: it gave the late bot a team in a game without teams. The original passes it on to nobody, ours to everybody. A real player's game does not send it there |
+| | in one run of three ours sends no StopFiring at Alpha's death | the original's host sends one itself; ours passes on the dying player's, which came in 2 of 3 runs |
+| Ships on Beta's screen after waking | the original still shows "Alpha - D1", ours does not | DIFF-13 |
+
+Reliable messages sent to Beta more than once: 1 in each of ours, 0 in the original's.
