@@ -1,7 +1,8 @@
 # NET-04: the credit for a kill by beam
 
 Ours was seen to give 105 points in 2 of 9 runs of scenes netbacklog and netbacklogfree, where
-the original gave 114 to 119. It was chance: nothing differs and nothing was mended.
+the original gave 114 to 119. These flights point to chance, and nothing was mended; they are being
+repeated, for the reason under the result.
 
 ## Rule, set before flying (commit fdda1ef7)
 
@@ -19,3 +20,7 @@ netcredit6). The figure is Alpha's score. Means within 3 points of each other: c
 The kill counts the whole of its last hit, also what the hull no longer had. So the score moves
 with where the last lump falls, on both servers (110 to 125 here). The runs with 105 had the
 hull left before a lump at about one lump, which then killed with almost nothing over.
+
+Not flown as the rule says: the repair system was not destroyed. The scenes name it `Repair_System`,
+but the part is called `Repair`, so that step failed, on both servers alike. The means compare like
+with like, but by the written rule this is no result yet. A second set with the step mended decides.
