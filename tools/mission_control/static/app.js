@@ -363,11 +363,15 @@ function sincePanel() {
   const stat = (v, what) => `<div class="stat"><b class="num">${v}</b><span>${what}</span></div>`;
   return panel('p-since', 'Last six hours', null, `<div class="sum">${stat(flown ?? '–', 'test flights ended')}${stat(before ? '+' + (r.closed - before[1]) : '–', 'checks closed')}${stat(S.pulls ? merged.length : '–', 'merged into main')}</div>`);
 }
+// A closed check can still hang on the proof of the test pilot it was flown with: said wherever the number is.
+function pilotWaits(r) {
+  return r.waiting ? `<p><b>${r.waiting}</b> of these ${r.waiting === 1 ? 'is' : 'are'} not final yet. ${r.waiting === 1 ? 'It was' : 'They were'} tested with a newer version of our test pilot, and we are still making sure that the pilot itself doesn’t change the result. If it does, ${r.waiting === 1 ? 'it opens' : 'they open'} again.</p>` : '';
+}
 function progressPanel(full) {
   const r = S.records;
   if (!r) return panel('p-prog', 'Toward parity', 'records', '<p class="quiet">Not read yet.</p>');
   let body = `<div class="sum"><div class="stat"><b class="num">${r.closed}<span class="dim" style="display:inline;font-size:15px"> of ${r.checks}</span></b><span>checks closed (${esc(r.ref.replace('origin/', ''))})${r.ref === 'origin/main' ? '' : `; ${r.closed_main} in main`}${r.next ? `. ${esc(r.next)} is newer, but not uploaded yet` : ''}</span></div></div>
-    <div class="bar" role="img" aria-label="${r.closed} of ${r.checks} closed"><i style="width:${100 * r.closed / r.checks}%"></i></div>${burnup(r.history)}
+    <div class="bar" role="img" aria-label="${r.closed} of ${r.checks} closed"><i style="width:${100 * r.closed / r.checks}%"></i></div>${pilotWaits(r)}${burnup(r.history)}
     <h3>Differences from the original</h3><div class="pipe">${STAGES.map(([k, label]) => `<button type="button" data-stage="${k}" data-f="st${k}"><b class="num">${staged(k).length}</b><span>${label}</span></button>`).join('')}</div>`;
   return panel('p-prog', 'Toward parity', 'records', body);
 }

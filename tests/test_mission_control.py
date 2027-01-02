@@ -481,6 +481,16 @@ class Folders(unittest.TestCase):
             said['refs/remotes/'] = ''
             self.assertEqual(records.newest_ref(self.config), 'origin/main')
 
+    def test_closed_checks_that_wait_for_the_proof_of_a_pilot(self):
+        """Counted as STATUS.md counts them: both pages say the same number."""
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
+        import validation
+        said = "Alike. Waits, waiting for the pilot's proof (a and b)."
+        rows = [{'id': i, 'status': s, 'evidence': e} for i, s, e in (('A', 'Matched', said), ('B', 'Proven', 'Alike.'), ('C', 'In progress', said), ('D', 'Deviation', said), ('E', 'Proven', None))]
+        self.assertEqual(records.waiting(rows), 2)
+        self.assertIn(f' {records.waiting(rows)} of the closed ones wait', validation.pilot_waiting(rows))
+        self.assertEqual(records.waiting(rows[1:3]), 0)
+
     def test_what_the_closed_checks_are_worth(self):
         rows = [{'id': i, 'status': s} for i, s in (('A', 'Proven'), ('B', 'Matched'), ('C', 'Deviation'), ('D', 'Different'), ('E', 'Open'), ('F', 'In progress'), ('G', 'Inconclusive'))]
         s = standing.split(rows)

@@ -151,6 +151,7 @@ function closeness() {
   return panel('lc-close', 'Progress · Original game', 'records', `<p class="lc-big"><b class="num">${r.closed}</b> of ${r.checks} questions answered</p>
     <div class="lc-strip" aria-hidden="true">${(same ? parts.map(p => p[0]) : [r.closed]).map(x => `<i style="width:${100 * x / r.checks}%"></i>`).join('')}</div>
     ${same ? `<p>${parts.map(([k, name]) => `<b>${k}</b> ${name}`).join(' · ')}</p>` : ''}
+    ${pilotWaits(r)}
     <p>${r.ref === 'origin/main' ? 'In the main version' : 'Under development, version'} <span class="num">${esc(r.commit || r.ref.replace('origin/', ''))}</span>.${r.ref === 'origin/main' ? '' : ` In the main version it is <b>${r.closed_main}</b>.`}</p>
     ${det('lc:closed', 'fold', '<span>What counts as answered?</span>', '<p>Each question is one check of the game, such as “does the password keep strangers out?”. It is answered when the original and OpenBC agreed in repeated tests, when it was proven another way, when we decided to differ on purpose, or when it turned out to be outside the project.</p><p>This is not a percentage of the work. Some questions take one test, others dozens.</p>')}
     ${more('#progress', 'Explore progress')}`);
