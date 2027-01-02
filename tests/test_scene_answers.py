@@ -29,6 +29,8 @@ def possible(do):
         return {"ended"}
     if words[0] == "do":                    # "do WHAT TARGET SHIP": until SHIP is lost
         return {"lost"} if len(words) > 3 else {"ordered"}
+    if words == ["server", "stop"]:
+        return {"stopping"}
     if words[0] in HARNESS:
         return HARNESS[words[0]]
     if words[:2] == ["host", "boot"]:       # the harness answers once the player is gone
@@ -37,7 +39,7 @@ def possible(do):
         words = words[1:]
     elif words[0] in ("beta", "gamma"):
         words = words[1:]
-    if words[0] == "warpbutton":            # greyed out, where that is what the scene shows
+    if words[0] in ("warpbutton", "dockbutton"):            # greyed out, where that is what the scene shows
         return {"done", "disabled"}
     return {"sent"} if words[0] in SENT else {"done"}
 
