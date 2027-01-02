@@ -9,7 +9,7 @@
 | Check | State | How it is known | What it says |
 |---|---|---|---|
 | [END-15](../checks/END-15.md) | To renew | Recorded notes, no paired runs | The first round's clock starts when the server starts on the original and when the first player connects on ours. With captains and several maps, ours lets rounds run with nobody there (DIFF-34). |
-| [END-16](../checks/END-16.md) | To renew | Measured in paired games | A round that ends on the clock and restarts behaves like the original. |
+| [END-16](../checks/END-16.md) | To renew | Measured in paired games | A round that ends on the clock and restarts behaves like the original. Waiting for the pilot's proof. |
 | [END-17](../checks/END-17.md) | To renew | Recorded notes, no paired runs | After a round ends the original lets nobody new join; ours takes newcomers into the next round, which is a decided difference. |
 | [END-01](../checks/END-01.md) | In progress | Recorded notes, no paired runs | Self-destruct matched in one paired run. Cancelling, leaving and being killed during the countdown are untried. |
 | [END-02](../checks/END-02.md) | In progress | Measured in paired games, not complete | Deaths by torpedo, phaser and a leaving player's wreck now match. Death by the environment is checked elsewhere. |

@@ -149,9 +149,10 @@ The text says what was wrong in the past tense once it is fixed, and what is sti
 
 ## The reference pilot
 
-**2 January 2027:** of the 132 closed checks, 8 wait for a pilot's proof (FIRE-01, BEAM-04, BEAM-06, JOIN-05,
-JOIN-18, MOTION-04, REPAIR-07, CLOAK-07): they rest on `c27bac03724a` or `08a52318d478`, for which no finished proof
-is on record. Both are being flown. Other closed rows have runs on pilots never proven; that is being looked at.
+**2 January 2027:** of the 132 closed checks, 17 wait for a pilot's proof (their text says which pilot): they rest on a
+pilot with no finished proof. Forensics is proving `c27bac03724a`, `08a52318d478`, `347f5f79d2a5`, `2422efa5d481` and
+`734562..` against `fd340aaedc77`; CLOAK-08, END-16 and POWER-02 are flown anew. A second reading of a closure now also
+names the pilot's digest and where its proof is.
 
 The pilot and clock helper that originals are flown with change only after a proof against
 the originals on disk. 29 Dec: pilot `2c7f5ce82c46` with helper `e14a807ebcf1`, 3 originals
