@@ -92,6 +92,30 @@ def read_while_nobody_waits(folder):
     return ok
 
 
+def reader_tells_what_it_raised(folder):
+    """A reading that fails beside the flight is noted, and the reader goes on."""
+    g = game(folder)
+    calls = []
+
+    def held():
+        calls.append(1)
+        if len(calls) == 1:
+            raise ValueError("a line no one foresaw")
+        return {}
+
+    g.held = held
+    g.keep_reading()
+    for n in range(3):
+        with open(os.path.join(g.folder, "pilot.cfg"), "w", encoding="latin-1") as f:
+            f.write("x" * (n + 1))
+        time.sleep(0.5)
+    g.stop.set()
+    g.reader.join()
+    g.log.close()
+    g.track.close()
+    return len(calls) > 1 and "foresaw" in (g.reader_failed or "")
+
+
 def flying_though_the_word_is_lost(folder):
     """The one line that says "flying" leaves the file unread: the game's own ship
     does as well, but only then."""
@@ -493,6 +517,7 @@ def main():
     cases.append(("flying, though the word for it is lost", flying_though_the_word_is_lost))
     cases.append(("a game's crash reports are kept", crash_reports_are_kept))
     cases.append(("read while nobody waits", read_while_nobody_waits))
+    cases.append(("a failing reader says so", reader_tells_what_it_raised))
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

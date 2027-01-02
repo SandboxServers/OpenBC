@@ -273,6 +273,8 @@ class StockGame:
         self.handed = 0             # lines poll() has handed to its caller
         self.reading = threading.RLock()
         self.reader = None
+        self.reader_failed = None   # the first thing the reader beside the flight raised
+        self.seen = None            # the pilot's file's time and size when last read
         self.acts = 0
         self.process = None
         # The players side by side. The host has nothing to show but its messages.
@@ -368,7 +370,12 @@ class StockGame:
 
         def read():
             while not self.stop.wait(0.05):   # a busy host turns its ring over in 0.2 s
-                self.collect()
+                try:
+                    self.collect(changed_only=True)
+                except Exception as e:      # it reads on: the flight's own waits do too
+                    if not self.reader_failed:
+                        self.reader_failed = repr(e)
+                        print(f"LOG READER: {self.what}: {e!r}", flush=True)
 
         self.reader = threading.Thread(target=read, daemon=True)
         self.reader.start()
@@ -555,9 +562,18 @@ class StockGame:
             self.handed += len(new)
         return new
 
-    def collect(self):
-        """Read the pilot's file into self.lines and the log; safe from two threads."""
+    def collect(self, changed_only=False):
+        """Read the pilot's file into self.lines and the log; safe from two threads.
+        changed_only: not if its time and size are those of the last reading."""
         with self.reading:
+            try:
+                now = os.stat(os.path.join(self.folder, "pilot.cfg"))
+                now = (now.st_mtime_ns, now.st_size)
+            except OSError:
+                return
+            if changed_only and now == self.seen:
+                return
+            self.seen = now             # from before the reading: a later save shows
             found = self.held()
             if found and min(found) > self.next:
                 time.sleep(0.05)        # read again: a file half written looks like a gap
