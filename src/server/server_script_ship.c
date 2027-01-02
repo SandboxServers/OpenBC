@@ -163,16 +163,18 @@ FN(ship_collides_with)                              /* EnableCollisionsWith(othe
     return py_none();
 }
 
-/* One the server flies, whole or burning, without a number. One with a number is a player's to the
- * original's host, which then does nothing itself: that player's game tells of it, or, where a
- * mod gives a side's number to ships nobody flies, the mod's own script sees to it. */
+/* One the server flies, whole or burning. One with a number is a player's to the original's host,
+ * which then does no damage itself: that player's game tells of it, or, where a mod gives a side's
+ * number to ships nobody flies, the mod's own script sees to it. */
 static bool runs_into_others(const bc_script_ship_t *s)
 {
     const bc_peer_t *p = &g_peers.peers[s->slot];
-    return (s->state == HERE || s->state == BURNING) && s->slot >= BC_BASE_SLOT && !s->player && !s->passes &&
+    return (s->state == HERE || s->state == BURNING) && s->slot >= BC_BASE_SLOT && s->player <= 0 && !s->passes &&
+           (!s->player || g_collision_dmg) &&
            p->ship.object_id == s->id && (p->has_ship ? p->ship.alive : p->ship.dying_time > 0.0f);
 }
-/* Also with collisions off: on the original that is about players' ships only. */
+/* Those without a number also with collisions off: on the original that is about players' ships,
+ * and it takes one with a number for such a ship. */
 void bc_script_ships_collide(f32 dt)
 {
     static bool touching[BC_SCRIPT_SHIPS][BC_SCRIPT_SHIPS];
@@ -195,8 +197,14 @@ void bc_script_ships_collide(f32 dt)
             if (ca->server_only) pa->ship.vel = pa->ship.spin = rest; else bc_script_helm_pushed(a);
             if (cb->server_only) pb->ship.vel = pb->ship.spin = rest; else bc_script_helm_pushed(b);
             if (!before) LOG_INFO("script", "%s runs into %s", a->name, b->name);
-            if (!a->unhurt) bc_ship_collided(a->slot, hit.force_a, hit.at, before);
-            if (!b->unhurt) bc_ship_collided(b->slot, hit.force_b, hit.at, before);
+            if (!a->player && !b->player) {
+                if (!a->unhurt) bc_ship_collided(a->slot, hit.force_a, hit.at, before);
+                if (!b->unhurt) bc_ship_collided(b->slot, hit.force_b, hit.at, before);
+            }
+            /* Both hear of it, the older ship first, and what comes of that waits for the second. */
+            bc_script_mission_collided(b->slot, a->slot, hit.force_a, hit.at);
+            bc_script_mission_collided(a->slot, b->slot, hit.force_b, hit.at);
+            bc_script_parts_settle();
         }
     }
 }

@@ -39,8 +39,8 @@ f32 bc_powered_efficiency(const bc_ship_state_t *ship,
                           const char *child_type);
 
 /* Set what is left of a system of a player's ship, as the original's scripts can,
- * and tell the clients as of damage. For the lab's orders. */
-void bc_set_condition(int slot, int hp_index, f32 value);
+ * and tell the clients as of damage. `by` is kept as the cause if the ship is lost by it. */
+void bc_set_condition(int slot, int hp_index, f32 value, const char *by);
 
 /* The blast a ship of a mission's making ends in, when it has burned out: a tenth of its
  * hull, falling to nothing at twice its radius, shared over a ship's six shields first

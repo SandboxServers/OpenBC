@@ -123,6 +123,7 @@ f32    bc_script_aim_worth(const bc_script_ship_t *s, int hp, bc_vec3_t from, bo
 i32    bc_script_kind_number(const char *name);     /* App.CT_...'s */
 
 void   bc_script_parts_clear(void);
+void   bc_script_parts_settle(void);                /* after a call: what it did to them counts now */
 void   bc_script_parts_look(py_vm *vm);             /* each tick: what has failed, works again, ... */
 py_val bc_script_parts_attr(py_vm *vm, py_val self, const char *name);      /* of a ship */
 py_val bc_script_part_by_id(py_vm *vm, i32 id);     /* None: there is none */
