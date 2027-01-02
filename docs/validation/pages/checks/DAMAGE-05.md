@@ -20,3 +20,5 @@ Seen 1 January, scene repairtold, three drawn pairs on c24bc48a (repair08-drawn)
 **Finding:** seen
 
 **Test or tool:** tests/test_combat_damage.c
+
+**Fixed or seen in:** c24bc48a
