@@ -1,0 +1,37 @@
+[{
+    "version": 1,
+    "about": "JOIN-16 and JOIN-15: one of three clients quits, comes back, is booted by the host, comes back and is killed; flown with the packets written down (--tap). Rule, written before flying: 3 pairs; alike means the two others are sent the same transport messages 5 and 4 (type, reason, player number, receivers, order) for each of the three departures, and both drop the name from their lists when the original's do.",
+    "setup": {
+        "mission": "Mission1",
+        "map": 1,
+        "Alpha": {
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0
+        },
+        "Beta": {
+            "ship": 5,
+            "at": "0 40 0",
+            "team": 0
+        },
+        "Gamma": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 80 0",
+            "team": 0
+        },
+        "limits": {}
+    },
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "nothing measured here has a tolerance",
+    "steps": [
+      {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "players lost messages scores", "events": []},
+      {"do": "leave Beta", "watch": 15, "answer": "left", "look": "players lost messages scores", "events": []},
+      {"do": "return Beta", "watch": 20, "answer": "got in", "look": "players lost messages scores", "events": []},
+      {"do": "host boot Beta", "watch": 20, "answer": "booted", "look": "players lost messages scores", "events": []},
+      {"do": "join Beta", "watch": 20, "answer": "joined", "look": "players lost messages scores", "events": []},
+      {"do": "kill Beta", "watch": 75, "answer": "killed", "look": "players lost messages scores", "events": []},
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "players lost", "events": []}
+    ]
+}]
