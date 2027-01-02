@@ -72,6 +72,7 @@ bool bc_combat_is_phaser_group(const bc_ship_state_t *ship,
  * and by another it loses the charge of so much firing at once. A full bank of
  * 5 therefore fires for 4.95 to 5.28 s after it is charged up. */
 #define BC_BEAM_STEP_SEC   0.33f
+#define BC_GUN_FRAME_SEC   (1.0f / 64.0f)  /* a turn of the original host's loop */
 /* A bank that is not firing opens up only on what is this near (PhaserBank's maximum
  * range, which no script of the game changes); one that fires goes on beyond it. */
 #define BC_PHASER_MAX_RANGE 700.0f
@@ -112,6 +113,12 @@ f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
                                const bc_ship_class_t *cls,
                                const bc_ship_state_t *target,
                                f32 dt, f32 *hits);
+
+/* The same for a ship that charges itself, as a player's own game and a computer captain
+ * do (bc_combat_charge_own_tick): it fires and charges nothing here. */
+f32 bc_combat_phaser_hold_own_tick(bc_ship_state_t *ship,
+                                   const bc_ship_class_t *cls,
+                                   const bc_ship_state_t *target, f32 dt);
 
 /* What an atmosphere or a nebula does: every shield facing loses shields and, if the
  * shields are off or one of them is down after that, the hull loses hull. Says whether
