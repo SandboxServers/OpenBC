@@ -64,6 +64,12 @@ def count(rows):
     return out
 
 
+def waiting(rows):
+    """Closed checks whose own text says that the test pilot they were flown with is still to be proven,
+    counted as tools/validation.py does for STATUS.md."""
+    return sum(r['status'] in CLOSED and "waiting for the pilot's proof" in (r.get('evidence') or '') for r in rows)
+
+
 def stage(row, main_findings):
     """Where a difference stands: seen, fixed (not flown), checked; and whether main has it."""
     finding = (row.get('finding') or '').strip()
@@ -111,6 +117,7 @@ def look(config, evidence=None):
     differences = [d for d in (stage(r, main) for r in rows) if d]
     out = {'ref': ref, 'next': not_uploaded(config, newest), 'at': time.time(),
            'closed': sum(m['closed'] for m in milestones.values()), 'checks': len(rows),
+           'waiting': waiting(rows),
            'closed_main': sum(r['status'] in CLOSED for r in main_rows),
            'milestones': [dict(m, id=k, title=TITLES.get(k, k)) for k, m in sorted(milestones.items())],
            'differences': differences, 'history': history(config, ref)}
