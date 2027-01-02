@@ -1,0 +1,465 @@
+[
+ {
+  "version": 1,
+  "about": "CONTACT-06: on Multi6 a ship goes out of the damaging nebula and in again for 3, 7, 12 and 20 s, while a Federation outpost stays inside throughout. What does each lose, and in what steps? Read as docs/validation/contact06-rule.md says.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 6,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 29,
+    "at": "0 -80 0",
+    "team": 0
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 3.0,
+   "shield": 5.0
+  },
+  "tolerance_from": "docs/validation/contact06-rule.md",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 7,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 12,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 40,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   }
+  ]
+ },
+ {
+  "version": 2,
+  "about": "CONTACT-06: on Multi6 a ship goes out of the damaging nebula and in again for 3, 7, 12 and 20 s, while a Federation outpost stays inside throughout. What does each lose, and in what steps? Read as docs/validation/contact06-rule.md says. Version 2: Mission5, whose own starbase is the station; Alpha and the starbase have no shield generator; Beta, outside, is the other player.",
+  "setup": {
+   "mission": "Mission5",
+   "map": 6,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 900 0",
+    "team": 0
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 3.0,
+   "shield": 5.0
+  },
+  "tolerance_from": "docs/validation/contact06-rule.md",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 0 Shield_Generator",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Starbase 0 Shield_Generator",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 7,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 12,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 40,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   }
+  ]
+ },
+ {
+  "version": 3,
+  "about": "CONTACT-06: on Multi6 a ship goes out of the damaging nebula and in again for 3, 7, 12 and 20 s, while a Federation outpost stays inside throughout. What does each lose, and in what steps? Read as docs/validation/contact06-rule.md says. Version 2: Mission5, whose own starbase is the station; Alpha and the starbase have no shield generator; Beta, outside, is the other player. Version 3: both players defend, so the starbase does not fire on them.",
+  "setup": {
+   "mission": "Mission5",
+   "map": 6,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 1
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 900 0",
+    "team": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 3.0,
+   "shield": 5.0
+  },
+  "tolerance_from": "docs/validation/contact06-rule.md",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 0 Shield_Generator",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Starbase 0 Shield_Generator",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 7,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 12,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 900 0",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 40,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   }
+  ]
+ },
+ {
+  "version": 4,
+  "about": "CONTACT-06: on Multi6 a ship goes out of the damaging nebula and in again for 3, 7, 12 and 20 s, while a Federation outpost stays inside throughout. What does each lose, and in what steps? Read as docs/validation/contact06-rule.md says. Version 2: Mission5, whose own starbase is the station; Alpha and the starbase have no shield generator; Beta, outside, is the other player. Version 3: both players defend, so the starbase does not fire on them. Version 4: Alpha is a shuttle with no repair either, the starbase has no repair; outside is 0 0 2000; 30 s inside, 25 s outside, so that the loss adds up.",
+  "setup": {
+   "mission": "Mission5",
+   "map": 6,
+   "Alpha": {
+    "ship": 15,
+    "at": "0 0 0",
+    "team": 1
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 900 0",
+    "team": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {
+   "hull": 3.0,
+   "shield": 5.0
+  },
+  "tolerance_from": "docs/validation/contact06-rule.md",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 0 Shield_Generator",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 0 Repair",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Starbase 0 Repair",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 2000",
+    "watch": 25,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 30,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 2000",
+    "watch": 25,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 30,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 2000",
+    "watch": 25,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 0",
+    "watch": 30,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "place 0 0 2000",
+    "watch": 30,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]
