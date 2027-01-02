@@ -14,4 +14,4 @@
 | [AUDIT-06](../checks/AUDIT-06.md) | To renew | By audit of sources or records | The documents and printed names name every message, event and direction as it was found; what stays unknown is listed with what would settle it. |
 | [AUDIT-07](../checks/AUDIT-07.md) | To renew | By audit of sources or records | The open defects of the original and its unfinished functions have each been judged, and the real differences have checks. |
 | [AUDIT-04](../checks/AUDIT-04.md) | Open | Recorded notes, no paired runs | Set aside for the last pass before a release. |
-| [AUDIT-05](../checks/AUDIT-05.md) | Open | Recorded notes, no paired runs | Not started: following the code paths the first inventory of the original left open. |
+| [AUDIT-05](../checks/AUDIT-05.md) | Open | Recorded notes, no paired runs | Every place read twice; two behaviours without a check and the callees are left. |
