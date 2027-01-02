@@ -49,8 +49,7 @@ here or by earlier changes.
 
 ## Names in the code, mended by engineering
 
-Renamed in `#510` (`855afabd`); no bytes on the wire change. Until that is in the main branch the code still says what
-the second column shows.
+Renamed in `#510` (`855afabd`, in the main branch); no bytes on the wire change.
 
 | Where | Said | Is |
 |---|---|---|
