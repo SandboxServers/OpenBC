@@ -1,0 +1,199 @@
+[
+ {
+  "version": 1,
+  "about": "RUN-03: engines and shields knocked low, repairs reordered, reserves drawn, then away; Beta joins midway.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "apart": 10,
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0,
+    "draws": 1
+   },
+   "Beta": {
+    "apart": 10,
+    "ship": 7,
+    "at": "0 40 0",
+    "team": 0
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "docs/validation/run03-rule.md",
+  "steps": [
+   {
+    "do": "alert 2",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 5,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "battery",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 500 Impulse_Engines",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 500 Shield_Generator",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Alpha 3000 Warp_Core",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 3,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "systems",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fly 9",
+    "watch": 10,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "repair Impulse_Engines",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "power Impulse_Engines 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "power Sensor_Array 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "power Torpedoes 125",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "battery",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "systems",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "battery",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 60,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fly 9",
+    "watch": 15,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 60,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "systems",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "battery",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fly 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]
