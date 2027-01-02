@@ -1,0 +1,53 @@
+[{
+    "version": 1,
+    "about": "RUN-02, three-way observer run, the same without C: A holds a distant lock on B, B cloaks and changes course, A fires. Rule, written before flying: 3 drawn pairs with C and 3 without; alike means all 3 of ours as the originals where the originals agree (a split among them is said, not decided) in A's target after the cloak and after B shows again, what B's ship is seen to do (place and facing within the scene's tolerance), which shots hit whom, and the scores.",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0,
+            "often": 1,
+            "shots": 1
+        },
+        "Beta": {
+            "apart": 0,
+            "ship": 8,
+            "at": "0 160 0",
+            "team": 0,
+            "shots": 1
+        },
+        "limits": {}
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {
+        "hull": 3.0,
+        "shield": 5.0
+    },
+    "tolerance_from": "A first guess, to be set from repeats of the original.",
+    "steps": [
+      {"do": "target Beta", "watch": 3, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "gear place hurt scores", "events": []},
+      {"do": "beta cloak 1", "watch": 8, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "gear place hurt scores", "events": []},
+      {"do": "beta turn 0 0 50", "watch": 3, "answer": "done", "look": "place", "events": []},
+      {"do": "beta turn 0 0 0", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 50", "watch": 5, "answer": "done", "look": "place", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "place", "events": []},
+      {"do": "beta cloak 0", "watch": 12, "answer": "done", "look": "gear place", "events": []},
+      {"do": "wait", "watch": 5, "answer": "waited", "look": "gear place", "events": []},
+      {"do": "target Beta", "watch": 3, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "fire secondary 0", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "gear place hurt scores", "events": []}
+    ]
+}]
