@@ -4,7 +4,7 @@ Wire format specification for Star Trek: Bridge Commander's collision effect mes
 
 ## Overview
 
-Opcode 0x15 (CollisionEffect) is sent by a client to the host when that client's local collision detection system detects a collision involving one of the client's objects. The host validates the report, applies authoritative collision damage to the target ship's subsystems, and broadcasts visual explosion effects to all peers.
+Opcode 0x15 (CollisionEffect) is sent by a client to the host when that client's local collision detection system detects a collision involving one of the client's objects. The host validates the report, applies authoritative collision damage to the target ship's subsystems, and broadcasts visual explosion effects to all peers. Our server does not pass the effect on; the others see it in the ships' health ([contacts](../protocol/contacts.md)).
 
 This is a **client-to-host** message. The host never sends opcode 0x15; instead, it applies damage locally and broadcasts effects through the event system.
 
@@ -49,7 +49,7 @@ The first 13 bytes are constant across all observed CollisionEffect packets:
 | `15` | 0x15 | Opcode |
 | `24 81 00 00` | 0x00008124 | Event type class identifier (collision event) |
 | `50 00 80 00` | 0x00800050 | Event code (collision effect) |
-| `00 00 00 00` | 0x00000000 | Source object ID = 0 (environment/asteroid collision) |
+| `00 00 00 00` | 0x00000000 | Source object ID = 0 (environment, asteroid or another ship) |
 
 The source object ID is 0 in every packet captured from a stock client, ship-to-ship collisions included. A client reports only its own ship.
 
@@ -142,7 +142,7 @@ Total: 30 bytes.
 24 81 00 00           event_type_class_id = 0x00008124
 50 00 80 00           event_code = 0x00800050
 00 00 00 00           source_obj = 0 (environment)
-FF FF 03 40           target_obj = 0x400003FF (Player 0 range, offset +1024)
+FF FF 03 40           target_obj = 0x4003FFFF (player 1's ship)
 01                    contact_count = 1
 27 77 11 B8           contact[0]: dir=(+39,+119,+17) mag=184
 9D 47 25 44           force = 661.12
@@ -160,7 +160,7 @@ The sender's ship (identified by their connection/peer ID) must be either the `s
 
 ### 2. Deduplication
 
-If the sender's ship is the `source_object` and the `target_object` is the host's own ship, the message is dropped. This prevents double-counting: when two player-controlled ships collide, both clients detect and report the collision. The host only processes the report from the ship that is NOT the host's own ship, since the host already detected its own collision locally.
+If the sender's ship is the `source_object` and the `target_object` is a player's ship, the original drops the message. This prevents double-counting: when two player-controlled ships collide, both clients detect and report the collision. The host only processes the report from the ship that is NOT the host's own ship, since the host already detected its own collision locally.
 
 ### 3. Proximity Check
 

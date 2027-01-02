@@ -392,7 +392,7 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
 void bc_handle_file_received(int slot)
 {
     if (g_peers.peers[slot].state != PEER_CHECKSUMMING || g_fix[slot] != FIX_OFFERED) return;
-    const u8 completed = BC_OP_UNKNOWN_28;      /* the original's "no more files" */
+    const u8 completed = BC_OP_NO_FILES_LEFT;      /* the original's "no more files" */
     bc_queue_reliable(slot, &completed, 1);
     TEL("clientfix.received", slot, TEL_N("parts", offered_parts()));
     /* The box has been answered: from here on the game answers by itself again. */
@@ -1100,14 +1100,14 @@ void bc_torpedo_launched(int index, int shooter_slot)
     const bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     int len = 0;
     const u8 *system = bc_star_system_of(shooter, &len);
-    t->place = shooter->ship.place;
+    t->place = bc_shot_place(&shooter->ship);
+    t->shooter_ship = shooter->ship.object_id;  /* which it never meets */
     const i32 number = bc_player_id_of(&g_player_ids, shooter_slot);
     if (shooter_slot < BC_BASE_SLOT && !bc_is_valid_player_id(number)) return;
     t->shooter_number = (u8)number;     /* whose it is, also when they have left */
     if (!system || len > (int)sizeof(t->system)) return;
     memcpy(t->system, system, (size_t)len);
     t->system_len = (u8)len;
-    t->shooter_ship = shooter->ship.object_id;
     send_named(t);
 }
 
@@ -1261,7 +1261,7 @@ static void send_settings_and_gameinit(int peer_slot)
     /* Opcode 0x28 -- sent before Settings (observed in all stock dedi traces).
      * Purpose unclear (possibly "checksum exchange complete" signal).
      * Wire format: 1 byte, just the opcode, no payload. */
-    payload[0] = BC_OP_UNKNOWN_28;
+    payload[0] = BC_OP_NO_FILES_LEFT;
     bc_queue_reliable(peer_slot, payload, 1);
     LOG_DEBUG("handshake", "slot=%d sending opcode 0x28", peer_slot);
 

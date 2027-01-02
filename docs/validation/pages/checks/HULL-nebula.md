@@ -1,4 +1,4 @@
-# HULL-nebula: Flown on 1 January 2027: the ship scene still shows shield or part differences. To be flown again with a longer watch after each firing order.
+# HULL-nebula: 1 January 2027, longer watch: small shield or part differences remain. The closing rule is agreed; its flights are not flown.
 
 [All checks](../README.md) > [Ship roster](../categories/ship-roster.md) > HULL-nebula
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Flown as scene roster1 2: every weapon group fired, shot on all six faces and the hull, repair, flight and turns, death and respawn, the other player joining late; original and ours, 3 or more runs each. No reading of ours (c57a110) lies outside the original's runs. To do: child IDs, arcs and special abilities are not compared reading by reading; per-run grading still finds single readings apart
+Flown as scene roster1 2: every weapon group fired, shot on all six faces and the hull, repair, flight and turns, death and respawn, the other player joining late; original and ours, 3 or more runs each. No reading of ours (c57a110) lies outside the original's runs. To do: child IDs, arcs and special abilities are not compared reading by reading; per-run grading still finds single readings apart 1 January: the rule under which this row closes is agreed (hull-rule.md); no flight under it yet.
 
 **Test or tool:** data/vanilla-1.1/ships/nebula/ship.json
 
@@ -23,5 +23,6 @@ Flown as scene roster1 2: every weapon group fired, shot on all six faces and th
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-w8-1-roster1-nebula"></a>w8-1-roster1-nebula<br><a id="run-w8-2-roster1-nebula"></a>w8-2-roster1-nebula<br><a id="run-w8-3-roster1-nebula"></a>w8-3-roster1-nebula | 2027-01-01 | 124a3331 roster1 longer watch | roster1 6 668da9ad | 81d884e1922c | 124a3331 3d65a9068905 | Inconclusive | Per ship over 3 pairs (tools/roster_table.py): 1 reading: a part about 2 points lower. The scene's own grade still finds small differences |
 | <a id="run-inv1-roster1-nebula"></a>inv1-roster1-nebula<br><a id="run-inv2-roster1-nebula"></a>inv2-roster1-nebula<br><a id="run-inv3-roster1-nebula"></a>inv3-roster1-nebula | 2027-01-01 | 124a3331 roster1 | roster1 5 7eb9c589 | 81d884e1922c | 124a3331 3d65a9068905 | Inconclusive | Scene differs; confirmed 7 of 8 differing readings: Beta's system 28 and hull up to 4 points lower |
 | <a id="run-y1-roster1-nebula"></a>y1-roster1-nebula<br><a id="run-y2-roster1-nebula"></a>y2-roster1-nebula<br><a id="run-y3-roster1-nebula"></a>y3-roster1-nebula | 2026-12-28 | roster scene | roster1 4 2db717dd | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |

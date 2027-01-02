@@ -1479,7 +1479,8 @@ int main(int argc, char **argv)
     if (g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
         g_system_table[g_system_index].key) {
         snprintf(g_info.system, sizeof(g_info.system), "%s",
-                 g_system_table[g_system_index].key);
+                 bc_rotation_listed_system(g_system_table[g_system_index].key,
+                                           g_system_table[g_system_index].name));
         snprintf(g_info.maptitle, sizeof(g_info.maptitle), "%s",
                  g_all_maps ? "All maps" : g_system_table[g_system_index].name);
     } else {
@@ -1767,7 +1768,7 @@ int main(int argc, char **argv)
                     if (i < BC_BASE_SLOT || !bc_script_mission_flies(i, dt))
                         bc_ship_follow_tick(&p->ship, cls,
                                             bc_ship_engine_power(&p->ship, cls), dt);
-                    if (i < BC_BASE_SLOT && !bc_world_step(i, dt)) continue;
+                    if (!bc_world_step(i, dt)) continue;
 
                     /* Shield recharge */
                     bc_combat_shield_tick(&p->ship, cls, 1.0f, dt);
@@ -1825,6 +1826,7 @@ int main(int argc, char **argv)
                 bc_wrecks_tick();
                 bc_seat_wait_tick();
                 bc_updates_bounce(dt);
+                bc_script_ships_collide(dt);
 
                 bc_stel_part("us.world");
 

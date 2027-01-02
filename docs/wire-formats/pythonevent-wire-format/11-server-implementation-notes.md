@@ -43,9 +43,7 @@ All three producers use the same message construction:
 
 ### Client Relay
 
-If a client sends an opcode 0x06 to the host (script events), the host should:
-1. Forward to all other peers (excluding sender)
-2. Process locally
+If a client sends an opcode 0x06 to the host (script events), the original's host handles it itself and does not pass it on; our server does the same ([receiver behaviour](06-receiver-behavior.md)).
 
 ---
 

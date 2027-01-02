@@ -154,7 +154,7 @@ static void piece(bc_torpedo_mgr_t *mgr, int i, f32 dt, bool last, bc_torpedo_me
 
     i32 ship_id = -1;
     bc_vec3_t point = t->pos;
-    bool hit = meet && meet(t->shooter_slot, t->place, from, t->pos, &ship_id, &point,
+    bool hit = meet && meet(t->shooter_slot, t->shooter_ship, t->place, from, t->pos, &ship_id, &point,
                             user_data);
     if (bc_tel_on) {
         bc_tel_cause(t->trace, 0);

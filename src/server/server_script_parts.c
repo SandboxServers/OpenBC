@@ -739,8 +739,26 @@ SYSTEM_FN(its_phasers, 105) SYSTEM_FN(its_cannons, 106) SYSTEM_FN(its_tubes, 107
 SYSTEM_FN(its_sensors, 113) SYSTEM_FN(its_engines, 114) SYSTEM_FN(its_warp, 115) SYSTEM_FN(its_cloak, 116)
 SYSTEM_FN(its_shields, 117) SYSTEM_FN(its_reactor, 118) SYSTEM_FN(its_repairs, 119) SYSTEM_FN(its_hull, 120)
 
+/* ship.DamageSystem(system, amount), of a campaign mission: that much of it is gone. As in the
+ * game a hull at 0 does not end the ship, the next hit does. */
+FN(damage_system)
+{
+    part_t p;
+    IDLE;
+    if (n < 2 || py_host_type(arg[0]) != &PART) return py_raise(vm, "TypeError", "a system and an amount");
+    if (!part_of(vm, arg[0], &p)) return nothing();
+    const double amount = py_number(arg[1], 0.0);
+    if (!(amount > 0.0)) return py_none();
+    const f32 has = p.state->subsystem_hp[p.hp], now = amount < (double)has ? has - (f32)amount : 0.0f;
+    if (!strcmp(p.type, "hull")) bc_ship_set_hull_hp(p.state, p.cls, now);
+    else p.state->subsystem_hp[p.hp] = now;
+    return py_none();
+}
+
 py_val bc_script_parts_attr(py_vm *vm, py_val self, const char *name)
 {
+    if (bc_script_story_on() && !strcmp(name, "DamageSystem"))
+        return py_native(vm, "DamageSystem", damage_system, self);
     static const entry LIST[] = {
         { "GetPhaserSystem", its_phasers }, { "GetPulseWeaponSystem", its_cannons },
         { "GetTorpedoSystem", its_tubes }, { "GetTractorBeamSystem", its_tractors },

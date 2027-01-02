@@ -86,6 +86,11 @@ bool bc_ship_fires_torpedo(int slot, int part, i32 target_id, bc_vec3_t aim);
 /* Tell everybody that its torpedo system, by its place, loads the kind in this slot. */
 void bc_ship_tells_torpedo_type(int slot, int system, u8 kind);
 
+/* A ship the server flies has run into another: damage by the force of it, at a point in the
+ * world. As on the original's host, which does that itself where no player's ship is in it.
+ * again: they touched a tick ago already. */
+void bc_ship_collided(int slot, f32 force, bc_vec3_t at, bool again);
+
 /* A point of a ship's own frame as the fire messages tell it. */
 bc_hull_point_t bc_hull_point_of(const bc_ship_class_t *cls, bc_vec3_t at);
 
@@ -96,6 +101,16 @@ void bc_let_go_beams(int slot);
 /* What the planets, suns and nebulae of the map do to a ship in dt seconds. Returns
  * false if that was its end. */
 bool bc_world_step(int slot, f32 dt);
+
+/* A ship the server flies warps, of a campaign mission: to the set of `module`, in the place
+ * `to` or, below 0, the one of the set's name, to arrive at `at` facing `fwd`. Beams from it and at it stop first. false: it cannot warp now. */
+bool bc_server_warp_ship(int slot, const char *module, int to, bc_vec3_t at, bc_vec3_t fwd,
+                         bc_vec3_t up, f32 seconds);
+/* Steps that warp and its arrival. true while the ship is on its way. */
+bool bc_server_warp_step(int slot, f32 dt);
+/* A ship of the server's starts a beam: noted, to be stopped at a warp. false: one of the two
+ * is in warp, and no game may be told of it. */
+bool bc_server_beam(int slot, i32 system, i32 target_id);
 
 /* A player leaves: the ship explodes, lost to nobody. The torpedoes on their way stay
  * the player number's. */
@@ -126,7 +141,7 @@ f32 bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
                    void *user_data);
 bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
                        void *user_data);
-bool bc_torpedo_meet(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
+bool bc_torpedo_meet(int shooter_slot, i32 shooter_ship, u8 place, bc_vec3_t from, bc_vec3_t to,
                      i32 *out_id, bc_vec3_t *out_point, void *user_data);
 
 /* End the round as time up, once, when its time has run out. */

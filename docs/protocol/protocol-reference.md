@@ -29,6 +29,10 @@ Observed behavior of the Bridge Commander 1.1 multiplayer network protocol, docu
 
 Complete table of observed game-level opcodes. Frequency data from the "Battle of Valentine's Day" trace (34 minutes, 3 players, active combat).
 
+Names, directions and notes were corrected on 1 January 2027 against later recordings of both servers and the server's
+code; the counts are still those of that one trace. What our server does with each message, and which check covers it,
+is in [message reconciliation](coverage.md), and what stays [not known](coverage.md#not-known) below it.
+
 ### C++ Dispatcher Opcodes (0x00 - 0x2A)
 
 | Opcode | Name | Direction | Delivery | Observed Count | Notes |
@@ -39,40 +43,40 @@ Complete table of observed game-level opcodes. Frequency data from the "Battle o
 | 0x03 | ObjCreateTeam | S->C | reliable | 42 | Ship creation (see Section 6.2) |
 | 0x04 | (dead) | -- | -- | 0 | No client handles it; a kick is a transport message (see Section 6.13) |
 | 0x05 | (dead) | -- | -- | 0 | Never observed on wire |
-| 0x06 | PythonEvent | any | reliable | 3,825 | Primary script event forwarding |
+| 0x06 | PythonEvent | S->C | reliable | 3,825 | Script events. A client's is read and passed to nobody; stock clients have been recorded sending none |
 | 0x07 | StartFiring | C->S->all | reliable | 2,918 | Weapon fire begin |
 | 0x08 | StopFiring | C->S->all | reliable | 1,448 | Weapon fire end |
-| 0x09 | StopFiringAtTarget | any | reliable | 0 | Stop firing at specific target |
+| 0x09 | StopFiringAtTarget | C->S->others | reliable | 0 | Stop firing at a specific target. Not yet seen in any later recording |
 | 0x0A | SubsysStatus | any | reliable | 63 | A player switched a system on or off (shields, weapons with the alert level); the host applies it |
-| 0x0B | AddToRepairList | any | reliable | 0 | Crew repair assignment |
-| 0x0C | ClientEvent | any | reliable | 0 | Generic event forward |
-| 0x0D | PythonEvent2 | C->S only | reliable | 75 | Client→server only, **NOT relayed**. Server processes locally. See [tgmessage-routing.md](tgmessage-routing.md#pythonevent-dispatch-0x06-vs-0x0d) |
-| 0x0E | StartCloak | any | reliable | 4 | Cloaking device engage |
-| 0x0F | StopCloak | any | reliable | ~4 | Cloaking device disengage |
-| 0x10 | StartWarp | any | reliable | 1 | Warp drive engage |
-| 0x11 | RepairListPriority | any | reliable | 0 | Repair priority ordering |
-| 0x12 | SetPhaserLevel | any | reliable | 0 | Phaser power adjustment |
-| 0x13 | HostMsg | C->S | reliable | 4 | Host message dispatch (self-destruct) |
-| 0x14 | DestroyObject | S->C | reliable | 0 | Object destruction notification. **Not used for ship deaths** — 0 across 59 deaths |
+| 0x0B | AddToRepairList | -- | -- | 0 | A normal game never sends it; OpenBC drops it |
+| 0x0C | ClientEvent | -- | -- | 0 | A normal game never sends it; OpenBC drops it |
+| 0x0D | Target changed (PythonEvent2) | C->S only | reliable | 75 | A player's new target. **Not relayed**: the server keeps it. See [tgmessage-routing.md](tgmessage-routing.md#pythonevent-dispatch-0x06-vs-0x0d) |
+| 0x0E | StartCloak | C->S->others | reliable | 4 | A normal game is not known to send it: cloaking goes in the state update. The count of 4 here does not agree with later recordings and is not explained |
+| 0x0F | StopCloak | C->S->others | reliable | ~4 | As 0x0E |
+| 0x10 | StartWarp | C->S->others | reliable | 1 | Warp |
+| 0x11 | RepairListPriority | C->S->others | reliable | 0 | An engineer reorders the repair queue |
+| 0x12 | SetPhaserLevel | C->S->others | reliable | 0 | Phaser intensity |
+| 0x13 | Self-destruct (HostMsg) | C->S | reliable | 4 | A player asks to self-destruct; the server acts on it |
+| 0x14 | DestroyObject | S->C | reliable | 0 | Removes an object, as the starbase at a restart. **Not used for ship deaths**: 0 across 59 deaths |
 | 0x15 | CollisionEffect | C->S | reliable | 317 | Collision damage report (C->S only, server never relays) |
-| 0x16 | UICollisionSetting | S->C | reliable | at join | Collision toggle bit |
-| 0x17 | DeletePlayerUI | S->C | reliable | at join/leave | Player UI cleanup |
-| 0x18 | DeletePlayerAnim | S->C | reliable | 0 | Player notification text ([wire format](../wire-formats/delete-player-anim-wire-format.md)). **Crash risk**: stock client crashes if TGL resource missing |
+| 0x16 | UICollisionSetting | S->C | reliable | -- | Not seen in any later recording; by the original's code its host sends it when the collision option is changed in its menu. A joiner gets the setting in 0x00 |
+| 0x17 | New player (DeletePlayerUI) | S->C | reliable | at join | The new-player event, sent to the newcomer and everyone in the game. It removes nobody |
+| 0x18 | Player left (DeletePlayerAnim) | S->C | reliable | 0 | The name, for the "has left" notice ([wire format](../wire-formats/delete-player-anim-wire-format.md)). **Crash risk**: stock client crashes if TGL resource missing |
 | 0x19 | TorpedoFire | owner->all | reliable | 1,090 | Torpedo launch |
 | 0x1A | PulseFire | owner->all | reliable | 157 | Pulse weapon fired |
-| 0x1B | TorpTypeChange | any | reliable | 13 | Torpedo type switch |
+| 0x1B | TorpTypeChange | C->S->others | reliable | 13 | Torpedo type switch |
 | 0x1C | StateUpdate | owner->all | **unreliable** | **199,541** | Position/state sync |
 | 0x1D | VerifyObject | S->C | reliable | -- | A ship has entered the game: ask (0x1E) if you lack it |
 | 0x1E | RequestObject | C->S | reliable | -- | Request missing object data |
 | 0x1F | EnterSet | S->C | reliable | 1 | Enter game set |
-| 0x28 | ChecksumComplete | S->C | reliable | 3 | Checksum phase done signal |
-| 0x29 | Explosion | S->C | reliable | 60 | Explosion effect |
+| 0x28 | No files left to send | S->C | reliable | 3 | Sent after the file checks, before Settings, and after our own file |
+| 0x29 | Hole in a hull (Explosion) | S->C | reliable | 60 | Draws a hole; changes no health. Sent to a player who joins, and after a warp. It is not the message of a ship's death |
 | 0x2A | NewPlayerInGame | C->S/S->C | reliable | 3 | Player join handshake |
 
 **Notes:**
 - Opcodes 0x04 and 0x05 are dead -- never observed on wire in any trace
 - Opcodes 0x20-0x27 are handled by a separate checksum/file dispatcher (see [../wire-formats/checksum-handshake-protocol/](../wire-formats/checksum-handshake-protocol/))
-- Opcode 0x28 is the checksum-complete signal sent after all 5 checksum rounds pass
+- Opcode 0x28 is sent after all 5 checksum rounds pass; it says that no files are left to send
 - StateUpdate (0x1C) accounts for ~97% of all game messages by volume
 
 ### Python Script Messages (0x2C - 0x41)
@@ -190,7 +194,7 @@ flags             u8         1      bit0: play the sound, bit1: hasTarget
 
 Without target: 10 bytes. With target: 14 bytes. **Note**: flags byte comes AFTER cv3, not before. No cv4 field (that's TorpedoFire only).
 
-### 6.6 Explosion (Opcode 0x29)
+### 6.6 Hole in a hull (Opcode 0x29)
 
 > Detailed wire format moved to [../wire-formats/explosion-wire-format.md](../wire-formats/explosion-wire-format.md).
 
@@ -454,12 +458,12 @@ Network:      UDP (single shared socket for game + GameSpy)
 | PulseFire (0x1A) | 157 | |
 | Keepalive | 94 | |
 | SubsysStatus (0x0A) | 64 | |
-| Explosion (0x29) | 60 | |
+| Hole in a hull (0x29) | 60 | |
 | ChatMessage (0x2C) | 57 | |
 | ObjCreate/Team | 42 | |
 | TorpTypeChange (0x1B) | 13 | |
 | StartCloak (0x0E) | 4 | |
-| HostMsg (0x13) | 4 | |
+| Self-destruct (0x13) | 4 | |
 
 ---
 

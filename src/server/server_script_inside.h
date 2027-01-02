@@ -62,6 +62,8 @@ typedef struct {
     f32  radius, burnt;                             /* game time at which it has burned out */
     bool station;                                   /* it fires at the ships of targets */
     py_val targets;
+    bool passes, unhurt;                            /* runs into nothing; takes no harm by it */
+    i32  through[8];                                /* ships it does not run into; 0: free */
 } bc_script_ship_t;
 
 extern bc_script_ship_t g_script_ships[BC_SCRIPT_SHIPS];
@@ -178,6 +180,9 @@ typedef struct { i32 id; bc_vec3_t pos, vel, accel; f32 radius; bool cloaked; } 
 void   bc_script_helm_clear(void);
 bool   bc_script_helm_step(int slot, f32 dt);       /* false: no script has flown it */
 bc_script_flight_t *bc_script_flight(const bc_script_ship_t *s);
+/* It has been pushed: if no script flies it yet, it drifts and slows down from now on, as one
+ * with its engines at zero, and does not go back to where it was. */
+void   bc_script_helm_pushed(const bc_script_ship_t *s);
 f32    bc_script_turn_toward(const bc_script_ship_t *s, bc_vec3_t direction);       /* the seconds it takes */
 void   bc_script_impulse(const bc_script_ship_t *s, f32 impulse, bc_vec3_t along, bool in_ship);
 void   bc_script_aim_at(py_vm *vm, const bc_script_ship_t *s, i32 target);
@@ -254,8 +259,13 @@ bool   bc_script_story_takes(py_val to, py_val about);
 void   bc_script_story_starting(bool starting);     /* "the player" waits to be made */
 void   bc_script_story_joined(int slot);           /* told the goals and a running cutscene */
 u32    bc_script_story_steps(void);                 /* its calls took in the last tick */
-/* A region of the mission's that is not the map's, where no ship is made */
-bool   bc_script_story_elsewhere(py_val set);
+/* The mission's regions. One that is on the server's maps is a real place. */
+int    bc_script_story_place_of(py_val set);        /* -1: no ship can be there; -2: no region */
+py_val bc_script_story_set_of(py_vm *vm, int place);  /* the region a ship in that place is in */
+bool   bc_script_story_in_players(int place);
+int    bc_script_story_players_place(void);
+/* pSet.IsLocationEmptyTG(point, radius, ...) of the set that stands for this place */
+py_val bc_script_place_is_free(py_vm *vm, const py_val *arg, int n, int place);
 const char *bc_script_story_region_of(py_val set);
 const char *bc_script_story_players_region(void);
 /* A named place the mission has made in that region */

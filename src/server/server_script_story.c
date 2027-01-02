@@ -27,7 +27,7 @@ enum { MANY_ACTIONS = 1024, MANY_NAMES = 64, MANY_DATABASES = 16, MANY_EVENTS = 
 enum { TELL_LINE = 1, TELL_GOAL_ADD, TELL_GOAL_DONE, TELL_CUTSCENE, TELL_CUTSCENE_END, TELL_WORDS };
 
 typedef enum { FREE_SLOT, BUILT, PENDING, DUE, RUNNING, DONE } state_t;
-typedef enum { A_SEQUENCE, A_SCRIPT, A_LINE, A_NOTHING } kind_t;
+typedef enum { A_SEQUENCE, A_SCRIPT, A_LINE, A_NOTHING, A_WARP } kind_t;
 
 typedef struct {
     u8 state, kind;
@@ -39,6 +39,8 @@ typedef struct {
     char line[64], speaker[32], database[96];
     bool queued;                    /* one of those that play one after another */
     char group[24];                 /* the name it was registered under, to be ended by */
+    f32 delay_warp;                 /* how long its warp takes */
+    i32 ship;                       /* the one that warps; module and place: line and database */
 } action;
 
 typedef struct { u32 action; py_val event; } waiting_event;
@@ -257,6 +259,38 @@ FN(add_completed_event)
 FN(nothing_to_do) { IDLE; return py_none(); }
 FN(object_id) { IDLE; return py_int(py_host_id(self)); }
 
+#define MOST_WARP_SECONDS 60.0f
+/* WarpSequence_Create(ship, set's module, seconds, placement) */
+FN(new_warp)
+{
+    (void)self;
+    const bc_script_ship_t *s = n ? bc_script_ship_of(vm, arg[0]) : NULL;
+    if (!s) return n ? nothing() : py_none();
+    action *a = new_action(A_WARP);
+    if (a) {
+        a->ship = s->id;
+        snprintf(a->database, sizeof(a->database), "%s", n > 1 ? py_text(arg[1]) : "");
+        /* it goes to the players' games: a real number of seconds, and no ship stays in warp for ever */
+        const double seconds = n > 2 ? py_number(arg[2], 5.0) : 5.0;
+        a->delay_warp = !(seconds >= 0.0) ? 5.0f : seconds > MOST_WARP_SECONDS ? MOST_WARP_SECONDS
+                                                                              : (f32)seconds;
+        snprintf(a->line, sizeof(a->line), "%s", n > 3 && arg[3].kind == PY_STR ? py_text(arg[3]) : "");
+    }
+    return handle_of(vm, a);
+}
+/* warp.AddActionAfterWarp(action, delay): it starts once the ship has arrived */
+FN(after_warp)
+{
+    (void)vm;
+    const action *warp = self_of(self);
+    action *a = arg_action(arg, n, 0);
+    if (warp && warp->kind == A_WARP && a && a->state == BUILT && !a->parent) {
+        a->after = (i32)warp->number;
+        a->delay = real(arg, n, 1);
+        a->state = PENDING;
+    }
+    return py_none();
+}
 static py_val action_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -264,7 +298,8 @@ static py_val action_attr(py_vm *vm, py_val self, const char *name)
         { "Completed", completed }, { "AddCompletedEvent", add_completed_event },
         { "SetSkippable", nothing_to_do }, { "Skippable", nothing_to_do },
         { "SetUseRealTime", nothing_to_do }, { "SetDestroyOnCompletion", nothing_to_do },
-        { "GetObjID", object_id },
+        { "GetObjID", object_id }, { "AddActionAfterWarp", after_warp },
+        { "SetEventDestination", nothing_to_do },
     };
     return FIND(LIST);
 }
@@ -470,6 +505,39 @@ static bool shown_not_run(const action *a)
     return true;
 }
 
+/* Where the players are: the lead captain's ship says, whatever the server's map calls it. */
+static int players_place(void)
+{
+    const bc_script_ship_t *lead = players_ship();
+    if (!lead || !g_peers.peers[lead->slot].has_ship) return 0;
+    const bc_ship_state_t *ship = &g_peers.peers[lead->slot].ship;
+    const int place = ship->place == BC_PLACE_WARPING ? ship->warp_to : ship->place;
+    return place < BC_MAX_PLACES ? place : 0;
+}
+/* the ship, unless it has burned out and its seat is another's by now */
+static bool still_there(const bc_script_ship_t *s)
+{
+    return s && g_peers.peers[s->slot].ship.alive && g_peers.peers[s->slot].ship.object_id == s->id;
+}
+/* A computer ship's warp: where the mission put a place of that name, else where it is. */
+static bool start_warp(action *a)
+{
+    const bc_script_ship_t *s = bc_script_ship_by_id(a->ship);
+    if (!still_there(s) || s->player > 0) return false;     /* a player's own game warps their ship */
+    const bc_ship_state_t *ship = &g_peers.peers[s->slot].ship;
+    const char *dot = strrchr(a->database, '.'), *region = dot ? dot + 1 : a->database;
+    /* the players' region is where their ship is, whatever the server's map calls it */
+    const int to = !strcmp(region, g_s.region) ? players_place() : -1;
+    bc_vec3_t at = ship->pos, fwd = ship->fwd, up = ship->up;
+    bc_script_story_place(region, a->line, &at, &fwd, &up);
+    return bc_server_warp_ship(s->slot, a->database, to, at, fwd, up, a->delay_warp);
+}
+static bool on_its_way(i32 id)
+{
+    const bc_script_ship_t *s = bc_script_ship_by_id(id);
+    return still_there(s) && g_peers.peers[s->slot].ship.place == BC_PLACE_WARPING;
+}
+
 static void start(action *a)
 {
     a->state = RUNNING;
@@ -477,6 +545,8 @@ static void start(action *a)
         for (int i = 0; i < MANY_ACTIONS; i++)
             if (g_s.actions[i].state == BUILT && g_s.actions[i].parent == (i32)a->number)
                 g_s.actions[i].state = PENDING;
+    } else if (a->kind == A_WARP) {
+        if (!start_warp(a)) a->state = DONE;
     } else if (a->kind == A_LINE) {
         tell(TELL_LINE, 3, a->database, a->line, a->speaker);
         a->at = g_game_time + LINE_TAKES;
@@ -556,7 +626,8 @@ void bc_script_story_tick(void)
                 }
                 break;
             case RUNNING:
-                if (a->kind == A_SEQUENCE ? !has_more(a) : a->at <= g_game_time) a->state = DONE;
+                if (a->kind == A_SEQUENCE ? !has_more(a)
+                    : a->kind == A_WARP ? !on_its_way(a->ship) : a->at <= g_game_time) a->state = DONE;
                 break;
             default:
                 break;
@@ -623,15 +694,45 @@ static py_val a_region(py_vm *vm, const char *name)
     }
     return !strcmp(g_regions[i], g_world.name) ? bc_script_the_set(vm) : py_host_obj(vm, &REGION, i, 0);
 }
+static int place_of_region(const char *region)
+{
+    if (!strcmp(region, bc_script_story_players_region())) return players_place();
+    const int place = bc_world_place(&g_world, region, (int)strlen(region));
+    return place >= 0 && place < BC_MAX_PLACES && place != players_place() ? place : -1;
+}
+bool bc_script_story_in_players(int place) { return place == players_place(); }
+int bc_script_story_players_place(void) { return players_place(); }
+py_val bc_script_story_set_of(py_vm *vm, int place)
+{
+    if (place == players_place()) return a_region(vm, bc_script_story_players_region());
+    return place < BC_MAX_PLACES ? a_region(vm, bc_world_place_name(&g_world, (u8)place)) : py_none();
+}
 FN(region_name) { IDLE; return py_str(vm, g_regions[py_host_id(self) % MANY_REGIONS]); }
-FN(nothing_there) { IDLE; return py_none(); }       /* no ship is made where the players are not */
+/* pRegion.GetObject(name), for a region the players are not in */
+FN(region_object)
+{
+    IDLE;
+    const int place = place_of_region(g_regions[py_host_id(self) % MANY_REGIONS]);
+    const bc_script_ship_t *s = n ? bc_script_ship_named(py_text(arg[0])) : NULL;
+    return place >= 0 && s && g_peers.peers[s->slot].ship.place == place ? bc_script_a_ship(vm, s) : py_none();
+}
+/* pRegion.IsLocationEmptyTG(...): in a region the server has no place for, nothing is */
+FN(region_is_empty)
+{
+    IDLE;
+    const int place = place_of_region(g_regions[py_host_id(self) % MANY_REGIONS]);
+    return place < 0 ? py_int(1) : bc_script_place_is_free(vm, arg, n, place);
+}
 static py_val region_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "GetName", region_name } };
     const py_val own = FIND(LIST);
     py_val v;
+    if (!own.kind && !strcmp(name, "IsLocationEmptyTG") &&
+        strcmp(g_regions[py_host_id(self) % MANY_REGIONS], bc_script_story_players_region()))
+        return py_native(vm, "IsLocationEmptyTG", region_is_empty, self);
     if (own.kind || strcmp(g_regions[py_host_id(self) % MANY_REGIONS], bc_script_story_players_region()))
-        return own.kind || strcmp(name, "GetObject") ? own : py_native(vm, "GetObject", nothing_there, self);
+        return own.kind || strcmp(name, "GetObject") ? own : py_native(vm, "GetObject", region_object, self);
     /* The players' own, though not named as the map is: it has all the set has. */
     return py_get(vm, bc_script_the_set(vm), name, &v) ? v : nothing();
 }
@@ -645,10 +746,9 @@ FN(setup_region)
     return a_region(vm, dot ? dot + 1 : module);
 }
 
-bool bc_script_story_elsewhere(py_val set)
+int bc_script_story_place_of(py_val set)
 {
-    return py_host_type(set) == &REGION &&
-           strcmp(g_regions[py_host_id(set) % MANY_REGIONS], bc_script_story_players_region());
+    return py_host_type(set) == &REGION ? place_of_region(g_regions[py_host_id(set) % MANY_REGIONS]) : -2;
 }
 
 const char *bc_script_story_region_of(py_val set)
@@ -741,6 +841,8 @@ FN(setup_character)
     const int i = name_number(g_s.names[0], MANY_NAMES, sizeof(g_s.names[0]), dot ? dot + 1 : module);
     return i < 0 ? py_none() : py_host_obj(vm, &CHARACTER, i, 0);
 }
+/* Nothing is looked for in a warp's way: it goes. */
+FN(warp_obstacles) { IDLE; return py_list(vm, NULL, 0); }
 FN(game_over) { IDLE; mission_over(); return py_none(); }
 FN(delete_all_goals)
 {
@@ -811,7 +913,7 @@ py_val bc_script_story_app(py_vm *vm, const char *name)
         { "CharacterAction_Create", new_character_action },
         { "CharacterClass_GetObject", get_character }, { "Game_GetCurrentPlayer", get_player },
         { "Waypoint_Create", new_place }, { "TGActionManager_RegisterAction", register_action },
-        { "TGActionManager_KillActions", kill_actions },
+        { "TGActionManager_KillActions", kill_actions }, { "WarpSequence_Create", new_warp },
     };
     py_val self = py_none();
     if (!g_s.on) return nothing();
@@ -873,7 +975,7 @@ py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
     static const entry LIST[] = {
         { "QueueActionToPlay", queue_action }, { "GetPlayer", get_player }, { "AddGoal", add_goal }, { "RemoveGoal", remove_goal },
         { "SetupSpaceSet", setup_region }, { "SetupBridgeSet", setup_bridge_set },
-        { "SetupCharacter", setup_character }, { "CreatePlayerShip", create_player_ship }, { "MakeSubsystemsInvincible", protect }, { "SetupFriendlyFire", friendly_fire }, { "SetTotalTorpsAtStarbase", starbase_stock }, { "SaveGame", save_game }, { "GameOver", game_over }, { "DeleteAllGoals", delete_all_goals },
+        { "SetupCharacter", setup_character }, { "CreatePlayerShip", create_player_ship }, { "MakeSubsystemsInvincible", protect }, { "SetupFriendlyFire", friendly_fire }, { "SetTotalTorpsAtStarbase", starbase_stock }, { "SaveGame", save_game }, { "GameOver", game_over }, { "GrabWarpObstaclesFromSet", warp_obstacles }, { "DeleteAllGoals", delete_all_goals },
         { "DeleteQueuedActions", delete_queued }, { "ShutdownFriendlyFire", friendly_fire },
         { "ViewscreenWatchObject", watch_on_viewscreen }, { "GetPlayerSet", players_set },
     };

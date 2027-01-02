@@ -44,6 +44,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_lab.c | told | the lab's orders, and whether each was done |  |
 | src/server/server_mode.c | none | what the mission is; the round's own events name it | |
 | src/server/server_random.c | none | random bytes for secrets, which are never told | |
+| src/server/server_rebind.c | told | a port asked about, refused, a seat moved to it and back | each answer counted |
 | src/server/shot_record.c | none | what a game has counted, kept by a hash of the address, which is never told; its folder's troubles go to the log | |
 | src/server/server_rcon.c | told | each order from afar, each refusal and its wait | connections that never say anything |
 | src/server/server_rotation.c | told | each map taken into play, and those left out | the draw and what was queued |

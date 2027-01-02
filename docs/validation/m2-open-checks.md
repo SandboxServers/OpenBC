@@ -52,6 +52,28 @@ Cancelling and choosing again at the menu is not flown: the game sends nothing b
 Start is pressed (`MissionMenusShared.py`, the ship window only sets the chosen species).
 The places the game picks are its own draw, so they are not compared between servers.
 
+### Version 3: the two returners near each other (set 1 January 2027, before flying)
+
+The scene puts Beta at `0 60 0` and Gamma at `0 72 0`, at their first join and at their
+return; Alpha stays at the origin. Three pairs, drawn, link tapped.
+
+Version 3 created the two 6.4 s apart in its first pair (one game loads slower), so no run of it
+counts. Version 4, set before flying it: they wait at the ship menu and are given their ships one
+after the other; the rules below are unchanged.
+
+| Reading | A run counts if |
+|---|---|
+| The two returners' creation | within 1 s of each other |
+| Where they appear | within 20 units of each other, not overlapping, and the pilot moved neither (no "moved over" in its log) |
+
+| Reading | Ours passes if, in every counting run |
+|---|---|
+| Listed and seen | every screen lists both and shows both ships |
+| Place and facing | every screen within 1 unit of the owner's own |
+| Team, player number, ship numbers | alike on every screen, no number twice |
+| Hull and shields | within the original's, margin 5 points of hull, 6 of shield |
+| The old ships | nothing of them on any screen |
+
 ## SPAWN-02 and VIEW-07, scene `m2damaged` (link tapped)
 
 Two ships fire on each other while one asks its beams for 125 percent and fires
