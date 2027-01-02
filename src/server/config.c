@@ -266,6 +266,13 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
 
     value = toml_table_string(game, "friendly_fire_mode");
     if (value.ok) {
+        if (strcmp(value.u.s, "permissive") != 0 && strcmp(value.u.s, "warning") != 0 &&
+            strcmp(value.u.s, "strict") != 0) {
+            fprintf(stderr, "config: %s: [game].friendly_fire_mode = \"%s\" is not allowed: "
+                    "it takes permissive, warning or strict\n",
+                    g_reading ? g_reading : "server.toml", value.u.s);
+            cfg->refused = true;
+        }
         str_copy(cfg->friendly_fire_mode, sizeof(cfg->friendly_fire_mode),
                  value.u.s);
         free(value.u.s);

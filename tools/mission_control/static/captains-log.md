@@ -1844,3 +1844,63 @@ And two checks went backwards. We'd called them done, and then looked closer. Th
 A host sets up a table for four. Your game asks how many can sit there, and our server says eight, because that's what servers usually have. It always said eight or more, whatever the host had chosen.
 
 Now it says four. We had never seen an original game being told anything but eight, in 461 recordings, so we couldn't just look it up. So we set the original's host to four with its own button, and two players joined, there and here. Their games took the number and thought nothing of it.
+
+## pr 401 496 | merged | 2027-01-02T05:02Z | A hair short
+= Torpedoes now meet a sloping hull where the original's do, and phasers keep the original's rhythm more closely.
+
+A Galaxy took two torpedoes in the same spot. On the original her torpedo tubes came out of it unharmed. On our server the second one hurt them.
+
+The reason was small. Our torpedo stopped a hair short of where the original's met the hull. For the first one that made no difference. For the second one, the tubes were just inside the blast instead of just outside. On a ship that size, that hair decided whether you could shoot back.
+
+It came from the slopes. We know a hull as a great many small cells, and ours are wider than they're high, so on a slope we asked the wrong neighbours where the surface was. Now we ask the right ones. On 15 ships, half as many shots as before end noticeably off the real surface. It's better, not perfect, and about one shot in eleven still does.
+
+Phasers got a smaller correction. Our server was looking at its guns at such regular moments that a short burst could sometimes fire again a little early. The original isn't that punctual. Now neither are we.
+
+## pr 536 540 | merged | 2027-01-02T05:10Z | The last ship, counted twice
+= If you play BC Remastered in a window, your game could stop when a round ended. Play it in full screen, or on a server that offers our small file for players. Mods are still experimental here.
+
+The round is over. The winner is on the board. And then your game just stands there.
+
+At the end of a round, the game clears its ships away while it's still counting them. With three ships or more, it reaches the last one twice. The second time there's no ship left, but it announces one anyway, and the mod's menu politely asks it for its name. In full screen the game shrugs and goes on. In a window it stops and waits for somebody to read the error.
+
+The original's server does the same, so it isn't ours to mend. But we can keep the question from being asked. Our small file for players now does that, if the host offers it. With it, three games went through 36 round ends without a stop. Without it, all four games stopped at their first.
+
+> Nothing in the mod is changed. You can say no to the file and still play.
+
+## pr 528 530 533 535 537 538 539 541 | merged | 2027-01-02T05:44Z | It didn't crash. It just stopped.
+= Our test lab now notices a game that stops answering and treats it as seriously as a crash.
+
+A crash is honest. There's a bang, a message, and a file that says where it hurt. A game that simply stops says nothing at all, and for a while we said nothing either. The flight went down as a good one, because nobody had crashed.
+
+That's over. A flight in which a game stopped no longer counts as a match. Every silent game gets looked into, not only the first, and if it's hiding behind an error box, we read the box. Our test pilot also writes its diary before it opens the post, so that we know what it had just been told when it went quiet.
+
+Two sums in the server were made tidier, a few pages were brought up to date, and the log caught up with itself. You're reading the proof.
+
+## pr 534 | merged | 2027-01-02T06:32Z | The mission comes along
+= When the lead captain warps to another system, a story mission now notices and goes with them. You still can't play the campaign.
+
+Not long ago we wrote that a mission doesn't follow you when you warp. You left, and it stayed behind, still waiting for you in the old system.
+
+Now it hears that you've gone and where you've arrived. Ships it makes "where the players are" appear where the players are. That sounds like the least you could ask of it. It took a while.
+
+One real mission has been flown this way, by our computer captains. They warped twelve times, and the mission went on. No person has flown it yet, and no original game. Captains who go somewhere else than the leader are still on their own.
+
+## pr 546 547 550 551 | merged | 2027-01-02T07:00Z | Say what you mean
+= For hosts: the server now refuses a misspelled friendly-fire setting, and it says so if it checks only some of a player's files.
+
+Somebody types "warn" where the server knows "warning". Until now it nodded, and quietly turned the whole thing off. That's the worst kind of agreement. Now it stops at the start and tells you, as it already did with other wrong values.
+
+The same goes for the list of files to compare with a player's. If the list leaves some folders out, the first lines used to say that checking was on. True, in a way. Now they say which folders nobody is looking at.
+
+And two things you'd never notice. Join in the middle of a fight, and a pulse bolt already in the air now points where it's flying. After a kill in a team game, the two scores are sent in the original's order.
+
+## pr 542 543 549 552 | merged | 2027-01-02T07:04Z | Now you see me
+= We flew what was still open about cloaking, 42 times. It came out the same on both servers. 117 of 350 checks are closed.
+
+Press the button, and for 5.29 seconds everybody can still see you go. That's the original. On our server it's 5.29 seconds.
+
+We wanted to know the awkward things too. What if your connection drops for 20 seconds, just as you cloak? The others go on seeing you until it's back, and then you're gone within a second. What if somebody flies into you while you're invisible? It hurts, and by the same tenth of a hull. Can a captain who has only just joined aim at a ship that isn't there? No. Nice try.
+
+One kind of torpedo is still being argued about: the one that leaves the tube at the very last moment, while its target is fading. We'll tell you how that ends.
+
+These flights were made without a picture, and we don't close a check on those alone. So the cloaking checks are still open, and the flights with a picture are waiting for their turn.

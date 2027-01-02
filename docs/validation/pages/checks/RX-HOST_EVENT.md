@@ -1,9 +1,9 @@
-# RX-HOST_EVENT: Repair and death events look alike; ours sent a few to only one player, which is not explained.
+# RX-HOST_EVENT: The original still reports a part as beyond repair a few seconds after its ship has died; ours does not.
 
 [All checks](../README.md) > [Reference dispatcher](../categories/reference-dispatcher.md) > RX-HOST_EVENT
 
 > [!WARNING]
-> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
+> **Different. This is not final.** openbc-server differs here, or a later flight disagreed with the result. What follows is the proof so far.
 
 **How it is known:** Recorded notes, no paired runs.
 
@@ -15,6 +15,10 @@
 
 ## Proof
 
-All four kinds of event go reliably to everybody, in the same layout; the bytes that differ are object numbers. Missing: ours sent 16 repair-queue events to one player only, not explained; when and how often each is posted belongs to the repair and death checks. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: 01010000df008000 own, to: everybody, (reliable) 14521; the only one in, (reliable) 766; 2, some not in, (reliable) 58; somebody not yet in, (reliable) 24; bytes 17; 0c01000074008000 own, to: everybody, (reliable) 1139; the only one in, (reliable) 71; 2, some not in, (reliable) 44; bytes 21; 0c01000075008000 own, to: everybody, (reliable) 1833; the only one in, (reliable) 22; 2, some not in, (reliable) 5; bytes 21; 298100004e008000 own, to: everybody, (reliable) 580; the only one in, (reliable) 98; somebody not yet in, (reliable) 4; 2, some not in, (reliable) 2; bytes 25. Ours: 01010000df008000 own, to: everybody, (reliable) 8683; the only one in, (reliable) 271; one of several, (reliable) 16; 2, some not in, (reliable) 1; bytes 17; 0c01000074008000 own, to: everybody, (reliable) 591; the only one in, (reliable) 37; 2, some not in, (reliable) 3; one of several, (reliable) 1; bytes 21; 0c01000075008000 own, to: everybody, (reliable) 2089; the only one in, (reliable) 12; 2, some not in, (reliable) 2; bytes 21; 298100004e008000 own, to: everybody, (reliable) 729; the only one in, (reliable) 57; one of several, (reliable) 2; bytes 25.
+Build f6ea25ea against the original 81d884e1922c, farm with --tap, 1 January 2027, scene teamfrags, three pairs, msg-rows2. 0x06 sent to the first player: 0x8000df and 0x80004e counts alike (44 or 45 and 6); ours also sends five 0x800015 (DIFF-17). 0x800075, system cannot be repaired: ours 8 in all three runs, the original 11 or 12. The eight that ours sends match in part and time; the original's extra ones come 2 to 4 s after each of Beta's ships dies, for that ship's first-numbered part, and in one run one 0x800074 besides. Ours sends nothing more from a ship that has died. Also open from the archive: 16 repair-queue events ours sent to one player only, not explained.
+
+**Finding:** seen
 
 **Test or tool:** docs/protocol/protocol-reference.md
+
+**Fixed or seen in:** f6ea25ea

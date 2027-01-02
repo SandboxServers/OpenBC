@@ -338,6 +338,21 @@ void bc_script_ship_came(const bc_script_ship_t *ship)
     tell_groups("ET_OBJECT_GROUP_OBJECT_ENTERED_SET", BC_GROUP_ENTERED, ship);
 }
 
+void bc_script_ship_left(const bc_script_ship_t *ship)
+{
+    if (!g_e.vm) return;
+    bc_script_mission_news("ET_EXITED_SET", ship->id);
+    post("ET_EXITED_SET", py_none(), bc_script_a_ship(g_e.vm, ship), py_none(), bc_script_story_players_region());
+    tell_groups("ET_OBJECT_GROUP_OBJECT_EXITED_SET", BC_GROUP_EXITED, ship);
+}
+void bc_script_ship_arrived(const bc_script_ship_t *ship)
+{
+    if (!g_e.vm) return;
+    bc_script_mission_news("ET_ENTERED_SET", ship->id);
+    bc_script_ship_came(ship);
+    bc_script_mission_news("ET_EXITED_WARP", ship->id);
+}
+
 /* It is over with what hung on it. The scripts are told while its row is still there. */
 void bc_script_ship_goes(const bc_script_ship_t *ship)
 {

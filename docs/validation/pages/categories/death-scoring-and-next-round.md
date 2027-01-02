@@ -20,7 +20,7 @@
 | [END-07](../checks/END-07.md) | In progress | Measured in paired games, not complete | Rounds end at the score and kill limits as on the original. Landing exactly on the limit is not tried. |
 | [END-08](../checks/END-08.md) | In progress | Measured in paired games, not complete | A tie on time ends the same way, with no winner. Simultaneous kills and an empty team are untried. |
 | [END-09](../checks/END-09.md) | In progress | Recorded notes, no paired runs | The original stays locked after an empty server until restarted; ours stays open on purpose. |
-| [END-10](../checks/END-10.md) | In progress | Measured in paired games, not complete | On the results screen nobody can fire and chat works alike. Leaving or changing team there is not compared. |
+| [END-10](../checks/END-10.md) | In progress | Measured in paired games, not complete | Leaving and changing team during the results look alike. Rejoining works on ours only, as already decided. Drawn pairs are still to come. |
 | [END-11](../checks/END-11.md) | In progress | Measured in paired games, not complete | Restarting works alike with a burning wreck, a dead player or one just gone. Nobody new can join the original after a round. Held beams and torpedoes across a restart are untried. |
 | [END-12](../checks/END-12.md) | In progress | Measured in paired games, not complete | A burning wreck keeps flying and turning alike on both screens. |
 | [END-13](../checks/END-13.md) | In progress | Measured in paired games, not complete | Points for kills match, including the original's own two different totals. Single kinds of scoring are not yet tried one by one. |

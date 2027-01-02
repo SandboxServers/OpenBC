@@ -43,6 +43,7 @@ static const char CAMPAIGN[] =
     "\tMissionLib.SetupBridgeSet('OtherBridge', 'a.nif', 0, 0, 0)\n"
     "\tcaptain = MissionLib.SetupCharacter('Bridge.Characters.Somebody', 'OtherBridge')\n"
     "\tcaptain.SetLocation('Seated')\n"
+    "\tif captain.GetMenu() != None: raise ValueError\n"
     "\tif App.g_kSetManager.GetSet('OtherBridge').GetName() != 'OtherBridge': raise ValueError\n"
     "\tif App.g_kSetManager.GetSet('Nowhere') != None: raise ValueError\n"
     "\tif App.CharacterClass_GetObject(None, 'Somebody') == None: raise ValueError\n"
@@ -104,10 +105,32 @@ static const char CAMPAIGN[] =
     "\tif ship.GetName() != 'Guard' or event.GetFiringObject() == None: raise ValueError\n"
     "\tif event.GetCString() != 'Yard': raise ValueError\n"
     "\tship.RemoveHandlerForInstance(App.ET_WEAPON_HIT, __name__ + '.GuardHit')\n"
+    "\tmission = MissionLib.GetMission()\n"
+    "\tApp.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_EXITED_SET, mission, __name__ + '.Left')\n"
+    "\tApp.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_ENTERED_SET, mission, __name__ + '.Came')\n"
     "\tApp.Waypoint_Create('FarSide', 'Away', None).SetTranslateXYZ(40, 50, 60)\n"
     "\tflight = App.WarpSequence_Create(ship, 'Systems.Far.Away', 2.0, 'FarSide')\n"
     "\tflight.Play()\n"
     "\tloadspacehelper.CreateShip('Galor', ship.GetContainingSet(), 'Struck', 'Dock')\n";
+/* more of the same mission: the players' warp */
+static const char WARPS[] =
+    "def Left(mission, event):\n"
+    "\timport App, MissionLib, loadspacehelper\n"
+    "\tship = App.ShipClass_Cast(event.GetDestination())\n"
+    "\tif ship.GetName() != 'player' or event.GetCString() != 'Yard': return\n"
+    "\tloadspacehelper.CreateShip('Galor', MissionLib.SetupSpaceSet('Systems.Made.Yard'), 'Leaving', 'Dock')\n"
+    "def Came(mission, event):\n"
+    "\timport App, MissionLib, loadspacehelper\n"
+    "\tship = App.ShipClass_Cast(event.GetDestination())\n"
+    "\tif App.ShipClass_Cast(event.GetSource()).GetName() != ship.GetName(): raise ValueError\n"
+    "\tif ship.GetName() != 'player' or ship.GetContainingSet().GetName() != 'Away': return\n"
+    "\tif MissionLib.GetPlayerSet().GetObject('player') == None: raise ValueError\n"
+    "\tloadspacehelper.CreateShip('Galor', MissionLib.GetPlayerSet(), 'Followed', 'LoneAt')\n"
+    "\tMissionLib.CreatePlayerShip('Galaxy', MissionLib.SetupSpaceSet('Systems.Far.Away'), 'player', 'x')\n"
+    "\tloadspacehelper.CreateShip('Galor', MissionLib.SetupSpaceSet('Systems.Made.Yard'), 'AtHome', 'Dock')\n"
+    "\tloadspacehelper.CreateShip('Galor', MissionLib.GetPlayerSet(), 'Beside', 'LoneAt')\n"
+    "\tif App.g_kSetManager.GetSet('Yard') != None:\n"
+    "\t\tif App.g_kSetManager.GetSet('Yard').GetProximityManager() == None: raise ValueError\n";
 static const char *g_mission = MISSION_NAME;
 enum { STORY = 0x60, LINE = 1, GOAL_ADD, GOAL_DONE, CUTSCENE, CUTSCENE_END, WORDS };
 
@@ -141,7 +164,11 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
         !strcmp(path, "AI/Compound/__init__.py")) text = "x = 1\n";
     else if (!strcmp(path, "Multiplayer/MissionShared.py")) text = SHARED;
     else if (!strcmp(path, "Multiplayer/Episode/Story/Story.py")) text = g_story;
-    else if (!strcmp(path, "Story/Made/Up.py")) text = CAMPAIGN;
+    else if (!strcmp(path, "Story/Made/Up.py")) {
+        static char whole_mission[sizeof(CAMPAIGN) + sizeof(WARPS)];
+        snprintf(whole_mission, sizeof(whole_mission), "%s%s", CAMPAIGN, WARPS);
+        text = whole_mission;
+    }
     else if (!strcmp(path, "Story/__init__.py") || !strcmp(path, "Story/Made/__init__.py")) text = "x = 1\n";
     else if (!strcmp(path, "Multiplayer/Episode/Story/StoryMenus.py")) text = "g_iFragLimit = -1\n";
     else if (!strcmp(path, "AI/Compound/BasicAttack.py")) text = ATTACK;
@@ -497,6 +524,21 @@ TEST(a_campaign_mission_begins_with_its_first_captain)
     ASSERT(has_op(2, g_peers.peers[guard].spawn_payload[0]));
     bc_gunnery_tick(&guns, docked, 0.1f);               /* forgotten, so it can start anew */
     ASSERT_EQ_INT(0, guns.count);
+    /* The lead captain warps to the other region: the mission hears them leave and come, and
+     * the players' region is that one from then on. */
+    const int away = bc_world_place(&g_world, "Away", 4);
+    ASSERT(away > 0);
+    bc_ship_warp(&g_peers.peers[1].ship, (u8)away, 1.0f);
+    time_goes(0.5f);
+    ASSERT(slot_of("Leaving"));
+    ASSERT_EQ_INT(0, slot_of("Followed"));
+    for (int i = 0; i < 100; i++) { bc_world_step(1, 0.1f); time_goes(0.05f); }
+    ASSERT(slot_of("Followed"));
+    ASSERT_EQ_INT(away, g_peers.peers[slot_of("Followed")].ship.place);
+    /* Making "the player" anew there moves neither the start nor the players. */
+    ASSERT(slot_of("AtHome"));
+    ASSERT_EQ_INT(0, g_peers.peers[slot_of("AtHome")].ship.place);
+    ASSERT_EQ_INT(away, g_peers.peers[slot_of("Beside")].ship.place);
     /* Who joins is told the map as with no script, and nothing of the story stops at it. */
     forget();
     ASSERT(bc_script_mission_tell(2, 1, 8, -1, 0));

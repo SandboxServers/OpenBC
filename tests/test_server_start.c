@@ -437,6 +437,25 @@ TEST(the_check_is_on_off_when_asked_and_on_again_after)
     ASSERT(checked(""));
 }
 
+/* OPS-02: a list that names two of the five folders starts, and says which go unchecked. */
+TEST(a_list_of_two_folders_is_called_partial_in_the_banner)
+{
+    static const char TWO[] =
+        "{\"version_string\":\"60\",\"version_string_hash\":\"0x7E0CE243\",\"directories\":["
+        "{\"index\":0,\"path\":\"scripts\",\"filter\":\"App.pyc\",\"recursive\":false,"
+        "\"dir_name_hash\":\"0x4DAFCB2F\",\"files\":[{\"filename\":\"App.pyc\","
+        "\"name_hash\":\"0x373EB677\",\"content_hash\":\"0x09555159\"}],\"subdirs\":[]},"
+        "{\"index\":1,\"path\":\"scripts\",\"filter\":\"Autoexec.pyc\",\"recursive\":false,"
+        "\"dir_name_hash\":\"0x4DAFCB2F\",\"files\":[{\"filename\":\"Autoexec.pyc\","
+        "\"name_hash\":\"0x373EB677\",\"content_hash\":\"0x09555159\"}],\"subdirs\":[]}]}";
+    new_case("partial");
+    write_file(in_case("manifests/vanilla-1.1.json"), TWO, sizeof(TWO) - 1);
+    ASSERT(starts(""));
+    ASSERT(said("Checksum validation: partial, not checked: "
+                "scripts/ships, scripts/mainmenu, scripts/Multiplayer"));
+    ASSERT(!said("Checksum validation: on"));
+}
+
 static void find_server(const char *self)
 {
     char here[1000], full[4096];           /* realpath wants PATH_MAX */
@@ -475,6 +494,7 @@ int main(int argc, char **argv)
     RUN(no_data_and_the_wrong_folder_are_refused);
     RUN(more_than_there_is_room_for_is_refused);
     RUN(the_check_is_on_off_when_asked_and_on_again_after);
+    RUN(a_list_of_two_folders_is_called_partial_in_the_banner);
 
     bc_net_shutdown();
     printf("\n%d/%d tests passed\n", test_pass, test_count);

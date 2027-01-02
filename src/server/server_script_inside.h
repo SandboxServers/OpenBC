@@ -61,6 +61,7 @@ typedef struct {
     char script[BC_SCRIPT_NAME];                    /* a player's, as that player's game named it */
     f32  radius, burnt;                             /* game time at which it has burned out */
     bool station;                                   /* it fires at the ships of targets */
+    bool in_warp;                                   /* a story has heard it leave */
     py_val targets;
     bool passes, unhurt;                            /* runs into nothing; takes no harm by it */
     i32  through[8];                                /* ships it does not run into; 0: free */
@@ -264,6 +265,11 @@ u32    bc_script_story_steps(void);                 /* its calls took in the las
 int    bc_script_story_place_of(py_val set);        /* -1: no ship can be there; -2: no region */
 py_val bc_script_story_set_of(py_vm *vm, int place);  /* the region a ship in that place is in */
 bool   bc_script_story_in_players(int place);
+/* A ship warps, in a campaign mission: it has left its set; it is in its new one. */
+void   bc_script_ship_left(const bc_script_ship_t *ship);
+void   bc_script_ship_arrived(const bc_script_ship_t *ship);
+/* to the mission's own handlers of that event, which the server's raising does not reach */
+void   bc_script_mission_news(const char *kind, i32 ship_id);
 int    bc_script_story_players_place(void);
 /* pSet.IsLocationEmptyTG(point, radius, ...) of the set that stands for this place */
 py_val bc_script_place_is_free(py_vm *vm, const py_val *arg, int n, int place);

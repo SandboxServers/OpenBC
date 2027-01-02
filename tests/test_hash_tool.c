@@ -131,13 +131,15 @@ TEST(a_folder_that_is_missing_or_empty_makes_no_list)
 TEST(a_list_without_the_multiplayer_scripts_is_noticed)
 {
     static bc_manifest_t m;
+    char out[128];
     ASSERT(bc_manifest_load(&m, "manifests/vanilla-1.1.json"));
-    ASSERT(bc_manifest_has_multiplayer(&m));
+    ASSERT_EQ_INT(bc_manifest_unlisted(&m, out, sizeof(out)), 0);
+    const int all = m.dir_count;
     m.dir_count = BC_MANIFEST_MULTIPLAYER;
-    ASSERT(!bc_manifest_has_multiplayer(&m));
-    m.dir_count = BC_MANIFEST_MULTIPLAYER + 1;
-    m.dirs[BC_MANIFEST_MULTIPLAYER].file_count = 0;
-    ASSERT(!bc_manifest_has_multiplayer(&m));
+    ASSERT_EQ_INT(bc_manifest_unlisted(&m, out, sizeof(out)), 1);
+    ASSERT(strcmp(out, "scripts/Multiplayer") == 0);
+    m.dir_count = all;
+    bc_manifest_free(&m);
 }
 
 TEST_MAIN_BEGIN()
