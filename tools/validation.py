@@ -223,12 +223,20 @@ def git(*words):
 
 @functools.lru_cache(maxsize=None)
 def is_commit(word):
-    """Is this a commit here? A copy without git or without its history cannot say,
-    and takes the word for it."""
+    """Is this a commit here that others can have: in what is checked out, or on a
+    branch of origin? A copy without git or without its history cannot say, and takes
+    the word for it."""
     shallow = git("rev-parse", "--is-shallow-repository")
     if not shallow or shallow.returncode or shallow.stdout.strip() != "false":
         return True
-    return git("cat-file", "-e", word + "^{commit}").returncode == 0
+    if git("cat-file", "-e", word + "^{commit}").returncode != 0:
+        return False
+    if git("merge-base", "--is-ancestor", word, "HEAD").returncode == 0:
+        return True
+    if not git("for-each-ref", "--count=1", "refs/remotes/origin").stdout.strip():
+        return True                             # no branches of origin to hold it against
+    return bool(git("for-each-ref", "--count=1", "--contains", word,
+                    "refs/remotes/origin").stdout.strip())
 
 
 def names_no_commit(run, commit):
