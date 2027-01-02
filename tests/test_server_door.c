@@ -1080,6 +1080,102 @@ done:
     close_server();
 }
 
+/* The notices of leaving in what has come: how many, and whose the last one is. */
+static int leavers_told(const got_t *got, u8 *who)
+{
+    int n = 0;
+    for (int i = 0; i < got->count; i++)
+        if (got->m[i].type == BC_TRANSPORT_CONNECT_ACK && got->m[i].len == 8 &&
+            got->m[i].body[3] != 1) {
+            *who = got->m[i].body[3];
+            n++;
+        }
+    return n;
+}
+
+/* Reads until the guest's goodbye is in, without anything falling due. */
+static bool taken_in(guest_t *g, got_t *got)
+{
+    for (const u32 began = bc_ms_now(); bc_ms_now() - began < 5000;) {
+        if (bc_goodbye_step(bc_ms_now())) return false;
+        hear(g, got);
+        if (got->packets) return true;
+    }
+    return false;
+}
+
+TEST(those_still_here_hear_who_has_gone)
+{
+    static got_t got;
+    guest_t a, b, c, d;
+    u8 who = 0;
+    u32 now;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b) && open_guest(&c) && open_guest(&d));
+    ask_in(&a, 1);
+    ask_in(&b, 2);
+    ask_in(&c, 3);
+    ask_in(&d, 4);
+    a.dir = 2;
+    b.dir = 3;
+    c.dir = 4;
+    for (int i = 1; i <= 3; i++) g_peers.peers[i].state = PEER_IN_GAME;
+    hear(&a, &got);
+    hear(&b, &got);
+    hear(&c, &got);
+    hear(&d, &got);
+
+    now = bc_ms_now();
+    bc_goodbye_start(now);
+    hear(&a, &got);
+    hear(&b, &got);
+    hear(&c, &got);
+    hear(&d, &got);
+
+    ack_system(&a, 1);
+    say_goodbye(&a, 2);
+    CHECK(taken_in(&a, &got));
+    hear(&b, &got);
+    CHECK(leavers_told(&got, &who) == 1 && who == bc_player_id_of(&g_player_ids, 1));
+    hear(&c, &got);
+    CHECK(leavers_told(&got, &who) == 1 && who == bc_player_id_of(&g_player_ids, 1));
+    hear(&d, &got);                                     /* still loading */
+    CHECK(leavers_told(&got, &who) == 0);
+
+    say_goodbye(&a, 2);                                 /* again */
+    CHECK(taken_in(&a, &got));
+    hear(&b, &got);
+    CHECK(leavers_told(&got, &who) == 0);
+    hear(&c, &got);
+    CHECK(leavers_told(&got, &who) == 0);
+
+    ack_system(&b, 1);
+    say_goodbye(&b, 3);
+    CHECK(taken_in(&b, &got));
+    hear(&c, &got);
+    CHECK(leavers_told(&got, &who) == 1 && who == bc_player_id_of(&g_player_ids, 2));
+    hear(&a, &got);
+    CHECK(leavers_told(&got, &who) == 0);
+
+    /* C acknowledges the goodbye but neither notice; D only the goodbye. */
+    ack_system(&c, 0);
+    ack_system(&c, 1);
+    ack_system(&d, 0);
+    ack_system(&d, 1);
+    bool all = false;
+    for (const u32 began = bc_ms_now(); !all && bc_ms_now() - began < 5000;) {
+        Sleep(5);
+        all = bc_goodbye_step(now + 1200);
+    }
+    CHECK(all);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    bc_socket_close(&c.sock);
+    bc_socket_close(&d.sock);
+    close_server();
+}
+
 TEST(goodbye_is_repeated_until_answered)
 {
     static got_t got;
@@ -1912,6 +2008,7 @@ TEST_MAIN_BEGIN()
     RUN(player_who_comes_straight_back_ten_times_leaves_one_entry);
     RUN(long_message_reaches_a_player);
     RUN(silent_player_costs_the_others_nothing);
+    RUN(those_still_here_hear_who_has_gone);
     RUN(goodbye_is_repeated_until_answered);
     RUN(a_goodbye_from_somebody_dropped_is_answered);
     RUN(goodbye_answers_to_strangers_are_small_and_limited);
