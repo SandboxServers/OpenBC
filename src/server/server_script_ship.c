@@ -163,7 +163,9 @@ FN(ship_collides_with)                              /* EnableCollisionsWith(othe
     return py_none();
 }
 
-/* One the server flies, whole or burning, and no player's: a player's game tells of its own. */
+/* One the server flies, whole or burning, without a number. One with a number is a player's to the
+ * original's host, which then does nothing itself: that player's game tells of it, or, where a
+ * mod gives a side's number to ships nobody flies, the mod's own script sees to it. */
 static bool runs_into_others(const bc_script_ship_t *s)
 {
     const bc_peer_t *p = &g_peers.peers[s->slot];
