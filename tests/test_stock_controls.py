@@ -1137,7 +1137,7 @@ def play(name):
             elif what[0] == "shield" and what[2] == "falls":
                 ships[who]["shields"][int(what[1])] -= 16.0
             elif what[0] in ("kills", "deaths"):
-                score[who][what[0]] += int(what[1])
+                score[who][what[0]] += int({"rise": "1", "fall": "-1"}.get(what[1], what[1]))
             elif what[0] == "points":
                 score[who]["points"] += 1600 if what[1] == "rise" else -1600
             elif what[0] == "hears":
@@ -1710,7 +1710,8 @@ def scene_by_itself(name):
     whole = compare(name, run, run, starbase=middle)
     if not any(r["events"] for r in steps):
         return name, whole, None
-    if name in ("contribreturns", "leaveralive", "leaverwreck"):
+    if name in ("contribreturns", "leaveralive", "leaverwreck", "leaverbeam", "leaverseat",
+                "leaverseatfree"):
         # by packets too, or by what the shots did; flown before its events named the leave
         return name, whole, None
     # What the screens listed was held together just above and is the same for every step.
