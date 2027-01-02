@@ -1,7 +1,12 @@
 # Event System
 
-> **Status: Partly built** (checked 2026-12-29). The event bus is real and tested, but the game fires one event only,
-> `player_connected`, without the API, and looks at no answer to it.
+> **Status: Partly built** (checked 2027-01-01). The event bus is real and tested, but the game fires one event only,
+> `player_connected` ([server_handshake.c](../../src/server/server_handshake.c)), and looks at no answer to it.
+> When `[[modules]]` are configured, `obc_module_loader_init` builds the engine API and the handler receives that table
+> ([module_loader.c](../../src/server/module_loader.c), [test_server_door.c](../../tests/test_server_door.c)
+> `a_module_hears_of_a_connection_with_the_engines_table`). [main.c](../../src/server/main.c) skips loader init when
+> `module_count` is 0, so `obc_module_api_current()` stays NULL; with no modules loaded, nobody can have subscribed
+> through the loader ([module_loader.h](../../include/openbc/module_loader.h)).
 
 The event bus is the central communication mechanism in OpenBC. All game logic executes in response to events. Modules subscribe to events during load and the engine dispatches events as they occur.
 

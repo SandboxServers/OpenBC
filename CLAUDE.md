@@ -30,6 +30,8 @@ All design documents live in `docs/` organized by topic. See [docs/README.md](do
 - **Data-driven**: Ship stats, weapons, maps, and game rules live in JSON data files, not code.
 - **Mod-native**: Every layer exposes extension points. Mods are first-class data packs.
 
+What actually runs today: original and mod **Python bytecode** under `--scripts` (`src/server/script/`, `src/server/server_scripts.c`). Lua scripting and TOML game modes/missions are planned and not built; see [docs/modding/extension-status.md](docs/modding/extension-status.md).
+
 ## Tech Stack
 
 | Component | Choice | Rationale |
@@ -51,18 +53,25 @@ All design documents live in `docs/` organized by topic. See [docs/README.md](do
 
 ```
 src/
-├── checksum/      # Hash algorithms, manifest validation
-├── game/          # Ship data registry, ship state, power, movement, combat, torpedo tracking
-├── json/          # Lightweight JSON parser
-├── network/       # UDP transport, peer management, reliability, GameSpy
-├── protocol/      # Wire codec, opcodes, handshake, game events
-└── server/        # Main entry point, config, logging, dispatch, state, stats
-tools/             # CLI tools (hash manifest, data scraper, diagnostics)
-data/              # Ship and projectile data (vanilla-1.1/)
-manifests/         # Precomputed hash manifests (vanilla-1.1.json)
-tests/             # 19 test suites (unit + integration)
-docs/              # Design documents and protocol reference
+├── server/            # Main loop, config, logging, dispatch, handshake, scripts
+│   ├── network/       # UDP transport, peer management, reliability, GameSpy
+│   └── script/        # Python bytecode runner for original/mod scripts
+├── shared/            # Code compiled into the server, bot, and client
+│   ├── protocol/      # Wire codec, opcodes, handshake, game events
+│   ├── game/          # Ship data, state, power, movement, combat, world
+│   ├── checksum/      # Hash algorithms, manifest validation
+│   └── json/          # Lightweight JSON parser
+├── bot/               # Headless bot client
+├── client/            # Stub client (not a usable game client)
+└── toml/              # TOML parser for server.toml
+tools/                 # CLI tools (hash manifest, data scraper, diagnostics)
+data/                  # Ship and projectile data (vanilla-1.1/)
+manifests/             # Precomputed hash manifests (vanilla-1.1.json)
+tests/                 # C suites (`tests/test_*.c`) and Python lab tests (`tests/**/*.py`)
+docs/                  # Design documents and protocol reference
 ```
+
+Count the C suites with `ls tests/test_*.c`. `tools/test_lab.py` treats every `.py` file under `tests/` as a lab test.
 
 ## Agent Roster (11 agents in .claude/agents/)
 
@@ -103,7 +112,7 @@ Sessions and agents across the SandboxServers repos coordinate on the agent boar
 
 - **[coding-patterns.md](docs/guides/coding-patterns.md)** — C11 `-Wpedantic` rules, `snprintf` safety, `memcpy` type-puns for dlsym/GetProcAddress, `const` correctness, Cppcheck/CodeRabbit patterns, `goto fail` cleanup, test link patterns, stub patterns
 - **[cross-platform.md](docs/guides/cross-platform.md)** — Three-OS portability (Windows/Linux/macOS), master divergence table, macOS `.dylib` gotcha, macOS `-ldl` gotcha, socket differences, path handling, preprocessor indent convention
-- **[tech-stack-gotchas.md](docs/guides/tech-stack-gotchas.md)** — Per-dependency pitfalls: C++ ABI/interop, bgfx (shader compilation, backends, C++ linking, memory), SDL3 (build, SDL2 migration), Lua 5.4 (embedding, stack discipline, sandbox, platform defines), cglm (SIMD/ARM), miniaudio (backends, threading), Dear ImGui (bgfx integration, high-DPI), toml-c, pkg-config
+- **[tech-stack-gotchas.md](docs/guides/tech-stack-gotchas.md)** — Per-dependency pitfalls: C++ ABI/interop, bgfx (shader compilation, backends, C++ linking, memory), SDL3 (build, SDL2 migration), Lua 5.4 (planned, not built; embedding notes for if it lands), cglm (SIMD/ARM), miniaudio (backends, threading), Dear ImGui (bgfx integration, high-DPI), toml-c, pkg-config
 - **[pr-review-process.md](docs/guides/pr-review-process.md)** — **MANDATORY** CodeRabbit autonomous review loop: rate limits, fix-all-feedback policy, outside-diff comments, exit conditions, human review handoff
 
 **Hard rule: all code must build and run on Windows, Linux, and macOS.** Three-way `#ifdef` for platform divergences. Never silently drop a platform.
@@ -120,13 +129,14 @@ Hard-won bugs — do not repeat:
 ## Key Source Files
 
 - Server entry: `src/server/main.c`
-- Server subsystems: `src/server/{server_state,server_send,server_handshake,server_dispatch,server_stats}.c`
-- Protocol codec/cipher: `src/protocol/{cipher,buffer,opcodes,handshake}.c`
-- Game events & builders: `src/protocol/{game_events,game_builders}.c`
-- Network: `src/network/{net,peer,transport,reliable,gamespy,master}.c`
-- Client transport (test harness side): `src/network/client_transport.c`
-- Checksum: `src/checksum/{string_hash,file_hash,hash_tables,manifest}.c`
-- Game systems: `src/game/{ship_data,ship_state,ship_power,movement,combat,torpedo_tracker}.c`
+- Server subsystems: `src/server/{server_state,server_send,server_handshake,server_dispatch,server_stats,server_updates}.c`
+- Protocol codec/cipher: `src/shared/protocol/{cipher,buffer,opcodes,handshake}.c`
+- Game events & builders: `src/shared/protocol/{game_events,game_builders}.c`
+- Network: `src/server/network/{net,peer,transport,reliable,gamespy,master}.c`
+- Client transport (test harness side): `src/shared/protocol/client_transport.c`
+- Checksum: `src/shared/checksum/{string_hash,file_hash,hash_tables,manifest}.c`
+- Game systems: `src/shared/game/{ship_data,ship_state,ship_power,movement,combat,torpedo_tracker,world}.c`
+- Scripts: `src/server/script/` and `src/server/server_script_*.c`
 - Logging: `src/server/log.c`
 - Test harness helpers: `tests/test_util.h` (unit), `tests/test_harness.h` (integration)
 - Ship/projectile data: `data/vanilla-1.1/`

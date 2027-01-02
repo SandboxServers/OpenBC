@@ -118,6 +118,10 @@ the C++ linker (`$(CXX)`), not `$(CC)`. The Makefile already handles this via
 
 ## Lua 5.4 (Scripting)
 
+> **Status: Planned, not built.** The server has no Lua runtime. A `[[modules]]` entry with only `lua =` is skipped
+> ([module_loader.c](../../src/server/module_loader.c)). What runs today is original and mod Python bytecode under
+> `--scripts`. The notes below apply if Lua is embedded later. See [lua-scripting-guide.md](../modding/lua-scripting-guide.md).
+
 ### Platform defines
 Each platform needs a different define for Lua's OS-specific features:
 ```makefile

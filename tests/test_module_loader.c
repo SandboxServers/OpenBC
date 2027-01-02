@@ -40,6 +40,16 @@ void bc_relay_to_others(int sender_slot, const u8 *payload, int payload_len,
     (void)sender_slot; (void)payload; (void)payload_len; (void)reliable;
 }
 
+static int s_handler_called;
+static const obc_engine_api_t *s_seen_api;
+
+static void note_api(const obc_engine_api_t *api, obc_event_ctx_t *ctx)
+{
+    (void)ctx;
+    s_seen_api = api;
+    s_handler_called++;
+}
+
 /* -------------------------------------------------------------------------
  * Section 1: Path validation tests
  * ---------------------------------------------------------------------- */
@@ -343,6 +353,25 @@ TEST(api_build_timer_ptrs_null)
  * Section 3: Loader lifecycle tests
  * ---------------------------------------------------------------------- */
 
+TEST(api_current_null_before_init)
+{
+    /* Static storage: NULL until api_build or loader_init. */
+    ASSERT(obc_module_api_current() == NULL);
+}
+
+TEST(handler_without_loader_init_sees_null_api)
+{
+    static const obc_engine_api_t dummy;
+    obc_event_bus_init();
+    s_handler_called = 0;
+    s_seen_api = &dummy;
+    ASSERT_EQ_INT(0, obc_event_subscribe("player_connected", note_api, 100));
+    obc_event_fire(obc_module_api_current(), "player_connected", 1, NULL);
+    ASSERT_EQ_INT(1, s_handler_called);
+    ASSERT(s_seen_api == NULL);
+    obc_event_bus_shutdown();
+}
+
 TEST(loader_zero_modules_succeeds)
 {
     obc_server_cfg_t cfg;
@@ -355,6 +384,7 @@ TEST(loader_zero_modules_succeeds)
     int ret = obc_module_loader_init(&loader, &cfg);
     ASSERT_EQ_INT(0, ret);
     ASSERT_EQ_INT(0, loader.count);
+    ASSERT(obc_module_api_current() == &loader.api);
 
     obc_module_loader_shutdown(&loader);
     obc_event_bus_shutdown();
@@ -468,8 +498,6 @@ TEST(loader_empty_dll_and_lua_fails)
  * Section 4: Event bus interaction tests
  * ---------------------------------------------------------------------- */
 
-static int s_handler_called;
-
 static void test_handler(const obc_engine_api_t *api, obc_event_ctx_t *ctx)
 {
     (void)api; (void)ctx;
@@ -528,6 +556,10 @@ TEST(loader_shutdown_clears_cleanly)
 
 int main(void)
 {
+    /* Must run before api_build, which sets the current API pointer. */
+    RUN(api_current_null_before_init);
+    RUN(handler_without_loader_init_sees_null_api);
+
     /* Path validation */
     RUN(path_validate_null_rejected);
     RUN(path_validate_empty_rejected);
