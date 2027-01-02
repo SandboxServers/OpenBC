@@ -102,7 +102,7 @@ int bc_build_chat(u8 *buf, int buf_size,
 
 /* A torpedo or pulse bolt that is in flight, for a player who joins meanwhile: the
  * original's host creates every such object for them.
- * [0x02][0][class:i32=0x8009][id:i32][kind:u8][position:3f][rotation:4f]
+ * [0x02][0][class:i32=0x8009][id:i32][kind:u8][position:3f][rotation:4f: w, x, y, z]
  * [velocity: 3 bytes of direction, speed f32][name: 0][star system: len, chars]
  * [shooter's ship:i32][target:i32][shooter's number:u8][seconds to homing:u8]
  * [point aimed at: 3 bytes of direction, length as a part of aim_bound] */
@@ -117,6 +117,7 @@ typedef struct {
     bc_vec3_t aim;                      /* in the target's own frame */
     f32       aim_bound;                /* the target's radius */
     const char *name;               /* NULL: none */
+    bool      pulse;                /* a bolt is turned along its flight, a torpedo is not */
 } bc_torpedo_object_t;
 
 int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *torpedo);
@@ -214,14 +215,14 @@ int bc_build_restart_game(u8 *buf, int buf_size);
 #define BC_EVENT_STOP_FIRING_NOTIFY 0x008000DA /* what StopFiring (0x08) carries on the wire */
 #define BC_EVENT_SET_PHASER_LEVEL   0x008000E0  /* SetPhaserLevel (0x12) pass-through */
 #define BC_EVENT_START_WARP         0x008000ED  /* StartWarp (0x10) receiver override */
-#define BC_EVENT_TORP_TYPE_CHANGE   0x008000FE  /* TorpTypeChange (0x1B) receiver override */
+#define BC_EVENT_TORP_TYPE_CHANGE   0x008000FE  /* TorpTypeChange (0x1B): the sender's notify number */
 
-/* DeletePlayerUI (0x17) factory and event codes.
+/* The player event (0x17): factory and event numbers.
  * Wire format: [0x17][factory:i32][event_code:i32][src:i32][tgt:i32][wire_peer:u8]
  * 18 bytes total. */
 #define BC_FACTORY_DELETE_PLAYER_UI  0x00000866
 #define BC_EVENT_NEW_PLAYER          0x008000F1  /* adds player to engine player list */
-#define BC_EVENT_PLAYER_REMOVED      0x00060005  /* removes player from engine player list */
+#define BC_EVENT_PLAYER_REMOVED      0x00060005  /* not sent for a leaver: that is 0x18 */
 
 /* SubsystemEvent: [0x06][factory=0x101:i32][event_type:i32][source:i32][dest:i32]
  * 17 bytes total. Used for ADD_TO_REPAIR_LIST, REPAIR_COMPLETED, etc. */
@@ -263,6 +264,11 @@ int bc_build_state_update(u8 *buf, int buf_size,
 /* StopFiring: [0x08][factory=0x101:i32][event_type:i32][source:i32=0][weapon_id:i32]
  * 17 bytes total. weapon_id is the system that lets go: phasers or tractor beams. */
 int bc_build_stop_firing(u8 *buf, int buf_size, i32 weapon_id);
+
+/* StartWarp (0x10): the ship warps to the set of this module ("Systems.Biranu.Biranu1"),
+ * to arrive at `out`, `seconds` later. 0: too long a name, or no room. */
+int bc_build_start_warp(u8 *buf, int buf_size, i32 object_id, const char *module,
+                        bc_vec3_t out, f32 seconds);
 
 /* StartFiring (0x07) of a weapon system at a ship, aimed at its middle. */
 int bc_build_start_firing(u8 *buf, int buf_size, i32 weapon_id, i32 target_id);

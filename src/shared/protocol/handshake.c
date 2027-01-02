@@ -151,7 +151,7 @@ int bc_ui_collision_build(u8 *buf, int buf_size, bool collision_enabled)
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
-    if (!bc_buf_write_u8(&b, BC_OP_UI_SETTINGS)) return -1;
+    if (!bc_buf_write_u8(&b, BC_OP_COLLISION_SETTING)) return -1;
     if (!bc_buf_write_bit(&b, collision_enabled)) return -1;
 
     return (int)b.pos;
@@ -176,14 +176,15 @@ int bc_delete_player_ui_build(u8 *buf, int buf_size,
     /* Wire format (18 bytes, from stock dedi trace):
      *   [0x17]                 opcode (1 byte)
      *   [factory:i32]          factory class ID, always 0x00000866 (4 bytes LE)
-     *   [event_code:i32]       0x008000F1 (join) or 0x00060005 (disconnect)
+     *   [event_code:i32]       0x008000F1 (a new player). Nothing is sent so for a
+     *                          leaver: that is 0x18
      *   [src_obj_id:i32]       source object ID (4 bytes LE)
      *   [tgt_obj_id:i32]       target object ID (4 bytes LE)
-     *   [wire_peer_id:u8]      0-based game slot (1 byte) */
+     *   [wire_peer_id:u8]      the player's network number (1 byte) */
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
-    if (!bc_buf_write_u8(&b, BC_OP_DELETE_PLAYER_UI)) return -1;
+    if (!bc_buf_write_u8(&b, BC_OP_PLAYER_JOINED)) return -1;
     if (!bc_buf_write_i32(&b, (i32)BC_FACTORY_DELETE_PLAYER_UI)) return -1;
     if (!bc_buf_write_i32(&b, event_code)) return -1;
     if (!bc_buf_write_i32(&b, src_obj_id)) return -1;
@@ -211,7 +212,7 @@ int bc_delete_player_anim_build(u8 *buf, int buf_size,
     int total = 5 + name_len;  /* opcode + u32 len + name bytes */
     if (total > buf_size) return -1;
 
-    buf[0] = BC_OP_DELETE_PLAYER_ANIM;
+    buf[0] = BC_OP_PLAYER_LEFT;
     buf[1] = (u8)(name_len & 0xFF);
     buf[2] = (u8)((name_len >> 8) & 0xFF);
     buf[3] = 0;

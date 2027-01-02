@@ -25,6 +25,7 @@ typedef struct {
     bool      active;
     int       shooter_slot;
     u8        net_type;         /* what kind of projectile, as clients number them */
+    bool      pulse;            /* a pulse cannon's bolt, not a tube's torpedo */
     /* Who fired it and where, as they were then: a player who joins is told this,
      * whatever has become of the shooter. No system: nobody can be told of it. */
     i32       shooter_ship;
@@ -66,9 +67,10 @@ typedef bool (*bc_torpedo_target_fn)(i32 target_id, bc_vec3_t aim,
                                       void *user_data);
 
 /* Does a torpedo of this player, flying in this place, meet a ship between from and
- * to? If so, give the ship and the point. */
-typedef bool (*bc_torpedo_meet_fn)(int shooter_slot, u8 place, bc_vec3_t from,
-                                    bc_vec3_t to, i32 *out_id,
+ * to? If so, give the ship and the point. Never the ship that fired it (shooter_ship,
+ * its number; -1 unknown): the player may have left it behind. */
+typedef bool (*bc_torpedo_meet_fn)(int shooter_slot, i32 shooter_ship, u8 place,
+                                    bc_vec3_t from, bc_vec3_t to, i32 *out_id,
                                     bc_vec3_t *out_point, void *user_data);
 
 /* Called when a torpedo hits a ship. Returns the damage it flies on with: what got

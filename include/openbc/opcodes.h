@@ -42,18 +42,18 @@
 #define BC_OP_SUBSYS_STATUS        0x0A  /* Subsystem status update */
 #define BC_OP_ADD_REPAIR_LIST      0x0B  /* Add to crew repair list */
 #define BC_OP_CLIENT_EVENT         0x0C  /* Generic event forward (preserve=0) */
-#define BC_OP_PYTHON_EVENT2        0x0D  /* Python event dispatch (variant) */
+#define BC_OP_TARGET_CHANGED       0x0D  /* The player took another target */
 #define BC_OP_START_CLOAK          0x0E  /* Start cloaking */
 #define BC_OP_STOP_CLOAK           0x0F  /* Stop cloaking */
 #define BC_OP_START_WARP           0x10  /* Enter warp speed */
 #define BC_OP_REPAIR_PRIORITY      0x11  /* Repair list priority ordering */
 #define BC_OP_SET_PHASER_LEVEL     0x12  /* Phaser power/intensity setting */
-#define BC_OP_HOST_MSG             0x13  /* Host-specific message */
+#define BC_OP_SELF_DESTRUCT        0x13  /* A client destroys its own ship */
 #define BC_OP_DESTROY_OBJ          0x14  /* Destroy object */
 #define BC_OP_COLLISION_EFFECT     0x15  /* Collision damage relay (C->S, host processes) */
-#define BC_OP_UI_SETTINGS          0x16  /* UI settings sync */
-#define BC_OP_DELETE_PLAYER_UI     0x17  /* Delete player UI elements */
-#define BC_OP_DELETE_PLAYER_ANIM   0x18  /* Delete player animations */
+#define BC_OP_COLLISION_SETTING    0x16  /* Whether collisions damage */
+#define BC_OP_PLAYER_JOINED        0x17  /* A new player is here (an event) */
+#define BC_OP_PLAYER_LEFT          0x18  /* A player has left: their name */
 #define BC_OP_TORPEDO_FIRE         0x19  /* Torpedo fired */
 #define BC_OP_PULSE_FIRE            0x1A  /* Pulse weapon fired: a bolt that flies */
 #define BC_OP_TORP_TYPE_CHANGE     0x1B  /* Torpedo type changed */
@@ -62,7 +62,7 @@
 #define BC_OP_REQUEST_OBJ          0x1E  /* Request object data */
 #define BC_OP_ENTER_SET            0x1F  /* Enter game set (scene) */
 /* 0x20-0x28 are NetFile opcodes, not game opcodes */
-#define BC_OP_EXPLOSION            0x29  /* Explosion effect */
+#define BC_OP_HULL_HOLE            0x29  /* A hole in a hull; changes no health */
 #define BC_OP_NEW_PLAYER_IN_GAME   0x2A  /* New player has joined the game */
 
 /* === NetFile / Checksum Opcodes (0x20-0x28) ===
@@ -74,7 +74,7 @@
 #define BC_OP_VERSION_MISMATCH     0x23  /* Refused: the host has version [len:u16][text] */
 #define BC_OP_FILE_TRANSFER        0x25  /* File transfer data */
 #define BC_OP_FILE_TRANSFER_ACK    0x27  /* File transfer acknowledgment */
-#define BC_OP_UNKNOWN_28           0x28  /* Unknown NetFile opcode */
+#define BC_OP_NO_FILES_LEFT        0x28  /* No files left to send */
 
 /* === Python Message Opcodes ===
  * Offset from MAX_MESSAGE_TYPES (0x2B).
@@ -173,10 +173,6 @@
  * are in use is bc_ship_slots() (server_state.h), and that is what is gone through. */
 #define BC_MORE_SHIPS              64
 #define BC_SHIP_SLOTS              (BC_BASE_SLOT + 1 + BC_MORE_SHIPS)
-/* MissionInit (0x35) tells the clients the player limit: 8, the original's menu
- * default, or the server's own where it takes more. */
-#define BC_MISSION_INIT_PLAYER_LIMIT 8
-
 /* Opcode name lookup (returns static string, NULL for unknown) */
 const char *bc_opcode_name(int opcode);
 

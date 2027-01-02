@@ -13,11 +13,12 @@
 
 /* What a story mission has and a multiplayer mission does not: sequences, lines, goals and
  * cutscenes. A sequence is a list of ours, gone through by the server's clock. What it shows
- * is sent to the players, whose own game has the words, the voice and the camera. */
+ * is sent to the players, whose own game has the words, the voice and the camera.
+ * A mission of a multiplayer mode has of all this only one thing: it calls itself later. */
 
 enum { MANY_ACTIONS = 1024, MANY_NAMES = 64, MANY_DATABASES = 16, MANY_EVENTS = 64,
        MANY_ARGS = 6, STARTS_A_TICK = 32,
-       MANY_PLACES = 192, MANY_REGIONS = 16, MANY_GOALS = 16 };
+       MANY_PLACES = 192, MANY_REGIONS = 160, MANY_GOALS = 16 };
 #define STEPS_A_TICK 100000u        /* what starts its script actions in a tick, together */
 #define LINE_TAKES 4.0f             /* seconds; a voice's length is not the server's to know */
 #define ANSWER_WITHIN 60.0f         /* an action that is to say when it is done, and does not */
@@ -27,7 +28,7 @@ enum { MANY_ACTIONS = 1024, MANY_NAMES = 64, MANY_DATABASES = 16, MANY_EVENTS = 
 enum { TELL_LINE = 1, TELL_GOAL_ADD, TELL_GOAL_DONE, TELL_CUTSCENE, TELL_CUTSCENE_END, TELL_WORDS };
 
 typedef enum { FREE_SLOT, BUILT, PENDING, DUE, RUNNING, DONE } state_t;
-typedef enum { A_SEQUENCE, A_SCRIPT, A_LINE, A_NOTHING } kind_t;
+typedef enum { A_SEQUENCE, A_SCRIPT, A_LINE, A_NOTHING, A_WARP } kind_t;
 
 typedef struct {
     u8 state, kind;
@@ -39,6 +40,8 @@ typedef struct {
     char line[64], speaker[32], database[96];
     bool queued;                    /* one of those that play one after another */
     char group[24];                 /* the name it was registered under, to be ended by */
+    f32 delay_warp;                 /* how long its warp takes */
+    i32 ship;                       /* the one that warps; module and place: line and database */
 } action;
 
 typedef struct { u32 action; py_val event; } waiting_event;
@@ -46,13 +49,18 @@ typedef struct { u32 action; py_val event; } waiting_event;
 static struct {
     bool on;
     py_vm *vm;
+    char own[96];                   /* the mission's module */
+    int used;                       /* so many of the actions are not free */
     u32 numbers, steps, queued;     /* queued: the last of those that play one after another */
     action actions[MANY_ACTIONS];
     char names[MANY_NAMES][32];
     char databases[MANY_DATABASES][96];
     waiting_event events[MANY_EVENTS];
-    bool broken;
+    bool broken, said;
     i32 lead;                       /* the player whose ship is "the player" */
+    i32 named;                      /* the ship that is called "player" */
+    int place;                      /* where the players are, as the lead's ship last arrived */
+    char home[24];                  /* the region of place 0, as the mission names it */
     bool starting;                  /* its Initialize runs and has made no player yet */
     int mission_text;               /* the mission's own text file: one more than its number */
     u32 left_out;                   /* a bit for each of LEFT_OUT that has been said */
@@ -134,7 +142,7 @@ static int g_place_count, g_region_count;
 
 /* The lead stays while connected; after that whoever has been here longest. While the lead
  * has no ship, another captain's stands in. NULL: no captain has one. */
-static const bc_script_ship_t *players_ship(void)
+static const bc_script_ship_t *choose_ship(void)
 {
     const bc_script_ship_t *lead = NULL, *stands_in = NULL, *next = NULL;
     for (int i = 0; i < BC_SCRIPT_SHIPS; i++) {
@@ -157,6 +165,19 @@ static const bc_script_ship_t *players_ship(void)
     return lead->state == HERE || !stands_in ? lead : stands_in;
 }
 
+/* The mission's scripts know it as "player"; the one that was is its captain's again. */
+static const bc_script_ship_t *players_ship(void)
+{
+    const bc_script_ship_t *s = choose_ship();
+    if (!s || s->id == g_s.named) return s;
+    bc_script_ship_t *was = bc_script_ship_by_id(g_s.named);
+    if (was && was->player > 0) snprintf(was->name, sizeof(was->name), "%s", g_peers.peers[was->slot].name);
+    bc_script_ship_t *now = bc_script_ship_by_id(s->id);
+    if (now) snprintf(now->name, sizeof(now->name), "player");
+    g_s.named = s->id;
+    return s;
+}
+
 /* A mission that finds a player before it made one takes it that the mission before it
  * left one there, and waits for a warp instead of opening. */
 FN(get_player) { IDLE; return g_s.starting ? py_none() : bc_script_a_ship(vm, players_ship()); }
@@ -177,6 +198,7 @@ static action *arg_action(const py_val *arg, int n, int i)
     return i < n && py_host_type(arg[i]) == &ACTION ? self_of(arg[i]) : NULL;
 }
 
+static void away(u32 number);
 static action *new_action(kind_t kind)
 {
     for (u32 tried = 0; tried < MANY_ACTIONS; tried++) {
@@ -187,7 +209,19 @@ static action *new_action(kind_t kind)
         a->state = BUILT;
         a->kind = (u8)kind;
         a->number = number;
+        g_s.used++;
         return a;
+    }
+    /* A server of a mode runs for days: there, the oldest that was made and never played makes room. */
+    const action *oldest = NULL;
+    for (int i = 0; i < MANY_ACTIONS && !g_s.on; i++) {
+        const action *a = &g_s.actions[i];
+        if (a->state == BUILT && !a->parent && (!oldest || g_s.numbers - a->number > g_s.numbers - oldest->number))
+            oldest = a;
+    }
+    if (oldest) {
+        away(oldest->number);
+        return new_action(kind);
     }
     bc_script_story_failed("room for more actions that are not over");
     return NULL;
@@ -244,7 +278,7 @@ FN(completed)
 }
 FN(add_completed_event)
 {
-    const action *a = self_of(self);
+    const action *a = g_s.on ? self_of(self) : NULL;
     int i = 0;
     while (i < MANY_EVENTS && g_s.events[i].action) i++;
     if (a && n && i < MANY_EVENTS)
@@ -257,6 +291,38 @@ FN(add_completed_event)
 FN(nothing_to_do) { IDLE; return py_none(); }
 FN(object_id) { IDLE; return py_int(py_host_id(self)); }
 
+#define MOST_WARP_SECONDS 60.0f
+/* WarpSequence_Create(ship, set's module, seconds, placement) */
+FN(new_warp)
+{
+    (void)self;
+    const bc_script_ship_t *s = n ? bc_script_ship_of(vm, arg[0]) : NULL;
+    if (!s) return n ? nothing() : py_none();
+    action *a = new_action(A_WARP);
+    if (a) {
+        a->ship = s->id;
+        snprintf(a->database, sizeof(a->database), "%s", n > 1 ? py_text(arg[1]) : "");
+        /* it goes to the players' games: a real number of seconds, and no ship stays in warp for ever */
+        const double seconds = n > 2 ? py_number(arg[2], 5.0) : 5.0;
+        a->delay_warp = !(seconds >= 0.0) ? 5.0f : seconds > MOST_WARP_SECONDS ? MOST_WARP_SECONDS
+                                                                              : (f32)seconds;
+        snprintf(a->line, sizeof(a->line), "%s", n > 3 && arg[3].kind == PY_STR ? py_text(arg[3]) : "");
+    }
+    return handle_of(vm, a);
+}
+/* warp.AddActionAfterWarp(action, delay): it starts once the ship has arrived */
+FN(after_warp)
+{
+    (void)vm;
+    const action *warp = self_of(self);
+    action *a = arg_action(arg, n, 0);
+    if (warp && warp->kind == A_WARP && a && a->state == BUILT && !a->parent) {
+        a->after = (i32)warp->number;
+        a->delay = real(arg, n, 1);
+        a->state = PENDING;
+    }
+    return py_none();
+}
 static py_val action_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -264,9 +330,11 @@ static py_val action_attr(py_vm *vm, py_val self, const char *name)
         { "Completed", completed }, { "AddCompletedEvent", add_completed_event },
         { "SetSkippable", nothing_to_do }, { "Skippable", nothing_to_do },
         { "SetUseRealTime", nothing_to_do }, { "SetDestroyOnCompletion", nothing_to_do },
-        { "GetObjID", object_id },
+        { "GetObjID", object_id }, { "AddActionAfterWarp", after_warp },
+        { "SetEventDestination", nothing_to_do },
     };
-    return FIND(LIST);
+    const py_val v = FIND(LIST);
+    return v.kind || g_s.on || name[0] == '_' ? v : py_native_named(vm, "of a scene", nothing_to_do, py_none());
 }
 
 FN(new_sequence) { IDLE; return handle_of(vm, new_action(A_SEQUENCE)); }
@@ -291,7 +359,9 @@ FN(new_script_action)
 {
     (void)self;
     action *a = new_action(A_SCRIPT);
-    if (a && n >= 2) {
+    /* Of a mode only its own functions: the others move a camera nobody looks through. */
+    if (a && !g_s.on && (n < 2 || strcmp(py_text(arg[0]), g_s.own))) a->kind = A_NOTHING;
+    else if (a && n >= 2) {
         a->module = arg[0];
         a->function = arg[1];
         for (int i = 2; i < n && a->count < MANY_ARGS; i++) a->args[a->count++] = arg[i];
@@ -312,11 +382,13 @@ FN(say_line)
              g_s.names[who]);
     return py_none();
 }
+/* No bridge officer has a menu here. The scripts ask for it and go on without. */
+FN(no_menu) { IDLE; bc_script_story_left_out(STORY_ORDERS); return py_none(); }
 static py_val character_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "SayLine", say_line },
         { "GetObjID", object_id }, { "SetLocation", nothing_to_do },       /* for the eye */
-        { "SetCharacterName", nothing_to_do },
+        { "SetCharacterName", nothing_to_do }, { "GetMenu", no_menu },
     };
     return FIND(LIST);
 }
@@ -470,6 +542,64 @@ static bool shown_not_run(const action *a)
     return true;
 }
 
+/* Where the players are: the lead captain's ship says, whatever the server's map calls it. */
+static int players_place(void) { return g_s.place; }
+/* The players' region goes where the lead captain's ship goes: the mission hears it leave
+ * its set when the warp begins, and enter the other when it has arrived. */
+/* the ship, unless it has burned out and its seat is another's by now */
+static bool still_there(const bc_script_ship_t *s)
+{
+    return s && g_peers.peers[s->slot].ship.alive && g_peers.peers[s->slot].ship.object_id == s->id;
+}
+static void goes_with(int place)
+{
+    if (place >= BC_MAX_PLACES) return;
+    g_s.place = place;
+    snprintf(g_s.region, sizeof(g_s.region), "%s",
+             place ? bc_world_place_name(&g_world, (u8)place) : g_s.home);
+}
+/* Who warps: the mission hears the lead captain and the computer's ships leave their set when
+ * the warp begins, and enter the other when it is over. */
+static void follow_warps(void)
+{
+    const bc_script_ship_t *lead = g_s.starting ? NULL : players_ship();
+    for (int i = 0; !g_s.starting && i < BC_SCRIPT_SHIPS; i++) {
+        bc_script_ship_t *s = &g_script_ships[i];
+        const bc_peer_t *p = &g_peers.peers[s->slot];
+        if (!still_there(s) || (s->player > 0 && s != lead) || !p->has_ship) continue;
+        const bool warping = p->ship.place == BC_PLACE_WARPING;
+        if (warping && !s->in_warp) {
+            s->in_warp = true;
+            bc_script_ship_left(s);
+        } else if (!warping) {
+            /* the players' region goes where the lead's ship goes, also to another lead's */
+            const bool arrived = s->in_warp || (s == lead && p->ship.place != g_s.place);
+            s->in_warp = false;
+            if (!arrived) continue;
+            if (s == lead) goes_with(p->ship.place);
+            bc_script_ship_arrived(s);
+        }
+    }
+}
+/* A computer ship's warp: where the mission put a place of that name, else where it is. */
+static bool start_warp(action *a)
+{
+    const bc_script_ship_t *s = bc_script_ship_by_id(a->ship);
+    if (!still_there(s) || s->player > 0) return false;     /* a player's own game warps their ship */
+    const bc_ship_state_t *ship = &g_peers.peers[s->slot].ship;
+    const char *dot = strrchr(a->database, '.'), *region = dot ? dot + 1 : a->database;
+    /* the players' region is where their ship is, whatever the server's map calls it */
+    const int to = !strcmp(region, g_s.region) ? players_place() : -1;
+    bc_vec3_t at = ship->pos, fwd = ship->fwd, up = ship->up;
+    bc_script_story_place(region, a->line, &at, &fwd, &up);
+    return bc_server_warp_ship(s->slot, a->database, to, at, fwd, up, a->delay_warp);
+}
+static bool on_its_way(i32 id)
+{
+    const bc_script_ship_t *s = bc_script_ship_by_id(id);
+    return still_there(s) && g_peers.peers[s->slot].ship.place == BC_PLACE_WARPING;
+}
+
 static void start(action *a)
 {
     a->state = RUNNING;
@@ -477,10 +607,12 @@ static void start(action *a)
         for (int i = 0; i < MANY_ACTIONS; i++)
             if (g_s.actions[i].state == BUILT && g_s.actions[i].parent == (i32)a->number)
                 g_s.actions[i].state = PENDING;
+    } else if (a->kind == A_WARP) {
+        if (!start_warp(a)) a->state = DONE;
     } else if (a->kind == A_LINE) {
         tell(TELL_LINE, 3, a->database, a->line, a->speaker);
         a->at = g_game_time + LINE_TAKES;
-    } else if (a->kind == A_NOTHING || shown_not_run(a)) {
+    } else if (a->kind == A_NOTHING || (g_s.on && shown_not_run(a))) {
         a->state = DONE;
     } else {
         py_val module, function, result, given[1 + MANY_ARGS];
@@ -491,9 +623,14 @@ static void start(action *a)
                         py_get(g_s.vm, module, py_text(a->function), &function) &&
                         py_call(g_s.vm, function, given, 1 + a->count, &result);
         g_s.steps += py_steps(g_s.vm);
-        if (!ok) {
+        if (!ok && g_s.on) {
             bc_script_story_failed(py_error(g_s.vm));
             return;
+        }
+        if (!ok) {
+            if (!g_s.said) LOG_WARN("script", "What the mission put off failed (said once): %s", py_error(g_s.vm));
+            g_s.said = true;
+            result = py_none();
         }
         /* It may have ended all of this itself. */
         if (of_number(number) != a || a->state != RUNNING) return;
@@ -527,12 +664,14 @@ static void away(u32 number)
             away(g_s.actions[i].number);
     for (int i = 0; i < MANY_EVENTS; i++)           /* nobody is told of one that never was over */
         if (g_s.events[i].action == number) g_s.events[i].action = 0;
+    if (of_number(number)) g_s.used--;
     g_s.actions[number % MANY_ACTIONS].state = FREE_SLOT;
 }
 
 void bc_script_story_tick(void)
 {
-    if (!g_s.on || g_s.broken) return;
+    if (g_s.on && !g_s.broken) follow_warps();
+    if (!g_s.used || g_s.broken) return;
     int starts = 0;
     g_s.steps = 0;
     for (bool moved = true; moved && !g_s.broken;) {
@@ -556,7 +695,8 @@ void bc_script_story_tick(void)
                 }
                 break;
             case RUNNING:
-                if (a->kind == A_SEQUENCE ? !has_more(a) : a->at <= g_game_time) a->state = DONE;
+                if (a->kind == A_SEQUENCE ? !has_more(a)
+                    : a->kind == A_WARP ? !on_its_way(a->ship) : a->at <= g_game_time) a->state = DONE;
                 break;
             default:
                 break;
@@ -582,6 +722,7 @@ void bc_script_story_start(py_vm *vm, const char *mission)
     g_place_count = g_region_count = 0;
     g_s.vm = vm;
     g_s.on = strncmp(mission, "Multiplayer.", 12) != 0;
+    snprintf(g_s.own, sizeof(g_s.own), "%s", mission);
 }
 
 bool bc_script_story_on(void) { return g_s.on; }
@@ -595,7 +736,7 @@ u32 bc_script_story_steps(void)
 
 void bc_script_story_hold(py_vm *vm)
 {
-    for (int i = 0; g_s.on && i < MANY_ACTIONS; i++) {
+    for (int i = 0; g_s.used && i < MANY_ACTIONS; i++) {
         const action *a = &g_s.actions[i];
         if (a->state == FREE_SLOT || a->kind != A_SCRIPT) continue;
         if (a->module.kind) py_hold(vm, a->module);
@@ -621,17 +762,57 @@ static py_val a_region(py_vm *vm, const char *name)
         if (i == MANY_REGIONS) return py_raise(vm, "RuntimeError", "too many regions");
         snprintf(g_regions[g_region_count++], sizeof(g_regions[0]), "%s", name);
     }
-    return !strcmp(g_regions[i], g_world.name) ? bc_script_the_set(vm) : py_host_obj(vm, &REGION, i, 0);
+    /* The server's own set goes with the players: it is the map's only while they are there. */
+    return !strcmp(g_regions[i], g_world.name) && players_place() == 0 ? bc_script_the_set(vm)
+                                                                       : py_host_obj(vm, &REGION, i, 0);
+}
+static int place_of_region(const char *region)
+{
+    if (!strcmp(region, bc_script_story_players_region())) return players_place();
+    if (!strcmp(region, g_s.home)) return 0;        /* where the mission began */
+    const int place = bc_world_place(&g_world, region, (int)strlen(region));
+    return place >= 0 && place < BC_MAX_PLACES ? place : -1;
+}
+bool bc_script_story_in_players(int place) { return place == players_place(); }
+int bc_script_story_players_place(void) { return players_place(); }
+py_val bc_script_story_set_of(py_vm *vm, int place)
+{
+    if (place == players_place()) return a_region(vm, bc_script_story_players_region());
+    return place < BC_MAX_PLACES ? a_region(vm, bc_world_place_name(&g_world, (u8)place)) : py_none();
 }
 FN(region_name) { IDLE; return py_str(vm, g_regions[py_host_id(self) % MANY_REGIONS]); }
-FN(nothing_there) { IDLE; return py_none(); }       /* no ship is made where the players are not */
+/* pRegion.GetObject(name), for a region the players are not in */
+FN(region_object)
+{
+    IDLE;
+    const int place = place_of_region(g_regions[py_host_id(self) % MANY_REGIONS]);
+    const bc_script_ship_t *s = n ? bc_script_ship_named(py_text(arg[0])) : NULL;
+    return place >= 0 && s && g_peers.peers[s->slot].ship.place == place ? bc_script_a_ship(vm, s) : py_none();
+}
+/* pRegion.IsLocationEmptyTG(...): in a region the server has no place for, nothing is */
+FN(region_is_empty)
+{
+    IDLE;
+    const int place = place_of_region(g_regions[py_host_id(self) % MANY_REGIONS]);
+    return place < 0 ? py_int(1) : bc_script_place_is_free(vm, arg, n, place);
+}
+/* the orders of a ship in any region ask for it */
+FN(region_space) { IDLE; return bc_script_space(vm); }
 static py_val region_attr(py_vm *vm, py_val self, const char *name)
 {
-    static const entry LIST[] = { { "GetName", region_name } };
+    static const entry LIST[] = { { "GetName", region_name }, { "GetProximityManager", region_space } };
+    const char *region = g_regions[py_host_id(self) % MANY_REGIONS];
     const py_val own = FIND(LIST);
     py_val v;
-    if (own.kind || strcmp(g_regions[py_host_id(self) % MANY_REGIONS], bc_script_story_players_region()))
-        return own.kind || strcmp(name, "GetObject") ? own : py_native(vm, "GetObject", nothing_there, self);
+    if (own.kind) return own;
+    if (strcmp(region, bc_script_story_players_region())) {
+        if (!strcmp(name, "IsLocationEmptyTG")) return py_native(vm, "IsLocationEmptyTG", region_is_empty, self);
+        if (!strcmp(name, "GetObject")) return py_native(vm, "GetObject", region_object, self);
+        /* where the mission began, its ships' orders go on as when the players were there */
+        /* anywhere, they look for what is coming at them */
+        return (!strcmp(region, g_s.home) || !strcmp(name, "GetClassObjectList")) &&
+               py_get(vm, bc_script_the_set(vm), name, &v) ? v : own;
+    }
     /* The players' own, though not named as the map is: it has all the set has. */
     return py_get(vm, bc_script_the_set(vm), name, &v) ? v : nothing();
 }
@@ -645,10 +826,10 @@ FN(setup_region)
     return a_region(vm, dot ? dot + 1 : module);
 }
 
-bool bc_script_story_elsewhere(py_val set)
+int bc_script_story_place_of(py_val set)
 {
-    return py_host_type(set) == &REGION &&
-           strcmp(g_regions[py_host_id(set) % MANY_REGIONS], bc_script_story_players_region());
+    if (py_host_type(set) == &REGION) return place_of_region(g_regions[py_host_id(set) % MANY_REGIONS]);
+    return g_s.on ? players_place() : -2;              /* the server's set: where the players are */
 }
 
 const char *bc_script_story_region_of(py_val set)
@@ -660,8 +841,12 @@ const char *bc_script_story_region_of(py_val set)
  * what it says is which region they play in. */
 FN(create_player_ship)
 {
-    if (n > 1 && py_host_type(arg[1]) == &REGION)
+    /* Only the first says where: a mission may make "the player" anew, and the players are
+     * then wherever the lead captain has taken them. */
+    if (!g_s.home[0] && n > 1 && py_host_type(arg[1]) == &REGION) {
         snprintf(g_s.region, sizeof(g_s.region), "%s", g_regions[py_host_id(arg[1]) % MANY_REGIONS]);
+        snprintf(g_s.home, sizeof(g_s.home), "%s", g_s.region);
+    }
     g_s.starting = false;
     return get_player(vm, self, arg, n);
 }
@@ -741,6 +926,8 @@ FN(setup_character)
     const int i = name_number(g_s.names[0], MANY_NAMES, sizeof(g_s.names[0]), dot ? dot + 1 : module);
     return i < 0 ? py_none() : py_host_obj(vm, &CHARACTER, i, 0);
 }
+/* Nothing is looked for in a warp's way: it goes. */
+FN(warp_obstacles) { IDLE; return py_list(vm, NULL, 0); }
 FN(game_over) { IDLE; mission_over(); return py_none(); }
 FN(delete_all_goals)
 {
@@ -811,10 +998,10 @@ py_val bc_script_story_app(py_vm *vm, const char *name)
         { "CharacterAction_Create", new_character_action },
         { "CharacterClass_GetObject", get_character }, { "Game_GetCurrentPlayer", get_player },
         { "Waypoint_Create", new_place }, { "TGActionManager_RegisterAction", register_action },
-        { "TGActionManager_KillActions", kill_actions },
+        { "TGActionManager_KillActions", kill_actions }, { "WarpSequence_Create", new_warp },
     };
     py_val self = py_none();
-    if (!g_s.on) return nothing();
+    if (!g_s.on) return !strcmp(name, "TGSequence_Create") || !strcmp(name, "TGScriptAction_Create") ? FIND(LIST) : nothing();
     if (!strcmp(name, "CharacterAction")) return py_host_obj(vm, &CHARACTER_ACTION, 0, 0);
     if (!strcmp(name, "g_kTGActionManager")) return py_host_obj(vm, &ACTION_MANAGER, 0, 0);
     if (!strcmp(name, "Game")) return py_host_obj(vm, &DIFFICULTIES, 0, 0);
@@ -831,14 +1018,14 @@ bool bc_script_story_hears(const char *event)
 {
     static const char *const RAISED[] = {
         "ET_CLOAK_COMPLETED", "ET_DECLOAK_BEGINNING", "ET_DELETE_OBJECT_PUBLIC", "ET_ENTERED_SET",
-        "ET_EXITED_SET", "ET_NETWORK_DELETE_PLAYER", "ET_NETWORK_MESSAGE_EVENT", "ET_NEW_PLAYER_IN_GAME",
+        "ET_EXITED_SET", "ET_EXITED_WARP", "ET_NETWORK_DELETE_PLAYER", "ET_NETWORK_MESSAGE_EVENT", "ET_NEW_PLAYER_IN_GAME",
         "ET_OBJECT_CREATED_NOTIFY", "ET_OBJECT_DESTROYED", "ET_OBJECT_EXPLODING", "ET_OBJECT_GROUP_CHANGED",
         "ET_OBJECT_GROUP_OBJECT_ENTERED_SET", "ET_OBJECT_GROUP_OBJECT_EXITED_SET", "ET_SUBSYSTEM_DISABLED",
         "ET_SUBSYSTEM_OPERATIONAL", "ET_TARGET_WAS_CHANGED", "ET_TORPEDO_ENTERED_SET",
         "ET_TORPEDO_EXITED_SET", "ET_TORPEDO_FIRED", "ET_TORPEDO_RELOAD", "ET_WEAPON_HIT",
     };
     static const struct { const char *name; int what; } WITHOUT[] = {
-        { "ET_EXITED_WARP", STORY_WARP }, { "ET_WARP_BUTTON_PRESSED", STORY_WARP },
+        { "ET_WARP_BUTTON_PRESSED", STORY_WARP },
         { "ET_SENSORS_SHIP_IDENTIFIED", STORY_SENSORS }, { "ET_SENSORS_SHIP_FAR_PROXIMITY", STORY_SENSORS },
         { "ET_FRIENDLY_FIRE_REPORT", STORY_FRIENDLY_FIRE }, { "ET_FRIENDLY_FIRE_GAME_OVER", STORY_FRIENDLY_FIRE },
         { "ET_WEAPON_FIRED", STORY_FIRING }, { "ET_HAIL", STORY_ORDERS }, { "ET_COMMUNICATE", STORY_ORDERS },
@@ -873,7 +1060,7 @@ py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
     static const entry LIST[] = {
         { "QueueActionToPlay", queue_action }, { "GetPlayer", get_player }, { "AddGoal", add_goal }, { "RemoveGoal", remove_goal },
         { "SetupSpaceSet", setup_region }, { "SetupBridgeSet", setup_bridge_set },
-        { "SetupCharacter", setup_character }, { "CreatePlayerShip", create_player_ship }, { "MakeSubsystemsInvincible", protect }, { "SetupFriendlyFire", friendly_fire }, { "SetTotalTorpsAtStarbase", starbase_stock }, { "SaveGame", save_game }, { "GameOver", game_over }, { "DeleteAllGoals", delete_all_goals },
+        { "SetupCharacter", setup_character }, { "CreatePlayerShip", create_player_ship }, { "MakeSubsystemsInvincible", protect }, { "SetupFriendlyFire", friendly_fire }, { "SetTotalTorpsAtStarbase", starbase_stock }, { "SaveGame", save_game }, { "GameOver", game_over }, { "GrabWarpObstaclesFromSet", warp_obstacles }, { "DeleteAllGoals", delete_all_goals },
         { "DeleteQueuedActions", delete_queued }, { "ShutdownFriendlyFire", friendly_fire },
         { "ViewscreenWatchObject", watch_on_viewscreen }, { "GetPlayerSet", players_set },
     };

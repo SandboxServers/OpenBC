@@ -85,7 +85,7 @@ and offers nothing.
 
 After the last round, the server sends three messages, in this order:
 
-1. `[28]`, one byte. The original sends it here; what it means is unknown.
+1. `[28]`, one byte: the file transfer's "no files are left to send". The original sends it here too.
 2. Settings:
 
 ```text
@@ -128,7 +128,7 @@ never sends a `0x2A`, and never sends `0x17` with another event code.
 
 The server takes a player through: connecting, waiting (between rounds), checking, checking the last round, lobby,
 in game; or refused. Game messages other than the check answers and `0x27` are rejected before the lobby. Relays and
-broadcasts go to players in game, except a new ship, which also goes to players in the lobby
+broadcasts go to players in game, a new ship too; a player in the lobby gets the ships after their `0x2A`
 ([`peer.h`](../../include/openbc/peer.h)).
 
 ## Checks

@@ -1,0 +1,204 @@
+[
+ {
+  "version": 1,
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "about": "FIRE-03: every grouping a Sovereign offers, one after another, at a Sovereign 40 ahead: torpedo spreads of one, two and four, and the phaser settings.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 40 0",
+    "team": 0
+   },
+   "limits": {}
+  },
+  "steps": [
+   {
+    "do": "target Beta",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "spread 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 45,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "spread 2",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 45,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "spread 4",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 45,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "phasers 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 0",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 20,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "phasers 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 0",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 20,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "phasers 2",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 0",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 20,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]

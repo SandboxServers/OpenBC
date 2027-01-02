@@ -94,11 +94,12 @@ These events are serialized as opcode 0x06 and sent to all clients. They are fre
 
 **Authority**: SERVER generates these events. They are authoritative.
 
-### 7. Explosion Damage (Opcode 0x29)
+### 7. Holes in hulls (Opcode 0x29)
 
-When a ship dies, the server generates an Explosion message sent to all clients. This carries area-of-effect damage parameters (damage amount, blast radius, position) that clients apply to nearby ships.
+This message was long described here as a dying ship's blast. It draws a hole in a hull and changes no health
+([wire format](../wire-formats/explosion-wire-format.md)). The host sends it to a player who joins, and after a warp.
 
-**Authority**: SERVER generates and broadcasts. Clients apply the damage locally.
+**Authority**: SERVER generates; clients only draw.
 
 ---
 
@@ -146,9 +147,9 @@ Opcodes 0x07 through 0x12 and 0x1B are in the "event forward" group. For each:
 
 These include: StartFiring, StopFiring, SubsysStatus (shield toggle), AddToRepairList, StartCloak, StopCloak, StartWarp, RepairListPriority, SetPhaserLevel, TorpTypeChange.
 
-### 4. PythonEvent2 (Opcode 0x0D) — LOCAL ONLY
+### 4. TargetChanged (Opcode 0x0D) — LOCAL ONLY
 
-PythonEvent2 (opcode 0x0D) is processed **locally on the server only**. It is NOT relayed to other clients. The server deserializes the event and posts it to its local event system, but does not forward it.
+TargetChanged (opcode 0x0D) is processed **locally on the server only**. It is NOT relayed to other clients. The server deserializes the event and posts it to its local event system, but does not forward it.
 
 This is distinct from PythonEvent (0x06), which the server generates fresh copies of from its own simulation. See [tgmessage-routing.md](../protocol/tgmessage-routing.md) for details.
 
@@ -166,7 +167,7 @@ This is distinct from PythonEvent (0x06), which the server generates fresh copie
 | **Shield recharge** | YES — all peers recharge | Via StateUpdate (all six facings) | SERVER |
 | **PythonEvent generation** | YES — repair events + death events | YES — opcode 0x06 to all | SERVER |
 | **Ship physics** | NO — trusts client position data | YES — position relayed | CLIENT (own ship) |
-| **Explosion damage** | YES — generates opcode 0x29 | YES — broadcast to all | SERVER |
+| **Holes in hulls** | YES — keeps them | Opcode 0x29, to newcomers and after a warp | SERVER |
 
 ---
 
@@ -179,7 +180,7 @@ This is distinct from PythonEvent (0x06), which the server generates fresh copie
 3. **StateUpdate generation**: Round-robin subsystem health, position relay, dirty flags, 10-byte subsystem budget
 4. **Repair event broadcasting**: Three repair event types as PythonEvent (0x06)
 5. **Death detection**: When ship health reaches zero, generate ObjectExploding PythonEvent (0x06)
-6. **Explosion broadcasting**: Generate opcode 0x29 with damage parameters
+6. **Holes**: Send opcode 0x29 to newcomers, one for each hole
 
 ### Can Trust Clients
 

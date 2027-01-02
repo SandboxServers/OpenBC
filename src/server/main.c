@@ -1026,14 +1026,15 @@ int main(int argc, char **argv)
         }
     }
 
+    char unlisted[128] = "";    /* folders whose files the list cannot check */
     if (manifest_path) {
         if (bc_manifest_load(&g_manifest, manifest_path)) {
             g_manifest_loaded = true;
             bc_manifest_print_summary(&g_manifest);
-            if (!bc_manifest_has_multiplayer(&g_manifest))
-                LOG_WARN("init", "%s does not list scripts/Multiplayer: players may join "
-                         "with changed multiplayer scripts. Make it again with "
-                         "openbc-hash generate", manifest_path);
+            if (bc_manifest_unlisted(&g_manifest, unlisted, sizeof(unlisted)))
+                LOG_WARN("init", "%s does not list %s: players may join with changed "
+                         "files there. Make it again with openbc-hash generate",
+                         manifest_path, unlisted);
         } else {
             LOG_ERROR("init", "Failed to load manifest: %s", manifest_path);
             bc_log_shutdown();
@@ -1479,7 +1480,8 @@ int main(int argc, char **argv)
     if (g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
         g_system_table[g_system_index].key) {
         snprintf(g_info.system, sizeof(g_info.system), "%s",
-                 g_system_table[g_system_index].key);
+                 bc_rotation_listed_system(g_system_table[g_system_index].key,
+                                           g_system_table[g_system_index].name));
         snprintf(g_info.maptitle, sizeof(g_info.maptitle), "%s",
                  g_all_maps ? "All maps" : g_system_table[g_system_index].name);
     } else {
@@ -1541,7 +1543,10 @@ int main(int argc, char **argv)
            g_info.system, g_info.mapname);
     printf("Collision damage: %s\n", g_collision_dmg ? "on" : "off");
     printf("Score mode: %s\n", g_use_score_limit ? "score-limit" : "frag-limit");
-    printf("Checksum validation: %s\n", g_no_checksum ? "off (--no-checksum)" : "on");
+    if (!g_no_checksum && unlisted[0])
+        printf("Checksum validation: partial, not checked: %s\n", unlisted);
+    else
+        printf("Checksum validation: %s\n", g_no_checksum ? "off (--no-checksum)" : "on");
     if (g_registry_loaded) {
         printf("Damage authority: server (%d ships, %d projectiles)\n",
                g_registry.ship_count, g_registry.projectile_count);
@@ -1767,7 +1772,7 @@ int main(int argc, char **argv)
                     if (i < BC_BASE_SLOT || !bc_script_mission_flies(i, dt))
                         bc_ship_follow_tick(&p->ship, cls,
                                             bc_ship_engine_power(&p->ship, cls), dt);
-                    if (i < BC_BASE_SLOT && !bc_world_step(i, dt)) continue;
+                    if (!bc_world_step(i, dt)) continue;
 
                     /* Shield recharge */
                     bc_combat_shield_tick(&p->ship, cls, 1.0f, dt);
@@ -1825,6 +1830,7 @@ int main(int argc, char **argv)
                 bc_wrecks_tick();
                 bc_seat_wait_tick();
                 bc_updates_bounce(dt);
+                bc_script_ships_collide(dt);
 
                 bc_stel_part("us.world");
 

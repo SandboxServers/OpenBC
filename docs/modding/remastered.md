@@ -24,6 +24,9 @@ team1_ships = ["Galaxy", "Sovereign"]
 team2_ships = ["Warbird", "BirdOfPrey"]
 ```
 
+**Leave map 7 (Multi7) out.** The mod's script finds no free place for computer ships there, it seems because the sun covers the middle of the map.
+The original server stands still at the start; ours doesn't start and says so in its log.
+
 **Set a time limit.** Only the clock ends a round of this mode. The mod shows a kill limit too, but nothing in it ever
 looks at it. That is so on the original server as well, and we leave it as the mod has it.
 
@@ -35,7 +38,9 @@ empty server gets a new round with all ships: they fight on while nobody is ther
 with the original server as with ours. A full-screen game goes on into the next round. A game in a window stands still,
 with an error console open. Typing `resume` there and pressing Enter brings it back only sometimes; if it doesn't, its
 player has to close the game and join again. With eight-minute rounds and four ships a side, all four tries in full
-screen on OpenBC went on into the next round, and the one in a window stopped. We don't change the mod's script.
+screen on OpenBC went on into the next round, and the one in a window stopped. We don't change the mod's files. Where you
+offer [the players' file](../play/long-battles-file.md#the-end-of-a-round-with-bc-remastered), it keeps this error away
+from the games that take it.
 
 ## What was compared
 

@@ -146,7 +146,10 @@ void bc_ship_warp(bc_ship_state_t *ship, u8 to, f32 warp_time)
      * sends it every few seconds could not be hit at all. */
     if (ship->place != BC_PLACE_WARPING || warp_time + WARP_BESIDES < ship->warp_left)
         ship->warp_left = warp_time + WARP_BESIDES;
-    if (ship->place != BC_PLACE_WARPING) ship->warp_for = 0.0f;  /* a repeat: as before */
+    if (ship->place != BC_PLACE_WARPING) {                      /* a repeat: as before */
+        ship->warp_for = 0.0f;
+        ship->warp_from = ship->place;
+    }
     ship->place = BC_PLACE_WARPING;
     ship->warp_to = to;
     ship->arriving = ship->bodies_spare = ship->fly_left = 0.0f;

@@ -38,7 +38,7 @@ older design pages may describe things that aren't built.
 | Area | What's there |
 |---|---|
 | [Validation](validation/README.md) | How we compare with the original: [each check and its proof](validation/pages/README.md), [where it stands](validation/STATUS.md) |
-| [Testing](testing/README.md) | [Unit and integration tests](testing/unit-and-integration-tests.md), [comparing with the original](testing/compare-with-the-original.md), [building the lab](testing/build-the-lab.md), [what "proven" means](testing/what-proven-means.md) |
+| [Testing](testing/README.md) | [Unit and integration tests](testing/unit-and-integration-tests.md), [comparing with the original](testing/compare-with-the-original.md), [building the lab](testing/build-the-lab.md), [how we know a check is true](testing/how-we-know.md), [what "proven" means](testing/what-proven-means.md) |
 | [Contributing](contribute/README.md) | [Choose a contribution](contribute/README.md), [how to write these pages](contribute/docs-style.md) |
 | [Guides for contributors](guides/coding-patterns.md) | [Coding patterns](guides/coding-patterns.md), [portability](guides/cross-platform.md), [dependency pitfalls](guides/tech-stack-gotchas.md), [review process](guides/pr-review-process.md), [staged fights](guides/staged-fights.md), [test farm](guides/test-farm.md), [remote administration](guides/remote-administration.md) |
 | [Lab operations](operations/README.md) | Test machines, Mission Control and stored data |

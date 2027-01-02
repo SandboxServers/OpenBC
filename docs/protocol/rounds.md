@@ -36,11 +36,11 @@ The answer to "ready":
 [limit:u8, 255 none]
 ```
 
-The player limit byte is 8, or the number of seats for players and computer captains where that is more. The limit
+The player limit byte is the number of seats for players and computer captains, 8 by default. The limit
 counts kills, or tens of thousands of points when the score limit is on.
 
-Minutes is also 255 in a message that must not start a clock: a repeated "ready", and, where maps change, any message to
-a game without the clock part of [our file](handshake.md#the-servers-own-file), which is told the time left in chat.
+Minutes is also 255 in a message to a game without the clock part of [our file](handshake.md#the-servers-own-file) that must not
+start a clock: a repeated "ready", and, where maps change, any message; such a game is told the time left in chat.
 With `--all-maps` and the like, several `0x35` arrive, the last one for the map the player starts on. Some game modes
 add one byte, 0. With a mod's mission script, the script writes this message.
 

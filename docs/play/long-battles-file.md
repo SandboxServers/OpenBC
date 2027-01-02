@@ -10,6 +10,7 @@ except on a server with the single-player systems, which [can't be played withou
 | Round clock | After changes of map, the countdown on your screen races. | `--clock-fix`, which brings the torpedo part too |
 | Single-player systems | Not a mend: it puts the single-player game's star systems into your Set Course menu. | `--all-systems`, with `--torpedo-fix` |
 | Stations | Not a mend: it adds the Starbase 12 and Vesuvi systems with their stations, and [docking at Starbase 12](#docking-at-starbase-12). | `--stations`, with `--all-systems` |
+| Round end | In BC Remastered's AI Deathmatch, a game in a window can stop at an error console as a round ends. | Nothing of its own: it comes with any of the others where the mod needs it |
 
 They come in the same file and the same box, so you're asked once. The torpedo part has helped with BC Remastered
 ([long battles](../modding/remastered.md#long-battles)) and, tried once, with Orion Delta; the round clock part hasn't
@@ -144,6 +145,15 @@ Every copy of the file cures a freeze of the original game, whichever part the h
 in a window stops at an error console as you leave a game with a time limit: its countdown ticks once more after the
 clock is gone. The file takes the countdown off first. If you had an older copy, you're asked once more; take the new
 one and restart your game once.
+
+## The end of a round with BC Remastered
+
+In the mod's AI Deathmatch, a game run in a window can stop at an error console when a round ends. The game tells the
+mod's ship menu about a ship that is already gone, and the menu asks that ship what it is. With this part, such a notice
+is passed over. Every other notice goes to the mod as before, and no file of the mod is changed.
+
+A server puts this part in only when it runs a mod whose menu needs it. Without the file, play that mode in full screen:
+the error comes there too, but the game goes on.
 
 ## It stays on your PC
 

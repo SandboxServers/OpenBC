@@ -1,0 +1,120 @@
+[
+ {
+  "version": 1,
+  "about": "Control for NET-04: netbacklog version 2 without the freeze, for the score figure. Read as docs/validation/net04-rule.md says.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 1,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 3,
+    "at": "0 30 0",
+    "team": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {},
+  "tolerance_from": "docs/validation/net04-rule.md, set before the judged flights.",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Beta 0 Shield_Generator",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host hull Beta 600",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alert 2",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "target Beta",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "face Beta",
+    "watch": 4,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "chat before the stall",
+    "watch": 4,
+    "answer": "sent",
+    "look": "messages",
+    "events": []
+   },
+   {
+    "do": "fire primary 1",
+    "watch": 0.3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "players hurt messages",
+    "events": []
+   },
+   {
+    "do": "fire primary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "chat after the stall",
+    "watch": 6,
+    "answer": "sent",
+    "look": "messages",
+    "events": []
+   },
+   {
+    "do": "beta chat awake again",
+    "watch": 8,
+    "answer": "sent",
+    "look": "messages",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]

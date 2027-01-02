@@ -243,6 +243,7 @@ static u32 offered_parts(void)
     if (g_torpedo_fix) parts |= BC_FIX_TORPEDO;
     if (g_clock_fix) parts |= BC_FIX_TORPEDO | BC_FIX_CLOCK;
     if (g_required_parts) parts |= BC_FIX_TORPEDO | g_required_parts;
+    if (parts && bc_script_mission_menu_asks()) parts |= BC_FIX_MENUS;
     return parts;
 }
 
@@ -392,7 +393,7 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
 void bc_handle_file_received(int slot)
 {
     if (g_peers.peers[slot].state != PEER_CHECKSUMMING || g_fix[slot] != FIX_OFFERED) return;
-    const u8 completed = BC_OP_UNKNOWN_28;      /* the original's "no more files" */
+    const u8 completed = BC_OP_NO_FILES_LEFT;      /* the original's "no more files" */
     bc_queue_reliable(slot, &completed, 1);
     TEL("clientfix.received", slot, TEL_N("parts", offered_parts()));
     /* The box has been answered: from here on the game answers by itself again. */
@@ -643,8 +644,10 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     if (peer->state == PEER_REFUSED) return;
     if (peer->renamed && !first) return;     /* the old name does not come back */
     if (body && len >= 10) {
-        /* The name is set when the player joins and kept as it was, as in the
-         * original. The one exception is the "P<seat>" placeholder stored when a
+        /* The name is set when the player joins and kept as it was. The original's host
+         * takes a later one and tells the others (read in its source); a stock client
+         * sends one only after the host itself has renamed it, which the line above
+         * answers. The one exception is the "P<seat>" placeholder stored when a
          * client says it is ready before its name arrives: the first real name
          * replaces that, and from then on the name stays. */
         if (first || peer->unnamed) {
@@ -794,7 +797,8 @@ static bool send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const cha
         .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
         .system = t->system, .system_len = t->system_len,
         .shooter_ship = t->shooter_ship, .target = t->target_id,
-        .shooter_number = t->shooter_number, .aim = t->aim, .name = name };
+        .shooter_number = t->shooter_number, .aim = t->aim, .name = name,
+        .pulse = t->pulse };
     for (int s = 1; s < bc_ship_slots(); s++) {
         const bc_peer_t *p = &g_peers.peers[s];
         const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
@@ -1100,14 +1104,14 @@ void bc_torpedo_launched(int index, int shooter_slot)
     const bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     int len = 0;
     const u8 *system = bc_star_system_of(shooter, &len);
-    t->place = shooter->ship.place;
+    t->place = bc_shot_place(&shooter->ship);
+    t->shooter_ship = shooter->ship.object_id;  /* which it never meets */
     const i32 number = bc_player_id_of(&g_player_ids, shooter_slot);
     if (shooter_slot < BC_BASE_SLOT && !bc_is_valid_player_id(number)) return;
     t->shooter_number = (u8)number;     /* whose it is, also when they have left */
     if (!system || len > (int)sizeof(t->system)) return;
     memcpy(t->system, system, (size_t)len);
     t->system_len = (u8)len;
-    t->shooter_ship = shooter->ship.object_id;
     send_named(t);
 }
 
@@ -1261,7 +1265,7 @@ static void send_settings_and_gameinit(int peer_slot)
     /* Opcode 0x28 -- sent before Settings (observed in all stock dedi traces).
      * Purpose unclear (possibly "checksum exchange complete" signal).
      * Wire format: 1 byte, just the opcode, no payload. */
-    payload[0] = BC_OP_UNKNOWN_28;
+    payload[0] = BC_OP_NO_FILES_LEFT;
     bc_queue_reliable(peer_slot, payload, 1);
     LOG_DEBUG("handshake", "slot=%d sending opcode 0x28", peer_slot);
 

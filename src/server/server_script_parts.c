@@ -6,6 +6,7 @@
 #include "openbc/combat.h"
 #include "openbc/hull.h"
 #include "openbc/movement.h"
+#include "openbc/server_dispatch.h"
 #include "openbc/server_state.h"
 #include "openbc/ship_power.h"
 
@@ -257,6 +258,41 @@ FN(part_is_a) { WITH_PART; return py_int(part_is(&p, whole(arg, n, 0))); }
 FN(part_down) { WITH_PART; return py_int(bc_ship_part_disabled(p.state, p.cls, p.hp)); }
 FN(part_critical) { WITH_PART; return py_int(p.def && !(p.whole && p.whole->child_count) && p.def->is_critical); }
 FN(part_condition) { WITH_PART; return py_float(p.state->subsystem_hp[p.hp]); }
+/* What a script does to a ship the server flies. It can ask at once what is left; that the ship is
+ * lost by it, and that the players hear of it, waits until the call is over. */
+enum { MANY_CHANGES = 32 };
+static struct { i32 ship; int hp; f32 was; } g_changed[MANY_CHANGES];
+static int g_changed_count;
+static void change(const part_t *p, f32 to)
+{
+    f32 most = 0.0f;
+    int i = 0;
+    if (!is_ours(p) || p->ship->player > 0 || !p->state->alive || !bc_ship_part(p->cls, p->hp, &most)) return;
+    while (i < g_changed_count && (g_changed[i].ship != p->ship->id || g_changed[i].hp != p->hp)) i++;
+    if (i == MANY_CHANGES) return;
+    if (i == g_changed_count) {                     /* changed twice is one change */
+        g_changed[i].ship = p->ship->id;
+        g_changed[i].hp = p->hp;
+        g_changed[g_changed_count++].was = p->state->subsystem_hp[p->hp];
+    }
+    to = fminf(fmaxf(to, 0.0f), most);
+    if (p->hp == bc_ship_hull_index(p->cls)) bc_ship_set_hull_hp(p->state, p->cls, to);
+    else p->state->subsystem_hp[p->hp] = to;
+}
+void bc_script_parts_settle(void)
+{
+    while (g_changed_count > 0) {
+        const int hp = g_changed[--g_changed_count].hp;
+        const f32 was = g_changed[g_changed_count].was;
+        part_t p;
+        if (!part_at(bc_script_ship_by_id(g_changed[g_changed_count].ship), hp, &p) || !p.state->alive) continue;
+        const f32 now = p.state->subsystem_hp[hp];
+        if (hp == bc_ship_hull_index(p.cls)) bc_ship_set_hull_hp(p.state, p.cls, was);
+        else p.state->subsystem_hp[hp] = was;
+        bc_set_condition(p.ship->slot, hp, now, "script");
+    }
+}
+FN(part_set_condition) { WITH_PART; change(&p, real(arg, n, 0)); return py_none(); }
 FN(part_share)
 {
     WITH_PART;
@@ -587,7 +623,7 @@ static py_val part_attr(py_vm *vm, py_val self, const char *name)
     static const entry LIST[] = {
         { "GetObjID", part_id }, { "GetName", part_name }, { "GetParentShip", part_ship },
         { "IsTypeOf", part_is_a }, { "GetObjType", part_kind }, { "IsDisabled", part_down }, { "IsCritical", part_critical },
-        { "GetCondition", part_condition }, { "GetConditionPercentage", part_share },
+        { "GetCondition", part_condition }, { "SetCondition", part_set_condition }, { "GetConditionPercentage", part_share },
         { "GetMaxCondition", part_most }, { "GetDisabledPercentage", part_threshold },
         { "GetCombinedConditionPercentage", part_combined },
         { "GetConditionWatcher", part_watcher }, { "GetProperty", part_property },
@@ -697,6 +733,13 @@ static const py_type AMMO = { "TorpedoAmmoType", ammo_attr };
 #define WITH_SHIP const bc_script_ship_t *s = bc_script_ship_of(vm, self); IDLE; if (!s) return nothing()
 
 static py_val nothing_attr(py_vm *vm, py_val self, const char *name) { (void)vm; (void)self; (void)name; return nothing(); }
+FN(ship_destroy)                                    /* DestroySystem(one of its systems) */
+{
+    WITH_SHIP;
+    part_t p;
+    if (n && py_host_type(arg[0]) == &PART && py_host_id(arg[0]) == s->id && part_at(s, py_host_more(arg[0]), &p)) change(&p, 0.0f);
+    return py_none();
+}
 static const py_type MATCH = { "MatchIterator", nothing_attr };
 typedef struct { i32 kind; int at; } match_t;
 FN(match_start)
@@ -739,8 +782,26 @@ SYSTEM_FN(its_phasers, 105) SYSTEM_FN(its_cannons, 106) SYSTEM_FN(its_tubes, 107
 SYSTEM_FN(its_sensors, 113) SYSTEM_FN(its_engines, 114) SYSTEM_FN(its_warp, 115) SYSTEM_FN(its_cloak, 116)
 SYSTEM_FN(its_shields, 117) SYSTEM_FN(its_reactor, 118) SYSTEM_FN(its_repairs, 119) SYSTEM_FN(its_hull, 120)
 
+/* ship.DamageSystem(system, amount), of a campaign mission: that much of it is gone. As in the
+ * game a hull at 0 does not end the ship, the next hit does. */
+FN(damage_system)
+{
+    part_t p;
+    IDLE;
+    if (n < 2 || py_host_type(arg[0]) != &PART) return py_raise(vm, "TypeError", "a system and an amount");
+    if (!part_of(vm, arg[0], &p)) return nothing();
+    const double amount = py_number(arg[1], 0.0);
+    if (!(amount > 0.0)) return py_none();
+    const f32 has = p.state->subsystem_hp[p.hp], now = amount < (double)has ? has - (f32)amount : 0.0f;
+    if (!strcmp(p.type, "hull")) bc_ship_set_hull_hp(p.state, p.cls, now);
+    else p.state->subsystem_hp[p.hp] = now;
+    return py_none();
+}
+
 py_val bc_script_parts_attr(py_vm *vm, py_val self, const char *name)
 {
+    if (bc_script_story_on() && !strcmp(name, "DamageSystem"))
+        return py_native(vm, "DamageSystem", damage_system, self);
     static const entry LIST[] = {
         { "GetPhaserSystem", its_phasers }, { "GetPulseWeaponSystem", its_cannons },
         { "GetTorpedoSystem", its_tubes }, { "GetTractorBeamSystem", its_tractors },
@@ -750,7 +811,7 @@ py_val bc_script_parts_attr(py_vm *vm, py_val self, const char *name)
         { "GetRepairSubsystem", its_repairs }, { "GetHull", its_hull },
         { "GetSubsystems", systems }, { "GetShipProperty", ship_property },
         { "StartGetSubsystemMatch", match_start }, { "GetNextSubsystemMatch", match_next },
-        { "EndGetSubsystemMatch", none },
+        { "EndGetSubsystemMatch", none }, { "DestroySystem", ship_destroy },
     };
     return FIND(LIST);
 }
@@ -764,7 +825,7 @@ static struct {
     u32 shots[BC_MAX_TORPEDO_TUBES], loads[BC_MAX_TORPEDO_TUBES];
 } g_seen[BC_SCRIPT_SHIPS];
 
-void bc_script_parts_clear(void) { memset(g_seen, 0, sizeof(g_seen)); g_apart.id = 0; }
+void bc_script_parts_clear(void) { memset(g_seen, 0, sizeof(g_seen)); g_apart.id = g_changed_count = 0; }
 
 void bc_script_parts_look(py_vm *vm)
 {

@@ -72,11 +72,11 @@ Hash data (after opcode + index):
 2F CB AF 4D  -- dir_hash = 0x4DAFCB2F (StringHash("scripts"))
 01 00        -- file_count = 1
 77 B6 3E 37  -- files[0].name_hash = 0x373EB677 (StringHash("App.pyc"))
-A7 A0 F8 00  -- files[0].content_hash (FileHash of App.pyc)
+68 A7 A0 F8  -- files[0].content_hash (FileHash of App.pyc)
 00           -- subdir_count = 0
 ```
 
-Round 0 has 1 file (App.pyc). Round 1 has 1 file (Autoexec.pyc). Round 2 is large (~400 bytes) because it contains all ship `.pyc` files plus subdirectories. Round 0xFF is similarly large for `Scripts/Multiplayer` with subdirectories.
+Round 0 has 1 file (App.pyc). Round 1 has 1 file (Autoexec.pyc). Round 2 is large (about 830 bytes) because it contains all ship `.pyc` files plus subdirectories. Round 0xFF is similarly large for `Scripts/Multiplayer` with subdirectories.
 
 **Directory hash**: `dir_hash` covers the whole requested path, not only its last part: `scripts` = `0x4DAFCB2F`, `scripts/ships` = `0xC017D1C4`, `scripts/mainmenu` = `0x3409475D`, `Scripts/Multiplayer` = `0x8794D13F`. Subdirectory names inside the tree are hashed alone (`Hardpoints` = `0xCAAFFDD4`). Verified against a stock client's answers (`manifests/vanilla-1.1-answers.txt`).
 
@@ -89,7 +89,7 @@ The `ref_hash` is `StringHash("60")` = `0x7E0CE243`, corresponding to the game v
 The recursive flag is encoded as a single bit using a compact bit-packing scheme:
 
 ```
-Byte layout: [count_minus_1:3][padding:4][bit0:1]
+Byte layout: [count:3][padding:4][bit0:1]
 
 For a single boolean:
   false = 0x20  (count=1 in upper 3 bits, bit0=0)

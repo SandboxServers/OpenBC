@@ -60,7 +60,8 @@ to the time in the file's name. Read `ERROR` and `WARN` lines first. A few lines
 
 ## Get more or less detail
 
-`-v` adds debugging lines and `-vv` adds much more. `-q` turns logging off. To choose the file, use
+`-v` adds debugging lines and `-vv` adds much more. `-q` turns logging off: a log file is still
+made, holding only its header line (`--no-log-file` makes none). To choose the file, use
 `--log-file <path>`.
 
 > [!CAUTION]

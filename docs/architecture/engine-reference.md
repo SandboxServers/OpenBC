@@ -268,8 +268,8 @@ The server does NOT need to understand most message payloads. It operates on raw
 | 0x01 | GameInit | After checksum pass |
 | 0x22 | ChecksumFailed | When a file of the client differs (names it) |
 | 0x23 | VersionDifferent | When the client has another version |
-| 0x14 | DestroyObject | When a ship is destroyed |
-| 0x29 | Explosion | When damage creates an explosion |
+| 0x14 | DestroyObject | When an object is removed, as the starbase at a restart; not for a ship's death |
+| 0x29 | Hole in a hull | To a player who joins, and after a warp |
 | 0x2A | NewPlayerInGame | When a player fully joins |
 
 ---

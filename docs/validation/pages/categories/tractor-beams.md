@@ -15,5 +15,5 @@
 | [TRACT-03](../checks/TRACT-03.md) | In progress | Measured in paired games, not complete | Towing ahead, round a turn and braking moves the towed ship as on the original, which is very little. |
 | [TRACT-04](../checks/TRACT-04.md) | In progress | Measured in paired games, not complete | A ship that flies out of the towing beam's reach is let go as on the original. |
 | [TRACT-07](../checks/TRACT-07.md) | In progress | Measured in paired games, not complete | A ship lying between, and two ships holding one, go as on the original. |
-| [TRACT-08](../checks/TRACT-08.md) | In progress | Measured in paired games, not complete | Losing the emitters while towing, and the death of the ship a towing beam holds, go as on the original. |
+| [TRACT-08](../checks/TRACT-08.md) | In progress | Measured in paired games, not complete | Losing the emitters while towing, the towed ship's death and its cloaking go as on the original. |
 | [TRACT-09](../checks/TRACT-09.md) | In progress | Measured in paired games, not complete | A tractor beam held with every system at full runs out after the same time as on the original and cannot be started again. |

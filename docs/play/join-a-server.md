@@ -27,6 +27,9 @@ A host can send you all of this in one message; see [Send a friend an invitation
      game isn't there, join by address.
 5. In a team game, choose a team. Then choose your ship.
 
+**On a BC Remastered server, play in full screen.** In a window your game can stand still for good when a round ends:
+[why](unusual-behaviour.md#the-original-does-this-too).
+
 If you accept a newer copy of [a server's file](long-battles-file.md) while your game is running, quit the game and start
 it again. Until then, systems such as Starbase 12 or Vesuvi can be missing under **Set Course**, and the chat may say so.
 

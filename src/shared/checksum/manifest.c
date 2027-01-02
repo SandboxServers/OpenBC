@@ -197,10 +197,26 @@ bool bc_manifest_load(bc_manifest_t *manifest, const char *path)
     return ok;
 }
 
-bool bc_manifest_has_multiplayer(const bc_manifest_t *manifest)
+int bc_manifest_unlisted(const bc_manifest_t *manifest, char *out, size_t size)
 {
-    return manifest->dir_count > BC_MANIFEST_MULTIPLAYER &&
-           manifest->dirs[BC_MANIFEST_MULTIPLAYER].file_count > 0;
+    static const char *const asked[BC_MANIFEST_MAX_DIRS] = {
+        "scripts/App.pyc", "scripts/Autoexec.pyc", "scripts/ships",
+        "scripts/mainmenu", "scripts/Multiplayer",
+    };
+    int count = 0;
+    size_t used = 0;
+    if (size) out[0] = '\0';
+    for (int i = 0; i < BC_MANIFEST_MAX_DIRS; i++) {
+        const bc_manifest_dir_t *d = &manifest->dirs[i];
+        if (i < manifest->dir_count && (d->file_count > 0 || d->subdir_count > 0))
+            continue;
+        if (used < size) {
+            int n = snprintf(out + used, size - used, "%s%s", count ? ", " : "", asked[i]);
+            if (n > 0) used += (size_t)n;
+        }
+        count++;
+    }
+    return count;
 }
 
 void bc_manifest_print_summary(const bc_manifest_t *manifest)

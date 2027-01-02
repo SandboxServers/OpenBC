@@ -180,11 +180,10 @@ The server responds with:
 
 1. **MISSION_INIT (0x35)**: Game configuration
    ```
-   [0x35][current_player_count:u8][system_index:u8][time_limit:u8][end_time:i32 if time_limit != 0xFF][frag_limit:u8]
+   [0x35][player_limit:u8][system_index:u8][time_limit:u8][end_time:i32 if time_limit != 0xFF][frag_limit:u8]
    ```
-   The first payload byte is `current_player_count` — the number of players currently
-   connected (dynamic, updates with each join), NOT a fixed player limit. Stock servers
-   send 0x01 for 2-player sessions and 0x03 for 3-player sessions.
+   The first payload byte is the player limit: the seats for players and computer captains
+   ([rounds](../protocol/rounds.md)). It is not the number of players connected.
 
 2. **Score (0x37)**: Current scores for all players (zeros for new game)
    ```
@@ -198,7 +197,7 @@ The server responds with:
    [0x03][owner:u8][team:u8][serialized ship data...]
    ```
 
-4. **DeletePlayerUI (0x17)**: Adds the joining player to the engine's internal player list.
+4. **PlayerJoined (0x17)**: Adds the joining player to the engine's internal player list.
    This message carries a serialized event structure — see
    [delete-player-ui-wire-format.md](../wire-formats/delete-player-ui-wire-format.md)
    for the full wire format.
@@ -208,7 +207,8 @@ The server responds with:
    Total: 18 bytes (1 opcode + 17 payload).
 
    At join time, `event_code` carries a "new player" notification (`0x008000F1`).
-   At disconnect time, the same opcode carries a "remove player" notification (`0x00060005`).
+   It is sent at a join only: nothing of this kind goes out when a player leaves
+   ([disconnect flow](disconnect-flow.md)).
    The `factory_class_id` is always `0x00000866` (base event class).
 
    **This message is critical for the scoreboard.** The engine's internal player list
@@ -221,10 +221,10 @@ The server responds with:
 ### Late-Join Data
 
 When a player joins an in-progress game, the server sends the full game state:
-- MissionInit (0x35) with current player count
+- MissionInit (0x35) with the player limit
 - Score message(s) (0x37), one per player, with current kills/deaths/score
 - Object replication: one message per already-existing game object
-- DeletePlayerUI (0x17) for the joining player (adds to engine player list)
+- PlayerJoined (0x17) for the joining player (adds to engine player list)
 
 This allows the late joiner to see all existing ships and scores immediately.
 
@@ -335,8 +335,8 @@ The server stores the client's keepalive payload and re-sends it at approximatel
 
 If the server receives no packets from a client for approximately 30 seconds, the client is considered disconnected. The server:
 1. Sends DestroyObject (0x14) for the player's ship to all remaining peers
-2. Sends DeletePlayerUI (0x17) to all remaining peers
-3. Sends DeletePlayerAnim (0x18) with the player's name
+2. Sends PlayerJoined (0x17) to all remaining peers
+3. Sends PlayerLeft (0x18) with the player's name
 4. Removes the peer from the slot array
 
 ---

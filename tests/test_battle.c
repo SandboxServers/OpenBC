@@ -297,7 +297,7 @@ static int run_battle(void)
 
         /* Only a host draws damage: the original passes a client's 0x29 to nobody */
         int msg_len = 0;
-        BATTLE_ASSERT(test_client_expect_opcode(&g_rhea, BC_OP_EXPLOSION,
+        BATTLE_ASSERT(test_client_expect_opcode(&g_rhea, BC_OP_HULL_HOLE,
                                                 &msg_len, 200) == NULL);
     }
 
@@ -334,7 +334,7 @@ static int run_battle(void)
         msg = test_client_expect_opcode(&g_nova, BC_OP_TORPEDO_FIRE,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-        BATTLE_ASSERT(test_client_expect_opcode(&g_nova, BC_OP_EXPLOSION,
+        BATTLE_ASSERT(test_client_expect_opcode(&g_nova, BC_OP_HULL_HOLE,
                                                 &msg_len, 200) == NULL);
     }
 
@@ -718,8 +718,7 @@ TEST(full_join_flow_multi_client)
             }
 
             CHECK(got_mission);
-            /* Stock MissionInit advertises a fixed player limit byte (0x08). */
-            CHECK_EQ(mission_total_slots, BC_MISSION_INIT_PLAYER_LIMIT);
+            CHECK_EQ(mission_total_slots, 8);       /* the seats there are, by default */
         }
 
         cl->connected = true;

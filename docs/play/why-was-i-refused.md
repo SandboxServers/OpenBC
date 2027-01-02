@@ -48,7 +48,8 @@ Remastered in another version, you can be refused.
    servers.
 2. Get Bridge Commander: Remastered from its maker's page on Nexus Mods, ModDB or GameFront. Look for the host's version
    number in the file's name.
-3. Install it into the copy as its own instructions say, and start the game from there.
+3. Install it into the copy as its own instructions say, and start the game from there. Play in full screen: in a window,
+   the mod can [stop your game when a round ends](unusual-behaviour.md#the-original-does-this-too).
 4. If the game shows **Retry** or **Quit Game** while it loads, see
    [before you try](../modding/remastered.md#before-you-try).
 5. Still refused? Then another mod in that folder may have changed the file that is named. Start again with a fresh copy
