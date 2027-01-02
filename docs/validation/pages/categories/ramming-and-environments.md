@@ -11,7 +11,7 @@
 | [CONTACT-01](../checks/CONTACT-01.md) | In progress | Measured in paired games, not complete | Ramming and rocks hurt the same with the collision rule on and not at all with it off; projectiles not tried. |
 | [CONTACT-02](../checks/CONTACT-02.md) | In progress | Measured in paired games, not complete | Slow rear-end rams and full-speed glancing hits end alike; full-speed head-on hits vary on the original too. |
 | [CONTACT-03](../checks/CONTACT-03.md) | In progress | Measured in paired games, not complete | Ramming repeatedly until death gives the same kills and scores. A ram at a turning ship is often reported by the rammer only, on the original too, and openbc-bot does about the same. |
-| [CONTACT-04](../checks/CONTACT-04.md) | In progress | Measured in paired games, not complete | Three ships piled up: damage varies widely on the original itself; ours tends to a little more in six pairs, not enough to call. |
+| [CONTACT-04](../checks/CONTACT-04.md) | In progress | Measured in paired games, not complete | Three ships piled up: over twenty undrawn pairs, damage and ships lost do not differ beyond chance; drawn runs still owed. |
 | [CONTACT-05](../checks/CONTACT-05.md) | In progress | Measured in paired games, not complete | Hitting a planet or a star works as on the original, fast or slow. Other stars and other maps are untried. |
 | [CONTACT-06](../checks/CONTACT-06.md) | In progress | Measured in paired games, not complete | Staying a minute in one nebula is the same. Going in and out, and other maps, are untried. |
 | [CONTACT-07](../checks/CONTACT-07.md) | In progress | Measured in paired games, not complete | A player who joins midway hits a fixed asteroid as on the original; drifting fields and spawning near a boundary are untried. |

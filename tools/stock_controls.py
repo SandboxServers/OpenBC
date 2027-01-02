@@ -648,6 +648,21 @@ def look_when_still(name, game, folder, over, nap=1.0):
             where_it_stands(game, folder)
 
 
+def memory_of(sides, folder):
+    """What each player's game takes now. Put into memory.tsv at once: steps.json comes at
+    the end, and a long flight somebody stops never gets there."""
+    taken = {n: stock_lab.job_memory(g.let_go.job) if getattr(g, "let_go", None)
+             else f"no job: {type(g).__name__}" for n, g in sides.items()}
+    try:
+        with open(os.path.join(folder, "memory.tsv"), "a", encoding="utf-8") as out:
+            for n, m in taken.items():
+                row = [m["commit"], m["working"]] if isinstance(m, dict) else [m]
+                out.write("\t".join(map(str, [f"{time.time():.1f}", n, *row])) + "\n")
+    except OSError as error:        # the scene goes on
+        print(f"memory.tsv cannot be written: {error!r}")
+    return taken
+
+
 def games_crashed(left, games, sides=(), fell=None):
     """Crash reports of a run: of the games gone before it ended (left) and of those
     still there, and one for each watched game (sides, asked of fell by name) that fell
@@ -1109,7 +1124,7 @@ def run(a):
             for name, game in sides.items():
                 if game.role != "dedi" and getattr(game, "process", None):
                     stock_crash.watch(game.process.pid, "stbc.exe", a.out, name)
-        for name, game in sides.items() if setup.get("still") else ():
+        for name, game in sides.items() if setup.get("still") or setup.get("memory") else ():
             threading.Thread(target=look_when_still, args=(name, game, a.out, scene_over),
                              daemon=True).start()
 
@@ -1406,6 +1421,12 @@ def run(a):
                 pending.append((step, order_later(beta if his else alpha,
                     float(words[1]) / game_clock.SPEED, " ".join(words[3 if his else 2:]))))
                 answer = "scheduled"
+            elif words[0] == "when":    # when NAME listed [beta] WHAT: during a later step
+                his = words[3] == "beta"
+                pending.append((step, order_when(
+                    beta if his else alpha, path("alpha.log"), words[1],
+                    " ".join(words[4 if his else 3:]))))
+                answer = "scheduled"
             elif words[0] == "gamma":
                 answer = sides["gamma"].act(" ".join(words[1:]))
             elif words[0] == "beta":
@@ -1462,9 +1483,7 @@ def run(a):
                 if step[n]["state"] == "round over" and (step[n]["silent"] or 0.0) > SILENCE:
                     step[n]["heard"] = heard(g)
             if setup.get("memory") and os.name == "nt":
-                step["memory"] = {
-                    n: stock_lab.job_memory(g.let_go.job) if getattr(g, "let_go", None)
-                    else f"no job: {type(g).__name__}" for n, g in sides.items()}
+                step["memory"] = memory_of(sides, a.out)
             done.append(step)
             print(f"{what}: {answer}")
         # a watched game that fell wrote no report: the debugger had the fault first
@@ -2177,6 +2196,111 @@ def join_later(seconds, join):
     timer.daemon = True
     timer.start()
     return timer, due, errors, (None, "join", [])
+
+
+def listed(log, name):
+    """The time a screen's log first has NAME in its list of players, None if never."""
+    try:
+        with open(log, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                row = line.rstrip("\n").split("\t")
+                if len(row) > 3 and row[2] == "players" and \
+                        name in [p.partition(":")[2] for p in row[3].split(",")]:
+                    return float(row[1])
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def order_when(game, log, name, what, patience=600.0):
+    """Order an action as soon as LOG lists the player NAME, beside the step that brings
+    them: a slow join moves the order with it. Returns what order_later returns."""
+    errors, due, given = [], threading.Event(), []
+
+    class Watch(threading.Thread):
+        stop = threading.Event()
+
+        def run(self):
+            end = time.monotonic() + patience
+            while listed(log, name) is None:
+                if self.stop.wait(0.1) or time.monotonic() > end:
+                    return
+            due.set()
+            try:
+                given.append(game.give(what))
+            except Exception as e:      # it would end the thread and no more
+                errors.append(str(e) or type(e).__name__)
+
+        def cancel(self):
+            self.stop.set()
+
+    thread = Watch(daemon=True)
+    thread.start()
+    return thread, due, errors, (game, what, given)
+
+
+def screen_rows(folder, who):
+    """The rows of one game's log, split."""
+    with open(os.path.join(folder, f"{who}.log"), encoding="utf-8", errors="replace") as f:
+        return [line.rstrip("\n").split("\t") for line in f]
+
+
+def join_missed(folder, scene):
+    """For a scene about joining while ships explode, setup "dies_as_joins": {"ships",
+    "before", "after"}: None, or why this run did not meet the moment. Each of the ships
+    has to be read dead, on Alpha's screen, no more than "before" seconds before the
+    newcomer is listed there and no more than "after" seconds after the newcomer's own
+    game first has its ship."""
+    rule = scene.get("setup", {}).get("dies_as_joins")
+    if not rule:
+        return None
+    try:
+        alpha, gamma = screen_rows(folder, "alpha"), screen_rows(folder, "gamma")
+    except OSError as error:
+        return f"a log is missing: {error}"
+    on_list = listed(os.path.join(folder, "alpha.log"), "Gamma")
+    in_ship = next((float(r[1]) for r in gamma
+                    if len(r) > 14 and r[2] == "ship" and r[3] == "Gamma"), None)
+    if on_list is None or in_ship is None:
+        return "the newcomer did not get in"
+    for name in rule["ships"]:
+        died = next((float(r[1]) for r in alpha
+                     if len(r) > 14 and r[2] == "ship" and r[3] == name and r[14] == "1"), None)
+        if died is None:
+            return f"{name}'s ship did not die"
+        if not on_list - rule["before"] <= died <= in_ship + rule["after"]:
+            return (f"{name} died {died - on_list:+.1f} s from the newcomer being listed, "
+                    "outside the join")
+    return None
+
+
+def newcomer(steps, folder):
+    """What the newcomer's own screen showed, for such a scene: the scores and players at
+    the end, whose wrecks it saw, and the most ships it had under one name at once."""
+    end = steps[-1].get("gamma") or {}
+    wrecks, alive, most = set(), {}, {}
+    for r in screen_rows(folder, "gamma"):
+        if len(r) > 14 and r[2] == "ship":
+            if r[14] == "1":
+                wrecks.add(r[3])
+                alive.get(r[3], set()).discard(r[4])
+            else:
+                alive.setdefault(r[3], set()).add(r[4])
+                most[r[3]] = max(most.get(r[3], 0), len(alive[r[3]]))
+    return {"scores": end.get("scores"), "players": end.get("players"),
+            "wrecks seen": ",".join(sorted(wrecks)) or "none",
+            "ships under one name": max(most.values(), default=0)}
+
+
+def newcomer_differs(runs, folders, scene):
+    """Where our newcomer's screen shows what no run of the original's showed: the last of
+    runs and folders is ours. Empty for a scene without "dies_as_joins"."""
+    if not scene.get("setup", {}).get("dies_as_joins"):
+        return []
+    *theirs, ours = [newcomer(steps, folder) for steps, folder in zip(runs, folders)]
+    return [f"{key}: original {' or '.join(sorted({str(t[key]) for t in theirs}))}"
+            f" | ours {value}"
+            for key, value in ours.items() if value not in [t[key] for t in theirs]]
 
 
 def answer_to(number, what):
@@ -3289,7 +3413,8 @@ def unfit(steps, about, scene, folder=None, paired=False):
     if behind(about):
         return "it could not keep up with its speed, or nothing shows that it did"
     why = untrusted(about, folder, paired) or outside_limit(about) \
-        or invalid(steps, scene, about.get("other") == "bot")
+        or invalid(steps, scene, about.get("other") == "bot") \
+        or (folder and join_missed(folder, scene))
     if why:
         return why
     maps = other_maps([steps], scene)
@@ -3383,7 +3508,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
     else:
         return refuse("no run.json tells which scene this is; say it with --scene")
     for steps, folder in zip(runs, names):
-        why = invalid(steps, scene, about[0].get("other") == "bot")
+        why = invalid(steps, scene, about[0].get("other") == "bot") \
+            or join_missed(folder, scene)
         if why:
             return refuse(f"{why} in {folder}")
     maps = other_maps(runs, scene)
@@ -3540,6 +3666,13 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
               "the original, whose records have a gap: " + "; ".join(why[0] for _, why in left))
     print(f"{'world:':14}" + ("; ".join(unlike) if unlike else "yes"))
     if unlike and verdict == MATCHED:
+        verdict = INCONCLUSIVE
+    # The two first players' screens are compared above; a newcomer's only here, and it
+    # too can only take a match away.
+    unseen = newcomer_differs(runs, names, scene)
+    if scene["setup"].get("dies_as_joins"):
+        print(f"{'newcomer:':14}" + ("; ".join(unseen) if unseen else "yes"))
+    if unseen and verdict == MATCHED:
         verdict = INCONCLUSIVE
     notes = list(in_groups.values())
     if own_game:

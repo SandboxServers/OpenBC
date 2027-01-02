@@ -526,16 +526,20 @@ FN(game_ship)
     }
     return bc_script_a_ship(vm, found);
 }
-FN(game_delete)
+void bc_script_mission_delete(bc_script_ship_t *s)
 {
-    IDLE;
-    bc_script_ship_t *s = n ? bc_script_ship_of(vm, arg[0]) : NULL;
-    if (!s) return n ? nothing() : py_raise(vm, "TypeError", "which ship");
     /* An old wreck's seat may be another ship's by now. */
     if (g_m.begun && s->slot >= BC_BASE_SLOT && g_peers.peers[s->slot].ship.object_id == s->id)
         bc_server_ships_drop(s->slot);
     bc_script_orders_ship_goes(s->id);
     s->state = g_m.begun ? LEAVING : FREE;          /* and see after_a_call() */
+}
+FN(game_delete)
+{
+    IDLE;
+    bc_script_ship_t *s = n ? bc_script_ship_of(vm, arg[0]) : NULL;
+    if (!s) return n ? nothing() : py_raise(vm, "TypeError", "which ship");
+    bc_script_mission_delete(s);
     return py_none();
 }
 FN(game_mission) { IDLE; return py_host_obj(vm, &MISSION, 0, 0); }
@@ -871,6 +875,12 @@ static py_val windows_attr(py_vm *vm, py_val self, const char *name)
                                : py_native_named(vm, "of the windows", no_answer, py_none());
 }
 static const py_type WINDOWS = { "module", windows_attr };
+static py_val bridge_attr(py_vm *vm, py_val self, const char *name)
+{
+    const py_val story = bc_script_story_bridge(vm, name);
+    return story.kind ? story : windows_attr(vm, self, name);
+}
+static const py_type BRIDGE_UTILS = { "module", bridge_attr };
 /* where a script goes on to use what it was given: a menu it builds for an officer */
 static py_val menus_attr(py_vm *vm, py_val self, const char *name)
 {
@@ -921,7 +931,7 @@ static const struct { const char *name; const py_type *type; } MODULES[] = {
     { "App", &APP }, { "MissionLib", &MISSION_LIB }, { "loadspacehelper", &HELPER },
     { "bcdebug", &WINDOWS }, { "DynamicMusic", &WINDOWS },
     { "LoadBridge", &WINDOWS }, { "UIHelpers", &WINDOWS },
-    { "Bridge", &WINDOWS }, { "Bridge.BridgeUtils", &WINDOWS },
+    { "Bridge", &WINDOWS }, { "Bridge.BridgeUtils", &BRIDGE_UTILS },
     /* a campaign mission's officers: what they do and their menus are for the eye */
     { "Bridge.Characters", &WINDOWS }, { "Bridge.Characters.CommonAnimations", &WINDOWS },
     { "Bridge.HelmMenuHandlers", &WINDOWS }, { "Bridge.ScienceMenuHandlers", &WINDOWS },

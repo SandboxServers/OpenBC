@@ -62,6 +62,8 @@ typedef struct {
     f32  radius, burnt;                             /* game time at which it has burned out */
     bool station;                                   /* it fires at the ships of targets */
     bool in_warp;                                   /* a story has heard it leave */
+    bool in_cloud;                                  /* and that it is in a nebula */
+    f32 burnt_at;                                   /* and when it last heard it burn */
     py_val targets;
     bool passes, unhurt;                            /* runs into nothing; takes no harm by it */
     i32  through[8];                                /* ships it does not run into; 0: free */
@@ -267,6 +269,12 @@ py_val bc_script_story_set_of(py_vm *vm, int place);  /* the region a ship in th
 bool   bc_script_story_in_players(int place);
 py_val bc_script_for_the_eye(py_vm *vm);            /* takes anything, does nothing */
 py_val bc_script_damage_ship(py_vm *vm, py_val self, const py_val *arg, int n);
+py_val bc_script_set_share(py_vm *vm, py_val self, const py_val *arg, int n);
+py_val bc_script_story_bridge(py_vm *vm, const char *name);   /* of Bridge.BridgeUtils */
+/* the ship goes, without a wreck; the caller sees to it that it's no player's */
+void   bc_script_mission_delete(bc_script_ship_t *s);
+/* pSet.DeleteObjectFromSet(name) in the region of that place */
+void   bc_script_story_delete_named(const char *name, int place);
 const py_type *bc_script_story_stands(void *ctx, const char *full);     /* for py_host.stands */
 /* A ship warps, in a campaign mission: it has left its set; it is in its new one. */
 void   bc_script_ship_left(const bc_script_ship_t *ship);
@@ -291,7 +299,7 @@ bool   bc_script_story_hears(const char *event);
 py_val bc_script_mission_ship_attr(py_vm *vm, py_val self, const char *name);   /* a ship's */
 void   bc_script_story_failed(const char *what);    /* it needs that: the round ends */
 py_val bc_script_story_app(py_vm *vm, const char *name);
-py_val bc_script_story_ship(py_vm *vm, const char *name);     /* a ship's */
+py_val bc_script_story_ship(py_vm *vm, py_val self, const char *name);     /* a ship's */
 py_val bc_script_story_mission_lib(py_vm *vm, const char *name);
 py_val bc_script_story_manager(py_vm *vm, const char *name);
 py_val bc_script_story_mission(py_vm *vm, const char *name);   /* the mission's own */
