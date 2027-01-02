@@ -1,4 +1,4 @@
-/* ports: 29741-29742 29830 */
+/* ports: 29741-29743 29830 */
 /*
  * GameSpy query/response tests.
  *
