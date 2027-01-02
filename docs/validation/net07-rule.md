@@ -13,3 +13,5 @@ Held against the original, and against our own first wave:
 5. No crash; the server's log has no error line; it ends when told to.
 
 Not measured here: queue lengths and tick drift inside the server. A run with fewer than four waves does not count.
+
+Added after the first pair: the first pair had one run a server (the rule asks two), so a second and third pair follow.
