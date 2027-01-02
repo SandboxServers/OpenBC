@@ -9,3 +9,16 @@ stands where that mission puts it. Three pairs, build `d9db7bc3`, undrawn. The p
 | Shuttle's hull at the end of every step, ours against the median of the original's three | at most 0.4 percent apart (one step of the wire's 255) |
 | Loss while outside, both servers | at most 0.4 percent in any one stay |
 | The starbase's hull over the run | reported, not judged: our server leaves the starbase out of environment damage (`bc_world_step`), which this is to measure |
+
+## Result: in and out passes; the station is left out on ours (1 January 2027)
+
+`B:/openbc/farm/contact06`, 6 runs, none crashed.
+
+- Shuttle's hull at the end of each of the 12 steps: ours, all three runs, equals the original's
+  median (100, 99.61, ... 92.16). Loss outside: at most 0.39 on both. **Pass.**
+- Starbase (220,000 hull, no shields, one step of the wire is about 860 points): the original's reads
+  99.61 through most of each run and returns to 100 at times; ours reads 100 throughout. Ours does not
+  harm it (`bc_world_step` says so). Not mended.
+- Two overlapping nebulae: the only damaging nebula a multiplayer map has is Multi6's one, so there is
+  no damage to overlap. What an overlap does to sensors (Multi5) is not tested: one probe could not
+  show it, as a watcher that has seen a ship keeps it.
