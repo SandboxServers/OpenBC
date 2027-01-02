@@ -3153,18 +3153,22 @@ def readings(found):
 
 def stopped_games(about, folder):
     """The games of a run that stood still when they should not: those the lab says hung
-    at its end, and those hang.txt was written for on the way, went on again or not."""
+    at its end, and those hang.txt names, on the way or at the end, went on again or not.
+    A hang.txt that names none (a report taken for another reason) says nothing here."""
     found = list(about.get("games hung") or [])
+    if folder is None:
+        return found
     try:
         with open(os.path.join(folder, "hang.txt"), encoding="utf-8", errors="replace") as f:
             text = f.read()
     except OSError:
         return found
-    named = re.findall(r"^(\S+) has said nothing for ", text, re.MULTILINE)
-    return list(dict.fromkeys(found + named)) or ["a game"]
+    named = re.findall(r"^(\S+) (?:has said nothing for |was silent at the end)", text,
+                       re.MULTILINE)
+    return list(dict.fromkeys(found + named))
 
 
-def broke(about, again, one, two, lone=False):
+def broke(about, again, one, two, lone=False, originals=()):
     """The verdict on a run of ours in which something stopped that should not have, else
     None. Our server stopping is no chance; games crash on the original too, so one crash
     is to be confirmed by a second run that has one. lone: the comparison is of runs that
@@ -3178,7 +3182,6 @@ def broke(about, again, one, two, lone=False):
     halted = stopped_games(ours, two)
     if not ours.get("games crashed") and not halted:
         return None
-    crash = bool(ours.get("games crashed"))
     # only a run that could confirm anything else: ours, of the same build and set up alike
     like = []
     for run in again:
@@ -3192,16 +3195,24 @@ def broke(about, again, one, two, lone=False):
             like.append((x, run))
         else:
             print(f"note: {run} cannot confirm the crash: another kind of run, or unreadable")
-    def same(x, run):
-        return bool(x.get("games crashed") if crash else stopped_games(x, run))
-    more = sum(same(x, run) for x, run in like)
-    theirs = sum(bool(x.get("games crashed")) for x in about[:-1]) if crash \
-        else sum(bool(x.get("games hung")) for x in about[:-1])
-    what = "a game crashed" if crash else f"STOPPED GAME ({', '.join(halted)})"
-    verdict = DIFFERENT if more else TO_CONFIRM
-    print(f"{verdict}: {what} on ours, and in {more} of {len(like)} further runs "
-          f"of ours; on the original in {theirs} of {len(about) - 1} ({one} | {two})")
-    return verdict
+    # a crash and a stop are two things: each is counted by its own kind, on both sides
+    found = []
+    if ours.get("games crashed"):
+        found.append(("a game crashed", lambda x, run: bool(x.get("games crashed"))))
+    if halted:
+        found.append((f"STOPPED GAME ({', '.join(halted)})",
+                      lambda x, run: bool(stopped_games(x, run))))
+    folders = list(originals) + [None] * len(about)
+    worst = TO_CONFIRM
+    for what, same in found:
+        more = sum(same(x, run) for x, run in like)
+        theirs = sum(same(x, run) for x, run in zip(about[:-1], folders))
+        verdict = DIFFERENT if more else TO_CONFIRM
+        print(f"{verdict}: {what} on ours, and in {more} of {len(like)} further runs "
+              f"of ours; on the original in {theirs} of {len(about) - 1} ({one} | {two})")
+        if verdict == DIFFERENT:
+            worst = DIFFERENT
+    return worst
 
 
 def recording(folder):
@@ -3322,7 +3333,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
               f"{len(drawn) - 1} runs of the original were drawn")
     # a run that is spoiled, too slow or outside its limit counts neither way: refused below
     if about[-1] and not calibrate and not behind(about[-1]) and not outside_limit(about[-1]):
-        verdict = broke(about, others, one, two, lone)
+        verdict = broke(about, others, one, two, lone, names[:-1])
         if verdict:
             return verdict
     if any(behind(x) for x in about if x):
