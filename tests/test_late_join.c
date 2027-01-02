@@ -342,16 +342,16 @@ TEST(shots_reach_a_ship_for_the_first_seconds_of_its_warp)
     bc_ship_warp(&p->ship, 1, 5.0f);
     ASSERT(bc_torpedo_meet(2, -1, 0, from, to, &met, &point, NULL));
     ASSERT_EQ_INT(p->ship.object_id, met);
-    bc_ship_warp_tick(&p->ship, BC_WARP_SET_AFTER - 0.1f);
+    bc_ship_warp_tick(&p->ship, BC_WARP_GONE_AFTER - 0.1f);
     ASSERT(bc_torpedo_meet(2, -1, 0, from, to, &met, &point, NULL));
-    bc_ship_warp(&p->ship, 1, 5.0f);                /* said again: no fresh 3.5 s */
+    bc_ship_warp(&p->ship, 1, 5.0f);                /* said again: no fresh time */
     bc_ship_warp_tick(&p->ship, 0.2f);
     ASSERT(!bc_torpedo_meet(2, -1, 0, from, to, &met, &point, NULL));
 }
 
 /* The original's tractor beam takes the nearest ship on its line in the set
- * (TractorBeamProjector::FindHitObject), and a warping ship is still there for those
- * seconds: it stands in another's beam. */
+ * (TractorBeamProjector::FindHitObject), and a warping ship is still there until it
+ * flies off: until then it stands in another's beam. */
 TEST(a_warping_ship_stands_in_a_tractor_beam_for_its_first_seconds)
 {
     one_ship();
@@ -375,7 +375,7 @@ TEST(a_warping_ship_stands_in_a_tractor_beam_for_its_first_seconds)
     held->vel = (bc_vec3_t){ 5.0f, 0.0f, 0.0f };
     bc_tractor_hold_step(1, 0.1f);
     ASSERT(held->speed == 5.0f);
-    bc_ship_warp_tick(&g_peers.peers[2].ship, BC_WARP_SET_AFTER + 0.1f);
+    bc_ship_warp_tick(&g_peers.peers[2].ship, BC_WARP_GONE_AFTER + 0.1f);
     bc_tractor_hold_step(1, 0.1f);
     ASSERT(held->speed < 5.0f);
     one_ship();

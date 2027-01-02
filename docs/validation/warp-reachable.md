@@ -91,3 +91,20 @@ when the original moves the ship to the warp set, not when it stops being reacha
 
 The twelve crash scenes (`warpgap-judged`) ran all their steps with no game crash. Two of 94 warp
 stays had the player's own fire on: held fire keys, pulse shots only, no StartFiring in the warp set.
+
+## Third rule, set before flying the shorter window (1 January 2027)
+
+The mend now counts a warping ship reachable for 1.2 s after the warp message, not 3.5 s. The
+original's ship stands until then and is 100 to 140 units off by 1.4 s, so this stands for its
+flight path: a named approximation, because flying the path changes no hit from fighting range.
+
+Same scenes (version 2), same counting and hit definitions as above. Torpedoes 50 runs a side,
+pulse shots 20, all on one build; flying stops there. Runs with no shot within 4 s of the warp
+message do not count (the pilot's volleys are 3 s apart, not 1.5 as written: 35 of the
+hundred were lost that way above).
+
+| Reading, each scene on its own | Pass |
+|---|---|
+| The scene shows the thing: the original's runs that are hit | at least 8 of its counting runs |
+| Share of counting runs that are hit | Fisher's exact test, two-sided, p of 0.05 or more |
+| Time of the last hit: in each hit run the last fall on the server's record within 0.3 to 4 s | medians at most 0.5 s apart, and no run of ours later than the original's latest by more than 0.3 s |
