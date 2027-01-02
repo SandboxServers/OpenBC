@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**106 of 350 checks are closed.** 1831 runs are on record.
+**106 of 350 checks are closed.** 1834 runs are on record.
 
 ## By milestone
 
@@ -14,8 +14,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M3 Ship simulation | 40 | 1 | 33 | 5 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 11 | 61 | 3 |  | 2 |  | 6 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
-| M6 Release qualification | 37 | 22 | 11 |  | 3 | 1 |  |  |  |
-| **All** | **350** | **35** | **202** | **27** | **52** | **6** | **1** | **17** | **10** |
+| M6 Release qualification | 37 | 21 | 11 |  | 3 | 2 |  |  |  |
+| **All** | **350** | **34** | **202** | **27** | **52** | **7** | **1** | **17** | **10** |
 
 ## Seen on a build, not fixed
 
@@ -27,6 +27,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | DAMAGE-05 | Hit same location repeatedly, open a hole, separate a section, shoot through it | c24bc48a | Seen 1 January, scene repairtold, three drawn pairs on c24bc48a (B:/openbc/farm/repair08-drawn): the first torpedo lowers the same eight systems by alike amounts; the second lowers parts 6, 7 and 8 by 51.8 on ours and about 37 on the original (part 9 by 54 and 46), 3 of 3 each. Cause not shown; combat damage is changing where a line meets the hull (#496). Flown again on that mend. |  |
 | END-03 | Keep firing into dying ship and wreck, join during both phases | 62465f8 | Replays of both deaths scenes and teams: after a ship is lost the original's report goes on losing systems (down to 16 to 90 percent), ours kept them at 100. After a ram the wrecks have all shields at 0 on the original; on ours the Sovereign kept its shields. To do: retest on a current build Leaver's wreck, scene leaveralive 3 (B:/openbc/fights-life la4* and la5*, new pilot, 1 January, re-read from the recordings): of the torpedo volleys fired after the leave, stopped 7 of 10 on the original, 0 of 4 on main 51ad2cdd, 6 of 8 with the mend (fd84ddd6, now #460). Stopped means the ship behind lost no shield. The wreck stayed 5 to 15 s on both. Not flown: the seat taken while the wreck is there, beams. |  |
 | NET-09 | Change the source port of a client in the middle of a match, as a router does, and keep sending | d93e8ea4 | fights-m0 PC1-3 (portchange) on d93e8ea4: original sends one packet to the old port; ours 45 s, then times the player out. |  |
+| NET-14 | A player removed for silence speaks again, 15 s or more after the removal, without saying goodbye | d93e8ea4 | fights-m0 RS1-3 (removedspeaks), three pairs on d93e8ea4. |  |
 | TX-0x38 | END_GAME_MESSAGE — correlate 0x38 with stock captures and the dispatcher or mission script | d93e8ea4 | The server's own, reliable, 5 bytes, to the players in the game, on both. A client's 0x38 is not passed on: ours has no path for it (server_dispatch.c), and of the original's 28 recorded sends 23 had no copy to anybody else after them and 4 had nobody else in; the one left came as the server's own went out. A stock client on each side gets the same message the same way, so what it does with it is the same stock code. 312 recordings of the original and 315 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: own, to: everybody, (reliable) 30; 2, some not in, (reliable) 8; the only one in, (reliable) 5; somebody not yet in, (reliable) 1. Ours: everybody, (reliable) 27; 2, some not in, (reliable) 7; the only one in, (reliable) 4. Until this date the row said some were passed on: the tool had counted copies sent before the client's own. Any counts and lossy-link remarks before this sentence are from the proof of 28 December and its builds, not from this one. Renewed 30 December on main 48482009 from three recordings of each server with three original clients (scene threeweapons, p5-48-1..3; ships Vor'cha, Sovereign and Warbird; listing B:/openbc/campaign/4848200/packets-audit-3.txt): the server's own goes to all three at the round's end, reliably, 5 bytes, on both. No client sent one, so the part about a client's being passed on is not shown here.  To fly again after a change to how this message is built or when it is sent. Held in our suite: the server's own goes out at a round's end, before the restart (tests/test_late_join.c), and a client's own reaches neither its sender nor two others (tests/test_relay_shapes.c). Reopened 30 December after review of #276: the closure's proof still gave the shares this row had corrected. To close again, a second session reads the corrected account of the client's half against the recordings. The second reading of 31 December (flight forensics) found the client half stands: 29 client sends on the original, none passed on; see closures.csv. Reopened 1 January 2027 (raised by mission control, read again): the original's script sends the end to everybody connected (MissionShared, SendTGMessage(0, ...)); ours only to who is in the game (server_dispatch.c, PEER_IN_GAME), and one of the original's recordings counted above sent it to 'somebody not yet in'. The summary's 'the same players' was therefore wrong. The mend (#514) was tried and closed: a joiner told the end early hangs. DIFF-54 is being looked at: a join crossing only the round's end gets a ship in the finished round on ours, a fault being mended; the original is to be flown for that moment. |  |
 
 ## Fix in place, not yet checked against the original
@@ -402,9 +403,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| dr32 | HOST-07 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Frag Limit: 2, System: Space, the mode description); joined |
-| dr33 | HOST-07 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Frag Limit: 2, System: Space, the mode description); joined |
-| dr51 | HOST-07 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Frag Limit: None, System: Space, the mode description); joined |
 | dr52 | HOST-07 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Frag Limit: None, System: Space, the mode description); joined |
 | dr53 | HOST-07 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Frag Limit: None, System: Space, the mode description); joined |
 | dr11 | HOST-07 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Score Limit: None, System: Space, the mode description); joined |
@@ -422,3 +420,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | dr11 | HOST-08 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Score Limit: None, System: Space, the mode description); joined |
 | dr12 | HOST-08 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Score Limit: None, System: Space, the mode description); joined |
 | dr13 | HOST-08 | 2027-01-01 | a3d4f663 | Matched | the same text (Time Limit: None, Score Limit: None, System: Space, the mode description); joined |
+| removedspeaks-RS1-NET-14 | NET-14 | 2027-01-01 | d93e8ea4 | Different | both remove the player after 45 s; the original sends them its do-nothing message again and their game flies on unseen by the others; ours stays silent and their game reports the host lost about 45 s later |
+| removedspeaks-RS2-NET-14 | NET-14 | 2027-01-01 | d93e8ea4 | Different | both remove the player after 45 s; the original sends them its do-nothing message again and their game flies on unseen by the others; ours stays silent and their game reports the host lost about 45 s later |
+| removedspeaks-RS3-NET-14 | NET-14 | 2027-01-01 | d93e8ea4 | Different | both remove the player after 45 s; the original sends them its do-nothing message again and their game flies on unseen by the others; ours stays silent and their game reports the host lost about 45 s later |
