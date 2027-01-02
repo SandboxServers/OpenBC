@@ -1,11 +1,11 @@
-# TX-0x1E: This message never appeared in any recording; it needs a lost ship creation.
+# TX-0x1E: A game that lacks a ship it is told of asks for it the same way on both servers, and gets it.
 
 [All checks](../README.md) > [OpenBC wire inventory](../categories/openbc-wire-inventory.md) > TX-0x1E
 
 > [!WARNING]
-> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
+> **To renew, not final.** This check is shown another way, but we can't confirm it on the current build.
 
-**How it is known:** Recorded notes, no paired runs.
+**How it is known:** Measured: the messages of both servers compared.
 
 ## What is checked
 
@@ -15,6 +15,12 @@
 
 ## Proof
 
-In none of the recordings of either server. A client asks when 0x1D names a ship it lacks, which takes a race. Missing: a scene that loses a ship's create. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out).
+Shown by `packets`: Build f6ea25ea against the original 81d884e1922c, farm with --tap, 1 January 2027, scene forgotship, three pairs, msg-rows3 (a new pilot command, forget: Alpha's copy alone loses Beta's ship, then Beta warps within the system). On all six flights Alpha sends 0x1E for Beta's ship once, reliably, 5 bytes, the same bytes, and gets 0x03 for that ship, reliably, to Alpha only; message_compare.py: 0 of 3 steps differ. Alpha has the ship again on both. Rule: rules/message-rows.md, values.
+
+Build f6ea25ea against the original 81d884e1922c, farm with --tap, 1 January 2027, scene forgotship, three pairs, msg-rows3 (a new pilot command, forget: Alpha's copy alone loses Beta's ship, then Beta warps within the system). On all six flights Alpha sends 0x1E for Beta's ship once, reliably, 5 bytes, the same bytes, and gets 0x03 for that ship, reliably, to Alpha only; message_compare.py: 0 of 3 steps differ. Alpha has the ship again on both. What the reply carries is graded in RX-SEND_OBJECT.
+
+**Finding:** checked
 
 **Test or tool:** docs/protocol/protocol-reference.md
+
+**Fixed or seen in:** f6ea25ea
