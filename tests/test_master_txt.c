@@ -255,6 +255,18 @@ TEST(retries_stop_when_the_master_answers)
     bc_socket_close(&g_master);
 }
 
+TEST(any_query_ends_the_early_repeats)
+{
+    bc_master_list_t ml;
+    ASSERT(open_pair(&ml));
+    ASSERT_EQ_INT(heard_between(&ml, 1, 62), 2);
+    bc_master_note_query(&ml);                  /* a player's browser, not the master */
+    ASSERT_EQ_INT(heard_between(&ml, 63, 362), 0);
+    ASSERT_EQ_INT(heard_between(&ml, 363, 363), 1);
+    bc_socket_close(&g_us);
+    bc_socket_close(&g_master);
+}
+
 TEST(closing_is_told_once)
 {
     bc_master_list_t ml;
@@ -281,5 +293,6 @@ TEST_MAIN_BEGIN()
     RUN(answering_master_hears_every_five_minutes);
     RUN(silent_master_is_retried_ten_times);
     RUN(retries_stop_when_the_master_answers);
+    RUN(any_query_ends_the_early_repeats);
     RUN(closing_is_told_once);
 TEST_MAIN_END()

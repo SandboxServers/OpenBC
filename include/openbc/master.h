@@ -14,7 +14,8 @@
  *
  * Each master hears from us exactly as often as from an original host:
  *   - once at start
- *   - every 30 seconds while it has not answered, at most 10 times
+ *   - every 30 seconds while it has not answered and nobody has asked the server
+ *     anything, at most 10 times
  *   - otherwise every 5 minutes
  *   - once when the server closes
  * Nothing is sent when players join or leave: masters and clients ask for the
@@ -96,6 +97,10 @@ const char *bc_master_mark_verified(bc_master_list_t *ml, const bc_addr_t *from,
  * Returns the hostname if this is the first status check (= master listed us),
  * NULL if not from a known master or already status-checked. */
 const char *bc_master_record_status_check(bc_master_list_t *ml, const bc_addr_t *from);
+
+/* Somebody asked the server something. As on an original host, any query ends the
+ * 30 second repeats: every master hears us again in 5 minutes. */
+void bc_master_note_query(bc_master_list_t *ml);
 
 /* Periodic tick: send the heartbeats that are due (see the top of this file). */
 void bc_master_tick(bc_master_list_t *ml, bc_socket_t *sock, u32 now_ms);

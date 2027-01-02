@@ -121,6 +121,7 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 
     gs_to_t to = { sock, from, false };
     g_stats.gamespy_queries++;
+    bc_master_note_query(&g_masters);
     /* The large server-list reply is rate limited so the server cannot be used to
      * reflect or amplify traffic at a spoofed address. The secure master handshake
      * (a tiny, trusted reply) is never throttled. */
