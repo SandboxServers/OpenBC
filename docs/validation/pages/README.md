@@ -27,7 +27,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
 | [Evidence and instrumentation](categories/evidence-and-instrumentation.md) |  | 7 | 2 |  |  | 2 |  | 11 |
-| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 10 |  |  | 3 |  | 13 |
+| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 10 | 1 |  | 2 |  | 13 |
 | [Admission and identity](categories/admission-and-identity.md) |  |  | 14 | 2 |  | 8 |  | 24 |
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  | 1 |  | 1 | 9 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  | 2 |  |  | 7 |  | 9 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 5 | 21 | 1 |  | 5 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 7 | 28 | 3 |  | 7 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  | 1 |  |  | 2 | 3 | 6 |
-| **All** |  | 32 | 101 | 12 | 1 | 185 | 19 | 350 |
+| **All** |  | 32 | 101 | 13 | 1 | 184 | 19 | 350 |
