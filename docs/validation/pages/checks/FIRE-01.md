@@ -23,6 +23,7 @@ Tap, hold, release, a second press while held and release after changes of targe
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-j401u-11-controls"></a>j401u-11-controls<br><a id="run-j401u-21-controls"></a>j401u-21-controls<br><a id="run-j401u-31-controls"></a>j401u-31-controls | 2027-01-02 | primary start and release on one target | controls 2 d438f5d5 | original 1.1 dedicated server | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
 | <a id="run-mp1"></a>mp1<br><a id="run-mp2"></a>mp2<br><a id="run-mp3"></a>mp3 | 2026-12-28 | refire 5 | refire 5 e11ffbdd | original 1.1 dedicated server 81d884e1922c | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 18 steps, 3 runs of the original |
 | <a id="run-mh1"></a>mh1<br><a id="run-mh3"></a>mh3 | 2026-12-28 | refire 3 | refire 3 af684611 | original 1.1 dedicated server 81d884e1922c | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Inconclusive | INCONCLUSIVE: 19 steps, 3 runs of the original |
 | <a id="run-mh2"></a>mh2 | 2026-12-28 | refire 3 | refire 3 af684611 | original 1.1 dedicated server 81d884e1922c | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 19 steps, the first that differs is 'fire primary 1', 3 runs of the original |

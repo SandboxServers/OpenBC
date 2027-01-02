@@ -11,7 +11,7 @@
 | [NET-06](../checks/NET-06.md) | To renew | Measured: counted over many runs | Duels over a slow, losing line with a short cut play like the original: nobody drops, no death goes unseen, and both games are back as quickly. |
 | [NET-11](../checks/NET-11.md) | To renew | Measured: the messages of both servers compared | An idle player's line is kept the same way: one small message every five seconds, each way. |
 | [NET-13](../checks/NET-13.md) | To renew | Measured: the messages of both servers compared | The two unused message types never appear in any recorded game traffic. |
-| [NET-03](../checks/NET-03.md) | Different | Recorded notes, no paired runs | No ship in play goes missing over a bad line. A player who joins is told of fewer dead left-over ships than on the original. |
+| [NET-03](../checks/NET-03.md) | Different | Recorded notes, no paired runs | No ship in play goes missing over a bad line. A player who joins is not sent the dead ships of earlier lives that the original still sends. |
 | [NET-04](../checks/NET-04.md) | Different | Recorded notes, no paired runs | A paused player gets the same messages and catches up alike. A kill by beam is credited 1 to 3 points lower on ours; kept for now, waiting for Steve. |
 | [NET-14](../checks/NET-14.md) | Different | Measured in paired games, not complete | A player removed for silence and heard again: the original keeps their game going, unseen by everybody; ours lets it end with a lost host. Keeping ours is proposed (DIFF-57), waiting for Steve. |
 | [NET-01](../checks/NET-01.md) | In progress | Recorded notes, no paired runs | How the servers pack messages into datagrams was measured on both; the rest of the check has not been. |
