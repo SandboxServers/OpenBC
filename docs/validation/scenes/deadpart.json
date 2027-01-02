@@ -1,7 +1,7 @@
 [
  {
-  "version": 1,
-  "about": "DAMAGE-03: a Galaxy whose shields and repair are gone; one small part after another is set to one point and hit twice by a salvo from ahead (overkill, then the destroyed part again), then the critical bridge. Rule set before flight: at every step hull within 3.0, and every part's reading the same within 3.0, in all runs with equal launches.",
+  "version": 2,
+  "about": "DAMAGE-03: a Galaxy whose shields and repair are gone; one small part after another is set to one point and hit twice by a salvo from ahead (overkill, then the destroyed part again), then the critical bridge. Rule set before flight: at every step hull within 3.0, and every part's reading the same within 3.0, in all runs with equal launches. Version 2: the trigger held 4 s so that all four tubes fire in every salvo; the original's host writes every damage event down.",
   "setup": {
    "mission": "Mission1",
    "map": 3,
@@ -20,7 +20,9 @@
     "team": 0,
     "shots": 1
    },
-   "limits": {}
+   "limits": {
+    "survey": 5
+   }
   },
   "players": [
    "Alpha",
@@ -78,7 +80,7 @@
    },
    {
     "do": "fire secondary 1",
-    "watch": 1,
+    "watch": 4,
     "answer": "done",
     "look": "",
     "events": []
@@ -99,7 +101,7 @@
    },
    {
     "do": "fire secondary 1",
-    "watch": 1,
+    "watch": 4,
     "answer": "done",
     "look": "",
     "events": []
@@ -127,7 +129,7 @@
    },
    {
     "do": "fire secondary 1",
-    "watch": 1,
+    "watch": 4,
     "answer": "done",
     "look": "",
     "events": []
@@ -148,7 +150,7 @@
    },
    {
     "do": "fire secondary 1",
-    "watch": 1,
+    "watch": 4,
     "answer": "done",
     "look": "",
     "events": []
@@ -176,7 +178,7 @@
    },
    {
     "do": "fire secondary 1",
-    "watch": 1,
+    "watch": 4,
     "answer": "done",
     "look": "",
     "events": []
@@ -197,7 +199,7 @@
    },
    {
     "do": "fire secondary 1",
-    "watch": 1,
+    "watch": 4,
     "answer": "done",
     "look": "",
     "events": []
@@ -225,7 +227,7 @@
    },
    {
     "do": "fire secondary 1",
-    "watch": 1,
+    "watch": 4,
     "answer": "done",
     "look": "",
     "events": []
@@ -246,7 +248,7 @@
    },
    {
     "do": "fire secondary 1",
-    "watch": 1,
+    "watch": 4,
     "answer": "done",
     "look": "",
     "events": []
@@ -288,7 +290,7 @@
    },
    {
     "do": "fire secondary 1",
-    "watch": 1,
+    "watch": 4,
     "answer": "done",
     "look": "",
     "events": []
