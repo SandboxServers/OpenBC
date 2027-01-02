@@ -158,7 +158,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     # only with --captains
     (r'bc_captains_alone|bc_rounds_run_alone|bc_round_waits_for_people|bc_note_person_left|left_this_round|bc_hold_round_clock|bc_round_for_first_person|bc_round_for_accepted_person|ships_fought_alone', 'round join'),
     (r'bc_note_ship_number|bc_next_ship_number', 'join wrecks'),
-    (r'bc_set_condition', NOTHING),              # only the lab's orders call it
+    (r'bc_set_condition', NOTHING),              # only the lab's orders and a mod's script call it
     (r'send_team_chat', 'chat'),
     (r'hurtable|is_wreck|find_hit_ship|shot_ship|find_shot_ship', 'hits collision damage wrecks'),     # before .*wreck.*
     (r'.*wreck.*|.*removals?|note_ship_number|bc_note_ship_held|bc_forget_ship_numbers|forget_owed|.*late_repairs?|lose_ship', 'wrecks'),

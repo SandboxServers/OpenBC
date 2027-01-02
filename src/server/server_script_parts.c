@@ -289,7 +289,7 @@ void bc_script_parts_settle(void)
         const f32 now = p.state->subsystem_hp[hp];
         if (hp == bc_ship_hull_index(p.cls)) bc_ship_set_hull_hp(p.state, p.cls, was);
         else p.state->subsystem_hp[hp] = was;
-        bc_set_condition(p.ship->slot, hp, now);
+        bc_set_condition(p.ship->slot, hp, now, "script");
     }
 }
 FN(part_set_condition) { WITH_PART; change(&p, real(arg, n, 0)); return py_none(); }
