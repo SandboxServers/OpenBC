@@ -43,7 +43,7 @@ static const char CAMPAIGN[] =
     "\tMissionLib.SetupBridgeSet('OtherBridge', 'a.nif', 0, 0, 0)\n"
     "\tcaptain = MissionLib.SetupCharacter('Bridge.Characters.Somebody', 'OtherBridge')\n"
     "\tcaptain.SetLocation('Seated')\n"
-    "\tif captain.GetMenu() != None: raise ValueError\n"
+    "\tcaptain.GetMenu().AddPythonFuncHandlerForInstance(1, 'x')\n"
     "\tif App.g_kSetManager.GetSet('OtherBridge').GetName() != 'OtherBridge': raise ValueError\n"
     "\tif App.g_kSetManager.GetSet('Nowhere') != None: raise ValueError\n"
     "\tif App.CharacterClass_GetObject(None, 'Somebody') == None: raise ValueError\n"

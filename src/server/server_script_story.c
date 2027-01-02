@@ -382,13 +382,16 @@ FN(say_line)
              g_s.names[who]);
     return py_none();
 }
-/* No bridge officer has a menu here. The scripts ask for it and go on without. */
-FN(no_menu) { IDLE; bc_script_story_left_out(STORY_ORDERS); return py_none(); }
+/* No bridge officer has a menu here: what a script hangs on one comes to nothing. */
+FN(no_menu) { IDLE; bc_script_story_left_out(STORY_ORDERS); return bc_script_for_the_eye(vm); }
+/* Nor is one ever spoken to. */
+FN(no_orders) { IDLE; bc_script_story_left_out(STORY_ORDERS); return py_none(); }
 static py_val character_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "SayLine", say_line },
         { "GetObjID", object_id }, { "SetLocation", nothing_to_do },       /* for the eye */
-        { "SetCharacterName", nothing_to_do }, { "GetMenu", no_menu },
+        { "SetCharacterName", nothing_to_do }, { "GetMenu", no_menu }, { "SetMenu", nothing_to_do },
+        { "AddPythonFuncHandlerForInstance", no_orders }, { "RemoveHandlerForInstance", no_orders },
     };
     return FIND(LIST);
 }
@@ -1063,6 +1066,7 @@ py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
         { "SetupCharacter", setup_character }, { "CreatePlayerShip", create_player_ship }, { "MakeSubsystemsInvincible", protect }, { "SetupFriendlyFire", friendly_fire }, { "SetTotalTorpsAtStarbase", starbase_stock }, { "SaveGame", save_game }, { "GameOver", game_over }, { "GrabWarpObstaclesFromSet", warp_obstacles }, { "DeleteAllGoals", delete_all_goals },
         { "DeleteQueuedActions", delete_queued }, { "ShutdownFriendlyFire", friendly_fire },
         { "ViewscreenWatchObject", watch_on_viewscreen }, { "GetPlayerSet", players_set },
+        { "ReplaceBridgeTexture", nothing_to_do },
     };
     py_val self = py_none();
     if (!g_s.on) return nothing();
