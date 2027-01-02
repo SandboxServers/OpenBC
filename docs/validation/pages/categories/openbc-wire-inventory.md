@@ -36,7 +36,7 @@
 | [TX-0x2D](../checks/TX-0x2D.md) | To renew | Measured: the messages of both servers compared | Team chat reaches the team, the sender included, as on the original. |
 | [TX-0x35](../checks/TX-0x35.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
 | [TX-0x41](../checks/TX-0x41.md) | To renew | Measured: the messages of both servers compared | A player's choice of team reaches everybody as on the original. |
-| [TX-0x36](../checks/TX-0x36.md) | Different | Recorded notes, no paired runs | When a damaged player leaves, the original gives the attacker points for the damage; ours gives none. |
+| [TX-0x36](../checks/TX-0x36.md) | Different | Recorded notes, no paired runs | A hit on the wreck of a player who left is paid late by the original, at a later death of a ship with the same number; ours pays nothing for it (DIFF-61, awaiting the owner). |
 | [TX-0x38](../checks/TX-0x38.md) | Different | Measured in paired games, not complete | The end of a game goes to players in the game on ours; the original also sends it to somebody still joining. Most likely nothing a player sees. A player's own is passed to nobody by either. |
 | [TX-0x02](../checks/TX-0x02.md) | In progress | Recorded notes, no paired runs | Ship creation messages look alike. What a newcomer gets is not yet compared field by field. |
 | [TX-0x03](../checks/TX-0x03.md) | In progress | Recorded notes, no paired runs | A player's ship creation is passed on alike. What a newcomer gets is not yet compared field by field. |
