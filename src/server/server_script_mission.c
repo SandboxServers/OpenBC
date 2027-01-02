@@ -1008,6 +1008,10 @@ static void happens(const char *kind, event e)
     if (e.type) fire(e);
 }
 static event about(i32 ship_id) { return (event){ .dest = ship_id, .message = -1 }; }
+void bc_script_mission_news(const char *kind, i32 ship_id)
+{
+    if (g_m.vm && g_m.begun) happens(kind, about(ship_id));
+}
 
 /* It is out of the game: whoever waits for that hears of it while its row is still there. */
 static void lets_go(bc_script_ship_t *s)
