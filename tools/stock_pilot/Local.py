@@ -40,6 +40,7 @@
 #   shots=1       on a flying client: every torpedo and pulse in its set, at every tick
 #   senses=1      on a flying client: how far its sensors reach and what they see of
 #                 every other ship, once a second
+#   hits=1        on a flying client: where its own game has every weapon hit on a ship
 #   ping=1        on a client: once a second, how long since it last heard the host
 #   act=N WHAT    do one thing a player can do, once for every new N: see Act()
 # "do" and "target" may be changed while the game runs. What happens is kept in
@@ -60,7 +61,8 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "overlap", "dialog", "nones",
-         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire", "census")
+         "shots", "senses", "alter", "ping", "clock", "team1ships", "team2ships", "race", "tunnelfire", "census",
+         "hits")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -724,6 +726,8 @@ def Pilot():
         Senses(pShip)
     if Order("shots", "") == "1":
         Shots(pShip)
+    if Order("hits", "") == "1":
+        Drawn(pGame)
     Fly(pShip)
 
 
@@ -879,6 +883,34 @@ def Hit(pObject, pEvent):
             Log("hit", "%.2f" % App.g_kUtopiaModule.GetGameTime(), pShip.GetName(),
                 pEvent.GetWeaponType(), pEvent.IsHullHit(), "%.1f" % pEvent.GetDamage(),
                 "%.3f" % pEvent.GetRadius(), "%.3f %.3f %.3f" % (vAt.x, vAt.y, vAt.z))
+    except:
+        Error()
+    pObject.CallNextHandler(pEvent)
+
+
+# drawn: game time, ship, weapon, 1 for the hull or 0 for a shield, the point and the
+# direction in the ship's own frame, as this copy of the game shows them.
+g_bDrawn = 0
+
+
+def Drawn(pGame):
+    global g_bDrawn
+    if not g_bDrawn:
+        g_bDrawn = 1
+        App.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_WEAPON_HIT, pGame,
+                                                          __name__ + ".DrawnHit")
+
+
+def DrawnHit(pObject, pEvent):
+    try:
+        pShip = App.ShipClass_Cast(pEvent.GetDestination())
+        if pShip is not None and not App.IsNull(pShip):
+            vAt = pEvent.GetObjectHitPoint()
+            vFrom = pEvent.GetObjectHitNormal()
+            Log("drawn", "%.2f" % App.g_kUtopiaModule.GetGameTime(), pShip.GetName(),
+                pEvent.GetWeaponType(), pEvent.IsHullHit(),
+                "%.3f %.3f %.3f" % (vAt.x, vAt.y, vAt.z),
+                "%.3f %.3f %.3f" % (vFrom.x, vFrom.y, vFrom.z))
     except:
         Error()
     pObject.CallNextHandler(pEvent)

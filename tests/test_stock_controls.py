@@ -1964,6 +1964,33 @@ def the_helm_taken_by_hand(check):
     check("the enemy keys", did[4:], [("enemy", None), ("attacker", None)])
 
 
+def hits_as_a_player_sees_them(check):
+    """The pilot listens for hits once, writes those on ships and always passes the event on."""
+    with open(os.path.join(os.path.dirname(stock_controls.__file__), "stock_pilot", "Local.py"),
+              encoding="latin-1") as f:
+        text = f.read().replace("\r\n", "\n")
+    code = text[text.index("g_bDrawn = 0\n"):text.index("\n\nclass Silent:")]
+    said, heard, passed = [], [], []
+    at = types.SimpleNamespace
+    ship = at(GetName=lambda: "Alpha")
+    app = at(ET_WEAPON_HIT=7, ShipClass_Cast=lambda thing: thing, IsNull=lambda thing: False,
+             g_kEventManager=at(AddBroadcastPythonFuncHandler=lambda *a: heard.append(a)),
+             g_kUtopiaModule=at(GetGameTime=lambda: 12.5))
+    space = {"App": app, "Log": lambda *a: said.append(a), "Error": lambda: said.append("error"),
+             "__name__": "Local"}
+    exec(code, space)
+    space["Drawn"]("game")
+    space["Drawn"]("game")
+    check("listens once", heard, [(7, "game", "Local.DrawnHit")])
+    for target in (ship, None):
+        space["DrawnHit"](at(CallNextHandler=passed.append), at(
+            GetDestination=lambda target=target: target, GetWeaponType=lambda: 0, IsHullHit=lambda: 0,
+            GetObjectHitPoint=lambda: at(x=1, y=-2, z=0.5), GetObjectHitNormal=lambda: at(x=0, y=-1, z=0)))
+    check("a hit on a ship alone is written", said,
+          [("drawn", "12.50", "Alpha", 0, 0, "1.000 -2.000 0.500", "0.000 -1.000 0.000")])
+    check("both are passed on", len(passed), 2)
+
+
 def ships_the_host_adds(check):
     """The pilot presses a mod's own buttons once for every ship, and only where there are any."""
     with open(os.path.join(os.path.dirname(stock_controls.__file__), "stock_pilot", "Local.py"),
@@ -2156,6 +2183,7 @@ def checks(verdicts, by_scene):
     ships_the_host_adds(check)
     seats_by_the_menus_button(check)
     the_helm_taken_by_hand(check)
+    hits_as_a_player_sees_them(check)
     # Both servers are told of the same ships nobody flies: ours by name, the original by number
     with tempfile.TemporaryDirectory() as data:
         for number, name in ((7, "Falke"), (9, "Habicht"), (12, "Turm")):
