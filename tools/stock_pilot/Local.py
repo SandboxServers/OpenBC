@@ -2310,6 +2310,16 @@ def Act(pShip, sWhat, lArgs):
                 if pSystem.GetNumChildren() > 0 or not sTo or string.split(sTo, ".")[-1] != sSet:
                     return "no such set"
         else:
+            # The game raises a script error, and stops, where a warp is pressed while the
+            # camera of an earlier one that never left is still on this set.
+            pNow = pShip.GetContainingSet()
+            if pNow and pNow.GetCamera("PreWarpCutsceneCamera"):
+                pWin = App.TacticalControlWindow_GetTacticalControlWindow()
+                pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+                pHelm = pWin.FindMenu(pNames.GetString("Helm"))
+                App.g_kLocalizationManager.Unload(pNames)
+                Log("warp still on", pShip.GetName(), pNow.GetName(), "helm enabled", pHelm.IsEnabled())
+                return "warp still on"
             if not pButton.IsEnabled():
                 return "disabled"
             global g_sWarpFrom, g_iWarpUntil
