@@ -1479,7 +1479,8 @@ int main(int argc, char **argv)
     if (g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
         g_system_table[g_system_index].key) {
         snprintf(g_info.system, sizeof(g_info.system), "%s",
-                 g_system_table[g_system_index].key);
+                 bc_rotation_listed_system(g_system_table[g_system_index].key,
+                                           g_system_table[g_system_index].name));
         snprintf(g_info.maptitle, sizeof(g_info.maptitle), "%s",
                  g_all_maps ? "All maps" : g_system_table[g_system_index].name);
     } else {

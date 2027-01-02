@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
 
 /* A new map each round. Not in the original, which has no change of map. */
 
@@ -16,6 +17,13 @@ bool bc_rotation_set(const char *list, bool shuffled, char *why, size_t why_size
 /* Take over what a map's data names its region: ships are told in it, and the clients
  * know it by that. A name of its own (a mod's) is what players are told as well. */
 void bc_rotation_name_map(int system, const char *region);
+
+/* The system a server list is told, as the original tells it: "Albirea" where the map's
+ * data names the region "Albirea3". A name of its own (a mod's) is told as it is. */
+static inline const char *bc_rotation_listed_system(const char *key, const char *name)
+{
+    return name && name[0] && strncmp(key, name, strlen(name)) == 0 ? name : key;
+}
 
 /* A map whose data says that it is not fit for several players is left out: no list and no
  * --all-maps has it. Says so in the log. */
