@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**131 of 350 checks are closed.** 1954 runs are on record.
+**131 of 350 checks are closed.** 1957 runs are on record.
 
 ## By milestone
 
@@ -329,7 +329,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TX-0x1C | StateUpdate — correlate 0x1C with stock captures and the dispatcher or mission script | Not compared by this audit, which leaves state updates out. Field by field in the power, motion and world checks. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). |  |
 | TX-0x29 | Hull hole — correlate 0x29 with stock captures and the dispatcher or mission script | The server's own to a joiner on both, 14 bytes. Missing: the holes' values held against each other for the same damage (world checks). Ours passes on no client's 0x29, as the original does not. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: own, to: one of several, (reliable) 653; bytes 14. Ours: own, to: one of several, (reliable) 125; bytes 14. |  |
 | TX-0x39 | RESTART_GAME_MESSAGE — correlate 0x39 with stock captures and the dispatcher or mission script | In the recordings of ours a client asks for the restart and ours passes it on; the original's host restarts by itself. Missing: a client's restart on the original. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: own, to: everybody, (reliable) 100; the only one in, (reliable) 3; bytes 1. Ours: clients sent: (reliable) 100; bytes 1; passed on: all others, sender too (reliable) 96; nobody else in, sender too (reliable) 4; own, to: everybody, (reliable) 11; the only one in, (reliable) 1; bytes 1. |  |
-| INT-03 | Leave with torpedoes in flight, and let another player take the seat before they hit | Three pairs on d93e8ea4: fights-m0 IC1-3 (torpedokillseat, undrawn). The drawn pairs ID1-3 do not count: the newcomer mostly joined at or after the death. 2 January: at 400 units a Shuttle dies on ours and survives on the original, with the shooter staying (RC1-3, torpedofarstay) and leaving (IF, drawn): a damage difference, not one of leaving. |  |
+| INT-03 | Leave with torpedoes in flight, and let another player take the seat before they hit | Three pairs on d93e8ea4: fights-m0 IC1-3 (torpedokillseat, undrawn). The drawn pairs ID1-3 do not count: the newcomer mostly joined at or after the death. 2 January: at 400 units a Shuttle dies on ours and survives on the original, with the shooter staying (RC1-3, torpedofarstay) and leaving (IF, drawn): a damage difference, not one of leaving. fights-m0 RF1-3 (seatgalaxy 2, ebd431b4), undrawn, the Shuttle replaced by a Galaxy: credit alike on all six; drawn pairs queued. |  |
 | INT-06 | Score the winning kill as the time limit runs out | Scene lastshot 4, three drawn pairs (ls15): the host ends the round with a torpedo in the air, as a limit does, then the torpedo kills. Both servers: end told, then the score change; the killer has a kill, the dead a death, on both boards. Points 99 or 139 on both, by chance. Before the fix ours dropped such a kill; that the original counts it was first seen in ls13 (one run). Flown by a PC not judged for that many games at once, so read from the logs, not graded. With a limit of one kill, a kill after the end makes the original say the end a second time (scene lastfrag, three runs); ours did not and now does (three runs). A held phaser beam also kills after the end and counts on both (scene lastbeam, three pairs). A collision after the end does nothing on both: the host flies the ship on through one with 1 hull left, and nothing dies or scores (lastram, three pairs). All these runs used a changed pilot (the order end, now in work/pilot-next): measured, not for the tables; to be flown again when the pilot changes. |  |
 
 ## Matched
@@ -425,9 +425,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| j401d-21-refire | FIRE-01 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
-| j401d-31-refire | FIRE-01 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
-| j401d-11-lowphasers | BEAM-06 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
 | j401d-21-lowphasers | BEAM-06 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
 | j401d-31-lowphasers | BEAM-06 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
 | portchange-NE1-NET-09 | NET-09 | 2027-01-01 | d9c16759 | Matched | drawn; graded with all three originals: matched on all three |
@@ -445,3 +442,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | stopone-LB1-FIRE-02 | FIRE-02 | 2027-01-01 | d9c16759 | Inconclusive | drawn; one pair matched, one inconclusive, one to be confirmed (Beta's system 26 at 82.75 percent on ours, 76.86 or 80.0 on the original) |
 | stopone-LB2-FIRE-02 | FIRE-02 | 2027-01-01 | d9c16759 | Inconclusive | drawn; one pair matched, one inconclusive, one to be confirmed (Beta's system 26 at 82.75 percent on ours, 76.86 or 80.0 on the original) |
 | stopone-LB3-FIRE-02 | FIRE-02 | 2027-01-01 | d9c16759 | Inconclusive | drawn; one pair matched, one inconclusive, one to be confirmed (Beta's system 26 at 82.75 percent on ours, 76.86 or 80.0 on the original) |
+| seatgalaxy-RF1-INT-03 | INT-03 | 2027-01-01 | ebd431b4 | Inconclusive | kill and points to the player who left on all six, none to the newcomer (on the list 2 to 3 s before the death); points 208 and 209 ours, 207 and 209 original; the tool does not pass the one-point spread |
+| seatgalaxy-RF2-INT-03 | INT-03 | 2027-01-01 | ebd431b4 | Inconclusive | kill and points to the player who left on all six, none to the newcomer (on the list 2 to 3 s before the death); points 208 and 209 ours, 207 and 209 original; the tool does not pass the one-point spread |
+| seatgalaxy-RF3-INT-03 | INT-03 | 2027-01-01 | ebd431b4 | Inconclusive | kill and points to the player who left on all six, none to the newcomer (on the list 2 to 3 s before the death); points 208 and 209 ours, 207 and 209 original; the tool does not pass the one-point spread |

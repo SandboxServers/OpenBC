@@ -1,7 +1,7 @@
 [
  {
-  "version": 1,
-  "about": "INT-03 with a Galaxy as the target, so that the Shuttle's damage difference (DIFF-67) does not decide: its shield generator switched to nothing and its hull set to 600 by the host, then torpedokillseatfar. Rule, set before flying: 3 pairs; a run counts only if Gamma is in before the kill; on both servers the kill and its points go to the player who left, none to the newcomer, and the screens list the same players and scores (points within what the original's runs give, or DIFF-22).",
+  "version": 2,
+  "about": "INT-03 with a Galaxy as the target, so that the Shuttle's damage difference (DIFF-67) does not decide: its shield generator destroyed and its hull set to 600 by the host, then torpedokillseatfar. Rule, set before flying: 3 pairs; a run counts only if Gamma is in before the kill; on both servers the kill and its points go to the player who left, none to the newcomer, and the screens list the same players and scores (points within what the original's runs give, or DIFF-22).",
   "setup": {
    "mission": "Mission1",
    "map": 3,
@@ -38,7 +38,7 @@
     "events": []
    },
    {
-    "do": "power Shield_Generator 0",
+    "do": "host condition Alpha 0 Shield_Generator",
     "watch": 3,
     "answer": "done",
     "look": "",
