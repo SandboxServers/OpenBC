@@ -1,4 +1,4 @@
-# FIRE-03: Torpedo spreads and phaser settings behave the same; which phaser banks fire is not compared yet.
+# FIRE-03: Torpedo spreads and phaser settings behave the same, tube by tube; which phaser banks fire per grouping is not compared yet.
 
 [All checks](../README.md) > [Shared weapon controls](../categories/shared-weapon-controls.md) > FIRE-03
 
@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** Every run listed here (scene groupings) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-fights-m0 FG1-3 (groupings) on d93e8ea4: same tube order, ammunition and settings; shield within 0.3.
+fights-m0 FG1-3 (groupings) on d93e8ea4: same tube order, ammunition and settings; shield within 0.3. fights-m0 LA1-3 (groupingswire, d9c16759): the same four tubes three times each on both; its phaser presses fired no beam on either.
 
 **Test or tool:** tests/test_held_weapons.c
 
