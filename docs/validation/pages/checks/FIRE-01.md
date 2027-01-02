@@ -1,4 +1,4 @@
-# FIRE-01: Tapping, holding, releasing and switching targets with the fire button behaves like the original. Waiting for the pilot's proof.
+# FIRE-01: Tapping, holding, releasing and switching targets with the fire button behaves like the original.
 
 [All checks](../README.md) > [Shared weapon controls](../categories/shared-weapon-controls.md) > FIRE-01
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Tap, hold, release, a second press while held and release after changes of target (scene refire 5, three pairs, next2 322a169): all matched, and in the banks' own log the same banks start and stop within about 0.2 s. Which weapon is selected and the other two groups held across a change of target: scene stopone. The taps are not read on the screen, only in the banks' log. A lit strip at 3 of 5 charge or more fired on every press inside the arc, and one under 3 gave no beam until it reached 3, on both (same scenes). Renewed on 53602b3 (scene controls, speed 4): 3 of 3 pairs matched. The originals were flown new with the built clock helper: the earlier originals' helper cannot fly on the farm's seats. 2 January: waiting for the pilot's proof (c27bac03724a and 08a52318d478 are being proven against fd340aaedc77, 12 a side); its renewal on af0b9d44 rests on 08a52318d478; without it there are only runs on builds of 27 and 28 December. If the proof fails this opens again. 2 January: some runs flew a pilot with no proof: 69d7cc (its other runs are on 2b1781).
+Tap, hold, release, a second press while held and release after changes of target (scene refire 5, three pairs, next2 322a169): all matched, and in the banks' own log the same banks start and stop within about 0.2 s. Which weapon is selected and the other two groups held across a change of target: scene stopone. The taps are not read on the screen, only in the banks' log. A lit strip at 3 of 5 charge or more fired on every press inside the arc, and one under 3 gave no beam until it reached 3, on both (same scenes). Renewed on 53602b3 (scene controls, speed 4): 3 of 3 pairs matched. The originals were flown new with the built clock helper: the earlier originals' helper cannot fly on the farm's seats. 2 January: some runs flew a pilot with no proof: 69d7cc (its other runs are on 2b1781). 2 January: the pilots c27bac03724a and 08a52318d478 are proven (pilot-proofs.md), so its runs on them count.
 
 **Test or tool:** tests/test_held_weapons.c
 
