@@ -5,7 +5,8 @@
 
 Finds the running program at that path and writes into the folder hang.txt, for each
 of its threads where it executes, five times half a second apart, and which addresses
-on its stack lie in a module, each as module+offset; and hang.dmp, a minidump. The
+on its stack lie in a module, each as module+offset; what its message boxes say; and
+hang.dmp, a minidump (hang-2.dmp and on for a further game). The
 game is a 32-bit program. Nothing is changed in it: a thread is held only while read.
 """
 import ctypes
@@ -49,6 +50,45 @@ def read_console(pid):
                                              ctypes.byref(got)):
                 lines.append(line[:got.value].rstrip())
     return "\n".join(lines).strip()
+
+
+def boxes(pid):
+    """What the message boxes of that program say, one line each. The C runtime reports a
+    fault of its own in one and waits behind it: no crash report and no console text."""
+    from ctypes import wintypes
+    u = ctypes.WinDLL("user32", use_last_error=True)
+    each = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    found = []
+
+    def text(window, call=u.GetWindowTextW):
+        buffer = ctypes.create_unicode_buffer(2048)
+        call(window, buffer, len(buffer))
+        return " ".join(buffer.value.split())
+
+    def top(window, _):
+        owner = wintypes.DWORD()
+        u.GetWindowThreadProcessId(window, ctypes.byref(owner))
+        if owner.value == pid and text(window, u.GetClassNameW) == "#32770":
+            parts = [text(window)]
+
+            def child(inner, _):
+                if text(inner):
+                    parts.append(text(inner))
+                return True
+            u.EnumChildWindows(window, each(child), 0)
+            found.append(" | ".join(parts))
+        return True
+    u.EnumWindows(each(top), 0)
+    return found
+
+
+def dump_name(folder):
+    """hang.dmp, and for each game looked into after it hang-2.dmp and on: none is lost."""
+    name, n = "hang.dmp", 1
+    while os.path.exists(os.path.join(folder, name)):
+        n += 1
+        name = f"hang-{n}.dmp"
+    return name
 
 
 def same_place(one, other):
@@ -190,6 +230,8 @@ def report(exe, folder, started=None):
             mods = modules(h)
             out.write(f"process {pid} {os.path.basename(exe)}, {len(mods)} modules\n")
             out.write(f"console:\n{console(pid)}\n")
+            for said in boxes(pid):
+                out.write(f"box: {said}\n")
             for tid in threads(pid):
                 seen = []
                 for _ in range(5):
@@ -207,7 +249,9 @@ def report(exe, folder, started=None):
                     if name:
                         calls.append(name)
                 out.write(f"thread {tid}: {' '.join(seen)}\n  stack: {' '.join(calls[:120])}\n")
-            f = k.CreateFileW(os.path.join(folder, "hang.dmp"), 0x40000000, 0, None, 2, 0x80, None)
+            dump = dump_name(folder)
+            out.write(f"dump: {dump}\n")
+            f = k.CreateFileW(os.path.join(folder, dump), 0x40000000, 0, None, 2, 0x80, None)
             dbg.MiniDumpWriteDump(h, pid, wintypes.HANDLE(f), 0x1000, None, None, None)
             k.CloseHandle(wintypes.HANDLE(f))
             k.CloseHandle(h)
