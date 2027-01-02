@@ -21,7 +21,7 @@ sender. This uses broadcast-to-all, not the "NoMe" group.
 
 ### TEAM_CHAT_MESSAGE (0x2D)
 
-Same format as CHAT_MESSAGE but relayed only to team members.
+Same format as CHAT_MESSAGE. Our server passes it to the players who have a ship on the sender's side; without teams, or from somebody without a ship, to everybody with a ship.
 
 ### MISSION_INIT_MESSAGE (0x35)
 
@@ -29,7 +29,7 @@ Same format as CHAT_MESSAGE but relayed only to team members.
 Offset  Size  Type    Field
 ------  ----  ----    -----
 0       1     u8      opcode = 0x35
-1       1     u8      current_player_count
+1       1     u8      player_limit
 2       1     u8      system_index
 3       1     u8      time_limit (0xFF = no limit)
 [if time_limit != 0xFF:]
@@ -38,9 +38,7 @@ Offset  Size  Type    Field
 +0      1     u8      frag_limit
 ```
 
-> **Correction**: The first payload byte is `current_player_count` (dynamic, u8), not
-> `player_limit` (i32). Stock servers send the number of currently connected players.
-> The join-flow document has the authoritative format; this section is corrected to match.
+The first payload byte is the player limit, not the number of players connected: 8, or the number of seats where that is more ([rounds](../../protocol/rounds.md)). A recorded join with one player sends 8, on the original and on our server.
 
 Direction: Host → joining client (sent after client sends NewPlayerInGame 0x2A)
 
@@ -79,7 +77,7 @@ Offset  Size  Type    Field
 13      4     i32     score
 ```
 
-Direction: Host → joining client (full score roster sync, one message per player)
+Direction: Host → joining client (full score roster sync, one message per player). Our server also sends one to everyone where a score changes outside a kill, as for a returning player.
 `player_id` uses the network ID domain (`GetNetID()` / wire slot).
 
 ### END_GAME_MESSAGE (0x38)
@@ -91,7 +89,7 @@ Offset  Size  Type    Field
 1       4     i32     reason_code
 ```
 
-Reason codes: 0-6 (game-specific end conditions)
+Reason codes: 0 over, 1 time up, 2 kill limit, 3 score or kill limit, 4 starbase destroyed ([rounds](../../protocol/rounds.md))
 Direction: Host → all clients (broadcast)
 
 ### RESTART_GAME_MESSAGE (0x39)
@@ -102,7 +100,7 @@ Offset  Size  Type    Field
 0       1     u8      opcode = 0x39
 ```
 
-Direction: Host → all clients (broadcast, 1 byte, opcode only)
+Direction: Host → all clients (broadcast, 1 byte, opcode only). A client may also send it to the host; our server takes it from the player who has been there longest, and from nobody else.
 
 ---
 
