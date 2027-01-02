@@ -262,6 +262,15 @@ FN(create_ship)
     /* A name is in a set once: the game makes no second one. No player's, who could stop a wave so. */
     const bc_script_ship_t *has = name[0] ? bc_script_ship_named(name) : NULL;
     if (has && has->player <= 0) return py_none();
+    /* A story's station may be one the map already has: that one is the mission's then. */
+    for (int i = 0; bc_script_story_on() && name[0] && i < g_world.ship_count; i++) {
+        const int at = BC_BASE_SLOT + 1 + i;
+        const bc_peer_t *p = &g_peers.peers[at];
+        if (strcmp(g_world.ships[i].name, name) || g_world.ships[i].species != g_registry.ships[idx].species_id ||
+            !p->has_ship || (int)p->ship.place != place || bc_script_ship_in(at)) continue;
+        bc_script_ship_t *was = new_ship(at);
+        return was ? bc_script_a_ship(vm, was) : py_none();
+    }
     const int slot = bc_server_ships_call(g_registry.ships[idx].species_id, name);
     bc_script_ship_t *s = slot >= 0 ? new_ship(slot) : NULL;
     if (!s) return py_raise(vm, "RuntimeError", "there is no room for another ship");
