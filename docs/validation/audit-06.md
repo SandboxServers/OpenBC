@@ -47,11 +47,12 @@ here or by earlier changes.
 | From AUDIT-02's list: `0x13`, `0x2A`, `0x41` | `0x13` is sent without the guarantee; `0x2A` goes client to server only; `0x41` starts at a client | protocol reference, this change |
 | From AUDIT-02's list: ship-data checksum | Said to be dead code in multiplayer; the original runs it there | [page](../bugs/subsystem-integrity-hash.md), this change |
 
-## Found and left: names in the code
+## Names in the code, mended by engineering
 
-These are code, not documents; they are for the code's owner.
+Renamed in `#510` (`855afabd`); no bytes on the wire change. Until that is in the main branch the code still says what
+the second column shows.
 
-| Where | Says | Is |
+| Where | Said | Is |
 |---|---|---|
 | `opcodes.c`, `BC_OP_DELETE_PLAYER_UI` | DeletePlayerUI | The new-player event |
 | `opcodes.c`, `BC_OP_DELETE_PLAYER_ANIM` | DeletePlayerAnim | A player left |
