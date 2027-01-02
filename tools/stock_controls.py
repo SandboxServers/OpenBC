@@ -619,9 +619,13 @@ def look_at_silent(games, hung, folder):
     player's: the one that stopped is often another."""
     for g in games:
         if g.role in hung and g.process and g.process.poll() is None:
-            with open(os.path.join(folder, "hang.txt"), "a", encoding="utf-8") as out:
-                out.write(f"{g.role} was silent at the end\n")
-            where_it_stands(g, folder)
+            with one_look:      # a look begun while the scene ran is finished first
+                try:
+                    with open(os.path.join(folder, "hang.txt"), "a", encoding="utf-8") as out:
+                        out.write(f"{g.role} was silent at the end\n")
+                except OSError as error:    # the games still have to be closed
+                    print(f"hang.txt cannot be written: {error!r}")
+                where_it_stands(g, folder)
 
 
 def look_when_still(name, game, folder, over, nap=1.0):

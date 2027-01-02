@@ -83,6 +83,12 @@ def boxes(pid):
     return found
 
 
+def runtime_error(saying):
+    """Whether one of those boxes is the C runtime's. Its title is the library's name and
+    "Runtime Error!" begins the text inside, so it is looked for anywhere in the line."""
+    return any("Runtime Error" in said for said in saying)
+
+
 def dump_name(folder):
     """hang.dmp, and for each game looked into after it hang-2.dmp and on: none is lost."""
     name, n = "hang.dmp", 1
@@ -255,8 +261,8 @@ def report(exe, folder, started=None):
             out.write(f"dump: {dump}\n")
             f = k.CreateFileW(os.path.join(folder, dump), 0x40000000, 0, None, 2, 0x80, None)
             # behind a runtime error all the memory: what was asked of a freed thing is there
-            full = any(said.startswith("Runtime Error") for said in saying)
-            dbg.MiniDumpWriteDump(h, pid, wintypes.HANDLE(f), 0x1002 if full else 0x1000,
+            kind = 0x1002 if runtime_error(saying) else 0x1000
+            dbg.MiniDumpWriteDump(h, pid, wintypes.HANDLE(f), kind,
                                   None, None, None)
             k.CloseHandle(wintypes.HANDLE(f))
             k.CloseHandle(h)
