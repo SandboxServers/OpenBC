@@ -14,8 +14,8 @@ These systems are controlled by the host in the stock game:
 
 | System | How | Evidence |
 |--------|-----|----------|
-| **Collision damage** | Host runs the collision effect handler and applies damage to ALL ships. Clients apply collision damage only to OTHER players' ships — each client's own ship reports as "invulnerable" to local collision processing. Two distinct collision event paths: client-detected (sent to host via opcode `0x0C`) and host-validated (triggers actual damage). | Verified from protocol observation + stock dedi traces |
-| **Object lifecycle** | ObjCreate (`0x02`), ObjCreateTeam (`0x03`), DestroyObject (`0x14`), and Explosion (`0x29`) all flow server-to-client only. Object IDs allocated per-player: `0x3FFFFFFF + N * 0x40000`. | Verified from jump table + packet traces |
+| **Collision damage** | Host runs the collision effect handler and applies damage to ALL ships. Clients apply collision damage only to OTHER players' ships — each client's own ship reports as "invulnerable" to local collision processing. Two distinct collision event paths: client-detected (sent to host via opcode `0x15`) and host-validated (triggers actual damage). | Verified from protocol observation + stock dedi traces |
+| **Object lifecycle** | ObjCreate (`0x02`), ObjCreateTeam (`0x03`), DestroyObject (`0x14`), and the hole message (`0x29`) all flow server-to-client only. Object IDs allocated per-player: `0x3FFFFFFF + N * 0x40000`. | Verified from jump table + packet traces |
 | **Subsystem health** | Server sends authoritative subsystem health via StateUpdate flag `0x20`. Clients send weapon status via flag `0x80`. These flags are mutually exclusive by direction — verified across 30,000+ packets. The server's `0x20` data overrides any client-local health values on all other clients. | Verified from wire format analysis |
 | **Anti-cheat hash** | StateUpdate flag `0x01` includes an XOR-folded 32-bit subsystem hash. Mismatch between client-reported and server-computed hash triggers `ET_BOOT_PLAYER`. | Verified from protocol observation |
 | **Game flow** | Settings (`0x00`), GameInit (`0x01`), NewPlayerInGame (`0x2A`), EndGame (`0x38`), RestartGame (`0x39`) — all server-to-client. | Verified from opcode table |
@@ -49,7 +49,7 @@ Clients will always override any server-sent position on the next frame by writi
 **However**, clients DO accept certain authoritative data from the host:
 - StateUpdate flag `0x20` (subsystem health) from the server overrides local values
 - DestroyObject (`0x14`) kills a ship regardless of local state
-- Explosion (`0x29`) applies damage as received
+- Hole messages (`0x29`) are drawn as received; they change no health
 - Collision damage from the host collision path is accepted
 
 This means the server has more leverage than "pure relay" — it already controls damage and health for some paths.
@@ -63,7 +63,7 @@ Verified from a 33.5-minute, 3-player stock dedi trace (138,695 packets, 59 deat
 | Collision damage processing | Server | C→S only (0x15) | 317 CollisionEffect, 0 relayed |
 | Subsystem health | Server | S→C (StateUpdate 0x20) | ~96% directional split |
 | Ship death (ObjectExplodingEvent) | Server | S→C (0x06) | 59 events, all server-generated |
-| Ship death (Explosion 0x29) | Server | S→C only | 59 events, combat kills only |
+| Holes in hulls (0x29) | Server | S→C only | 59 counted; not a death message, why that many isn't explained |
 | Scoring (SCORE_CHANGE 0x36) | Server | S→C only | Sent for collision/self-destruct; stock bug: not sent for weapon kills |
 | Score sync (SCORE 0x37) | Server | S→C only | 3 events (1 per join) |
 | Object lifecycle | Server | S→C only | 38 ObjCreateTeam are relays, 0 DestroyObject |
@@ -87,7 +87,7 @@ The server inspects incoming messages for impossible values and drops or correct
 | Check | How | What It Catches |
 |-------|-----|-----------------|
 | **Weapon fire rate** | Track last fire time per weapon subsystem. Drop TorpedoFire (`0x19`) / PulseFire (`0x1A`) that arrive faster than the weapon's known reload time. Weapon types identified by subsystem type (PhaserEmitter, TorpedoTube). | Rapid fire cheats |
-| **Damage bounds** | Explosion (`0x29`) carries CompressedFloat16 damage/radius. Validate against known weapon maximums. CollisionEffect (`0x15`) carries collision parameters — validate against plausible physics given known ship masses and velocities. | Damage multiplication |
+| **Damage bounds** | CollisionEffect (`0x15`) carries collision parameters — validate against plausible physics given known ship masses and velocities. | Damage multiplication |
 | **Health floor/ceiling** | Server has ship objects with subsystem data (populated by DeferredInitObject). A StateUpdate from an owner carries no health: flag `0x80` holds power settings, at most 125%. Server's flag `0x20` updates override on all other clients anyway. | Health manipulation |
 | **Speed validation** | Reject StateUpdate with velocity exceeding ship class maximum. | Speed hacks |
 | **Subsystem integrity** | Reject weapon fire from a destroyed subsystem. Server tracks subsystem health via flag `0x20`. | Firing destroyed weapons |
@@ -132,7 +132,7 @@ In a hard turn the copy trails by several units and up to 50 degrees. Shots are 
 
 **What this gives you**:
 - Server decides actual damage amounts — no damage multiplication cheats
-- Server decides who dies (DestroyObject `0x14` + Explosion `0x29` are server-to-client)
+- Server decides who dies (deaths are the server's own events, `0x06`, and `0x14` is server-to-client)
 - Consistent health state across all clients (flag `0x20` is already authoritative)
 - No client-side prediction or reconciliation needed
 

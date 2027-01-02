@@ -7,7 +7,7 @@ the server decides which opcode to use:
 ```
 For each existing game object:
     ship = GetShipWrapper(object)
-    if ship exists AND ship has team info:
+    if ship exists AND ship has a player number:
         send as 0x03 (ObjCreateTeam)
     else:
         send as 0x02 (ObjCreate)
@@ -17,8 +17,9 @@ For each existing game object:
 
 | Property | 0x02 (ObjCreate) | 0x03 (ObjCreateTeam) |
 |----------|-------------------|----------------------|
-| Team byte | Not present | Present (1 byte after owner slot) |
-| Player slot binding | Does NOT update player slot's base object ID | Updates player slot's base object ID |
+| Player number byte | Not present | Present (1 byte after owner slot) |
+| The owner's next object ID | Updated | Updated |
+| The owner's ship | Not set | Set to the new object |
 | Scene entry | Does NOT trigger EnterScene on the host | Triggers EnterScene on the host |
 | Typical objects | Environmental objects, host dummy ship, AI ships | Player-controlled ships |
 
@@ -27,7 +28,7 @@ For each existing game object:
 Objects sent via 0x02 include:
 - **Environmental objects**: asteroids, stations, comm arrays
 - **Host dummy ship**: the server's own placeholder ship (player slot 0)
-- **AI ships**: ships in cooperative mode without team assignment
+- **AI ships**: ships no player owns
 - **Torpedoes in flight**: class_id 0x8009 objects (though these are transient)
 
 In a 3-player trace, 3 instances of 0x02 were observed (all server-owned, low object IDs)

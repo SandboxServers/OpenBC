@@ -1,4 +1,4 @@
-# HOST-07: The server browser shows the same as the original, and joining from the list works in all four game types. Joining a passworded server from the list is not tried.
+# HOST-07: The server browser shows the same as the original and joining from its list works in all four game types, also with a password. Still to show: the labels as the list reads.
 
 [All checks](../README.md) > [Headless launch and discovery](../categories/headless-launch-and-discovery.md) > HOST-07
 
@@ -15,20 +15,34 @@
 
 ## Proof
 
-**Undrawn, not proven the same as drawn:** Every run listed here flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+**Undrawn, not proven the same as drawn:** 45 of the 60 runs listed here flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-All nine maps, and missions 1, 2, 3 and 5, empty lobby (y and z runs, fights-m1-query): the same answers, after missions 3 and 5 were named UVN and DEF as by the original. Time limit 5 and none. Password waits for HOST-11; selecting and joining from the list was done for Mission1 only. Password state: hostname *name and password 1, the same as the original (p5 to p7) 2026-12-29, farm (m0-checks, on 53602b3): joined from the LAN list in missions 2, 3 and 5, three pairs each: listed and joined alike (tools of work/m1-host). Flown again with a proof that does not rest on the joining game's word (jr1 to jr3, m0-checks-proof, new pilot): on both servers a second player sees the ship, and ours logs it initialized; nine pairs.
+All nine maps, and missions 1, 2, 3 and 5, empty lobby (y and z runs, fights-m1-query): the same answers, after missions 3 and 5 were named UVN and DEF as by the original. Time limit 5 and none. Password waits for HOST-11; selecting and joining from the list was done for Mission1 only. Password state: hostname *name and password 1, the same as the original (p5 to p7) 2026-12-29, farm (m0-checks, on 53602b3): joined from the LAN list in missions 2, 3 and 5, three pairs each: listed and joined alike (tools of work/m1-host). Flown again with a proof that does not rest on the joining game's word (jr1 to jr3, m0-checks-proof, new pilot): on both servers a second player sees the ship, and ours logs it initialized; nine pairs. 2027-01-01 (pw1 to pw3, build adfe6be2, drawn): from the LAN list into a server with a password, missions 1, 2, 3 and 5 with the right word: listed, joined and seen by a second player on both, three pairs each; mission 1 with a wrong word: refused with "Disconnected: Incorrect Password" on both, three pairs. 2027-01-01 (maps1-1 to maps9-3): every map, three query pairs: maps 1 to 7 the same field for field; on maps 8 and 9 ours said the system was Albirea3 and Poseidon2 where the original says Albirea and Poseidon, mended and flown again on both maps (a3d4f663). Still open: no run reads the system or the time limit as the list shows it (one reading of the labels on both servers). The joins without a password were only flown undrawn, and mission 1 without a password has no row in runs.csv.
 
 **Finding:** checked
 
 **Test or tool:** tests/test_gamespy.c
 
-**Fixed or seen in:** ccdd4f8
+**Fixed or seen in:** adfe6be2
 
 ## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-pw1-5"></a>pw1-5<br><a id="run-pw2-5"></a>pw2-5<br><a id="run-pw3-5"></a>pw3-5 | 2027-01-01 | join a server with a password from the LAN list, Mission5, right word |  | original 1.1 dedicated server 81d884e1922c | adfe6be2 | Matched | listed as DEF 0/8, joined, took a ship; a second player sees it |
+| <a id="run-pw1-3"></a>pw1-3<br><a id="run-pw2-3"></a>pw2-3<br><a id="run-pw3-3"></a>pw3-3 | 2027-01-01 | join a server with a password from the LAN list, Mission3, right word |  | original 1.1 dedicated server 81d884e1922c | adfe6be2 | Matched | listed as UVN 0/8, joined, took a ship; a second player sees it |
+| <a id="run-pw1-2"></a>pw1-2<br><a id="run-pw2-2"></a>pw2-2<br><a id="run-pw3-2"></a>pw3-2 | 2027-01-01 | join a server with a password from the LAN list, Mission2, right word |  | original 1.1 dedicated server 81d884e1922c | adfe6be2 | Matched | listed as TDM 0/8, joined, took a ship; a second player sees it |
+| <a id="run-pw1-1w"></a>pw1-1w<br><a id="run-pw2-1w"></a>pw2-1w<br><a id="run-pw3-1w"></a>pw3-1w | 2027-01-01 | join a server with a password from the LAN list, Mission1, wrong word |  | original 1.1 dedicated server 81d884e1922c | adfe6be2 | Matched | listed as DM 0/8; refused: Disconnected: Incorrect Password |
+| <a id="run-pw1-1"></a>pw1-1<br><a id="run-pw2-1"></a>pw2-1<br><a id="run-pw3-1"></a>pw3-1 | 2027-01-01 | join a server with a password from the LAN list, Mission1, right word |  | original 1.1 dedicated server 81d884e1922c | adfe6be2 | Matched | listed as DM 0/8, joined, took a ship; a second player sees it |
+| <a id="run-maps9-1"></a>maps9-1<br><a id="run-maps9-2"></a>maps9-2<br><a id="run-maps9-3"></a>maps9-3 | 2027-01-01 | the browser query, map 9, empty lobby |  | original 1.1 dedicated server 81d884e1922c | a3d4f663 | Matched | every field the same |
+| <a id="run-maps8-1"></a>maps8-1<br><a id="run-maps8-2"></a>maps8-2<br><a id="run-maps8-3"></a>maps8-3 | 2027-01-01 | the browser query, map 8, empty lobby |  | original 1.1 dedicated server 81d884e1922c | a3d4f663 | Matched | every field the same |
+| <a id="run-maps7-1"></a>maps7-1<br><a id="run-maps7-2"></a>maps7-2<br><a id="run-maps7-3"></a>maps7-3 | 2027-01-01 | the browser query, map 7, empty lobby |  | original 1.1 dedicated server 81d884e1922c | d93e8ea4 | Matched | every field the same |
+| <a id="run-maps6-1"></a>maps6-1<br><a id="run-maps6-2"></a>maps6-2<br><a id="run-maps6-3"></a>maps6-3 | 2027-01-01 | the browser query, map 6, empty lobby |  | original 1.1 dedicated server 81d884e1922c | d93e8ea4 | Matched | every field the same |
+| <a id="run-maps5-1"></a>maps5-1<br><a id="run-maps5-2"></a>maps5-2<br><a id="run-maps5-3"></a>maps5-3 | 2027-01-01 | the browser query, map 5, empty lobby |  | original 1.1 dedicated server 81d884e1922c | d93e8ea4 | Matched | every field the same |
+| <a id="run-maps4-1"></a>maps4-1<br><a id="run-maps4-2"></a>maps4-2<br><a id="run-maps4-3"></a>maps4-3 | 2027-01-01 | the browser query, map 4, empty lobby |  | original 1.1 dedicated server 81d884e1922c | d93e8ea4 | Matched | every field the same |
+| <a id="run-maps3-1"></a>maps3-1<br><a id="run-maps3-2"></a>maps3-2<br><a id="run-maps3-3"></a>maps3-3 | 2027-01-01 | the browser query, map 3, empty lobby |  | original 1.1 dedicated server 81d884e1922c | d93e8ea4 | Matched | every field the same |
+| <a id="run-maps2-1"></a>maps2-1<br><a id="run-maps2-2"></a>maps2-2<br><a id="run-maps2-3"></a>maps2-3 | 2027-01-01 | the browser query, map 2, empty lobby |  | original 1.1 dedicated server 81d884e1922c | d93e8ea4 | Matched | every field the same |
+| <a id="run-maps1-1"></a>maps1-1<br><a id="run-maps1-2"></a>maps1-2<br><a id="run-maps1-3"></a>maps1-3 | 2027-01-01 | the browser query, map 1, empty lobby |  | original 1.1 dedicated server 81d884e1922c | d93e8ea4 | Matched | every field the same |
 | <a id="run-m0j1-join5"></a>m0j1-join5<br><a id="run-m0j2-join5"></a>m0j2-join5<br><a id="run-m0j3-join5"></a>m0j3-join5 | 2026-12-29 | select from the LAN list and join, Mission5 |  | original 1.1 dedicated server 81d884e1922c | 53602b3 | Matched | listed as DEF 0/8, joined, took a ship |
 | <a id="run-m0j1-join3"></a>m0j1-join3<br><a id="run-m0j2-join3"></a>m0j2-join3<br><a id="run-m0j3-join3"></a>m0j3-join3 | 2026-12-29 | select from the LAN list and join, Mission3 |  | original 1.1 dedicated server 81d884e1922c | 53602b3 | Matched | listed as UVN 0/8, joined, took a ship |
 | <a id="run-m0j1-join2"></a>m0j1-join2<br><a id="run-m0j2-join2"></a>m0j2-join2<br><a id="run-m0j3-join2"></a>m0j3-join2 | 2026-12-29 | select from the LAN list and join, Mission2 |  | original 1.1 dedicated server 81d884e1922c | 53602b3 | Matched | listed as TDM 0/8, joined, took a ship |
