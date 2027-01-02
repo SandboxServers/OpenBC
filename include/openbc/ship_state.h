@@ -40,7 +40,8 @@
 /* When the original's warping ship is out of reach. It stands where it was for about 1.2 s
  * after the warp message, then the warp effect throws it 100 units and more within 0.2 s
  * (read from recordings of an original server: docs/validation/warp-reachable.md). We do
- * not fly that path; nothing fired from fighting range reaches a ship on it. */
+ * not fly that path: a named approximation. A shot that chases the ship past this moment
+ * may hit on the original and does not on ours. */
 #define BC_WARP_GONE_AFTER       1.2f
 
 typedef struct {
