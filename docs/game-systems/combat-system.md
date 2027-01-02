@@ -13,7 +13,7 @@ Collision Impact ──┐
                    │
 Weapon Hit ────────┼──→ Apply Damage ──→ Shield Check ──→ Hull Damage ──→ Subsystem Damage
                    │
-Explosion (0x29) ──┘
+Explosion blast ───┘
 ```
 
 ### Gate Conditions
@@ -26,7 +26,7 @@ Both conditions are always true for properly initialized ships. They protect aga
 
 ### Damage Authority
 
-- **Collision damage**: Host-authoritative. Computed on the host, distributed to all clients via CollisionEffect (0x15) and Explosion (0x29)
+- **Collision damage**: Host-authoritative. Computed on the host, distributed to all clients in state updates. (A client reports a collision with 0x15; 0x29 only draws holes)
 - **Weapon damage**: Each client computes weapon hits independently (receiver-local hit detection)
 - **Subsystem health**: Server-authoritative. Sent in StateUpdate flag 0x20
 
@@ -339,7 +339,7 @@ A ship is destroyed when `hull_hp <= 0`. See [ship-death-lifecycle.md](ship-deat
 1. Ship marked as dead
 2. Server sends **ObjectExplodingEvent** (PythonEvent 0x06, factory 0x8129) to all clients:
    - source = killer's ship object ID, dest = dying ship, lifetime = 9.5 seconds
-3. Server sends **Explosion (0x29)** to all clients: `[0x29][object_id:i32][impact:cv4][damage:cf16][radius:cf16]`
+3. No 0x29 goes with a death: it is the [hole message](../wire-formats/explosion-wire-format.md), sent to newcomers
 4. All tractor locks on this ship release
 5. Server does **NOT** send DestroyObject (0x14) — the old ship exists as wreckage during the explosion
 
@@ -349,7 +349,7 @@ A ship is destroyed when `hull_hp <= 0`. See [ship-death-lifecycle.md](ship-deat
 2. Server sends **ObjectExplodingEvent** (PythonEvent 0x06, factory 0x8129) to all clients:
    - source = NULL (no attacker), dest = dying ship, lifetime = 9.5 seconds
 3. Server sends **SCORE_CHANGE** (0x36) — death counted, no kill credit
-4. Server does **NOT** send Explosion (0x29) for self-destruct
+4. No 0x29 goes with it, as with any death
 
 ### Respawn
 
