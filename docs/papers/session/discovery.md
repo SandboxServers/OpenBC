@@ -58,7 +58,7 @@ A player waiting for the next round is neither counted nor named, and neither is
 | Quantity | Value |
 |---|---|
 | Heartbeat | Every 5 minutes |
-| Retry while unanswered | Every 30 seconds, 10 times |
+| Retry while unanswered | Every 30 seconds, 10 times, until the first query arrives |
 | Answer datagram | Split before 1,350 bytes |
 | Reports answered | At most 15 a second to one address and 120 in all; the server's own machine isn't limited |
 | Offered seats | `--max` minus the server's own seat |

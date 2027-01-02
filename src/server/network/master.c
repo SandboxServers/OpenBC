@@ -345,6 +345,12 @@ const char *bc_master_record_status_check(bc_master_list_t *ml, const bc_addr_t 
     return NULL;  /* Not a known master */
 }
 
+void bc_master_note_query(bc_master_list_t *ml)
+{
+    for (int i = 0; i < ml->count; i++)
+        ml->entries[i].retries = BC_MASTER_MAX_RETRIES;
+}
+
 void bc_master_tick(bc_master_list_t *ml, bc_socket_t *sock, u32 now_ms)
 {
     for (int i = 0; i < ml->count; i++) {
