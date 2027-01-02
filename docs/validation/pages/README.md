@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 233 of 350 checks are not closed.
+**This is not an all-clear:** 227 of 350 checks are not closed.
 
 0 are final and 30 are ready for the next release.
 
@@ -46,13 +46,13 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Ramming and environments](categories/ramming-and-environments.md) |  |  |  |  |  | 9 | 2 | 11 |
 | [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 3 |  |  | 14 |  | 17 |
 | [Transport and endurance](categories/transport-and-endurance.md) |  |  | 3 | 3 |  | 7 | 1 | 14 |
-| [Dedicated policies and deployment](categories/dedicated-policies-and-deployment.md) |  |  |  |  |  | 3 | 4 | 7 |
+| [Dedicated policies and deployment](categories/dedicated-policies-and-deployment.md) |  |  | 4 |  |  | 2 | 1 | 7 |
 | [Full match acceptance](categories/full-match-acceptance.md) |  |  |  |  |  | 1 | 5 | 6 |
 | [Coverage reconciliation](categories/coverage-reconciliation.md) |  | 3 | 2 |  |  |  | 2 | 7 |
 | [Ship roster](categories/ship-roster.md) |  | 1 |  |  |  | 15 |  | 16 |
 | [Projectile inventory](categories/projectile-inventory.md) |  | 2 |  |  |  | 13 |  | 15 |
 | [System inventory](categories/system-inventory.md) |  |  |  |  |  | 9 |  | 9 |
-| [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 20 | 1 |  | 7 |  | 32 |
-| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 24 | 4 |  | 11 |  | 45 |
+| [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 21 | 1 |  | 6 |  | 32 |
+| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 25 | 4 |  | 10 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 3 | 3 | 6 |
-| **All** |  | 30 | 87 | 12 | 1 | 197 | 23 | 350 |
+| **All** |  | 30 | 93 | 12 | 1 | 194 | 20 | 350 |
