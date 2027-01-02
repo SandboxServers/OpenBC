@@ -10,11 +10,23 @@ The server can load and run a mission that isn't a multiplayer one. **No mission
 
 ## The campaign's own ships and stations
 
-Multiplayer data lacks ships the campaign uses. Make the data from your own game, then add the station maps that come with the server:
+Multiplayer data lacks ships the campaign uses. Make the data from your own game:
 
 ```
 python tools/mod_data.py "<your game folder>" -o campaign-data
-copy data/vanilla-1.1/maps/stations-*.json and single-*.json into campaign-data/maps
+```
+
+Then add the station and single-system maps that come with the server. On Linux and macOS:
+
+```
+cp data/vanilla-1.1/maps/stations-*.json data/vanilla-1.1/maps/single-*.json campaign-data/maps/
+```
+
+On Windows:
+
+```
+copy data\vanilla-1.1\maps\stations-*.json campaign-data\maps\
+copy data\vanilla-1.1\maps\single-*.json campaign-data\maps\
 ```
 
 Put your game mode file into `campaign-data/gamemodes`, and start with `--data campaign-data --all-systems --stations --torpedo-fix`. A ship that is still missing is named in the log when the mission starts; the campaign's variants of another ship (its stronger Bird of Prey, for one) are not made by the tool yet, and a mission that wants one stops. What the tool writes comes from your game: keep it to yourself.

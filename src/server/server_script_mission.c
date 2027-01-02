@@ -241,7 +241,8 @@ py_val bc_script_preload_ship(py_vm *vm, py_val self, const py_val *arg, int n)
     char tag[64];
     snprintf(tag, sizeof(tag), "|%.60s|", kind);
     if (kind[0] && idx == g_registry.ship_count && !strstr(said, tag)) {
-        if (strlen(said) + strlen(tag) < sizeof(said)) strcat(said, tag);
+        const size_t had = strlen(said);
+        if (had + strlen(tag) < sizeof(said)) snprintf(said + had, sizeof(said) - had, "%s", tag);
         LOG_WARN("script", "The ship data has no %.60s, which this mission wants: make it from your own game with "
                  "tools/mod_data.py, which does not yet make variants of another ship (docs/host/campaign.md)", kind);
     }
