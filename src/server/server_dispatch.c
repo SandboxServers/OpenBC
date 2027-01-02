@@ -1316,6 +1316,52 @@ void bc_wrecks_burn_out(f32 dt)
  * lost since hp_before that were not on the repair list. No Explosion (0x29) and no DestroyObject (0x14): the event shows the
  * explosion, and the next ship replaces this one. Its client brings that (no server
  * respawn). Until it has burned down, clients keep getting its health. */
+/* The phaser and tractor system each ship's game last said it fires with, and what we
+ * have told to stop at its loss. A dying ship of the original stops its weapon systems
+ * before its explosion is announced, and its host tells everybody, the owner included,
+ * for those two kinds (ShipClass::StartDying, PhaserSystem::StopFiring). */
+static struct { i32 phaser, tractor, stopped[2]; } g_trying[BC_SHIP_SLOTS];
+
+static void stop_fire_of_lost(int slot)
+{
+    const i32 systems[2] = { g_trying[slot].phaser, g_trying[slot].tractor };
+    for (int k = 0; k < 2; k++) {
+        u8 msg[32];
+        const int n = systems[k] ? bc_build_stop_firing(msg, sizeof(msg), systems[k]) : 0;
+        if (n > 0) bc_send_to_all(msg, n, true);
+        g_trying[slot].stopped[k] = systems[k];
+    }
+    g_trying[slot].phaser = g_trying[slot].tractor = 0;
+}
+
+/* Keeps what a ship fires with; false where a StopFiring is not to be passed on, because
+ * the dying game's own crossed the one we sent for it. */
+static bool note_trying(int slot, const u8 *payload, int len, bool starts)
+{
+    const bc_peer_t *peer = &g_peers.peers[slot];
+    bc_firing_event_t ev;
+    if (starts ? !bc_parse_start_firing(payload, len, &ev)
+               : !bc_parse_stop_firing(payload, len, &ev)) return true;
+    if (!starts) {
+        for (int k = 0; k < 2; k++)
+            if (ev.weapon_id && g_trying[slot].stopped[k] == ev.weapon_id) {
+                g_trying[slot].stopped[k] = 0;
+                return false;
+            }
+        if (g_trying[slot].phaser == ev.weapon_id) g_trying[slot].phaser = 0;
+        if (g_trying[slot].tractor == ev.weapon_id) g_trying[slot].tractor = 0;
+        return true;
+    }
+    const bc_ship_class_t *cls = g_registry_loaded && peer->has_ship
+        ? bc_registry_get_ship(&g_registry, peer->class_index) : NULL;
+    if (!cls) return true;
+    if (ev.weapon_id == bc_tractor_system_id(&peer->ship, cls))
+        g_trying[slot].tractor = ev.weapon_id;
+    else if (bc_combat_is_phaser_group(&peer->ship, cls, ev.weapon_id))
+        g_trying[slot].phaser = ev.weapon_id;
+    return true;
+}
+
 static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before,
                       int killer_slot, i32 killer_gone, const char *why)
 {
@@ -1323,6 +1369,8 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
 
     /* The game's own explosion script burns a ship for 5 to 14.9 seconds. */
     f32 seconds = g_registry.burn_least + (f32)(rand() % 100) * g_registry.burn_more / 100.0f;
+
+    stop_fire_of_lost(slot);
 
     u8 expl[25];
     int len = bc_build_python_exploding_event(
@@ -3835,11 +3883,13 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         bc_dock_shot(peer_slot);
         if (beam_may_go_on(peer_slot, payload, payload_len))
             bc_relay_to_others(peer_slot, payload, payload_len, true);
+        note_trying(peer_slot, payload, payload_len, true);
         note_start_firing(peer_slot, payload, payload_len);
         break;
 
     case BC_OP_STOP_FIRING:
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        if (note_trying(peer_slot, payload, payload_len, false))
+            bc_relay_to_others(peer_slot, payload, payload_len, true);
         note_stop_firing(peer_slot, payload, payload_len);
         break;
 
@@ -4200,6 +4250,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 peer->ship.place = place_of_create(payload, payload_len);
                 peer->class_index = cidx;
                 peer->has_ship = true;
+                memset(&g_trying[peer_slot], 0, sizeof(g_trying[0]));
                 peer->data_checksum_seen = 0;
                 bc_updates_new_ship(peer_slot);
                 memset(peer->last_fire_time, 0, sizeof(peer->last_fire_time));
