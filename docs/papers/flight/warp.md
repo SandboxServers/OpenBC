@@ -31,8 +31,8 @@ The start-warp message (`0x10`) and the server's warp state in OpenBC at `b1a008
 ## Order and mechanism
 
 The message is relayed, and the drive's condition isn't consulted. The server's copy is in no place for the warp time
-and about 3.5 s more: no shot, beam, tractor or collision of the server's reaches it, and others get no updates about
-it. What is firing from or at it is told to stop, which protects stock games from a fault of the original. On arrival it
+and about 3.5 s more: no beam, tractor or collision of the server's reaches it, torpedoes and pulse shots only in the
+first 1.2 s (below), and others get no updates about it. What is firing from or at it is told to stop, which protects stock games from a fault of the original. On arrival it
 is in the named place and every game is told (`0x1F`). A player who joins meanwhile is given the ship once it is out. A
 new round waits until nobody has been in warp for a while ([DIFF-28](../../validation/deliberate-differences.md)). A game
 that stops reporting a usable position is told, and its ship replaced 20 s later
@@ -42,8 +42,11 @@ From about 1 s into the warp until the arrival is over, the ship can't be destro
 still counts stops at a hundredth of the hull and of each critical system
 ([`bc_combat_check_lost`](../../../src/shared/game/combat.c)).
 
-Read in the code, not flown: the original's host can still hit a ship in the first seconds of its warp, before it has
-left for the warp set. Ours takes it out of reach as soon as the warp message arrives.
+A ship that starts a warp to another place can still be hit by torpedoes and pulse shots for 1.2 s, where it stood: as
+on the original, which has not yet carried it off. We don't fly the path it then takes, so a shot that chases it longer
+may hit on the original and not on ours; in paired flights the original's latest hit came at 2.0 s
+([the flights](../../validation/warp-reachable.md), [DIFF-49](../../validation/deliberate-differences.md)). Beams don't
+reach it ([DIFF-47](../../validation/deliberate-differences.md)).
 
 A warp doesn't rewrite the message that created the ship, so updates, bounces, wrecks and the torpedoes told to a late
 joiner read the star system from the place the server now has the ship in. Without data for the map the server tracks no
@@ -82,7 +85,7 @@ launch. MOTION-09 covers fire, late joins and torpedoes; cloak isn't tried there
 
 ## Reproduction and limits
 
-Next experiment: compare on both servers which shots count in the first seconds of a warp.
+Next experiment: fly the departure path, and compare the shots that chase a ship longer than 1.2 s.
 
 ## Maintenance
 
