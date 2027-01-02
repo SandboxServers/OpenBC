@@ -120,6 +120,9 @@ void bc_mission_init_queued(int to, bool queued);
 bool bc_mission_init_missing(int to);
 /* Tell `to` that the player in seat `about` was thrown out. */
 void bc_tell_thrown_out(int to, int about, u8 reason);
+
+/* Tells `to` that the player in seat `about` has left, as for any leaver. */
+void bc_tell_gone(int to, int about);
 void bc_announce_give_up(int to);
 
 /* Tell the others that a player has left, or was not heard from any more, and lose

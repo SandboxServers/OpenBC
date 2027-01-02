@@ -590,6 +590,11 @@ static void tell_leaving(int to, int about, int how)
     }
 }
 
+void bc_tell_gone(int to, int about)
+{
+    tell_leaving(to, about, LEFT);
+}
+
 void bc_tell_thrown_out(int to, int about, u8 reason)
 {
     tell_leaving(to, about, reason + 1);
