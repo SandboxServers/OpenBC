@@ -173,10 +173,6 @@
  * are in use is bc_ship_slots() (server_state.h), and that is what is gone through. */
 #define BC_MORE_SHIPS              64
 #define BC_SHIP_SLOTS              (BC_BASE_SLOT + 1 + BC_MORE_SHIPS)
-/* MissionInit (0x35) tells the clients the player limit: 8, the original's menu
- * default, or the server's own where it takes more. */
-#define BC_MISSION_INIT_PLAYER_LIMIT 8
-
 /* Opcode name lookup (returns static string, NULL for unknown) */
 const char *bc_opcode_name(int opcode);
 
