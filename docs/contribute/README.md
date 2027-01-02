@@ -21,6 +21,7 @@ fits what you have.
 
 - [Code and test across platforms](portability.md)
 - [Review a behavioral claim](evidence-review.md)
+- [What parallel Codex tasks bought OpenBC](container-maxxing.md)
 - [Decision record index](decisions.md)
 - [Prepare and support a release](release.md)
 - [Build the documentation website](site.md)
