@@ -1,0 +1,40 @@
+[{
+ "version": 1,
+ "about": "SHIELD-02, SHIELD-09: shieldburst with the original's host writing shields and systems ten times a second: what each hit leaves in the facing and what it lets through, down to an empty one.",
+ "setup": {
+  "mission": "Mission1",
+  "map": 3,
+  "Alpha": {
+   "apart": 10,
+   "ship": 7,
+   "at": "0 0 0",
+   "team": 0
+  },
+  "Beta": {
+   "apart": 10,
+   "ship": 5,
+   "at": "0 -15 0",
+   "team": 0
+  },
+  "limits": {
+   "often": 1
+  }
+ },
+ "players": [
+  "Alpha"
+ ],
+ "tolerance": {
+  "hull": 8.0,
+  "shield": 6.0
+ },
+ "tolerance_from": "A long burst takes a little more or less each time.",
+ "steps": [
+  {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear hurt", "events": ["Beta here"]},
+  {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "alert 2", "watch": 4, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 1", "watch": 115, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "gear hurt", "events": []},
+  {"do": "beta fire secondary 0", "watch": 10, "answer": "done", "look": "gear hurt", "events": []}
+ ]
+}]

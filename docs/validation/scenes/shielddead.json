@@ -1,0 +1,26 @@
+[{
+ "version": 1,
+ "about": "SHIELD-08: shields lowered, a facing drained, the warp core all but out and both batteries empty; a newcomer; then raised with nothing to feed them; then the same with a generator at 80 percent.",
+ "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "draws": 1, "often": 1}, "Beta": {"ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}},
+ "players": ["Alpha"],
+ "tolerance": {"hull": 3.0, "shield": 5.0},
+ "tolerance_from": "A first guess, to be set from repeats of the original.",
+ "menus": true,
+ "steps": [
+  {"do": "join Beta", "watch": 8, "answer": "joined", "look": "place gear hurt", "events": []},
+  {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "alert 2", "watch": 4, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "beta fire primary 1", "watch": 8, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "host condition Alpha 100 Warp_Core", "watch": 2, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "charge Alpha 0 0", "watch": 1, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "host charge Alpha 0 0", "watch": 1, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "alert 0", "watch": 15, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "leave Beta", "watch": 16, "answer": "left", "look": "place gear hurt", "events": []},
+  {"do": "join Beta", "watch": 12, "answer": "joined", "look": "place gear hurt", "events": []},
+  {"do": "alert 2", "watch": 20, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "host condition Alpha 8000 Shield_Generator", "watch": 3, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "alert 0", "watch": 15, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "alert 2", "watch": 20, "answer": "done", "look": "place gear hurt", "events": []}
+ ]
+}]

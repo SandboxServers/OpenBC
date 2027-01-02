@@ -1,0 +1,24 @@
+[{
+ "version": 1,
+ "about": "SHIELD-06: two facings drained by two ships at once; one of the two leaves and comes back while both facings fill: what the newcomer is told.",
+ "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 -15 0", "team": 0}, "Gamma": {"ship": 5, "at": "18 0 0", "team": 0}, "limits": {}},
+ "players": ["Alpha"],
+ "tolerance": {"hull": 3.0, "shield": 5.0},
+ "tolerance_from": "A first guess, to be set from repeats of the original.",
+ "menus": true,
+ "steps": [
+  {"do": "join Beta", "watch": 8, "answer": "joined", "look": "place gear hurt", "events": []},
+  {"do": "join Gamma", "watch": 8, "answer": "joined", "look": "place gear hurt", "events": []},
+  {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "gamma target Alpha", "watch": 2, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "alert 2", "watch": 4, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "gamma face Alpha", "watch": 3, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "beta fire primary 1", "watch": 1, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "gamma fire primary 1", "watch": 12, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "gamma fire primary 0", "watch": 2, "answer": "done", "look": "place gear hurt", "events": []},
+  {"do": "leave Beta", "watch": 12, "answer": "left", "look": "place gear hurt", "events": []},
+  {"do": "join Beta", "watch": 12, "answer": "joined", "look": "place gear hurt", "events": []},
+  {"do": "wait", "watch": 30, "answer": "waited", "look": "place gear hurt", "events": []}
+ ]
+}]
