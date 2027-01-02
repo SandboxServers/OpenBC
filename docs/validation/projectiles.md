@@ -26,3 +26,16 @@ flew in grade as matching. A flight of another scene version does not count: sho
 
 Holding the original's own flights of 28 December against each other, damage and speed came out
 equal to the decimal, and turning alike where the target moved alike.
+
+## Single shots, for the exact count (`single1`)
+
+Written on 1 January 2027, before it flew; it judges no earlier flight. The scene presses the
+torpedo trigger for a tenth of a second, twice for each torpedo slot of the Galaxy, Sovereign,
+Keldon, Cardassian Hybrid and Kessok light cruiser. Bolts of pulse weapons are not counted down by
+the game, so they have no depletion to compare.
+
+The depletion column of a torpedo closes when, in three pairs, `tube_counts.py` says nothing differs
+**and prints a width of 0 for `left`**: the original's three runs agree to the torpedo, and ours
+equal them after every shot. Where the original's own runs do not agree, nothing closes. A shot that
+did not leave on the original (the count unchanged after its press) proves nothing for that shot.
+Runs flown undrawn close a check only once the scene is in `proven-undrawn.txt`.
