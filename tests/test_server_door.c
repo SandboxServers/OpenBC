@@ -1081,12 +1081,15 @@ done:
 }
 
 /* The notices of leaving in what has come: how many, and whose the last one is. */
-static int leavers_told(const got_t *got, u8 *who)
+/* A notice not yet acknowledged comes again after a second, under the same number:
+ * `seen` keeps the numbers one guest has had, so that a slow machine counts it once. */
+static int leavers_told(const got_t *got, u32 *seen, u8 *who)
 {
     int n = 0;
     for (int i = 0; i < got->count; i++)
         if (got->m[i].type == BC_TRANSPORT_CONNECT_ACK && got->m[i].len == 8 &&
-            got->m[i].body[3] != 1) {
+            got->m[i].body[3] != 1 && !(*seen & 1u << (got->m[i].body[1] & 31))) {
+            *seen |= 1u << (got->m[i].body[1] & 31);
             *who = got->m[i].body[3];
             n++;
         }
@@ -1109,7 +1112,7 @@ TEST(those_still_here_hear_who_has_gone)
     static got_t got;
     guest_t a, b, c, d;
     u8 who = 0;
-    u32 now;
+    u32 now, had_a = 0, had_b = 0, had_c = 0, had_d = 0;
     ASSERT(open_server(4));
     ASSERT(open_guest(&a) && open_guest(&b) && open_guest(&c) && open_guest(&d));
     ask_in(&a, 1);
@@ -1136,26 +1139,26 @@ TEST(those_still_here_hear_who_has_gone)
     say_goodbye(&a, 2);
     CHECK(taken_in(&a, &got));
     hear(&b, &got);
-    CHECK(leavers_told(&got, &who) == 1 && who == bc_player_id_of(&g_player_ids, 1));
+    CHECK(leavers_told(&got, &had_b, &who) == 1 && who == bc_player_id_of(&g_player_ids, 1));
     hear(&c, &got);
-    CHECK(leavers_told(&got, &who) == 1 && who == bc_player_id_of(&g_player_ids, 1));
+    CHECK(leavers_told(&got, &had_c, &who) == 1 && who == bc_player_id_of(&g_player_ids, 1));
     hear(&d, &got);                                     /* still loading */
-    CHECK(leavers_told(&got, &who) == 0);
+    CHECK(leavers_told(&got, &had_d, &who) == 0);
 
     say_goodbye(&a, 2);                                 /* again */
     CHECK(taken_in(&a, &got));
     hear(&b, &got);
-    CHECK(leavers_told(&got, &who) == 0);
+    CHECK(leavers_told(&got, &had_b, &who) == 0);
     hear(&c, &got);
-    CHECK(leavers_told(&got, &who) == 0);
+    CHECK(leavers_told(&got, &had_c, &who) == 0);
 
     ack_system(&b, 1);
     say_goodbye(&b, 3);
     CHECK(taken_in(&b, &got));
     hear(&c, &got);
-    CHECK(leavers_told(&got, &who) == 1 && who == bc_player_id_of(&g_player_ids, 2));
+    CHECK(leavers_told(&got, &had_c, &who) == 1 && who == bc_player_id_of(&g_player_ids, 2));
     hear(&a, &got);
-    CHECK(leavers_told(&got, &who) == 0);
+    CHECK(leavers_told(&got, &had_a, &who) == 0);
 
     /* C acknowledges the goodbye but neither notice; D only the goodbye. */
     ack_system(&c, 0);
