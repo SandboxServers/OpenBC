@@ -61,6 +61,9 @@ static const char CAMPAIGN[] =
     "\tat.Update(0)\n"
     "\tif App.AT_TWO != 1 or App.Game.HARD != 2: raise ValueError\n"
     "\tMissionLib.SetupFriendlyFire()\n"
+    "\timport Systems.Made.Yard\n"
+    "\tSystems.Made.Yard.Initialize()\n"
+    "\tif Systems.Made.Yard.GetSet().GetName() != 'Yard': raise ValueError\n"
     "\ttargets = App.ObjectGroupWithInfo()\n"
     "\ttargets['Guard'] = {'Priority': 1.0}\n"
     "\tif not targets.IsNameInGroup('Guard'): raise ValueError\n"
@@ -87,7 +90,16 @@ static const char CAMPAIGN[] =
     "\twhole = hull.GetCondition()\n"
     "\tguard.DamageSystem(hull, 100.0)\n"
     "\tguard.DamageSystem(hull, -5.0)\n"
+    "\tMissionLib.MakeEnginesInvincible(guard, 1)\n"
     "\tif abs(whole - hull.GetCondition() - 100.0) > 0.5: raise ValueError\n"
+    "\tMissionLib.DamageShip('Guard', 0.5, 0.5)\n"
+    "\tif abs(hull.GetCondition() - 0.5 * hull.GetMaxCondition()) > 1.0: raise ValueError\n"
+    "\ttube = yard.GetObject('Docked').GetTorpedoSystem().GetChildSubsystem(0)\n"
+    "\tMissionLib.DamageShip('Docked', 0.9, 0.9)\n"
+    "\theld = (tube.GetDisabledPercentage() + 0.1) * tube.GetMaxCondition()\n"
+    "\tif abs(tube.GetCondition() - held) > 1.0: raise ValueError\n"
+    "\tMissionLib.DamageShip('Docked', 0.9, 0.9, 0, 1)\n"
+    "\tif abs(tube.GetCondition() - 0.1 * tube.GetMaxCondition()) > 1.0: raise ValueError\n"
     "\tloadspacehelper.CreateShip('Galor', away, 'Elsewhere', 'GuardStart')\n"
     "\tfar = away.GetObject('Elsewhere')\n"
     "\tif far == None or far.GetContainingSet().GetName() != 'Away': raise ValueError\n"
@@ -161,7 +173,8 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
     if (!strcmp(path, "Multiplayer/__init__.py") || !strcmp(path, "Multiplayer/Episode/__init__.py") ||
         !strcmp(path, "Multiplayer/Episode/Story/__init__.py") || !strcmp(path, "Multiplayer/SpeciesToShip.py") ||
         !strcmp(path, "Multiplayer/Modifier.py") || !strcmp(path, "AI/__init__.py") ||
-        !strcmp(path, "AI/Compound/__init__.py")) text = "x = 1\n";
+        !strcmp(path, "AI/Compound/__init__.py") || !strcmp(path, "Systems/__init__.py") ||
+        !strcmp(path, "Systems/Made/__init__.py")) text = "x = 1\n";
     else if (!strcmp(path, "Multiplayer/MissionShared.py")) text = SHARED;
     else if (!strcmp(path, "Multiplayer/Episode/Story/Story.py")) text = g_story;
     else if (!strcmp(path, "Story/Made/Up.py")) {

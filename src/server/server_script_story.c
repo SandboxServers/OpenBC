@@ -821,6 +821,32 @@ static py_val region_attr(py_vm *vm, py_val self, const char *name)
 }
 static const py_type REGION = { "SetClass", region_attr };
 
+/* A campaign mission makes some of its regions through the game's own script of each,
+ * Systems.<system>.<region>, which builds suns and planets for the eye: the region is ours. */
+FN(system_start) { IDLE; return py_none(); }
+FN(system_menus) { IDLE; return bc_script_for_the_eye(vm); }
+FN(system_set)
+{
+    IDLE;
+    py_val name;
+    if (!py_get(vm, self, "__name__", &name)) return nothing();
+    const char *dot = strrchr(py_text(name), '.');
+    return a_region(vm, dot ? dot + 1 : "");
+}
+static py_val system_attr(py_vm *vm, py_val self, const char *name)
+{
+    static const entry LIST[] = { { "Initialize", system_start }, { "GetSet", system_set },
+                                  { "CreateMenus", system_menus } };
+    return FIND(LIST);
+}
+static const py_type SYSTEM = { "module", system_attr };
+const py_type *bc_script_story_stands(void *ctx, const char *full)
+{
+    (void)ctx;
+    const char *dot = g_s.on && !strncmp(full, "Systems.", 8) ? strchr(full + 8, '.') : NULL;
+    return dot && !strchr(dot + 1, '.') ? &SYSTEM : NULL;
+}
+
 /* MissionLib.SetupSpaceSet("Systems.Name.Region") */
 FN(setup_region)
 {
@@ -854,6 +880,17 @@ FN(create_player_ship)
     return get_player(vm, self, arg, n);
 }
 
+/* The scripts chain their places for cameras and flights, which nothing here follows. */
+FN(find_place)
+{
+    IDLE;
+    for (int i = 0; n > 1 && i < g_place_count; i++)
+        if (!strcmp(g_places[i].region, py_text(arg[0])) && !strcmp(g_places[i].name, py_text(arg[1])))
+            return py_host_obj(vm, &PLACE, i, 0);
+    return py_none();
+}
+FN(same_place) { IDLE; return n ? arg[0] : py_none(); }
+FN(for_the_eye) { IDLE; return bc_script_for_the_eye(vm); }
 FN(new_place)
 {
     IDLE;
@@ -901,7 +938,7 @@ static py_val place_attr(py_vm *vm, py_val self, const char *name)
     static const entry LIST[] = {
         { "SetTranslateXYZ", place_put }, { "AlignToVectors", place_align },
         { "SetStatic", nothing_to_do }, { "SetNavPoint", nothing_to_do },     /* for the eye */
-        { "SetSpeed", nothing_to_do }, { "Update", nothing_to_do },
+        { "SetSpeed", nothing_to_do }, { "Update", nothing_to_do }, { "InsertAfterObj", nothing_to_do },
     };
     return FIND(LIST);
 }
@@ -1001,6 +1038,8 @@ py_val bc_script_story_app(py_vm *vm, const char *name)
         { "CharacterAction_Create", new_character_action },
         { "CharacterClass_GetObject", get_character }, { "Game_GetCurrentPlayer", get_player },
         { "Waypoint_Create", new_place }, { "TGActionManager_RegisterAction", register_action },
+        { "PlacementObject_GetObjectBySetName", find_place }, { "Waypoint_Cast", same_place },
+        { "LightPlacement_Create", for_the_eye },
         { "TGActionManager_KillActions", kill_actions }, { "WarpSequence_Create", new_warp },
     };
     py_val self = py_none();
@@ -1056,6 +1095,15 @@ FN(protect)
     bc_script_story_left_out(STORY_INVINCIBLE);
     return py_none();
 }
+/* MissionLib.MakeEnginesInvincible(ship, reverse) */
+FN(protect_engines)
+{
+    IDLE;
+    if (n > 1 && whole(arg, n, 1)) return py_none();    /* they may be hurt again */
+    if (!bc_story_try) return py_raise(vm, "NotImplementedError", "no ship here is safe from harm");
+    bc_script_story_left_out(STORY_INVINCIBLE);
+    return py_none();
+}
 FN(splash) { IDLE; bc_script_story_left_out(STORY_SPLASH); return py_none(); }
 
 py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
@@ -1066,6 +1114,7 @@ py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
         { "SetupCharacter", setup_character }, { "CreatePlayerShip", create_player_ship }, { "MakeSubsystemsInvincible", protect }, { "SetupFriendlyFire", friendly_fire }, { "SetTotalTorpsAtStarbase", starbase_stock }, { "SaveGame", save_game }, { "GameOver", game_over }, { "GrabWarpObstaclesFromSet", warp_obstacles }, { "DeleteAllGoals", delete_all_goals },
         { "DeleteQueuedActions", delete_queued }, { "ShutdownFriendlyFire", friendly_fire },
         { "ViewscreenWatchObject", watch_on_viewscreen }, { "GetPlayerSet", players_set },
+        { "MakeEnginesInvincible", protect_engines }, { "DamageShip", bc_script_damage_ship },
         { "ReplaceBridgeTexture", nothing_to_do },
     };
     py_val self = py_none();
@@ -1139,7 +1188,11 @@ void bc_script_story_left_out(int what)
 
 py_val bc_script_story_ship(py_vm *vm, const char *name)
 {
-    static const entry LIST[] = { { "SetInvincible", protect }, { "SetSplashDamage", splash } };
+    static const entry LIST[] = { { "SetInvincible", protect }, { "SetSplashDamage", splash },
+                                  { "ReplaceTexture", nothing_to_do },
+                                  /* a station that stays put does so here without being told; scars are seen only */
+                                  { "SetStatic", nothing_to_do }, { "AddObjectDamageVolume", nothing_to_do },
+                                  { "DamageRefresh", nothing_to_do } };
     py_val self = py_none();
     if (!g_s.on) return nothing();
     return FIND(LIST);
