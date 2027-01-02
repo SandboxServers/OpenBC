@@ -41,4 +41,48 @@
       {"do": "return Beta", "watch": 30, "answer": "got in", "look": "players scores lost", "events": []}
     ],
     "menus": true
+},
+{
+    "version": 2,
+    "about": "END-10: changing team and leaving while the results are on screen, then coming back after the restart. Rule, written before flying: 3 pairs; alike means the others see the same screens, lists and scores as on the original after each step, and the leaver can come back after the restart on both. Joins through the menus, so the return says a new connect key. Version 2: two minutes; with one, the round was over before Gamma had a ship.",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0
+        },
+        "Beta": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 40 0",
+            "team": 0
+        },
+        "Gamma": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 80 0",
+            "team": 0
+        },
+        "limits": {
+            "time": 2
+        }
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {},
+    "tolerance_from": "nothing measured here has a tolerance",
+    "steps": [
+      {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "players state", "events": []},
+      {"do": "until the round is over", "watch": 3, "answer": "over", "look": "players scores", "events": []},
+      {"do": "team Beta 1", "watch": 3, "answer": "done", "look": "players scores lost", "events": []},
+      {"do": "leave Beta", "watch": 15, "answer": "left", "look": "players scores lost", "events": []},
+      {"do": "restart", "watch": 15, "answer": "restarted", "look": "players scores lost", "events": []},
+      {"do": "return Beta", "watch": 30, "answer": "got in", "look": "players scores lost", "events": []}
+    ],
+    "menus": true
 }]
