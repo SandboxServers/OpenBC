@@ -1,0 +1,44 @@
+[{
+    "version": 1,
+    "about": "END-14 and MODE-08: a round with a time limit of 3 minutes, a scored death, a first join a third of the way in and a return late in the round; flown with the packets written down (--tap). Rule, written before flying: 3 pairs; alike means the newcomer and the returner get in on both, are told the same time left (within 3 s) and the same mission settings, are shown the same players and scores (a returner's own score may be kept by ours, JOIN-22), and the round ends at the same time for all (within 3 s). The restart here is asked for, as the original does not restart by itself.",
+    "setup": {
+        "mission": "Mission1",
+        "map": 3,
+        "Alpha": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 0 0",
+            "team": 0
+        },
+        "Beta": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 40 0",
+            "team": 0
+        },
+        "Gamma": {
+            "apart": 10,
+            "ship": 5,
+            "at": "0 80 0",
+            "team": 0
+        },
+        "limits": {
+            "time": 3
+        }
+    },
+    "players": [
+        "Alpha",
+        "Beta"
+    ],
+    "tolerance": {},
+    "tolerance_from": "nothing measured here has a tolerance",
+    "steps": [
+      {"do": "beta selfdestruct", "watch": 15, "answer": "done", "look": "players messages scores", "events": []},
+      {"do": "join Gamma", "watch": 15, "answer": "joined", "look": "players messages scores", "events": []},
+      {"do": "wait", "watch": 40, "answer": "waited", "look": "players messages scores", "events": []},
+      {"do": "leave Beta", "watch": 10, "answer": "left", "look": "players messages scores", "events": []},
+      {"do": "return Beta", "watch": 20, "answer": "got in", "look": "players messages scores", "events": []},
+      {"do": "until the round is over", "watch": 3, "answer": "it is", "look": "players messages scores", "events": []},
+      {"do": "restart", "watch": 15, "answer": "restarted", "look": "players messages scores", "events": []}
+    ]
+}]
