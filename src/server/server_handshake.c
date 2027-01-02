@@ -392,7 +392,7 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
 void bc_handle_file_received(int slot)
 {
     if (g_peers.peers[slot].state != PEER_CHECKSUMMING || g_fix[slot] != FIX_OFFERED) return;
-    const u8 completed = BC_OP_UNKNOWN_28;      /* the original's "no more files" */
+    const u8 completed = BC_OP_NO_FILES_LEFT;      /* the original's "no more files" */
     bc_queue_reliable(slot, &completed, 1);
     TEL("clientfix.received", slot, TEL_N("parts", offered_parts()));
     /* The box has been answered: from here on the game answers by itself again. */
@@ -1261,7 +1261,7 @@ static void send_settings_and_gameinit(int peer_slot)
     /* Opcode 0x28 -- sent before Settings (observed in all stock dedi traces).
      * Purpose unclear (possibly "checksum exchange complete" signal).
      * Wire format: 1 byte, just the opcode, no payload. */
-    payload[0] = BC_OP_UNKNOWN_28;
+    payload[0] = BC_OP_NO_FILES_LEFT;
     bc_queue_reliable(peer_slot, payload, 1);
     LOG_DEBUG("handshake", "slot=%d sending opcode 0x28", peer_slot);
 

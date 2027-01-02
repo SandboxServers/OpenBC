@@ -205,7 +205,7 @@ static int build_explosion(u8 *buf, int buf_size)
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
-    bc_buf_write_u8(&b, BC_OP_EXPLOSION);
+    bc_buf_write_u8(&b, BC_OP_HULL_HOLE);
     bc_buf_write_i32(&b, 0x3FFFFFFF + 0x40000); /* object_id (slot 1) */
     bc_buf_write_cv4(&b, 10.0f, 20.0f, 30.0f);  /* impact position */
     bc_buf_write_cf16(&b, 45.0f);                /* radius */
@@ -376,7 +376,7 @@ TEST(chat_truncated)
 TEST(host_msg_happy_path)
 {
     /* Single-byte wire message: just the opcode */
-    u8 buf[1] = { BC_OP_HOST_MSG };
+    u8 buf[1] = { BC_OP_SELF_DESTRUCT };
     ASSERT(bc_parse_host_msg(buf, 1));
 }
 
@@ -390,14 +390,14 @@ TEST(host_msg_wrong_opcode)
 TEST(host_msg_empty)
 {
     /* Zero-length payload must be rejected */
-    u8 buf[1] = { BC_OP_HOST_MSG };
+    u8 buf[1] = { BC_OP_SELF_DESTRUCT };
     ASSERT(!bc_parse_host_msg(buf, 0));
 }
 
 TEST(host_msg_extra_bytes)
 {
     /* Extra trailing bytes are tolerated (not an error -- forward compat) */
-    u8 buf[4] = { BC_OP_HOST_MSG, 0x00, 0x00, 0x00 };
+    u8 buf[4] = { BC_OP_SELF_DESTRUCT, 0x00, 0x00, 0x00 };
     ASSERT(bc_parse_host_msg(buf, 4));
 }
 

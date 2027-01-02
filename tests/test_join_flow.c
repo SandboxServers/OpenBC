@@ -194,7 +194,7 @@ TEST(join_sends_delete_player_ui_to_self)
                     if (m->payload_len > 0) {
                         if (m->payload[0] == BC_MSG_MISSION_INIT)
                             got_mission_init = true;
-                        if (m->payload[0] == BC_OP_DELETE_PLAYER_UI) {
+                        if (m->payload[0] == BC_OP_PLAYER_JOINED) {
                             got_delete_player_ui = true;
                             dpui_len = m->payload_len < (int)sizeof(dpui_payload)
                                      ? m->payload_len : (int)sizeof(dpui_payload);
@@ -216,7 +216,7 @@ TEST(join_sends_delete_player_ui_to_self)
          * [0x17][factory=0x866:i32][event_code=0x8000F1:i32]
          * [src=0:i32][tgt=ship_id:i32][wire_peer:u8] */
         CHECK(dpui_len == 18);
-        CHECK(dpui_payload[0] == BC_OP_DELETE_PLAYER_UI);
+        CHECK(dpui_payload[0] == BC_OP_PLAYER_JOINED);
 
         /* Factory class ID = 0x00000866 (LE) */
         i32 factory = read_i32_le(dpui_payload + 1);
@@ -294,7 +294,7 @@ TEST(join_sends_delete_player_ui_to_others)
     /* First client should receive DeletePlayerUI (0x17) for the second player,
      * and it must be the one that adds a player. */
     int msg_len = 0;
-    const u8 *msg = test_client_expect_opcode(&cli1, BC_OP_DELETE_PLAYER_UI,
+    const u8 *msg = test_client_expect_opcode(&cli1, BC_OP_PLAYER_JOINED,
                                               &msg_len, 2000);
     CHECK(msg != NULL);
     CHECK(msg_len == 18);
@@ -332,7 +332,7 @@ static void on_leaving(void *ctx, const u8 *p, int len)
 {
     leaving_t *l = (leaving_t *)ctx;
     char what = 0;
-    if (p[0] == BC_OP_DELETE_PLAYER_ANIM) {
+    if (p[0] == BC_OP_PLAYER_LEFT) {
         bc_delete_player_anim_event_t ev;
         if (bc_parse_delete_player_anim(p, len, &ev) &&
             strcmp(ev.player_name, "Leaver") == 0) l->left++;
@@ -348,7 +348,7 @@ static void on_leaving(void *ctx, const u8 *p, int len)
         l->deaths = read_i32_le(p + 9);
         what = 'S';
     } else if (p[0] == BC_OP_DESTROY_OBJ ||
-               (p[0] == BC_OP_DELETE_PLAYER_UI && len >= 9 &&
+               (p[0] == BC_OP_PLAYER_JOINED && len >= 9 &&
                 read_i32_le(p + 5) != (i32)BC_EVENT_NEW_PLAYER)) {
         l->removed++;
     }
@@ -484,7 +484,7 @@ static void record_join(void *ctx, const u8 *payload, int len)
     case BC_MSG_MISSION_INIT:
         note_first(&o->mission, n);
         return;
-    case BC_OP_DELETE_PLAYER_UI:
+    case BC_OP_PLAYER_JOINED:
         note_first(&o->player_list, n);
         break;
     case BC_MSG_SCORE:
@@ -689,7 +689,7 @@ static void record_news(void *ctx, const u8 *p, int len)
 {
     join_news_t *w = ctx;
     if (p[0] == BC_OP_NEW_PLAYER_IN_GAME) w->new_in_game++;
-    if (p[0] == BC_OP_DELETE_PLAYER_UI && len >= 18 && p[5] == 0xF1 && p[17] < 16)
+    if (p[0] == BC_OP_PLAYER_JOINED && len >= 18 && p[5] == 0xF1 && p[17] < 16)
         w->joins[p[17]]++;
 }
 
