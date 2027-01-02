@@ -43,6 +43,18 @@ class Refused(Exception):
 
 # Windows and its ways. On other systems the games do not run; the rest does, for tests.
 
+def with_console(argv):
+    """The runner under python.exe where the worker itself runs under pythonw.exe. pythonw
+    has no console, so each console program a runner starts would open one of its own, which
+    Windows hands to the user's terminal: it grew by gigabytes in a few days. Under
+    python.exe, started without a window, they all share one hidden console."""
+    head, name = os.path.split(argv[0])
+    plain = os.path.join(head, "python.exe")
+    if name.lower() == "pythonw.exe" and os.path.isfile(plain):
+        return [plain, *argv[1:]]
+    return argv
+
+
 class Tree:
     """Processes that are ended together, and when this program ends, however it ends."""
 
@@ -911,6 +923,7 @@ class Worker(lane.WorkerLane):
         flags = 0
         if os.name == "nt":     # no console window for the runner or what it starts
             flags = 0x08000000 | (0x4000 if self.config["priority"] == "below" else 0)
+            argv = with_console(argv)
         with open(console, "wb") as out:
             tree = Tree()
             process = subprocess.Popen(argv, cwd=cwd, env=env, stdout=out,
