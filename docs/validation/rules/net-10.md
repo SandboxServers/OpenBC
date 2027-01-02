@@ -1,0 +1,11 @@
+# NET-10: the server stops, fixed 2 January 2027 before the runs
+
+- Runs: scenes `netstopplay`, `netstopchoosing`, `netstopresults`, each with no loss and with 30 % loss both ways,
+  three pairs each, tapped, main. A run whose client was lost to the loss before the stop step is flown again and said.
+- Read per client: whether the game says the server is gone, and how long after the step began; in the tap, the
+  server's 0x05: how often it is sent, the gaps between, whether the client's acknowledgement stops it, and its number
+  (the next in the sequence of that kind).
+- Match without loss: every client leaves within 5 s on both, each of ours' three times within the original's range
+  widened by 2 s; the goodbye once acknowledged is not sent again on either, but for repeats already on the way (1 s).
+- Match with loss: every client that leaves within 20 s on the original leaves within 20 s on ours; the repeats are
+  0.5 s apart (within 0.2 s on the median) and end by 15 s on both.
