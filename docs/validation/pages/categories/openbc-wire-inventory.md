@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| OpenBC wire inventory |  | 6 | 25 | 4 |  | 10 |  | 45 |
+| OpenBC wire inventory |  | 6 | 26 | 3 |  | 10 |  | 45 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -16,6 +16,7 @@
 | [TX-0x0F](../checks/TX-0x0F.md) | Prefinal | Recorded notes, no paired runs | A normal game never sends this message, so there is nothing to compare. |
 | [TX-0x00](../checks/TX-0x00.md) | To renew | Measured: the messages of both servers compared | The game settings are sent to a joining player as by the original. |
 | [TX-0x01](../checks/TX-0x01.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
+| [TX-0x02](../checks/TX-0x02.md) | To renew | Measured: the messages of both servers compared | Shots in flight and the starbase are sent as by the original, since the pulse bolt's orientation was mended. |
 | [TX-0x07](../checks/TX-0x07.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
 | [TX-0x08](../checks/TX-0x08.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
 | [TX-0x0D](../checks/TX-0x0D.md) | To renew | Measured: the messages of both servers compared | A target change has no effect on a dedicated host: kept by both, nothing new sent after it, and a later joiner is told the same. |
@@ -39,7 +40,6 @@
 | [TX-0x35](../checks/TX-0x35.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
 | [TX-0x40](../checks/TX-0x40.md) | To renew | Measured: the messages of both servers compared | Team scores reach everybody alike, with values as close as the original's own runs are to each other. |
 | [TX-0x41](../checks/TX-0x41.md) | To renew | Measured: the messages of both servers compared | A player's choice of team reaches everybody as on the original. |
-| [TX-0x02](../checks/TX-0x02.md) | Different | Recorded notes, no paired runs | A joiner is sent the shots in flight as by the original, but a pulse bolt without its orientation. |
 | [TX-0x06](../checks/TX-0x06.md) | Different | Recorded notes, no paired runs | The original still reports a part as beyond repair a few seconds after its ship has died; ours does not. |
 | [TX-0x36](../checks/TX-0x36.md) | Different | Recorded notes, no paired runs | A hit on the wreck of a player who left is paid late by the original, at a later death of a ship with the same number; ours pays nothing for it (DIFF-61, awaiting the owner). |
 | [TX-0x38](../checks/TX-0x38.md) | Different | Measured in paired games, not complete | The end of a game goes to players in the game on ours; the original also sends it to somebody still joining. Most likely nothing a player sees. A player's own is passed to nobody by either. |

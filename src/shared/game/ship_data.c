@@ -200,6 +200,7 @@ static bool load_points(bc_hull_shape_t *h, const json_value_t *rows)
         if (at != len) return false;
     }
     h->points = n;
+    h->lies = calloc(n ? (size_t)n : 1, sizeof(h->lies[0]));
     return true;
 }
 
@@ -791,7 +792,10 @@ static void *make_room(size_t n, size_t size, int limit, const char *what)
 
 void bc_registry_free(bc_game_registry_t *reg)
 {
-    for (int i = 0; i < reg->ship_count; i++) bc_hull_model_free(reg->ships[i].hull.model);
+    for (int i = 0; i < reg->ship_count; i++) {
+        bc_hull_model_free(reg->ships[i].hull.model);
+        free(reg->ships[i].hull.lies);
+    }
     free(reg->ships);
     free(reg->projectiles);
     memset(reg, 0, sizeof(*reg));

@@ -325,6 +325,10 @@ def Message(pTopWindow, pEvent):
                 for i in range(kStream.ReadShort()):
                     sText = sText + kStream.ReadChar()
             Log("message", iType, sText)
+            if iType > App.MAX_MESSAGE_TYPES:
+                # On disk before the game reads it: a game that hangs on a round's end
+                # saves nothing more.
+                SaveLog()
             kStream.CloseBuffer()
     except:
         Error()
@@ -604,6 +608,18 @@ def Clock():
         return
     Log("clock", "%.3f" % App.g_kUtopiaModule.GetGameTime(), pShared.g_iTimeLeft,
         pMenus.g_iTimeLimit, sys.getrefcount(None), pMenus.g_iFragLimit)
+    Log("limit", pMenus.g_iPlayerLimit)
+
+
+# As many seats as the order says, by the host menu's own button: it goes round from 2 to 8
+# and sets the number players are told with the seats. Beyond it only the seats are set.
+def Seats(pShared, pHosted, iSeats):
+    for iPress in range(8):
+        if pShared.g_iPlayerLimit == iSeats:
+            break
+        pShared.HandlePlayerLimitClicked(None, None)
+    if pHosted.GetMaxPlayers() != iSeats:
+        pHosted.SetMaxPlayers(iSeats)
 
 
 def Pilot():
@@ -648,8 +664,9 @@ def Pilot():
             Finish(pMenus, 0)
             pHosted = App.MultiplayerGame_Cast(pGame)
             if Order("seats", ""):
-                pHosted.SetMaxPlayers(string.atoi(Order("seats", "")))
-            Log("ready", pHosted.IsReadyForNewPlayers(), pHosted.GetMaxPlayers())
+                Seats(pShared, pHosted, string.atoi(Order("seats", "")))
+            Log("ready", pHosted.IsReadyForNewPlayers(), pHosted.GetMaxPlayers(),
+                pShared.g_iPlayerLimit)
         if Multiplayer.MissionShared.g_bGameOver:
             State("round over")
         else:
@@ -1970,15 +1987,6 @@ def Gone(pShip):
 
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed, g_lVolley
-    if sWhat == "collisions":           # 0 or 1, the host only: as its options menu does
-        App.ProximityManager_SetMultiplayerPlayerCollisionsEnabled(string.atoi(lArgs[0]))
-        return "done"
-    if sWhat == "forget":               # this copy alone loses another ship, as if never told
-        for pOther in Ships(pShip):
-            if pOther.GetName() == lArgs[0]:
-                pOther.GetContainingSet().DeleteObjectFromSet(pOther.GetName())
-                return "done"
-        return "no such ship"
     if sWhat == "volley":               # see Volley
         if len(lArgs) > 2:
             g_lVolley = ["turning", lArgs[0], string.atof(lArgs[1]), string.atof(lArgs[2]),

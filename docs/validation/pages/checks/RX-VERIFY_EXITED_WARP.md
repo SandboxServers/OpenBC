@@ -17,7 +17,7 @@
 
 Shown by `packets`: Renewed on f6ea25ea against the original 81d884e1922c, 1 January 2027, scene forgotship, three pairs, msg-rows3: 0x1F (16 bytes, a warp within one system) goes reliably to both players on all six flights; message_compare.py: 0 of 3 steps differ. The server only sends this message; direction, framing and bytes over a change of system are TX-0x1F's proof (scene places2, three pairs). Rule: rules/message-rows.md, values.
 
-Renewed on f6ea25ea against the original 81d884e1922c, 1 January 2027, scene forgotship, three pairs, msg-rows3: 0x1F (16 bytes, a warp within one system) goes reliably to both players on all six flights; message_compare.py: 0 of 3 steps differ. The server only sends this message; direction, framing and bytes over a change of system are TX-0x1F's proof (scene places2, three pairs).
+Renewed on f6ea25ea against the original 81d884e1922c, 1 January 2027, scene forgotship, three pairs, msg-rows3: 0x1F (16 bytes, a warp within one system) goes reliably to both players on all six flights; message_compare.py: 0 of 3 steps differ. The server only sends this message; direction, framing and bytes over a change of system are TX-0x1F's proof (scene places2, three pairs). The pilot commands and scenes of these flights (forget, collisions; forgotship, collisionswitch) are not in main yet: they are as flown in commit 609518c1 (branch records/messages-rows).
 
 **Finding:** checked
 

@@ -243,6 +243,7 @@ static u32 offered_parts(void)
     if (g_torpedo_fix) parts |= BC_FIX_TORPEDO;
     if (g_clock_fix) parts |= BC_FIX_TORPEDO | BC_FIX_CLOCK;
     if (g_required_parts) parts |= BC_FIX_TORPEDO | g_required_parts;
+    if (parts && bc_script_mission_menu_asks()) parts |= BC_FIX_MENUS;
     return parts;
 }
 
@@ -796,7 +797,8 @@ static bool send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const cha
         .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
         .system = t->system, .system_len = t->system_len,
         .shooter_ship = t->shooter_ship, .target = t->target_id,
-        .shooter_number = t->shooter_number, .aim = t->aim, .name = name };
+        .shooter_number = t->shooter_number, .aim = t->aim, .name = name,
+        .pulse = t->pulse };
     for (int s = 1; s < bc_ship_slots(); s++) {
         const bc_peer_t *p = &g_peers.peers[s];
         const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);

@@ -617,6 +617,20 @@ def silent(games, over=HUNG):
     return found
 
 
+def look_at_silent(games, hung, folder):
+    """Each game that has hung is looked into while it still runs, not only the first
+    player's: the one that stopped is often another."""
+    for g in games:
+        if g.role in hung and g.process and g.process.poll() is None:
+            with one_look:      # a look begun while the scene ran is finished first
+                try:
+                    with open(os.path.join(folder, "hang.txt"), "a", encoding="utf-8") as out:
+                        out.write(f"{g.role} was silent at the end\n")
+                except OSError as error:    # the games still have to be closed
+                    print(f"hang.txt cannot be written: {error!r}")
+                where_it_stands(g, folder)
+
+
 def look_when_still(name, game, folder, over, nap=1.0):
     """Looks into a game whenever it has reported nothing for a while, until `over` is set."""
     looks = 0
@@ -1063,12 +1077,12 @@ def run(a):
             faults["cut"] = (begins, seconds, address)
         if "rebind" in setup:           # that address's port as the server sees it, changed once
             faults["rebind"] = tuple(setup["rebind"])
-        if a.link or a.tap or lose or faults:             # the players go through it, the server not
+        if a.link or a.tap or lose or faults or "record" in setup:   # through it go the players only
             link = a.port + 500
             links.append(slow_link.Link(
                 link, a.port, *(a.link or (0, 0)), lose=lose / 100,
                 seed=slow_link.SEEDS[getattr(a, "link_seed", 0)], **faults,
-                record=path("wire.tsv") if a.tap or "rebind" in setup or "cut_one" in setup else None).__enter__())
+                record=path("wire.tsv") if a.tap or {"record", "rebind", "cut_one"} & setup.keys() else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
         if "enter" in setup and a.server == "ours":
             # Nobody comes until so many whole rounds are over, then so long after.
@@ -1373,9 +1387,10 @@ def run(a):
                     lambda w=words[3:]: crowd(int(w[0]), int(w[1]),
                                               *(w[2:] or ["galaxy", "300,0,0"])))))
                 answer = "scheduled"
-            elif words[0] == "later":       # later SECONDS WHAT: Alpha's, during a later step
-                pending.append((step, order_later(
-                    alpha, float(words[1]) / game_clock.SPEED, " ".join(words[2:]))))
+            elif words[0] == "later":       # later SECONDS [beta] WHAT: during a later step
+                his = words[2] == "beta"
+                pending.append((step, order_later(beta if his else alpha,
+                    float(words[1]) / game_clock.SPEED, " ".join(words[3 if his else 2:]))))
                 answer = "scheduled"
             elif words[0] == "gamma":
                 answer = sides["gamma"].act(" ".join(words[1:]))
@@ -1456,6 +1471,10 @@ def run(a):
                 or any(g.role == "dedi" and g.process.poll() is not None for g in games))
             about["games crashed"] = games_crashed(left, games, sides, fell)
             about["games hung"] = silent(games)
+            halted = stopped_games(about, a.out)
+            if halted:      # said beside the crash count, which does not hold it
+                print(f"STOPPED GAMES: {', '.join(halted)} (hang.txt): this run is not clean")
+            look_at_silent(games, about["games hung"], a.out)
         # First the orders still to come: none may reach a game that is closing.
         stopped = tear_down(pending, games, programs, links)
         how = [p.how for p in programs if getattr(p, "how", None)]
@@ -3133,7 +3152,24 @@ def readings(found):
     return out
 
 
-def broke(about, again, one, two, lone=False):
+def stopped_games(about, folder):
+    """The games of a run that stood still when they should not: those the lab says hung
+    at its end, and those hang.txt names, on the way or at the end, went on again or not.
+    A hang.txt that names none (a report taken for another reason) says nothing here."""
+    found = list(about.get("games hung") or [])
+    if folder is None:
+        return found
+    try:
+        with open(os.path.join(folder, "hang.txt"), encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        return found
+    named = re.findall(r"^(\S+) (?:has said nothing for |was silent at the end)", text,
+                       re.MULTILINE)
+    return list(dict.fromkeys(found + named))
+
+
+def broke(about, again, one, two, lone=False, originals=()):
     """The verdict on a run of ours in which something stopped that should not have, else
     None. Our server stopping is no chance; games crash on the original too, so one crash
     is to be confirmed by a second run that has one. lone: the comparison is of runs that
@@ -3141,11 +3177,11 @@ def broke(about, again, one, two, lone=False):
     ours = about[-1]
     if ours.get("server") != "ours":
         return None
-    theirs = sum(bool(x.get("games crashed")) for x in about[:-1])
     if ours.get("server stopped"):
         print(f"{DIFFERENT}: our server stopped ({one} | {two})")
         return DIFFERENT
-    if not ours.get("games crashed"):
+    halted = stopped_games(ours, two)
+    if not ours.get("games crashed") and not halted:
         return None
     # only a run that could confirm anything else: ours, of the same build and set up alike
     like = []
@@ -3157,14 +3193,27 @@ def broke(about, again, one, two, lone=False):
         if x and not behind(x) and not outside_limit(x) and not untrusted(x, run, paired=lone) \
                 and (not lone or x.get("machine") == ours.get("machine")) and all(said(x, k) == said(ours, k)
                                         for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")):
-            like.append(x)
+            like.append((x, run))
         else:
             print(f"note: {run} cannot confirm the crash: another kind of run, or unreadable")
-    more = sum(bool(x.get("games crashed")) for x in like)
-    verdict = DIFFERENT if more else TO_CONFIRM
-    print(f"{verdict}: a game crashed on ours, and in {more} of {len(like)} further runs "
-          f"of ours; on the original in {theirs} of {len(about) - 1} ({one} | {two})")
-    return verdict
+    # a crash and a stop are two things: each is counted by its own kind, on both sides
+    found = []
+    if ours.get("games crashed"):
+        found.append(("a game crashed", lambda x, run: bool(x.get("games crashed"))))
+    if halted:
+        found.append((f"STOPPED GAME ({', '.join(halted)})",
+                      lambda x, run: bool(stopped_games(x, run))))
+    folders = list(originals) + [None] * len(about)
+    worst = TO_CONFIRM
+    for what, same in found:
+        more = sum(same(x, run) for x, run in like)
+        theirs = sum(same(x, run) for x, run in zip(about[:-1], folders))
+        verdict = DIFFERENT if more else TO_CONFIRM
+        print(f"{verdict}: {what} on ours, and in {more} of {len(like)} further runs "
+              f"of ours; on the original in {theirs} of {len(about) - 1} ({one} | {two})")
+        if verdict == DIFFERENT:
+            worst = DIFFERENT
+    return worst
 
 
 def recording(folder):
@@ -3285,7 +3334,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
               f"{len(drawn) - 1} runs of the original were drawn")
     # a run that is spoiled, too slow or outside its limit counts neither way: refused below
     if about[-1] and not calibrate and not behind(about[-1]) and not outside_limit(about[-1]):
-        verdict = broke(about, others, one, two, lone)
+        verdict = broke(about, others, one, two, lone, names[:-1])
         if verdict:
             return verdict
     if any(behind(x) for x in about if x):

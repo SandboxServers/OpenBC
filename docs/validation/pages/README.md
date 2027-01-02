@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 235 of 350 checks are not closed.
+**This is not an all-clear:** 231 of 350 checks are not closed.
 
 0 are final and 30 are ready for the next release.
 
@@ -27,8 +27,8 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
 | [Evidence and instrumentation](categories/evidence-and-instrumentation.md) |  | 7 | 2 |  |  | 2 |  | 11 |
-| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 7 |  |  | 6 |  | 13 |
-| [Admission and identity](categories/admission-and-identity.md) |  |  | 14 | 2 |  | 7 | 1 | 24 |
+| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 8 |  |  | 5 |  | 13 |
+| [Admission and identity](categories/admission-and-identity.md) |  |  | 14 | 2 |  | 8 |  | 24 |
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  |  |  | 1 | 10 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  | 2 |  |  | 7 |  | 9 |
 | [Helm and host simulation](categories/helm-and-host-simulation.md) |  |  | 2 |  |  | 7 |  | 9 |
@@ -42,17 +42,17 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Phasers and bank behavior](categories/phasers-and-bank-behavior.md) |  | 1 | 1 |  |  | 6 | 1 | 9 |
 | [Torpedoes, pulse weapons and tracking](categories/torpedoes-pulse-weapons-and-tracking.md) |  |  |  |  |  | 9 | 1 | 10 |
 | [Tractor beams](categories/tractor-beams.md) |  | 2 |  |  |  | 7 |  | 9 |
-| [Hit resolution and destructive geometry](categories/hit-resolution-and-destructive-geometry.md) |  | 1 |  | 2 |  | 2 | 3 | 8 |
-| [Ramming and environments](categories/ramming-and-environments.md) |  |  |  |  |  | 6 | 5 | 11 |
+| [Hit resolution and destructive geometry](categories/hit-resolution-and-destructive-geometry.md) |  | 1 |  | 1 |  | 3 | 3 | 8 |
+| [Ramming and environments](categories/ramming-and-environments.md) |  |  |  |  |  | 8 | 3 | 11 |
 | [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 3 |  |  | 14 |  | 17 |
-| [Transport and endurance](categories/transport-and-endurance.md) |  |  | 2 | 3 |  | 6 | 3 | 14 |
+| [Transport and endurance](categories/transport-and-endurance.md) |  |  | 3 | 3 |  | 7 | 1 | 14 |
 | [Dedicated policies and deployment](categories/dedicated-policies-and-deployment.md) |  |  |  |  |  | 3 | 4 | 7 |
 | [Full match acceptance](categories/full-match-acceptance.md) |  |  |  |  |  | 1 | 5 | 6 |
 | [Coverage reconciliation](categories/coverage-reconciliation.md) |  | 3 | 2 |  |  |  | 2 | 7 |
 | [Ship roster](categories/ship-roster.md) |  | 1 |  |  |  | 15 |  | 16 |
 | [Projectile inventory](categories/projectile-inventory.md) |  | 2 |  |  |  | 13 |  | 15 |
 | [System inventory](categories/system-inventory.md) |  |  |  |  |  | 9 |  | 9 |
-| [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 20 | 2 |  | 6 |  | 32 |
-| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 25 | 4 |  | 10 |  | 45 |
+| [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 21 | 1 |  | 6 |  | 32 |
+| [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 26 | 3 |  | 10 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 2 | 4 | 6 |
-| **All** |  | 30 | 85 | 13 | 1 | 191 | 30 | 350 |
+| **All** |  | 30 | 89 | 10 | 1 | 195 | 25 | 350 |

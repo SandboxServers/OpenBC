@@ -15,7 +15,7 @@
 
 ## Proof
 
-Scene collisionswitch on the original, three runs, f6ea25ea lab, 1 January 2027, msg-rows3: its player-side option switches players' collisions off and on, and each time both players get 0x16, reliably, 2 bytes (16 20 off, 16 21 on). Ours has no way to change the setting during a game and never sends it. Waiting for the owner's answer (question 41 on the owner's page); closes as a deliberate difference with it.
+Scene collisionswitch on the original, three runs, f6ea25ea lab, 1 January 2027, msg-rows3: its player-side option switches players' collisions off and on, and each time both players get 0x16, reliably, 2 bytes (16 20 off, 16 21 on). Ours has no way to change the setting during a game and never sends it. Waiting for the owner's answer (question 41 on the owner's page); closes as a deliberate difference with it. The pilot commands and scenes of these flights (forget, collisions; forgotship, collisionswitch) are not in main yet: they are as flown in commit 609518c1 (branch records/messages-rows).
 
 **Finding:** checked
 

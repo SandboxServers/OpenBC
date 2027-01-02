@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Reference dispatcher |  | 4 | 20 | 2 |  | 6 |  | 32 |
+| Reference dispatcher |  | 4 | 21 | 1 |  | 6 |  | 32 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -14,6 +14,7 @@
 | [RX-STOP_CLOAKING](../checks/RX-STOP_CLOAKING.md) | Prefinal | Recorded notes, no paired runs | A normal game never sends this message, so there is nothing to compare. |
 | [RX-CHANGED_TARGET](../checks/RX-CHANGED_TARGET.md) | To renew | Measured: the messages of both servers compared | A target change has no effect on a dedicated host: kept by both, nothing new sent after it, and a later joiner is told the same. |
 | [RX-CLIENT_READY](../checks/RX-CLIENT_READY.md) | To renew | Measured: the messages of both servers compared | Both servers keep the ready message and answer it with the same mission settings. |
+| [RX-CREATE_OBJECT](../checks/RX-CREATE_OBJECT.md) | To renew | Measured: the messages of both servers compared | Shots in flight and the starbase are sent as by the original, since the pulse bolt's orientation was mended. |
 | [RX-CREATE_PULSE](../checks/RX-CREATE_PULSE.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
 | [RX-CREATE_TORP](../checks/RX-CREATE_TORP.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
 | [RX-DELETE_OBJECT_FROM_GAME](../checks/RX-DELETE_OBJECT_FROM_GAME.md) | To renew | Recorded notes, no paired runs | Both remove the starbase alike at a restart; ours also takes a wreck off the other screens before the seat's new ship, on purpose (DIFF-13). |
@@ -32,7 +33,6 @@
 | [RX-TORPEDO_TYPE_CHANGED](../checks/RX-TORPEDO_TYPE_CHANGED.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
 | [RX-VERIFY_ENTER_SET](../checks/RX-VERIFY_ENTER_SET.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
 | [RX-VERIFY_EXITED_WARP](../checks/RX-VERIFY_EXITED_WARP.md) | To renew | Measured: the messages of both servers compared | Both servers tell everybody when a ship comes out of warp, the same way. |
-| [RX-CREATE_OBJECT](../checks/RX-CREATE_OBJECT.md) | Different | Recorded notes, no paired runs | A joiner is sent the shots in flight as by the original, but a pulse bolt without its orientation. |
 | [RX-HOST_EVENT](../checks/RX-HOST_EVENT.md) | Different | Recorded notes, no paired runs | The original still reports a part as beyond repair a few seconds after its ship has died; ours does not. |
 | [RX-CLIENT_COLLISION](../checks/RX-CLIENT_COLLISION.md) | In progress | Recorded notes, no paired runs | Both servers keep collision reports to themselves. Their effect is checked separately. |
 | [RX-COLLISION_ENABLED](../checks/RX-COLLISION_ENABLED.md) | In progress | Recorded notes, no paired runs | The original tells players when its host switches collisions during a game; our server has no such switch. |

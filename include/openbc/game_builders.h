@@ -102,7 +102,7 @@ int bc_build_chat(u8 *buf, int buf_size,
 
 /* A torpedo or pulse bolt that is in flight, for a player who joins meanwhile: the
  * original's host creates every such object for them.
- * [0x02][0][class:i32=0x8009][id:i32][kind:u8][position:3f][rotation:4f]
+ * [0x02][0][class:i32=0x8009][id:i32][kind:u8][position:3f][rotation:4f: w, x, y, z]
  * [velocity: 3 bytes of direction, speed f32][name: 0][star system: len, chars]
  * [shooter's ship:i32][target:i32][shooter's number:u8][seconds to homing:u8]
  * [point aimed at: 3 bytes of direction, length as a part of aim_bound] */
@@ -117,6 +117,7 @@ typedef struct {
     bc_vec3_t aim;                      /* in the target's own frame */
     f32       aim_bound;                /* the target's radius */
     const char *name;               /* NULL: none */
+    bool      pulse;                /* a bolt is turned along its flight, a torpedo is not */
 } bc_torpedo_object_t;
 
 int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *torpedo);
