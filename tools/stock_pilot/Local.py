@@ -604,6 +604,18 @@ def Clock():
         return
     Log("clock", "%.3f" % App.g_kUtopiaModule.GetGameTime(), pShared.g_iTimeLeft,
         pMenus.g_iTimeLimit, sys.getrefcount(None), pMenus.g_iFragLimit)
+    Log("limit", pMenus.g_iPlayerLimit)
+
+
+# As many seats as the order says, by the host menu's own button: it goes round from 2 to 8
+# and sets the number players are told with the seats. Beyond it only the seats are set.
+def Seats(pShared, pHosted, iSeats):
+    for iPress in range(8):
+        if pShared.g_iPlayerLimit == iSeats:
+            break
+        pShared.HandlePlayerLimitClicked(None, None)
+    if pHosted.GetMaxPlayers() != iSeats:
+        pHosted.SetMaxPlayers(iSeats)
 
 
 def Pilot():
@@ -648,8 +660,9 @@ def Pilot():
             Finish(pMenus, 0)
             pHosted = App.MultiplayerGame_Cast(pGame)
             if Order("seats", ""):
-                pHosted.SetMaxPlayers(string.atoi(Order("seats", "")))
-            Log("ready", pHosted.IsReadyForNewPlayers(), pHosted.GetMaxPlayers())
+                Seats(pShared, pHosted, string.atoi(Order("seats", "")))
+            Log("ready", pHosted.IsReadyForNewPlayers(), pHosted.GetMaxPlayers(),
+                pShared.g_iPlayerLimit)
         if Multiplayer.MissionShared.g_bGameOver:
             State("round over")
         else:

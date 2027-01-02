@@ -1857,6 +1857,35 @@ def main():
         return checks(ahead, scenes_ahead)
 
 
+def seats_by_the_menus_button(check):
+    """The pilot sets the seats with the host menu's button, so the number told goes with them."""
+    with open(os.path.join(os.path.dirname(stock_controls.__file__), "stock_pilot", "Local.py"),
+              encoding="latin-1") as f:
+        text = f.read().replace("\r\n", "\n")
+    text = text[text.index("def Seats("):]
+    text = text[:text.index("\n\n\n")]
+
+    def seats(wanted):
+        host = types.SimpleNamespace(seats=8)
+        host.GetMaxPlayers = lambda: host.seats
+        host.SetMaxPlayers = lambda n: setattr(host, "seats", n)
+        menu = types.SimpleNamespace(g_iPlayerLimit=8)
+
+        def press(_pane, _event):       # as the original's: round from 2 to 8
+            menu.g_iPlayerLimit = 2 if menu.g_iPlayerLimit >= 8 else menu.g_iPlayerLimit + 1
+            host.seats = menu.g_iPlayerLimit
+
+        menu.HandlePlayerLimitClicked = press
+        space = {}
+        exec(text, space)
+        space["Seats"](menu, host, wanted)
+        return host.seats, menu.g_iPlayerLimit
+
+    check("four seats, and four told", seats(4), (4, 4))
+    check("two and eight", (seats(2), seats(8)), ((2, 2), (8, 8)))
+    check("more than the menu has: the seats alone", seats(12)[0], 12)
+
+
 def ships_the_host_adds(check):
     """The pilot presses a mod's own buttons once for every ship, and only where there are any."""
     with open(os.path.join(os.path.dirname(stock_controls.__file__), "stock_pilot", "Local.py"),
@@ -2047,6 +2076,7 @@ def checks(verdicts, by_scene):
                 check(f"a scene does not lead out of the game: {name}", said, "refused")
         check("and nothing was made there", sorted(os.listdir(lab)), ["client", "client2", "dedi"])
     ships_the_host_adds(check)
+    seats_by_the_menus_button(check)
     # Both servers are told of the same ships nobody flies: ours by name, the original by number
     with tempfile.TemporaryDirectory() as data:
         for number, name in ((7, "Falke"), (9, "Habicht"), (12, "Turm")):
