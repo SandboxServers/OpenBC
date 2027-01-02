@@ -743,7 +743,9 @@ def run(a):
                     "OPENBC_FRAME_LOG", "OPENBC_GAME_MODEM")}
         if secret:
             own = dict(os.environ if own is None else own, **secret)
-        console = name == "openbc-server.exe" and console_reaches(exe)
+        # A scene that stops the server types "shutdown" to it: a drawn machine has no
+        # console to send Ctrl+Break through.
+        console = name == "openbc-server.exe" and (console_reaches(exe) or stops_server)
         if console:
             options = [*options, "--console"]
         programs.append(start_program(start + [exe, *options], name, cwd=ROOT, env=own,
@@ -772,6 +774,7 @@ def run(a):
         if not os.environ.get("OPENBC_NO_DRAW"):     # see stock_lab.SHOWN
             about["minimized"] = False
     scene = scenes.SCENES[a.scene][-1]
+    stops_server = any(r["do"] == "server stop" for r in scene["steps"])
     setup = scene["setup"]
     system, mission, limits = setup["map"], setup["mission"], setup["limits"]
     empty_folders(setup, a.lab)
