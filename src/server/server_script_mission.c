@@ -1332,6 +1332,7 @@ bool bc_script_mission_start(const py_host *host, char *why, size_t room)
         return false;
     }
     g_m.host = *host;
+    g_m.host.stands = bc_script_story_stands;
     g_m.dice = bc_ms_now();
     if (!load(true, why, room)) return false;
     /* A story is not tried out: it expects its first captain to be there. */

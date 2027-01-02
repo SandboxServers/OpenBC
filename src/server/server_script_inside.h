@@ -265,7 +265,10 @@ u32    bc_script_story_steps(void);                 /* its calls took in the las
 int    bc_script_story_place_of(py_val set);        /* -1: no ship can be there; -2: no region */
 py_val bc_script_story_set_of(py_vm *vm, int place);  /* the region a ship in that place is in */
 bool   bc_script_story_in_players(int place);
-py_val bc_script_for_the_eye(py_vm *vm);            /* takes anything, does nothing */
+py_val bc_script_for_the_eye(py_vm *vm);
+py_val bc_script_damage_ship(py_vm *vm, py_val self, const py_val *arg, int n);
+/* for py_host.stands */
+const py_type *bc_script_story_stands(void *ctx, const char *full);            /* takes anything, does nothing */
 /* A ship warps, in a campaign mission: it has left its set; it is in its new one. */
 void   bc_script_ship_left(const bc_script_ship_t *ship);
 void   bc_script_ship_arrived(const bc_script_ship_t *ship);
