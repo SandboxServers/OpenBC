@@ -1,0 +1,92 @@
+[
+ {
+  "version": 1,
+  "about": "SPAWN-04: Alpha holds a low-power phaser beam and the fire key on a third ship while Beta joins from a cold start. Each game logs for every ship whether its phasers are on (gear). Rule, written before the flights: a run counts if Alpha's own game still has its phasers on 3 s after Beta's game first lists Alpha's ship; the reading is whether Beta's game shows Alpha's phasers on at any time while Alpha's does. Three counting pairs; pass is ours as the original in all.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 7,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 100 0",
+    "team": 0
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is measured: what the two screens say is compared.",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 3,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "crowd 1 200 galaxy 0,25,0",
+    "watch": 8,
+    "answer": "started",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "target Gamma",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alert 2",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "phasers 0",
+    "watch": 1,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 1",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 5,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 20,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 0",
+    "watch": 3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ],
+  "menus": true
+ }
+]
