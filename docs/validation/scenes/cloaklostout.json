@@ -1,0 +1,75 @@
+[
+    {
+        "version": 1,
+        "about": "CLOAK-04: a player comes back while nothing of theirs arrives (40 s to 60 s after the test link opens). What the server and the other player hold then, and how soon it is right again. Judged by docs/validation/cloak-rule.md, not by the scene's own grades.",
+        "setup": {
+            "mission": "Mission1",
+            "map": 3,
+            "Alpha": {
+                "apart": 10,
+                "ship": 5,
+                "at": "0 0 0",
+                "team": 0,
+                "often": 1,
+                "shots": 1
+            },
+            "Beta": {
+                "apart": 10,
+                "ship": 7,
+                "at": "0 30 0",
+                "team": 0,
+                "often": 1,
+                "shots": 1
+            },
+            "cut_one": [
+                "127.0.0.2",
+                40,
+                20
+            ],
+            "limits": {}
+        },
+        "players": [
+            "Alpha",
+            "Beta"
+        ],
+        "tolerance": {},
+        "tolerance_from": "docs/validation/cloak-rule.md",
+        "steps": [
+            {
+                "do": "target Beta",
+                "watch": 1,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta cloak 1",
+                "watch": 15,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "wait",
+                "watch": 16,
+                "answer": "waited",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta cloak 0",
+                "watch": 30,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "beta cloak 1",
+                "watch": 12,
+                "answer": "done",
+                "look": "",
+                "events": []
+            }
+        ]
+    }
+]
