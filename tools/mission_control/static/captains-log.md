@@ -1904,3 +1904,36 @@ We wanted to know the awkward things too. What if your connection drops for 20 s
 One kind of torpedo is still being argued about: the one that leaves the tube at the very last moment, while its target is fading. We'll tell you how that ends.
 
 These flights were made without a picture, and we don't close a check on those alone. So the cloaking checks are still open, and the flights with a picture are waiting for their turn.
+
+## pr 564 | merged | 2027-01-02T08:48Z | Aim first
+= With a mod's scripts turned on, computer ships aim their torpedoes again before they fire, as on the original. We had broken that the day before. Mods are still experimental here.
+
+Many ships in BC Remastered come with a note that says their torpedoes needn't be aimed. On New Year's Day we taught our server to believe those notes. It sounded right. It's the mod's own file, after all.
+
+The original doesn't believe them. As it puts a ship together, it crosses that line out and writes "aim" over it, whatever the file said. For cannons it leaves the note alone.
+
+So for a day our computer captains were throwing torpedoes at anything roughly in front of them. On the original, 95 of 100 torpedoes left with the enemy nearly straight ahead. On ours it was 52. Now they take aim first, and it's 98. The cannons stay as they were.
+
+> We found this by counting, not by watching. The fights looked perfectly lively.
+
+## pr 561 569 573 575 | merged | 2027-01-02T10:18Z | Episode Three, take one
+= Three missions of the campaign's third episode get further before they stop. They still don't begin properly, and you still can't play the campaign.
+
+A story mission walks onto our server and starts asking for things. Where's my first officer? Where's the button for the warp drive? Could somebody put a lamp over there?
+
+Most of it is for the eyes of a captain on a bridge, and our server hasn't got a bridge. So it nods, says "of course", and the mission goes on to what matters. Where the third episode plays, for instance: it asks for its systems by name, and now it gets them.
+
+The server also tells a mission more of what happens. A ship has flown into a nebula. A ship is burning. A ship is about to warp. And when the script wants one of its own ships gone, it's gone, without a wreck. When it wants one cloaked, it cloaks.
+
+Each of the three missions now stops a little later than it did the day before. That's how this goes. You mend the first thing that stops it, so that you can meet the second.
+
+## pr 553 554 555 556 557 558 559 560 562 563 567 568 570 572 574 577 | merged | 2027-01-02T10:38Z | Trust, but look again
+= 132 of 350 checks are closed. Two that we had called done are open again.
+
+One of them asks what you see if you join at the very moment two ships explode. Six flights said that all was well. Then somebody looked at the clock. In all six, both ships had been dead for 10 to 20 seconds before the newcomer came through the door. They had joined a quiet place with some wreckage in it.
+
+So that check is open again. Now the ships wait for the newcomer before they blow up, and a flight in which they don't isn't accepted. The other one we had closed on flights without a picture, which isn't enough by our own rules.
+
+Our test lab also keeps more of what it learns. If a game crashes, its own report comes home with the flight. If a long flight is cut off, the readings up to then are still there. And we can switch a server off with people on it, on purpose, to see what they get to see.
+
+We also found one more fault of the original. In BC Remastered's AI Deathmatch, its server can give a player's ship a number that a computer ship already has. That happened in 10 of 73 flights there, and in none of 128 on ours.

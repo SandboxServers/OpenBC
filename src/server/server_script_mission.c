@@ -229,6 +229,25 @@ static bool same_script(const char *a, const char *b)
     return !*a && !*b;
 }
 
+/* loadspacehelper.PreloadShip(script, count), in a campaign mission: said at its start, before
+ * the ship is wanted. The campaign has ships of its own that multiplayer data does not. */
+py_val bc_script_preload_ship(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    (void)vm; (void)self;
+    const char *kind = text(arg, n, 0);
+    int idx = 0;
+    while (idx < g_registry.ship_count && !same_script(g_registry.ships[idx].name, kind)) idx++;
+    static char said[256];                          /* the ships already named, once each */
+    char tag[64];
+    snprintf(tag, sizeof(tag), "|%.60s|", kind);
+    if (kind[0] && idx == g_registry.ship_count && !strstr(said, tag)) {
+        const size_t had = strlen(said);
+        if (had + strlen(tag) < sizeof(said)) snprintf(said + had, sizeof(said) - had, "%s", tag);
+        LOG_WARN("script", "The ship data has no %.60s, which this mission wants: make it from your own game with "
+                 "tools/mod_data.py, which does not yet make variants of another ship (docs/host/campaign.md)", kind);
+    }
+    return py_none();
+}
 /* loadspacehelper.CreateShip(script, set, name, place, ...) */
 FN(create_ship)
 {
@@ -543,6 +562,7 @@ FN(game_delete)
     return py_none();
 }
 FN(game_mission) { IDLE; return py_host_obj(vm, &MISSION, 0, 0); }
+py_val bc_script_the_mission(py_vm *vm) { return py_host_obj(vm, &MISSION, 0, 0); }
 static py_val game_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
