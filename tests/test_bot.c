@@ -2538,6 +2538,68 @@ TEST(joins_a_server_that_checks_for_the_original_files)
     ASSERT_EQ_INT(reached, BOT_IN_GAME);
 }
 
+static void folder(const char *path);
+static bool copy_with(const char *from, const char *to, const char *front);
+
+/* One player with the files in `game`: whether the server takes them, and why not. */
+static bot_state_t join_with(const char *game, char *why, size_t size)
+{
+    static bot_client_t bot;
+    bc_addr_t addr;
+    memset(&bot, 0, sizeof(bot));
+    snprintf(bot.name, sizeof(bot.name), "Own");
+    bot.game_dir = game;
+    bool opened = at_server(&addr) && bot_client_open(&bot, &addr);
+    for (u32 start = bc_ms_now(); opened && bot.state != BOT_IN_GAME &&
+         bot.state != BOT_CLOSED && bc_ms_now() - start < TB_WAIT_MS; Sleep(5))
+        bot_client_update(&bot, bc_ms_now());
+    bot_state_t reached = bot.state;
+    snprintf(why, size, "%s", bot.reason);
+    bot_client_leave(&bot);
+    return reached;
+}
+
+/* A player whose files are the listed ones is taken; one changed file, and they are not. */
+TEST(the_listed_files_are_taken_and_a_changed_one_is_refused)
+{
+    static const char *const FILES[] = {
+        "App.pyc", "Autoexec.pyc", "mainmenu/MainMenu.pyc", "ships/Galaxy.pyc",
+        "ships/Klingon/BirdOfPrey.pyc",
+    };
+    static const char *const DIRS[] = {
+        "", "/scripts", "/scripts/mainmenu", "/scripts/ships", "/scripts/ships/Klingon",
+    };
+    static bc_test_server_t srv;
+    char from[160], to[160], why[96], changed[96];
+    folder("build");
+    for (int i = 0; i < 5; i++) {
+        snprintf(to, sizeof(to), "build/changed-game%s", DIRS[i]);
+        folder(to);
+    }
+    for (int i = 0; i < 5; i++) {
+        snprintf(from, sizeof(from), "%sscripts/%s", TB_GAME_DIR, FILES[i]);
+        snprintf(to, sizeof(to), "build/changed-game/scripts/%s", FILES[i]);
+        ASSERT(copy_with(from, to, NULL));
+    }
+    FILE *f = fopen("build/changed-game/scripts/ships/Galaxy.pyc", "ab");
+    ASSERT(f != NULL);
+    int put = fputs("changed", f);
+    int shut = fclose(f);
+    ASSERT(put >= 0);
+    ASSERT_EQ_INT(shut, 0);
+
+    ASSERT(bc_net_init());
+    ASSERT(test_server_start(&srv, TB_PORT, TB_MANIFEST));
+    bot_state_t own = join_with(TB_GAME_DIR, why, sizeof(why));
+    bot_state_t other = join_with("build/changed-game/", changed, sizeof(changed));
+    test_server_stop(&srv);
+    bc_net_shutdown();
+    if (own != BOT_IN_GAME || other != BOT_CLOSED) printf("\n    %s / %s\n", why, changed);
+    ASSERT_EQ_INT(own, BOT_IN_GAME);
+    ASSERT_EQ_INT(other, BOT_CLOSED);
+    ASSERT(strstr(changed, "refused") != NULL);
+}
+
 static void folder(const char *path)
 {
 #ifdef _WIN32
@@ -3633,6 +3695,7 @@ TEST_MAIN_BEGIN()
     RUN(joins_word_for_word_like_a_stock_client);
     RUN(each_connection_has_its_own_number);
     RUN(joins_a_server_that_checks_for_the_original_files);
+    RUN(the_listed_files_are_taken_and_a_changed_one_is_refused);
     RUN(a_new_ship_waits_for_a_player_who_is_not_ready);
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
     RUN(bots_read_a_mods_ships_from_their_first_join);
