@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**130 of 350 checks are closed.** 1963 runs are on record.
+**130 of 350 checks are closed.** 1966 runs are on record.
 
 ## By milestone
 
@@ -14,8 +14,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M3 Ship simulation | 40 | 1 | 33 | 5 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 5 | 68 | 3 |  | 1 |  | 6 |  |
 | M5 Multiplayer completeness | 37 |  | 32 | 1 | 1 |  | 1 |  | 2 |
-| M6 Release qualification | 37 | 11 | 12 | 1 | 10 | 3 |  |  |  |
-| **All** | **350** | **17** | **192** | **29** | **68** | **10** | **1** | **17** | **16** |
+| M6 Release qualification | 37 | 10 | 13 | 1 | 10 | 3 |  |  |  |
+| **All** | **350** | **16** | **193** | **29** | **68** | **10** | **1** | **17** | **16** |
 
 ## Seen on a build, not fixed
 
@@ -331,6 +331,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | TX-0x1C | StateUpdate — correlate 0x1C with stock captures and the dispatcher or mission script | Not compared by this audit, which leaves state updates out. Field by field in the power, motion and world checks. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). |  |
 | TX-0x29 | Hull hole — correlate 0x29 with stock captures and the dispatcher or mission script | The server's own to a joiner on both, 14 bytes. Missing: the holes' values held against each other for the same damage (world checks). Ours passes on no client's 0x29, as the original does not. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: own, to: one of several, (reliable) 653; bytes 14. Ours: own, to: one of several, (reliable) 125; bytes 14. |  |
 | TX-0x39 | RESTART_GAME_MESSAGE — correlate 0x39 with stock captures and the dispatcher or mission script | In the recordings of ours a client asks for the restart and ours passes it on; the original's host restarts by itself. Missing: a client's restart on the original. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: own, to: everybody, (reliable) 100; the only one in, (reliable) 3; bytes 1. Ours: clients sent: (reliable) 100; bytes 1; passed on: all others, sender too (reliable) 96; nobody else in, sender too (reliable) 4; own, to: everybody, (reliable) 11; the only one in, (reliable) 1; bytes 1. |  |
+| INT-01 | A cloaked ship runs out of battery while a torpedo tracks it | fights-m0 TG1-3 (cloakdry, ebd431b4), undrawn. Rule: order of cloak falling, torpedoes arriving and damage on each screen. |  |
 | INT-03 | Leave with torpedoes in flight, and let another player take the seat before they hit | Three pairs on d93e8ea4: fights-m0 IC1-3 (torpedokillseat, undrawn). The drawn pairs ID1-3 do not count: the newcomer mostly joined at or after the death. 2 January: at 400 units a Shuttle dies on ours and survives on the original, with the shooter staying (RC1-3, torpedofarstay) and leaving (IF, drawn): a damage difference, not one of leaving. fights-m0 RF1-3 (seatgalaxy 2, ebd431b4), undrawn, the Shuttle replaced by a Galaxy: credit alike on all six; drawn pairs queued. Rule for the drawn pairs, set 2 January 02:25 before any had landed: kill and deaths credited alike, and the points of the kill within 2 of the paired original's (the original's own spread in RF1-3 and RE3 is 207 to 209). |  |
 | INT-04 | Join while two ships explode at once | fights-m0 JG1-3 and JD1-3 (joinboom, undrawn): deaths 0 to 2 s after the newcomer was listed; the newcomer's own screen read by hand shows the same scores, and the same ships and wrecks except where one original game missed a wreck. JF1-3 (drawn) do not count: both deaths 10 to 20 s before the join. The grader compares only the two first players' screens. |  |
 | INT-05 | Finish the repair of a critical system in the moment of a lethal hit | fights-m0 TF1-2 (scene repairhit, ebd431b4), undrawn: a Galaxy with the core at 300 under repair and the hull at 2000 dies to the salvo on all four runs, credited alike (226 points, once 225). With a full hull (TB1) it lives on both. Neither the lab nor a repeat series can place the end of a repair on the instant of a hit: the scene sets a condition, not a repair's remaining time, and with a lethal hull the ship dies however far the repair is. |  |
@@ -428,9 +429,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| torpedofarstay-RC2-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | three torpedoes destroy the Shuttle on ours and score for the shooter; on the original it lives with about 56 percent hull |
-| torpedofarstay-RC3-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | three torpedoes destroy the Shuttle on ours and score for the shooter; on the original it lives with about 56 percent hull |
-| torpedokillseatfar-IF1-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | two pairs: the Shuttle dies on ours and lives on the original; one could not be graded |
 | torpedokillseatfar-IF2-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | two pairs: the Shuttle dies on ours and lives on the original; one could not be graded |
 | torpedokillseatfar-IF3-INT-03 | INT-03 | 2027-01-01 | d9c16759 | Different | two pairs: the Shuttle dies on ours and lives on the original; one could not be graded |
 | joinboom-JF1-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Inconclusive | drawn; not the case the check asks for: both ships had died 10 to 20 s before the newcomer was listed (a drawn game joins slowly), so the screens agreeing shows nothing about joining during the explosions |
@@ -448,3 +446,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | ramwire-SA1-CONTACT-10 | CONTACT-10 | 2027-01-01 | ebd431b4 | Inconclusive | first positions after the contact report lie in the same ranges (rammer 23.4 to 23.5 original, 23.5 to 24.2 ours; rammed 30.0 to 32.1 and 30.0 to 31.7); the rule's comparison with the sender's own game is not done, the clocks do not line up |
 | ramwire-SA2-CONTACT-10 | CONTACT-10 | 2027-01-01 | ebd431b4 | Inconclusive | first positions after the contact report lie in the same ranges (rammer 23.4 to 23.5 original, 23.5 to 24.2 ours; rammed 30.0 to 32.1 and 30.0 to 31.7); the rule's comparison with the sender's own game is not done, the clocks do not line up |
 | ramwire-SA3-CONTACT-10 | CONTACT-10 | 2027-01-01 | ebd431b4 | Inconclusive | first positions after the contact report lie in the same ranges (rammer 23.4 to 23.5 original, 23.5 to 24.2 ours; rammed 30.0 to 32.1 and 30.0 to 31.7); the rule's comparison with the sender's own game is not done, the clocks do not line up |
+| cloakdry-TG1-INT-01 | INT-01 | 2027-01-01 | ebd431b4 | Inconclusive | two pairs match through cloak, dry battery, cloak falling and the torpedoes' damage; the first differs only in how soon the cloak shows one second after the order |
+| cloakdry-TG2-INT-01 | INT-01 | 2027-01-01 | ebd431b4 | Inconclusive | two pairs match through cloak, dry battery, cloak falling and the torpedoes' damage; the first differs only in how soon the cloak shows one second after the order |
+| cloakdry-TG3-INT-01 | INT-01 | 2027-01-01 | ebd431b4 | Inconclusive | two pairs match through cloak, dry battery, cloak falling and the torpedoes' damage; the first differs only in how soon the cloak shows one second after the order |

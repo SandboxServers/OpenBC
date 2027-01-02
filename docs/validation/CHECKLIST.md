@@ -490,7 +490,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | Do | Expect | Start from | Status |
 |---|---|---|---|---|
-| INT-01 | A cloaked ship runs out of battery while a torpedo tracks it | Power, cloak, guidance and what each observer sees agree in order and time | [staged_fights.py](../../tools/staged_fights.py) | Open |
+| INT-01 | A cloaked ship runs out of battery while a torpedo tracks it | Power, cloak, guidance and what each observer sees agree in order and time | [staged_fights.py](../../tools/staged_fights.py) | In progress |
 | INT-02 | Repair the engines of a ship held by a tractor beam | Repair rate, engine load, pull and motion agree on every screen | [staged_fights.py](../../tools/staged_fights.py) | Open |
 | INT-03 | Leave with torpedoes in flight, and let another player take the seat before they hit | No hit, point or kill goes to the newcomer; the torpedoes do what they do on the original | [staged_fights.py](../../tools/staged_fights.py) | In progress |
 | INT-04 | Join while two ships explode at once | The newcomer gets the right ships, scores and wrecks, and nothing twice | [staged_fights.py](../../tools/staged_fights.py) | In progress |
