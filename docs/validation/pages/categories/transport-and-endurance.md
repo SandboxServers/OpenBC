@@ -4,11 +4,10 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Transport and endurance |  |  | 4 | 5 |  | 5 |  | 14 |
+| Transport and endurance |  |  | 3 | 5 |  | 6 |  | 14 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [NET-06](../checks/NET-06.md) | To renew | Measured: counted over many runs | Duels over a slow, losing line with a short cut play like the original: nobody drops, no death goes unseen, and both games are back as quickly. |
 | [NET-09](../checks/NET-09.md) | To renew | Measured in paired games | A player whose router changes their port mid-match plays on, as on the original. |
 | [NET-11](../checks/NET-11.md) | To renew | Measured: the messages of both servers compared | An idle player's line is kept the same way: one small message every five seconds, each way. |
 | [NET-13](../checks/NET-13.md) | To renew | Measured: the messages of both servers compared | The two unused message types never appear in any recorded game traffic. |
@@ -19,6 +18,7 @@
 | [NET-14](../checks/NET-14.md) | Different | Measured in paired games, not complete | A player removed for silence and heard again: the original keeps their game going, unseen by everybody; ours lets it end with a lost host. Keeping ours is proposed (DIFF-57), waiting for Steve. |
 | [NET-02](../checks/NET-02.md) | In progress | Recorded notes, no paired runs | With lost, doubled and reordered packets ours does as the original. A wrap of the message numbers has not been reached. |
 | [NET-05](../checks/NET-05.md) | In progress | Recorded notes, no paired runs | Two deaths and a join while one player stands still end alike on both. Flown undrawn only, and the queue's peak was not measured. |
+| [NET-06](../checks/NET-06.md) | In progress | Recorded notes, no paired runs | On a bad line no lasting difference showed in flights without graphics. Still to be flown with graphics. |
 | [NET-07](../checks/NET-07.md) | In progress | Recorded notes, no paired runs | Ours came through four rounds of six leaving and coming back in 3 of 3; the original's server stopped answering in 3 of 3. Handles, queues, tick drift, slots and wrap are not measured. |
 | [NET-08](../checks/NET-08.md) | In progress | Measured in paired games, not complete | Dropped after 45 s on both. A client whose game stood still 60 s is told 'timed out' by both; ours left it standing 15 s first, now mended. |
 | [NET-10](../checks/NET-10.md) | In progress | Measured in paired games, not complete | Stopping the server during a game looks alike. In the lobby, at the results and with packet loss it is untried. |
