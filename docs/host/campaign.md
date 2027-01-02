@@ -40,6 +40,10 @@ A game needs to understand what the server tells it (lines, goals, cutscenes). O
 - When the last captain has left, it starts over for whoever comes next.
 - A mission that has ended stays ended.
 
+## The captain's screen
+
+Calls of a mission that only draw on the captain's own screen (the bridge menus and their buttons) are taken and do nothing: no multiplayer game can be told of them. A choice the original offers through such a button is not offered.
+
 ## What is left out
 
 A mission goes on without these. The server's log names each one when it happens.

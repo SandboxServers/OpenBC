@@ -1135,6 +1135,8 @@ static py_val difficulties(py_vm *vm, py_val self, const char *name)
 }
 static const py_type DIFFICULTIES = { "Game", difficulties };
 
+/* a menu or a button on the captain's own screen: there to be built on, and no more */
+FN(a_widget) { IDLE; return bc_script_for_the_eye(vm); }
 py_val bc_script_story_app(py_vm *vm, const char *name)
 {
     static const entry LIST[] = {
@@ -1144,6 +1146,10 @@ py_val bc_script_story_app(py_vm *vm, const char *name)
         { "Waypoint_Create", new_place }, { "TGActionManager_RegisterAction", register_action },
         { "PlacementObject_GetObjectBySetName", find_place }, { "Waypoint_Cast", same_place },
         { "LightPlacement_Create", for_the_eye },
+        /* what only draws on a captain's screen: docs/host/campaign.md */
+        { "SortedRegionMenu_ClearSetCourseMenu", nothing_to_do }, { "SortedRegionMenu_SetPauseSorting", nothing_to_do },
+        { "STTopLevelMenu_Cast", a_widget }, { "STButton_CreateW", a_widget }, { "STButton_Cast", a_widget },
+        { "CharacterClass_Cast", same_place },
         { "TGActionManager_KillActions", kill_actions }, { "WarpSequence_Create", new_warp },
     };
     py_val self = py_none();
