@@ -8,3 +8,11 @@
 - Event 0x800015 is ours on purpose (DIFF-17).
 - Match: in every step, the same messages with the same number of copies to each receiver. A difference in all three
   pairs or in one is a difference; the check is then Different, with the step and the count.
+
+## The burn time in 0x80004e, fixed 2 January 2027 after the net12 runs and before its own
+
+The explosion event carries how long the wreck burns, drawn anew at each death, so it is compared as two samples.
+
+- Runs: scene `teamfrags`, twelve pairs, flown after this was committed. Runs read before do not count.
+- One sample per death and server: the last four bytes of the 0x80004e.
+- A two-sided two-sample Kolmogorov-Smirnov test at 0.01. Below it the times differ. At least 60 samples a side.
