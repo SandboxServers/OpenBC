@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**113 of 350 checks are closed.** 1933 runs are on record.
+**113 of 350 checks are closed.** 1939 runs are on record.
 
 ## By milestone
 
@@ -416,12 +416,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| j401-21-lowalone | BEAM-06 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
-| j401-31-lowalone | BEAM-06 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
-| joinboom-JG1-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Matched | same players, ships and scores on all screens, all three matched |
-| joinboom-JG2-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Matched | same players, ships and scores on all screens, all three matched |
-| joinboom-JG3-INT-04 | INT-04 | 2027-01-01 | d9c16759 | Matched | same players, ships and scores on all screens, all three matched |
-| blindtow-QB1-BEAM-08 | BEAM-08 | 2027-01-01 | d9c16759 | Matched | towing goes the same with the shooter's sensors at nothing, all three matched |
 | blindtow-QB2-BEAM-08 | BEAM-08 | 2027-01-01 | d9c16759 | Matched | towing goes the same with the shooter's sensors at nothing, all three matched |
 | blindtow-QB3-BEAM-08 | BEAM-08 | 2027-01-01 | d9c16759 | Matched | towing goes the same with the shooter's sensors at nothing, all three matched |
 | holdhurt-QC1-FIRE-05 | FIRE-05 | 2027-01-01 | d9c16759 | Inconclusive | the target's shields alike after every step; after the host destroys the only beam bank, some screens on ours still show the phaser system as firing, none on the original |
@@ -436,3 +430,9 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | rockjoin-RB1-CONTACT-07 | CONTACT-07 | 2027-01-01 | d9c16759 | Matched | the newcomer's ship is destroyed against the asteroid with the same death on the score list, all three matched |
 | rockjoin-RB2-CONTACT-07 | CONTACT-07 | 2027-01-01 | d9c16759 | Matched | the newcomer's ship is destroyed against the asteroid with the same death on the score list, all three matched |
 | rockjoin-RB3-CONTACT-07 | CONTACT-07 | 2027-01-01 | d9c16759 | Matched | the newcomer's ship is destroyed against the asteroid with the same death on the score list, all three matched |
+| j401d-11-refire | FIRE-01 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
+| j401d-21-refire | FIRE-01 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
+| j401d-31-refire | FIRE-01 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
+| j401d-11-lowphasers | BEAM-06 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
+| j401d-21-lowphasers | BEAM-06 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
+| j401d-31-lowphasers | BEAM-06 | 2027-01-02 | af0b9d44 00fc2be6aaf3 | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original), re-flown with the beam stepping of #401 |
