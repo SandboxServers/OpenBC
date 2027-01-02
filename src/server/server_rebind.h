@@ -16,7 +16,8 @@
 #define BC_REBIND_ASK_MS   3000   /* how long a new address has to answer */
 #define BC_REBIND_AGAIN_MS 1000   /* the probes go out once more */
 #define BC_REBIND_GRACE_MS 5000   /* the old port may still take the seat back */
-#define BC_REBIND_WRONG       8   /* wrong answers that end an asking */
+#define BC_REBIND_WRONG       8   /* guesses where probes are that end an asking */
+#define BC_REBIND_OTHER     128   /* acknowledgements of anything but a probe, likewise */
 #define BC_REBIND_WAIT_MS  3000   /* after a failed one, doubling */
 #define BC_REBIND_WAIT_MAX 60000
 

@@ -87,7 +87,8 @@ A router can give a player a new port in mid-match. The original knows the sende
   counter isn't used. The original's comparison doesn't wrap, so no probe is numbered past 65535.
 
 Until then nothing but the probes goes to the new port and nothing from it is taken. The old port speaking ends the
-asking; for 5 seconds after a move it also takes the seat back. An asking ends after 3 seconds or 8 wrong numbers,
+asking; for 5 seconds after a move it also takes the seat back. An asking ends after 3 seconds, 8 wrong numbers
+where probes are, or 128 acknowledgements of anything else,
 and the next one for that seat waits 3 seconds, then 6, and so on up to a minute. Test:
 [`test_rebind.c`](../../tests/test_rebind.c).
 

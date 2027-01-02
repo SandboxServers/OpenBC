@@ -31,7 +31,7 @@ typedef struct {
     u16       next;                  /* the seat's counter then */
     u16       seq[BC_REBIND_PROBES];
     unsigned  answered;              /* one bit each */
-    int       wrong;
+    int       wrong, other;          /* answers that were no probe's */
 
     bc_addr_t old;                   /* where the player was before a move */
     u32       old_until;             /* 0: no move to take back */
@@ -114,7 +114,10 @@ static void read_answers(rebind_t *r, const bc_packet_t *pkt)
             continue;
         }
         /* A moved game also acknowledges again what it got before it moved, all
-         * below the counter. Only a number where probes are counts as a guess. */
+         * below the counter. Only a number where probes are counts as a guess.
+         * High up, probes are behind the counter too, so everything else is
+         * counted as well: nobody may try number after number. */
+        r->other++;
         const u16 ahead = (u16)(msg->seq - r->next);
         if (ahead >= 0x4000 && ahead < 0xC000) r->wrong++;
     }
@@ -194,6 +197,7 @@ int bc_rebind_packet(const bc_addr_t *from, const bc_packet_t *pkt, u32 now)
         r->next = p->reliable_out.next_seq;
         r->answered = 0;
         r->wrong = 0;
+        r->other = 0;
         char who[32];
         bc_addr_to_string(from, who, sizeof(who));
         LOG_INFO("net", "slot=%d: %s sends this player's number, asking it", slot, who);
@@ -206,7 +210,7 @@ int bc_rebind_packet(const bc_addr_t *from, const bc_packet_t *pkt, u32 now)
     if (!bc_addr_equal(from, &r->addr)) return -1;
 
     read_answers(r, pkt);
-    if (r->wrong >= BC_REBIND_WRONG) {
+    if (r->wrong >= BC_REBIND_WRONG || r->other > BC_REBIND_OTHER) {
         failed(r, slot, now, "wrong answers");
         return 0;
     }

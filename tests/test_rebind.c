@@ -241,6 +241,35 @@ TEST(a_player_held_up_takes_the_seat_back)
     ASSERT(at(g_one, 1));
 }
 
+TEST(covering_the_numbers_behind_a_high_counter_moves_nobody)
+{
+    /* Near 65535 the probes are long past, where a moved game's own repeats are:
+     * somebody who receives nothing acknowledges every number there is. */
+    fresh();
+    g_peers.peers[g_one].reliable_out.next_seq = 0xF000;
+    u16 seq[4];
+    asked(1, 5000, seq);
+    for (u32 first = 0xB000; first < 0xD000; first += 8) {
+        u16 guess[8];
+        for (int i = 0; i < 8; i++) guess[i] = (u16)(first + (u32)i);
+        const int said = say(1, answers(g_one, guess, 8), 5100);
+        ASSERT(said <= 0);
+    }
+    ASSERT(at(g_one, 0));
+    ASSERT_EQ_INT(0, heard(1, seq, 4));
+}
+
+TEST(a_moved_game_repeating_old_answers_is_not_refused)
+{
+    fresh();
+    u16 seq[4], old[8];
+    asked(1, 5000, seq);
+    for (int i = 0; i < 8; i++) old[i] = (u16)(30 + i);
+    for (int i = 0; i < 12; i++) ASSERT_EQ_INT(0, say(1, answers(g_one, old, 8), 5100));
+    const int said = say(1, answers(g_one, seq, 4), 5200);
+    ASSERT_EQ_INT(g_one, said);
+}
+
 TEST(no_probe_passes_65535)
 {
     /* The original keeps, and does not throw away, a number that wrapped round. */
@@ -267,5 +296,7 @@ TEST_MAIN_BEGIN()
     RUN(wrong_answers_end_the_asking_and_it_can_be_asked_again_later);
     RUN(an_address_that_never_answers_is_dropped);
     RUN(a_player_held_up_takes_the_seat_back);
+    RUN(covering_the_numbers_behind_a_high_counter_moves_nobody);
+    RUN(a_moved_game_repeating_old_answers_is_not_refused);
     RUN(no_probe_passes_65535);
 TEST_MAIN_END()
