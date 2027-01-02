@@ -17,7 +17,7 @@
 
 Shown by `packets`: Build f6ea25ea against the original 81d884e1922c, farm with --tap, 1 January 2027, scene forgotship, three pairs, msg-rows3 (a new pilot command, forget: Alpha's copy alone loses Beta's ship, then Beta warps within the system). On all six flights Alpha sends 0x1E for Beta's ship once, reliably, 5 bytes, the same bytes, and gets 0x03 for that ship, reliably, to Alpha only; message_compare.py: 0 of 3 steps differ. Alpha has the ship again on both. Rule: rules/message-rows.md, values.
 
-Build f6ea25ea against the original 81d884e1922c, farm with --tap, 1 January 2027, scene forgotship, three pairs, msg-rows3 (a new pilot command, forget: Alpha's copy alone loses Beta's ship, then Beta warps within the system). On all six flights Alpha sends 0x1E for Beta's ship once, reliably, 5 bytes, the same bytes, and gets 0x03 for that ship, reliably, to Alpha only; message_compare.py: 0 of 3 steps differ. Alpha has the ship again on both. What the reply carries is graded in RX-SEND_OBJECT.
+Build f6ea25ea against the original 81d884e1922c, farm with --tap, 1 January 2027, scene forgotship, three pairs, msg-rows3 (a new pilot command, forget: Alpha's copy alone loses Beta's ship, then Beta warps within the system). On all six flights Alpha sends 0x1E for Beta's ship once, reliably, 5 bytes, the same bytes, and gets 0x03 for that ship, reliably, to Alpha only; message_compare.py: 0 of 3 steps differ. Alpha has the ship again on both. What the reply carries is graded in RX-SEND_OBJECT. The pilot commands and scenes of these flights (forget, collisions; forgotship, collisionswitch) are not in main yet: they are as flown in commit 609518c1 (branch records/messages-rows).
 
 **Finding:** checked
 
