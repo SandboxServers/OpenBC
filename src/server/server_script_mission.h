@@ -28,6 +28,10 @@ void bc_script_mission_begin(void);
 void bc_script_mission_renew(void);
 void bc_script_mission_tick(void);
 
+/* Those the server flies that run into each other are pushed apart and hurt, as the original's
+ * host does it. Each tick, after they have moved. Nothing without a script's ships. */
+void bc_script_ships_collide(f32 dt);
+
 /* What the rules are and how the round stands, to one player. Returns what
  * bc_queue_reliable() does for the first message. With several maps it is said for each, so
  * whoever answers a player's message asks once before the first whether it is to be answered. */

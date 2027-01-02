@@ -62,6 +62,8 @@ typedef struct {
     f32  radius, burnt;                             /* game time at which it has burned out */
     bool station;                                   /* it fires at the ships of targets */
     py_val targets;
+    bool passes, unhurt;                            /* runs into nothing; takes no harm by it */
+    i32  through[8];                                /* ships it does not run into; 0: free */
 } bc_script_ship_t;
 
 extern bc_script_ship_t g_script_ships[BC_SCRIPT_SHIPS];

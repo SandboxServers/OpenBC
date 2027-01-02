@@ -2648,6 +2648,14 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     return true;
 }
 
+void bc_ship_collided(int slot, f32 force, bc_vec3_t at)
+{
+    const bc_peer_t *peer = &g_peers.peers[slot];
+    if (!isfinite(force) || !isfinite(bc_vec3_len(at))) return;
+    const bc_vec3_t point = seen_from_ship(&peer->ship, at);
+    apply_collision_to_ship(slot, force, &point, 1);
+}
+
 /* The hull goes, and with it the ship, to nobody: by its own player's wish, or because
  * the player has left. The rest goes as with any lost ship. */
 static void scuttle(int slot)

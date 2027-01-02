@@ -86,6 +86,10 @@ bool bc_ship_fires_torpedo(int slot, int part, i32 target_id, bc_vec3_t aim);
 /* Tell everybody that its torpedo system, by its place, loads the kind in this slot. */
 void bc_ship_tells_torpedo_type(int slot, int system, u8 kind);
 
+/* A ship the server flies has run into another: damage by the force of it, at a point in the
+ * world. As on the original's host, which does that itself where no player's ship is in it. */
+void bc_ship_collided(int slot, f32 force, bc_vec3_t at);
+
 /* A point of a ship's own frame as the fire messages tell it. */
 bc_hull_point_t bc_hull_point_of(const bc_ship_class_t *cls, bc_vec3_t at);
 
