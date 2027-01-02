@@ -325,6 +325,10 @@ def Message(pTopWindow, pEvent):
                 for i in range(kStream.ReadShort()):
                     sText = sText + kStream.ReadChar()
             Log("message", iType, sText)
+            if iType > App.MAX_MESSAGE_TYPES:
+                # On disk before the game reads it: a game that hangs on a round's end
+                # saves nothing more.
+                SaveLog()
             kStream.CloseBuffer()
     except:
         Error()
