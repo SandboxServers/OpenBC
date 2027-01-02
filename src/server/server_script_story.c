@@ -694,12 +694,6 @@ static py_val a_region(py_vm *vm, const char *name)
     }
     return !strcmp(g_regions[i], g_world.name) ? bc_script_the_set(vm) : py_host_obj(vm, &REGION, i, 0);
 }
-/* Where the players are: the lead captain's ship says, whatever the server's map calls it. */
-static int players_place(void)
-{
-    const bc_peer_t *p = &g_peers.peers[g_s.lead];
-    return g_s.lead && p->has_ship && p->ship.place < BC_MAX_PLACES ? p->ship.place : 0;
-}
 static int place_of_region(const char *region)
 {
     if (!strcmp(region, bc_script_story_players_region())) return players_place();
