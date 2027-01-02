@@ -18,3 +18,22 @@ lab recorded it. The probe runs that built the scene (`net04-probe`, `net04-prob
 
 A run counts if Beta dies while frozen, on either server. State updates sent to the frozen game are
 counted and reported, not judged: they are unreliable and read late or lost.
+
+## Result: six readings pass, the score figure does not (1 January 2027)
+
+`B:/openbc/farm/net04`, 12 runs, all counting, none crashed.
+
+| Reading | Original | Ours | |
+|---|---|---|---|
+| In the game at the end | 6 of 6 | 6 of 6 | pass |
+| Reliable messages to the frozen game | one explosion, one `0x36`, five subsystem events, one of code `0x00800075` | the same, all 6 runs | pass |
+| Beta shows itself dead, after waking | 0.0 to 0.1 s | 0.0 to 0.1 s | pass |
+| Alpha shows Beta dead, into the freeze | 5.1 to 5.4 s (median 5.25) | 5.2 to 6.3 s (median 5.7) | pass |
+| Score tables: kills and deaths | 1 and 1 | 1 and 1 | pass |
+| Score tables: third figure for Alpha | 114, 115, 116, 116, 118, 119 | 105, 113, 115, 116, 117, 117 | **fail**: 105 is more than 2 below every original run |
+| Chat after waking, both ways | 6 of 6 | 6 of 6 | pass |
+| New ship seen after chosen (median) | 0.6 s | 0.5 s | pass |
+
+The third figure is the credit for damage done. Nothing measured here ties the difference to the
+freeze: our server logged more hull damage in the 105 run (1935) than in two others (1813, 1834).
+Why it credited less is not known. State updates sent into the freeze: 218 to 396, counted only.
