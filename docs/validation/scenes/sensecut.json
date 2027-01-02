@@ -1,0 +1,32 @@
+[{
+ "version": 1,
+ "about": "SENSE-02: an identification cut off after two seconds by switching the sensors off, then the sensor array damaged by the host to more and less than half, with an identified ship as the target and with one only seen.",
+ "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 2, "often": 1}, "Beta": {"ship": 5, "at": "0 1300 0", "team": 0}, "Gamma": {"ship": 5, "at": "0 -1300 0", "team": 0}, "limits": {}},
+ "players": ["Alpha", "Beta"],
+ "tolerance": {"hull": 3.0, "shield": 5.0},
+ "tolerance_from": "A first guess, to be set from repeats of the original.",
+ "menus": true,
+ "steps": [
+  {"do": "wait", "watch": 6, "answer": "waited", "look": "place gear", "events": []},
+  {"do": "power Sensor_Array 115", "watch": 2, "answer": "done", "look": "place gear", "events": []},
+  {"do": "power Sensor_Array 0", "watch": 8, "answer": "done", "look": "place gear", "events": []},
+  {"do": "power Sensor_Array 115", "watch": 10, "answer": "done", "look": "place gear", "events": []},
+  {"do": "power Sensor_Array 100", "watch": 3, "answer": "done", "look": "place gear", "events": []},
+  {"do": "target Beta", "watch": 3, "answer": "done", "look": "place gear", "events": []},
+  {"do": "host condition Alpha 4400 Sensor_Array", "watch": 5, "answer": "done", "look": "place gear", "events": []},
+  {"do": "host condition Alpha 2000 Sensor_Array", "watch": 8, "answer": "done", "look": "place gear", "events": []},
+  {"do": "target Beta", "watch": 3, "answer": "done", "look": "place gear", "events": []},
+  {"do": "host condition Alpha 6000 Sensor_Array", "watch": 6, "answer": "done", "look": "place gear", "events": []},
+  {"do": "target Beta", "watch": 3, "answer": "done", "look": "place gear", "events": []},
+  {"do": "power Sensor_Array 0", "watch": 5, "answer": "done", "look": "place gear", "events": []},
+  {"do": "power Sensor_Array 100", "watch": 5, "answer": "done", "look": "place gear", "events": []},
+  {"do": "host condition Alpha 4800 Sensor_Array", "watch": 3, "answer": "done", "look": "place gear", "events": []},
+  {"do": "join Gamma", "watch": 10, "answer": "joined", "look": "place gear", "events": []},
+  {"do": "target Gamma", "watch": 3, "answer": "done", "look": "place gear", "events": []},
+  {"do": "host condition Alpha 2000 Sensor_Array", "watch": 8, "answer": "done", "look": "place gear", "events": []},
+  {"do": "host condition Alpha 4800 Sensor_Array", "watch": 8, "answer": "done", "look": "place gear", "events": []},
+  {"do": "host condition Alpha 8000 Sensor_Array", "watch": 3, "answer": "done", "look": "place gear", "events": []},
+  {"do": "power Sensor_Array 115", "watch": 10, "answer": "done", "look": "place gear", "events": []},
+  {"do": "target Gamma", "watch": 3, "answer": "done", "look": "place gear", "events": []}
+ ]
+}]

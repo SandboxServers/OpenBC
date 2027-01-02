@@ -720,7 +720,7 @@ def Pilot():
     State("flying")
     if Order("draws", "") == "1" and g_iTicks % 10 == 0:
         Draws(pShip)
-    if Order("senses", "") == "1" and g_iTicks % 10 == 0:
+    if Order("senses", "") == "1" and g_iTicks % 10 == 0 or Order("senses", "") == "2":
         Senses(pShip)
     if Order("shots", "") == "1":
         Shots(pShip)
@@ -1805,7 +1805,10 @@ class NoMenu:
 #                      game, in percent of full; without them, only written down
 #   end                the host only: the round is over, as at a limit
 #   boot NAME          the host only: that player is put out, as by its menu
-#   cycle next|prev|nearest|clear             the target keys
+#   cycle next|prev|nearest|clear|enemy|attacker     the target keys; attacker: the
+#                      nearest ship that has the own target as its target
+#   hand PERCENT|left|right|up|down|stop      the throttle and steering keys: whoever
+#                      flies the ship on an order loses it, as when a player touches them
 #   warp NAME|off      the helm's Intercept button, in-system warp and all; a ship or
 #                      any other thing in the set, a planet by its name ("Planet 2")
 #   orbit NAME         the helm's Orbit Planet entry for that planet
@@ -2263,8 +2266,24 @@ def Act(pShip, sWhat, lArgs):
             TacticalInterfaceHandlers.TargetAttacker(pShip, 0)
         elif lArgs[0] == "clear":
             pShip.SetTarget(None)
+        elif lArgs[0] == "enemy":
+            TacticalInterfaceHandlers.TargetNextEnemy(Silent(), None)
+        elif lArgs[0] == "attacker":
+            TacticalInterfaceHandlers.TargetTargetsAttacker(Silent(), None)
         else:
             return "unknown"
+    elif sWhat == "hand":
+        import TacticalInterfaceHandlers
+        lKeys = ["left", "right", "up", "down", "stop"]
+        if lArgs[0] in lKeys:
+            lDown = [0, 0, 0, 0, 0]
+            lDown[lKeys.index(lArgs[0])] = 1
+            TacticalInterfaceHandlers.TurnShip(pShip, lDown[0], lDown[1], lDown[2], lDown[3], 0, 0)
+        else:
+            pEvent = App.TGFloatEvent_Create()
+            pEvent.SetFloat(string.atof(lArgs[0]) / 100.0)
+            TacticalInterfaceHandlers.SetImpulse(Silent(), pEvent)
+        Log("hand", lArgs[0], "order left %d" % (pShip.GetAI() is not None))
     elif sWhat == "probe":              # the science menu's Launch Probe button
         import Bridge.ScienceMenuHandlers
         iWere = pShip.GetSensorSubsystem().GetNumProbes()
