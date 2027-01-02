@@ -182,6 +182,12 @@ static const char *const SOURCE =
     "\twarp = App.WarpSequence_Create(None, 'Systems.Made.There', 4.0, 'Exit')\n"
     "\twarp.AddActionAfterWarp(App.TGScriptAction_Create(__name__, 'landed'), 0)\n"
     "\twarp.Play()\n"
+    "def odd(seconds):\n"
+    "\tApp.WarpSequence_Create(None, 'Systems.Made.There', seconds).Play()\n"
+    "def odd_ones():\n"
+    "\todd(-1.0)\n"
+    "def long_ones():\n"
+    "\todd(1e30)\n"
     "def many():\n"
     "\tfor i in range(1100):\n"
     "\t\tApp.TGSequence_Create().Play()\n";
@@ -449,6 +455,7 @@ TEST(a_computer_ship_warps_and_what_follows_waits_for_its_arrival)
     s->id = 7000;
     s->slot = 20;
     g_peers.peers[20].ship.alive = true;
+    g_peers.peers[20].ship.object_id = 7000;
     g_warped[0] = 0;
     ASSERT(run("flee"));
     pass_seconds(0.5f);
@@ -460,6 +467,26 @@ TEST(a_computer_ship_warps_and_what_follows_waits_for_its_arrival)
     pass_seconds(0.5f);
     ASSERT(seen_is("arrived;"));
     stop();
+}
+
+TEST(a_warp_takes_a_sensible_time_whatever_the_mission_asks)
+{
+    static const char *const ASKED[] = { "odd_ones", "long_ones" }, *const TAKEN[] = { "5", "60" };
+    for (int i = 0; i < 2; i++) {
+        ASSERT(start("Story.Made.Up"));
+        bc_script_ship_t *s = &g_script_ships[0];
+        s->id = 7000;
+        s->slot = 20;
+        g_peers.peers[20].ship.alive = true;
+        g_peers.peers[20].ship.object_id = 7000;
+        g_warped[0] = 0;
+        ASSERT(run(ASKED[i]));
+        pass_seconds(0.5f);
+        char want[64];
+        snprintf(want, sizeof(want), "20 Systems.Made.There 0 %s ", TAKEN[i]);
+        ASSERT(!strncmp(g_warped, want, strlen(want)));
+        stop();
+    }
 }
 
 TEST(a_multiplayer_mission_has_none_of_it)
@@ -484,6 +511,7 @@ int main(void)
     run_test_nothing_goes_on_from_a_step_that_ended_the_story();
     run_test_who_joins_later_is_told_what_still_holds();
     run_test_a_computer_ship_warps_and_what_follows_waits_for_its_arrival();
+    run_test_a_warp_takes_a_sensible_time_whatever_the_mission_asks();
     run_test_a_multiplayer_mission_has_none_of_it();
     printf("%d/%d passed\n", test_pass, test_count);
     return test_fail ? 1 : 0;

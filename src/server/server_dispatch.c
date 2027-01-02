@@ -2905,7 +2905,7 @@ bool bc_server_warp_ship(int slot, const char *module, int to, bc_vec3_t at, bc_
     const char *dot = strrchr(module, '.'), *region = dot ? dot + 1 : module;
     if (to < 0) to = bc_world_visit(&g_world, region, (int)strlen(region));
     u8 msg[192];
-    const int len = to < 0 ? 0 : bc_build_start_warp(msg, sizeof(msg), p->ship.object_id, module, at, seconds);
+    const int len = to < 0 || to == BC_PLACE_WARPING ? 0 : bc_build_start_warp(msg, sizeof(msg), p->ship.object_id, module, at, seconds);
     if (len <= 0) return false;
     stop_beams_of_warp(slot);                   /* before any game puts it into warp */
     bc_ship_warp(&p->ship, (u8)to, seconds);
