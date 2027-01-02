@@ -315,8 +315,8 @@ void bc_expand_direction(i8 dx, i8 dy, i8 dz, f32 *x, f32 *y, f32 *z)
 bool bc_buf_write_cv3(bc_buffer_t *buf, f32 x, f32 y, f32 z)
 {
     f32 mag = sqrtf(x * x + y * y + z * z);
-    if (mag < 1e-6f) {
-        /* Zero vector: write 0,0,0 */
+    if (!isfinite(mag) || mag < 1e-6f) {
+        /* Zero vector, or one whose magnitude is not a number: write 0,0,0 */
         return bc_buf_write_u8(buf, 0)
             && bc_buf_write_u8(buf, 0)
             && bc_buf_write_u8(buf, 0);
@@ -349,7 +349,8 @@ bool bc_buf_read_cv3(bc_buffer_t *buf, f32 *x, f32 *y, f32 *z)
 bool bc_buf_write_cv4(bc_buffer_t *buf, f32 x, f32 y, f32 z)
 {
     f32 mag = sqrtf(x * x + y * y + z * z);
-    if (mag < 1e-6f) {
+    if (!isfinite(mag) || mag < 1e-6f) {
+        /* Zero vector, or one whose magnitude is not a number: write zeros */
         return bc_buf_write_u8(buf, 0)
             && bc_buf_write_u8(buf, 0)
             && bc_buf_write_u8(buf, 0)
