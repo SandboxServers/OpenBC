@@ -23,6 +23,24 @@ void bc_end_round(int reason, const char *by) { (void)reason; (void)by; g_ended+
 py_val bc_script_a_ship(py_vm *vm, const bc_script_ship_t *s) { return s ? py_str(vm, s->name) : py_none(); }
 static char g_told[2048], g_events[256];
 
+/* one computer ship, in slot 20 under the id 7000 */
+bc_script_ship_t *bc_script_ship_by_id(i32 id) { return id == 7000 ? &g_script_ships[0] : NULL; }
+bc_script_ship_t *bc_script_ship_of(py_vm *vm, py_val v) { (void)vm; (void)v; return &g_script_ships[0]; }
+bc_script_ship_t *bc_script_ship_named(const char *name)
+{
+    return !strcmp(name, g_script_ships[0].name) ? &g_script_ships[0] : NULL;
+}
+static char g_warped[160];
+bool bc_server_warp_ship(int slot, const char *module, int to, bc_vec3_t at, bc_vec3_t fwd,
+                         bc_vec3_t up, f32 seconds)
+{
+    (void)to; (void)fwd; (void)up;
+    snprintf(g_warped, sizeof(g_warped), "%d %s %g %g %g", slot, module, (double)at.x,
+             (double)seconds, (double)g_game_time);
+    g_peers.peers[slot].ship.place = BC_PLACE_WARPING;
+    return true;
+}
+
 void bc_send_to_all(const u8 *msg, int len, bool reliable)
 {
     (void)reliable;
@@ -157,6 +175,19 @@ static const char *const SOURCE =
     "\ts.Play()\n"
     "def far_place():\n"
     "\tApp.Waypoint_Create('Far', 'Here', None).SetTranslateXYZ(1e30, 0, 0)\n"
+    "def landed(action):\n"
+    "\tseen.append('arrived')\n"
+    "\treturn 0\n"
+    "def flee():\n"
+    "\twarp = App.WarpSequence_Create(None, 'Systems.Made.There', 4.0, 'Exit')\n"
+    "\twarp.AddActionAfterWarp(App.TGScriptAction_Create(__name__, 'landed'), 0)\n"
+    "\twarp.Play()\n"
+    "def odd(seconds):\n"
+    "\tApp.WarpSequence_Create(None, 'Systems.Made.There', seconds).Play()\n"
+    "def odd_ones():\n"
+    "\todd(-1.0)\n"
+    "def long_ones():\n"
+    "\todd(1e30)\n"
     "def many():\n"
     "\tfor i in range(1100):\n"
     "\t\tApp.TGSequence_Create().Play()\n";
@@ -417,6 +448,47 @@ TEST(who_joins_later_is_told_what_still_holds)
     stop();
 }
 
+TEST(a_computer_ship_warps_and_what_follows_waits_for_its_arrival)
+{
+    ASSERT(start("Story.Made.Up"));
+    bc_script_ship_t *s = &g_script_ships[0];
+    s->id = 7000;
+    s->slot = 20;
+    g_peers.peers[20].ship.alive = true;
+    g_peers.peers[20].ship.object_id = 7000;
+    g_warped[0] = 0;
+    ASSERT(run("flee"));
+    pass_seconds(0.5f);
+    ASSERT(!strncmp(g_warped, "20 Systems.Made.There 0 4 ", 26));  /* no such place: where it is */
+    ASSERT(seen_is(""));
+    pass_seconds(2.0f);
+    ASSERT(seen_is(""));                            /* it is still on its way */
+    g_peers.peers[20].ship.place = 1;
+    pass_seconds(0.5f);
+    ASSERT(seen_is("arrived;"));
+    stop();
+}
+
+TEST(a_warp_takes_a_sensible_time_whatever_the_mission_asks)
+{
+    static const char *const ASKED[] = { "odd_ones", "long_ones" }, *const TAKEN[] = { "5", "60" };
+    for (int i = 0; i < 2; i++) {
+        ASSERT(start("Story.Made.Up"));
+        bc_script_ship_t *s = &g_script_ships[0];
+        s->id = 7000;
+        s->slot = 20;
+        g_peers.peers[20].ship.alive = true;
+        g_peers.peers[20].ship.object_id = 7000;
+        g_warped[0] = 0;
+        ASSERT(run(ASKED[i]));
+        pass_seconds(0.5f);
+        char want[64];
+        snprintf(want, sizeof(want), "20 Systems.Made.There 0 %s ", TAKEN[i]);
+        ASSERT(!strncmp(g_warped, want, strlen(want)));
+        stop();
+    }
+}
+
 TEST(a_multiplayer_mission_has_none_of_it)
 {
     ASSERT(start("Multiplayer.Episode.Mission1.Mission1"));
@@ -438,6 +510,8 @@ int main(void)
     run_test_places_are_kept_by_region_and_name();
     run_test_nothing_goes_on_from_a_step_that_ended_the_story();
     run_test_who_joins_later_is_told_what_still_holds();
+    run_test_a_computer_ship_warps_and_what_follows_waits_for_its_arrival();
+    run_test_a_warp_takes_a_sensible_time_whatever_the_mission_asks();
     run_test_a_multiplayer_mission_has_none_of_it();
     printf("%d/%d passed\n", test_pass, test_count);
     return test_fail ? 1 : 0;
