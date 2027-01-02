@@ -1,11 +1,11 @@
-# ORD-03: Exhaust ammunition, repeat at low power, broken tube and repair
+# ORD-03: Running out, broken and repaired tubes and low power looked the same as on the original; the proof needs more flights with screens drawn.
 
 [All checks](../README.md) > [Torpedoes, pulse weapons and tracking](../categories/torpedoes-pulse-weapons-and-tracking.md) > ORD-03
 
 > [!WARNING]
-> **Open. This is not final.** Not looked at yet. What follows is the proof so far.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Not looked at.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -15,6 +15,16 @@
 
 ## Proof
 
-None yet.
+**Undrawn, not proven the same as drawn:** 6 of the 9 runs listed here (scene deadtubes, exhaust) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
+fights-m0 OA1-3 and OD1-3 (deadtubes), EX1-3 (exhaust, undrawn) on d93e8ea4. Still needed: 3 drawn exhaust pairs and the deadtubes repeats, or a rule for reload timing agreed before new flights.
 
 **Test or tool:** tests/test_held_weapons.c
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-exhaust-EX1-ORD-03"></a>exhaust-EX1-ORD-03<br><a id="run-exhaust-EX2-ORD-03"></a>exhaust-EX2-ORD-03<br><a id="run-exhaust-EX3-ORD-03"></a>exhaust-EX3-ORD-03 | 2027-01-01 | run out of torpedoes | exhaust 1 73134e4e | original 1.1 dedicated server 81d884e1922c | d93e8ea4 | Matched | 60 quantum torpedoes to none in 18 salvos on both, then refused; salvo sizes differ by one here and there on either side (reload timing) |
+| <a id="run-deadtubes-OD1-ORD-03"></a>deadtubes-OD1-ORD-03<br><a id="run-deadtubes-OD2-ORD-03"></a>deadtubes-OD2-ORD-03<br><a id="run-deadtubes-OD3-ORD-03"></a>deadtubes-OD3-ORD-03 | 2027-01-01 | broken tube, repaired, low power, drawn | deadtubes 1 0b3b4e51 | original 1.1 dedicated server 81d884e1922c | d93e8ea4 | Matched | drawn: same salvos as the original with a tube disabled, destroyed, repaired and power 0, 50 and 100; a salvo moves by one torpedo with reload timing, on either side |
+| <a id="run-deadtubes-OA1-ORD-03"></a>deadtubes-OA1-ORD-03<br><a id="run-deadtubes-OA2-ORD-03"></a>deadtubes-OA2-ORD-03<br><a id="run-deadtubes-OA3-ORD-03"></a>deadtubes-OA3-ORD-03 | 2027-01-01 | broken tube, repaired, low power | deadtubes 1 0b3b4e51 | original 1.1 dedicated server 81d884e1922c | d93e8ea4 | Matched | same salvos from the same tubes with a tube disabled, destroyed, repaired and power 0, 50 and 100; in one pair one torpedo moved between two salvos (reload timing) |

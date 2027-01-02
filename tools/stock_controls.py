@@ -550,11 +550,14 @@ def own_settings(setup, data):
     said = ""
     if "captain_ships" in setup:
         said += f"[server]\ncaptain_ships = {json.dumps(setup['captain_ships'])}\n"
+    game = ""
     if "computer_ships" in setup:       # the numbers of the ships nobody flies, by side
-        said += "[game]\n" + "".join(
+        game += "".join(
             f"team{side}_ships = {json.dumps(ship_names(numbers, data))}\n"
             for side, numbers in enumerate(setup["computer_ships"], 1))
-    return said
+    if not setup.get("collisions", True):
+        game += "collision_damage = false\n"
+    return said + (f"[game]\n{game}" if game else "")
 
 
 def inside(folder, name):
@@ -1044,7 +1047,10 @@ def run(a):
         else:
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, system,
                                         mission=mission, **limits, **computer_ships(setup),
-                                        **({"seats": setup["seats"]} if "seats" in setup else {})))
+                                        **({"seats": setup["seats"]} if "seats" in setup else {}),
+                                        # the host's own switch, as on its options screen
+                                        **({} if setup.get("collisions", True)
+                                           else {"settings": {b"Collisions|": b"0"}})))
             if not dedi.state("hosting", 75):
                 where_it_stands(dedi, a.out)
                 raise SystemExit("the original server did not start")
@@ -1052,12 +1058,17 @@ def run(a):
         faults = link_faults(a)
         if "other_version" in setup:    # the games at that address claim another version
             faults["version"] = setup["other_version"]
+        if "cut_one" in setup:          # [address, from, seconds]: nothing of theirs arrives
+            address, begins, seconds = setup["cut_one"]
+            faults["cut"] = (begins, seconds, address)
+        if "rebind" in setup:           # that address's port as the server sees it, changed once
+            faults["rebind"] = tuple(setup["rebind"])
         if a.link or a.tap or lose or faults:             # the players go through it, the server not
             link = a.port + 500
             links.append(slow_link.Link(
                 link, a.port, *(a.link or (0, 0)), lose=lose / 100,
                 seed=slow_link.SEEDS[getattr(a, "link_seed", 0)], **faults,
-                record=path("wire.tsv") if a.tap else None).__enter__())
+                record=path("wire.tsv") if a.tap or "rebind" in setup or "cut_one" in setup else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
         if "enter" in setup and a.server == "ours":
             # Nobody comes until so many whole rounds are over, then so long after.
