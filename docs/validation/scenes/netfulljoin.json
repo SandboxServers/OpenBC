@@ -1,0 +1,114 @@
+[
+ {
+  "version": 1,
+  "about": "NET-05: eight players; one stands still for 20 s, and while it does two die (itself, then the shooter) and one joins. Is everybody told the same, and does all converge? Read as docs/validation/net05-rule.md says.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 1,
+   "seats": 8,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "ship": 3,
+    "at": "0 30 0",
+    "team": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {},
+  "tolerance_from": "docs/validation/net05-rule.md",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "crowd 5 300 galaxy 300,0,0",
+    "watch": 6,
+    "answer": "started",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host condition Beta 0 Shield_Generator",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "host hull Beta 600",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "alert 2",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "target Beta",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "face Beta",
+    "watch": 4,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "later 11 crowd 1 250 galaxy -300,0,0 1 Eno 127.0.0.13",
+    "watch": 0.1,
+    "answer": "scheduled",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "later 13 selfdestruct",
+    "watch": 0.1,
+    "answer": "scheduled",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire primary 1",
+    "watch": 0.3,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "stall Beta 20",
+    "watch": 30,
+    "answer": "stalled",
+    "look": "players hurt messages",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]
