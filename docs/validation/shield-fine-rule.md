@@ -1,4 +1,4 @@
-# SHIELD-02 and SHIELD-05: what is still open, and when it passes
+# SHIELD-02, SHIELD-05 and SHIELD-10: what is still open, and when it passes
 
 Written on 2 January 2027 after one trial pair of each scene (`sfprobe1`, which does not count) and before any flight
 that does. Our server at `2dca57e9`. The original's host writes shields and health of every system ten times a second
@@ -37,3 +37,51 @@ questions, each with one two-sided Fisher test, a difference only under 0.01:
 
 The tube is read from the host's record on the original and from the player's screen on ours. SHIELD-09's own result
 stays as it was judged.
+
+## Undrawn flights of 2 January 2027
+
+**SHIELD-02, twenty pairs, all count: not passed yet, because of one range.** "Original / ours".
+
+| Reading | Original | Ours | |
+|---|---|---|---|
+| Through at 50 to 60 percent, median | 4.2 | 4.1 | within 3 |
+| Through at 40 to 50 percent | 12.1 | 13.1 | within 3 |
+| Through at 30 to 40 percent (9 and 11 hits) | 27.8 | 16.5 | **11.3 apart** |
+| Through at 10 to 20 percent | 40.5 | 41.3 | within 3 |
+| Above 60 percent: most that passes | 0 | 0 | as the rule says |
+| Below 10 percent: most the facing takes | 0 | 0 | as the rule says |
+| The five other facings lose | 0 | 0 | as the rule says |
+
+The range was looked into afterwards. The reader took 75 less the facing's loss for what passes, but the hits there are
+the ends of a burst, smaller than 75 points, which the rule does not mean. The hull lost 7 to 20 points at them. With
+hits of 68 to 82 points alone, and the hull's loss as what passes, the other ranges read 5.4 / 4.1, 12.6 / 13.1 and
+41.4 / 41.3, and this one has no such hit on the original. The drawn flights are read that way; this was settled before
+them and after the undrawn ones.
+
+**SHIELD-05, ten pairs, all count: as the rule says, but only for hosts that were not told.** In none of the twenty
+flights was the host told, so every hit had to stay on the shield, and did. Ten more pairs follow on other machines, as
+the machine seems to matter.
+
+**SHIELD-09, the cause: no difference in either test.** Second leak over 1.5 points: 15 of 20 on the original, 10 of 20
+on ours (p = 0.19). Tube gets under half a point back: none on either (the limit was badly chosen: the tube gets a
+little back later even where it waited). Not asked beforehand: the tube's lowest health on the player's screen, read as
+for SHIELD-09, is 95.63 on the original and 95.49 on ours (p = 0.61), and it falls to 94.9 or lower in 5 and 6 of 20
+flights. The difference judged in `shieldburst` did not come back.
+
+## SHIELD-10
+
+Written after one trial pair (`sfprobe3`) and before any flight that counts. Scene shieldpoint: a Vor'cha, whose box
+sits 1.04 units ahead of its centre, is hit from behind; turned right round and hit from ahead and from the side; turned
+by a quarter and hit from ahead and from above. Each player's game writes the point and the direction of every hit in
+the ship's own frame. Three pairs.
+
+| Reading | Passes when |
+|---|---|
+| The median point of each phaser burst, on both screens | 0.1 units or less apart between the two servers |
+| The same for torpedoes | 0.3 units or less |
+| The direction of each, which places the flash of the shield | 0.1 or less apart in each part |
+| Shooter's screen against target's, phasers | 0.1 units or less apart in every flight |
+
+What the source leads to expect, and the trial showed on both servers: the point is right on the unturned ship, 2.07
+units off on the one turned right round and 1.47 after a quarter turn; the direction is right throughout. That is the
+player's own game. A server has no part in it, and none is asked to mend it.
