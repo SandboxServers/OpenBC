@@ -2,6 +2,7 @@
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
 #include "openbc/buffer.h"
+#include "openbc/movement.h"
 #include "openbc/opcodes.h"
 #include <string.h>
 #include <math.h>
@@ -422,6 +423,35 @@ TEST(torpedo_object_as_the_original)
     ASSERT(fabsf(got - speed) < 0.001f);
 }
 
+TEST(a_pulse_bolt_object_is_turned_along_its_flight_and_a_torpedo_is_not)
+{
+    /* Two bolts the original's host sent a joiner: fired to the right, and back, left
+     * and up. Its rotation, and the flight direction that goes with it. */
+    static const f32 seen[2][4] = { { 0.6940f, 0.0043f, 0.0f, -0.7199f },
+                                    { 0.4109f, 0.6983f, 0.0f, 0.5861f } };
+    static const bc_vec3_t flight[2] = { { 0.9992f, -0.0367f, 0.0060f },
+                                         { -0.4817f, -0.6630f, 0.5738f } };
+    u8 buf[128];
+    for (int i = 0; i < 3; i++) {
+        bc_torpedo_object_t t = { .id = 0x4000003d, .kind = 1,
+                                  .system = (const u8 *)"Multi3", .system_len = 6,
+                                  .velocity = bc_vec3_scale(flight[i % 2], 43.0f),
+                                  .pulse = i < 2 };
+        ASSERT(bc_build_torpedo_object(buf, sizeof(buf), &t) > 0);
+        f32 q[4];
+        memcpy(q, buf + 23, sizeof(q));     /* after the position */
+        for (int k = 0; k < 4; k++)
+            ASSERT(fabsf(q[k] - (i < 2 ? seen[i][k] : k ? 0.0f : 1.0f)) < 0.002f);
+    }
+    bc_torpedo_object_t astern = { .id = 0x4000003d, .kind = 1, .velocity = { 0, -43, 0 },
+                                   .system = (const u8 *)"Multi3", .system_len = 6,
+                                   .pulse = true };
+    ASSERT(bc_build_torpedo_object(buf, sizeof(buf), &astern) > 0);
+    f32 q[4];
+    memcpy(q, buf + 23, sizeof(q));
+    ASSERT(q[0] == 0.0f && q[3] == 1.0f);
+}
+
 TEST(a_torpedo_object_carries_its_name_and_no_longer_one_than_fits)
 {
     char name[257];
@@ -591,6 +621,7 @@ TEST_MAIN_BEGIN()
     RUN(team_score_update);
     RUN(restart_game_message);
     RUN(torpedo_object_as_the_original);
+    RUN(a_pulse_bolt_object_is_turned_along_its_flight_and_a_torpedo_is_not);
     RUN(a_torpedo_object_carries_its_name_and_no_longer_one_than_fits);
 
     /* StateUpdate */

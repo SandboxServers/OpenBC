@@ -2073,12 +2073,13 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
                                 ship->vel);
     bc_projectile_def_t pulse = *kind;
     pulse.damage *= BC_PULSE_DAMAGE;
-    bc_torpedo_launched(
-        bc_torpedo_spawn(&g_torpedoes, &pulse, shooter_slot,
-                         aimed ? ev->target_id : -1, centre, aimed ? &target : NULL,
-                         bc_combat_ship_to_world(ship, weapon->damage_point),
-                         bc_vec3_normalize(vel), bc_vec3_len(vel)),
-        shooter_slot);
+    const int bolt = bc_torpedo_spawn(&g_torpedoes, &pulse, shooter_slot,
+                                      aimed ? ev->target_id : -1, centre,
+                                      aimed ? &target : NULL,
+                                      bc_combat_ship_to_world(ship, weapon->damage_point),
+                                      bc_vec3_normalize(vel), bc_vec3_len(vel));
+    if (bolt >= 0) g_torpedoes.torpedoes[bolt].pulse = true;
+    bc_torpedo_launched(bolt, shooter_slot);
     return true;
 }
 
