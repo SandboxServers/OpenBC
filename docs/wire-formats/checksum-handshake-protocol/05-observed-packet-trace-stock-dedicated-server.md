@@ -41,7 +41,7 @@ Server -> Client, 38 bytes:
 
 Messages:
   [0] ACK seq=0
-  [1] Reliable seq=256 len=32 flags=0x80
+  [1] Reliable seq=1 len=32 flags=0x80
       ChecksumReq: round=1 dir="scripts/" filter="Autoexec.pyc" recursive=0
 ```
 
@@ -53,7 +53,7 @@ Client -> Server, 24 bytes:
 0010: E6 01 85 49 00 93 17 00                          |...I....|
 
 Messages:
-  [0] Reliable seq=256 len=22 flags=0x80
+  [0] Reliable seq=1 len=22 flags=0x80
       ChecksumResp: round=1, 20 bytes hash data
 ```
 
@@ -65,7 +65,7 @@ Server -> Client, 32 bytes:
 0010: 74 73 2F 73 68 69 70 73 05 00 2A 2E 70 79 63 21  |ts/ships..*.pyc!|
 
 Messages:
-  [0] Reliable seq=512 len=30 flags=0x80
+  [0] Reliable seq=2 len=30 flags=0x80
       ChecksumReq: round=2 dir="scripts/ships" filter="*.pyc" recursive=1
                                                                ^^
                                                      bitByte 0x21 = true
@@ -82,12 +82,12 @@ Client -> Server, 418 bytes:
 
 Messages:
   [0] ACK seq=2
-  [1] Reliable seq=512 len=156 flags=0xA1 frag=0/3 more=1
-      ChecksumResp: round=2, first fragment (156 bytes of ~400 total)
+  [1] Reliable seq=2 len=412 flags=0xA1 frag=0/3 more=1
+      ChecksumResp: round=2, first fragment (of about 830 bytes)
 
 NOTE: This response is fragmented across 3 reliable transport frames.
 The server MUST reassemble all fragments before processing the response.
-Total reassembled response is approximately 400 bytes of hash data.
+Total reassembled response is about 830 bytes of hash data.
 ```
 
 ### Packet #21: ACK + ChecksumReq Round 3
@@ -102,7 +102,7 @@ Messages:
   [0] ACK seq=2
   [1] ACK seq=1
   [2] ACK seq=2 (transport-level acks for fragmented response)
-  [3] Reliable seq=768 len=33 flags=0x80
+  [3] Reliable seq=3 len=33 flags=0x80
       ChecksumReq: round=3 dir="scripts/mainmenu" filter="*.pyc" recursive=0
 ```
 
@@ -117,7 +117,7 @@ Client -> Server, 52 bytes:
 
 Messages:
   [0] ACK seq=3
-  [1] Reliable seq=768 len=46 flags=0x80
+  [1] Reliable seq=3 len=46 flags=0x80
       ChecksumResp: round=3, 44 bytes hash data
 ```
 
@@ -131,11 +131,11 @@ Server -> Client, 42 bytes:
 
 Messages:
   [0] ACK seq=3
-  [1] Reliable seq=1024 len=36 flags=0x80
+  [1] Reliable seq=4 len=36 flags=0x80
       ChecksumReq: round=0xFF dir="Scripts/Multiplayer" filter="*.pyc" recursive=1
 ```
 
-### Packet #24: ChecksumResp Round 0xFF (Fragmented)
+### Packet #24: ChecksumResp Round 0xFF
 
 ```
 Client -> Server, 275 bytes:
@@ -145,8 +145,8 @@ Client -> Server, 275 bytes:
 0110: 5B 4D 00                                         |[M.|
 
 Messages:
-  [0] Reliable seq=1024 len=17 flags=0x81
-      ChecksumResp: round=0xFF, fragmented (~270 bytes hash data)
+  [0] Reliable seq=4 len=273 flags=0x81
+      ChecksumResp: round=0xFF, one message (~270 bytes)
 ```
 
 ### Packet #25: Checksum Complete -> Settings + GameInit
@@ -160,11 +160,11 @@ Server -> Client, 65 bytes:
 0040: 01                                               |.|
 
 Messages:
-  [0] Reliable seq=1280 len=6 flags=0x80
+  [0] Reliable seq=5 len=6 flags=0x80
       Opcode 0x28 (checksum-complete signal, no game payload)
-  [1] Reliable seq=1536 len=51 flags=0x80
+  [1] Reliable seq=6 len=51 flags=0x80
       Settings (0x00): gameTime=33.25 slot=0 map="Multiplayer.Episode.Mission1.Mission1"
-  [2] Reliable seq=1792 len=6 flags=0x80
+  [2] Reliable seq=7 len=6 flags=0x80
       GameInit (0x01): trigger, no payload
 ```
 
