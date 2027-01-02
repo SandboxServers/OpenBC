@@ -46,8 +46,8 @@ These are code, not documents; they are for the code's owner.
 | `opcodes.c`, transport names `0x00`, `0x05` | Keepalive, ConnectACK | Who a peer is; the goodbye |
 | `opcodes.c`, transport name `0x06` | Disconnect | Not one of the seven types on the [transport page](../protocol/transport-layer.md); the goodbye is `0x05` |
 | `handshake.c`, comment on `0x17` | "0-based game slot"; `0x00060005` at disconnect | The network number; nothing is sent so for a leaver |
-| `opcodes.h`, `BC_OP_BOOT_PLAYER`, `BC_OP_UI_SETTINGS` | Boot player; UI settings | No original handles game message `0x04`; `0x16` is the collision setting |
-| `opcodes.h`, comment on the torpedo type event | The receiver's number | The sender's (notify) number, by AUDIT-02's list |
+| `opcodes.h`, `BC_OP_UI_SETTINGS` | UI settings | `0x16` is the collision setting |
+| `game_builders.h`, comment on `BC_EVENT_TORP_TYPE_CHANGE` | The receiver's number | The sender's (notify) number, by AUDIT-02's list |
 | `include/openbc/gamespy.h`, comments | gamever 1.1, location 0, trailing backslash | 60, 1, none |
 
 ## Every page, against what
