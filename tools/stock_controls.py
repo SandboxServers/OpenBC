@@ -548,15 +548,21 @@ def server_memory(process, file, every=60.0):
     ask = ctypes.WinDLL("kernel32").K32GetProcessMemoryInfo
     ask.argtypes = (wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD)
 
+    count = ctypes.WinDLL("kernel32", use_last_error=True).GetProcessHandleCount
+    count.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+
     def note():
         with open(file, "w", encoding="ascii") as f:
             while process.poll() is None:
                 memory = Memory(cb=ctypes.sizeof(Memory))
                 if ask(int(process._handle), ctypes.byref(memory), memory.cb):
                     handles = wintypes.DWORD()
-                    ctypes.windll.kernel32.GetProcessHandleCount(
-                        wintypes.HANDLE(int(process._handle)), ctypes.byref(handles))
-                    f.write(f"{time.time():.0f}\t{memory.b}\t{memory.g}\t{handles.value}\n")
+                    # -1 and why, where the count cannot be had: a 0 says nothing.
+                    held = handles.value if count(int(process._handle),
+                                                  ctypes.byref(handles)) \
+                        else -ctypes.get_last_error()
+                    held = handles.value if held == 0 else held
+                    f.write(f"{time.time():.0f}\t{memory.b}\t{memory.g}\t{held}\n")
                     f.flush()
                 time.sleep(every)
 
