@@ -14823,6 +14823,1699 @@
       ]
      }
     ]
+   },
+   {
+    "version": 8,
+    "about": "HULL-*: sovereign, birdofprey, vorcha, warbird. Each in turn is Beta: fires each weapon group it has on Alpha, is shot on each of its six shield faces and then on the hull with shields off, repairs, flies and turns, and is seen by Alpha joining late; then it dies and the next is taken. Version 5: no longer expects Beta shield 3 to fall under phasers, which the original mostly does not do. Version 6: 8 s watch after each captain's phaser order (was 4): a second bank reached a shield right at the end of the 4 s. Version 7: a volley with the shields down (green alert) and time to repair, for each ship. Version 8: the Bird of Prey's shield generator is switched off for that volley.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 0 0",
+      "team": 0,
+      "often": 1,
+      "shots": 1,
+      "census": 1
+     },
+     "Beta": {
+      "apart": 10,
+      "ship": 5,
+      "at": "0 25 0",
+      "team": 0,
+      "shots": 1,
+      "census": 1
+     },
+     "limits": {
+      "census": 1
+     }
+    },
+    "players": [
+     "Alpha",
+     "Beta"
+    ],
+    "tolerance": {
+     "hull": 3.0,
+     "shield": 5.0
+    },
+    "tolerance_from": "A first guess, to be set from repeats of the original.",
+    "menus": true,
+    "steps": [
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "gear",
+      "events": [
+       "Alpha target=Beta"
+      ]
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 1,
+      "answer": "done",
+      "look": "gear",
+      "events": [
+       "Beta target=Alpha"
+      ]
+     },
+     {
+      "do": "beside Beta 0 -25 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Alpha",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta phasers Alpha",
+      "watch": 7,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": [
+       "Alpha shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Beta hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "order Beta torpedoes Alpha",
+      "watch": 7,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": [
+       "Alpha shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Beta hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beta face Alpha",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 -20 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 20 0 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 4 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 0 20",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 2 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 20 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 1 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 8,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 0 -20",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 8,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beside Beta -20 0 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 5 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 20 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack Beta",
+      "watch": 12,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 1 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 12,
+      "answer": "waited",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beta alert 0",
+      "watch": 3,
+      "answer": "done",
+      "look": "gear",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta hull falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 15,
+      "answer": "waited",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beta alert 2",
+      "watch": 4,
+      "answer": "done",
+      "look": "gear",
+      "events": []
+     },
+     {
+      "do": "beta fly 50",
+      "watch": 4,
+      "answer": "done",
+      "look": "place",
+      "events": [
+       "Beta moves"
+      ]
+     },
+     {
+      "do": "beta turn 0 0 50",
+      "watch": 4,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta turn 0 0 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fly 0",
+      "watch": 5,
+      "answer": "done",
+      "look": "place",
+      "events": []
+     },
+     {
+      "do": "leave Alpha",
+      "watch": 20,
+      "answer": "left",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Alpha",
+      "watch": 8,
+      "answer": "joined",
+      "look": "gear hurt lost players",
+      "events": [
+       "Alpha here"
+      ]
+     },
+     {
+      "do": "ship Beta 6",
+      "watch": 1,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 22,
+      "answer": "done",
+      "look": "gear lost players",
+      "events": [
+       "Beta new ship"
+      ]
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "gear",
+      "events": [
+       "Alpha target=Beta"
+      ]
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 1,
+      "answer": "done",
+      "look": "gear",
+      "events": [
+       "Beta target=Alpha"
+      ]
+     },
+     {
+      "do": "beside Beta 0 -25 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Alpha",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta pulse Alpha",
+      "watch": 7,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": [
+       "Alpha shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Beta hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "order Beta torpedoes Alpha",
+      "watch": 7,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": [
+       "Alpha shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Beta hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beta face Alpha",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 -20 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 20 0 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 4 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 0 20",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 2 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 20 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 1 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 8,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 0 -20",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 8,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beside Beta -20 0 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 5 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 20 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 12,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 1 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 12,
+      "answer": "waited",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beta alert 0",
+      "watch": 3,
+      "answer": "done",
+      "look": "gear",
+      "events": []
+     },
+     {
+      "do": "beta switch Shield_Generator 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "gear",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta hull falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 15,
+      "answer": "waited",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beta switch Shield_Generator 1",
+      "watch": 2,
+      "answer": "done",
+      "look": "gear",
+      "events": []
+     },
+     {
+      "do": "beta alert 2",
+      "watch": 4,
+      "answer": "done",
+      "look": "gear",
+      "events": []
+     },
+     {
+      "do": "beta fly 50",
+      "watch": 4,
+      "answer": "done",
+      "look": "place",
+      "events": [
+       "Beta moves"
+      ]
+     },
+     {
+      "do": "beta turn 0 0 50",
+      "watch": 4,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta turn 0 0 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fly 0",
+      "watch": 5,
+      "answer": "done",
+      "look": "place",
+      "events": []
+     },
+     {
+      "do": "leave Alpha",
+      "watch": 20,
+      "answer": "left",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Alpha",
+      "watch": 8,
+      "answer": "joined",
+      "look": "gear hurt lost players",
+      "events": [
+       "Alpha here"
+      ]
+     },
+     {
+      "do": "ship Beta 7",
+      "watch": 1,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 22,
+      "answer": "done",
+      "look": "gear lost players",
+      "events": [
+       "Beta new ship"
+      ]
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "gear",
+      "events": [
+       "Alpha target=Beta"
+      ]
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 1,
+      "answer": "done",
+      "look": "gear",
+      "events": [
+       "Beta target=Alpha"
+      ]
+     },
+     {
+      "do": "beside Beta 0 -25 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Alpha",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta phasers Alpha",
+      "watch": 7,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": [
+       "Alpha shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Beta hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "order Beta pulse Alpha",
+      "watch": 7,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": [
+       "Alpha shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Beta hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "order Beta torpedoes Alpha",
+      "watch": 7,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": [
+       "Alpha shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Beta hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beta face Alpha",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 -20 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 20 0 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 4 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 0 20",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 2 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 20 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 1 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 8,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 0 -20",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 8,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beside Beta -20 0 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 5 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 20 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack Beta",
+      "watch": 12,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 1 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 12,
+      "answer": "waited",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beta alert 0",
+      "watch": 3,
+      "answer": "done",
+      "look": "gear",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta hull falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 15,
+      "answer": "waited",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beta alert 2",
+      "watch": 4,
+      "answer": "done",
+      "look": "gear",
+      "events": []
+     },
+     {
+      "do": "beta fly 50",
+      "watch": 4,
+      "answer": "done",
+      "look": "place",
+      "events": [
+       "Beta moves"
+      ]
+     },
+     {
+      "do": "beta turn 0 0 50",
+      "watch": 4,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta turn 0 0 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fly 0",
+      "watch": 5,
+      "answer": "done",
+      "look": "place",
+      "events": []
+     },
+     {
+      "do": "leave Alpha",
+      "watch": 20,
+      "answer": "left",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Alpha",
+      "watch": 8,
+      "answer": "joined",
+      "look": "gear hurt lost players",
+      "events": [
+       "Alpha here"
+      ]
+     },
+     {
+      "do": "ship Beta 8",
+      "watch": 1,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 22,
+      "answer": "done",
+      "look": "gear lost players",
+      "events": [
+       "Beta new ship"
+      ]
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "gear",
+      "events": [
+       "Alpha target=Beta"
+      ]
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 1,
+      "answer": "done",
+      "look": "gear",
+      "events": [
+       "Beta target=Alpha"
+      ]
+     },
+     {
+      "do": "beside Beta 0 -25 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Alpha",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta phasers Alpha",
+      "watch": 7,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": [
+       "Alpha shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Beta hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "order Beta pulse Alpha",
+      "watch": 7,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": [
+       "Alpha shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Beta hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "order Beta torpedoes Alpha",
+      "watch": 7,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": [
+       "Alpha shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Beta hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beta face Alpha",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 -20 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 0 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 20 0 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 4 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 0 20",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 2 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 20 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 1 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 8,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 0 -20",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 8,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beside Beta -20 0 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 5 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beside Beta 0 20 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack Beta",
+      "watch": 12,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta shield 1 falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 3,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 12,
+      "answer": "waited",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beta alert 0",
+      "watch": 3,
+      "answer": "done",
+      "look": "gear",
+      "events": []
+     },
+     {
+      "do": "order Alpha phasers Beta",
+      "watch": 8,
+      "answer": "ordered",
+      "look": "",
+      "events": [
+       "Beta hull falls"
+      ]
+     },
+     {
+      "do": "order Alpha hold",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 15,
+      "answer": "waited",
+      "look": "hurt",
+      "events": []
+     },
+     {
+      "do": "beta alert 2",
+      "watch": 4,
+      "answer": "done",
+      "look": "gear",
+      "events": []
+     },
+     {
+      "do": "beta fly 50",
+      "watch": 4,
+      "answer": "done",
+      "look": "place",
+      "events": [
+       "Beta moves"
+      ]
+     },
+     {
+      "do": "beta turn 0 0 50",
+      "watch": 4,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta turn 0 0 0",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fly 0",
+      "watch": 5,
+      "answer": "done",
+      "look": "place",
+      "events": []
+     },
+     {
+      "do": "leave Alpha",
+      "watch": 20,
+      "answer": "left",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Alpha",
+      "watch": 8,
+      "answer": "joined",
+      "look": "gear hurt lost players",
+      "events": [
+       "Alpha here"
+      ]
+     }
+    ]
    }],
   "roster3": [{
     "version": 1,
