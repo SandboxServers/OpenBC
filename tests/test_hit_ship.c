@@ -85,10 +85,38 @@ TEST(a_lab_order_sets_a_ships_batteries)
     ASSERT(fabsf(g_peers.peers[1].ship.backup_battery - cls->backup_battery_limit) < 1.0f);
 }
 
+/* A scene puts a computer ship in and sends it to another region. */
+TEST(a_lab_order_puts_a_computer_ship_in_and_warps_it)
+{
+    const char *orders = "test_hit_ship_warp.txt";
+    memset(&g_peers, 0, sizeof(g_peers));
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    g_registry_loaded = true;
+    memset(&g_world, 0, sizeof(g_world));
+    strcpy(g_world.places[0], "Multi1");
+    g_world.place_count = 1;
+    FILE *f = fopen(orders, "w");
+    ASSERT(f);
+    fputs("1 ship Runner 1 0 30 0\n2 warp Runner Systems.Biranu.Biranu1 5 25 0\n"
+          "3 warp Nobody Systems.Biranu.Biranu1 0 0 0\n", f);
+    fclose(f);
+    bc_lab_orders_start(orders);
+    bc_lab_orders_tick(10000);
+    remove(orders);
+    const int slot = BC_BASE_SLOT + 1;
+    ASSERT(g_peers.peers[slot].has_ship);
+    ASSERT_EQ_INT(BC_PLACE_WARPING, g_peers.peers[slot].ship.place);
+    for (u32 t = 10100; t < 20000; t += 100) bc_lab_orders_tick(t);
+    ASSERT(g_peers.peers[slot].ship.place != BC_PLACE_WARPING);
+    ASSERT(g_peers.peers[slot].ship.place != 0);
+    ASSERT(fabsf(g_peers.peers[slot].ship.pos.y - 25.0f) < 1.0f);
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_ship_in_play_and_a_burning_wreck_are_found);
     RUN(a_seats_next_ship_is_not_its_last);
     RUN(a_number_names_its_own_ship_in_play_and_no_other);
     RUN(the_dead_base_is_found_whatever_its_number);
     RUN(a_lab_order_sets_a_ships_batteries);
+    RUN(a_lab_order_puts_a_computer_ship_in_and_warps_it);
 TEST_MAIN_END()

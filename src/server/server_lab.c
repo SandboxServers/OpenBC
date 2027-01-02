@@ -1,4 +1,5 @@
 #include "server_lab.h"
+#include "server_ships.h"
 
 #include "openbc/game_builders.h"
 #include "openbc/telemetry.h"
@@ -97,6 +98,58 @@ static bool all_hulls(const char *begins, size_t len, f32 to)
     return any;
 }
 
+/* Computer ships an order sent into warp, by slot: stepped here, as no mission flies them. */
+static bool g_warped[BC_SHIP_SLOTS];
+
+static void step_warps(u32 now_ms)
+{
+    static u32 before;
+    const f32 dt = before && now_ms > before ? (f32)(now_ms - before) / 1000.0f : 0.0f;
+    before = now_ms;
+    for (int i = BC_BASE_SLOT; i < bc_ship_slots(); i++)
+        if (g_warped[i]) {
+            bc_server_warp_step(i, dt);
+            const bc_ship_state_t *ship = &g_peers.peers[i].ship;
+            g_warped[i] = ship->alive && ship->place == BC_PLACE_WARPING;
+        }
+}
+
+static bool point(char words[3][24], bc_vec3_t *at)
+{
+    char *end[3];
+    at->x = strtof(words[0], &end[0]);
+    at->y = strtof(words[1], &end[1]);
+    at->z = strtof(words[2], &end[2]);
+    return !*end[0] && !*end[1] && !*end[2] && isfinite(bc_vec3_len(*at)) &&
+           bc_vec3_len(*at) < BC_POS_LIMIT;
+}
+
+/* "ship NAME SPECIES X Y Z [REGION]": a computer ship, standing there.
+ * "warp NAME Systems.Folder.Region X Y Z": it warps there, as a campaign mission's would. */
+static bool ship_order(const char *words)
+{
+    char what[16], name[34], third[48], xyz[3][24], region[48] = "";
+    const int n = sscanf(words, "%15s %33s %47s %23s %23s %23s %47s", what, name, third,
+                         xyz[0], xyz[1], xyz[2], region);
+    bc_vec3_t at;
+    if (n < 6 || !point(xyz, &at)) return false;
+    if (strcmp(what, "ship") == 0) {
+        const int species = atoi(third);
+        const int place = region[0] ? bc_world_place(&g_world, region, (int)strlen(region)) : 0;
+        const int slot = species > 0 && place >= 0 ? bc_server_ships_call((u16)species, name) : -1;
+        if (slot <= BC_BASE_SLOT) return false;
+        g_peers.peers[slot].ship.place = (u8)place;
+        bc_server_ships_put(slot, at);
+        return true;
+    }
+    const int slot = slot_of(name);
+    if (slot < BC_BASE_SLOT) return false;
+    const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    if (!bc_server_warp_ship(slot, third, -1, at, ship->fwd, ship->up, 5.0f)) return false;
+    g_warped[slot] = true;
+    return true;
+}
+
 static bool do_order(const char *words)
 {
     char what[16], ship[34], value[24], system[48], more[2];
@@ -104,6 +157,7 @@ static bool do_order(const char *words)
         bc_end_round(BC_END_REASON_TIME_UP, "lab");
         return true;
     }
+    if (strncmp(words, "ship ", 5) == 0 || strncmp(words, "warp ", 5) == 0) return ship_order(words);
     int n = sscanf(words, "%15s %33s %23s %47s %1s", what, ship, value, system, more);
     if (n == 2 && strcmp(what, "boot") == 0)      /* a player is put out */
         return bc_boot_by_name(ship);
@@ -146,7 +200,9 @@ static bool do_order(const char *words)
 
 void bc_lab_orders_tick(u32 now_ms)
 {
-    if (!g_file || now_ms - g_read_ms < ORDERS_MS) return;
+    if (!g_file) return;
+    step_warps(now_ms);
+    if (now_ms - g_read_ms < ORDERS_MS) return;
     g_read_ms = now_ms;
     FILE *f = fopen(g_file, "r");
     if (!f) return;
