@@ -483,6 +483,10 @@ static int people(void) { return g_peers.count - 1; }
 
 static void silent_for(int seat, u32 ms)
 {
+    /* seat_of_key() returns -1 when no such seat is found, which only happens if the
+     * join never completed (e.g. loopback was down under the test harness). Assert the
+     * seat was found rather than index peers[-1]. */
+    ASSERT(seat >= 0 && seat < BC_SHIP_SLOTS);
     g_peers.peers[seat].last_recv_time = bc_ms_now() - ms;
 }
 
