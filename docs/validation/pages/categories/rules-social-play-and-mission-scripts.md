@@ -4,12 +4,12 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Rules, social play and mission scripts |  |  |  |  | 1 | 10 |  | 11 |
+| Rules, social play and mission scripts |  |  | 1 |  | 1 | 9 |  | 11 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
+| [MODE-01](../checks/MODE-01.md) | To renew | By audit of sources or records | Every multiplayer mission can be entered on all nine maps, on ours as on the original. |
 | [MODE-04](../checks/MODE-04.md) | Inconclusive | Measured in paired games, not complete | Which ships a side may pick is limited only in the player's own menu; neither server refuses any. The faction mode itself has not been compared yet. |
-| [MODE-01](../checks/MODE-01.md) | In progress | Measured in paired games, not complete | The missions on offer are listed and most have been started. Not every map has been tried with every mission. |
 | [MODE-02](../checks/MODE-02.md) | In progress | Measured in paired games, not complete | Free for all with three players and a change of side behave alike. No match has been played to a winner. |
 | [MODE-03](../checks/MODE-03.md) | In progress | Measured in paired games, not complete | Team deathmatch with two players matches the original. Three players, changing sides and a winner are still to be tried. |
 | [MODE-05](../checks/MODE-05.md) | In progress | Measured in paired games, not complete | The starbase mission now works on ours and matches in the situations flown. A whole match by itself is not done, and one mission's data is gone. |

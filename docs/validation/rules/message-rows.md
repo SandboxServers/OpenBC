@@ -29,3 +29,16 @@ Both must agree with the rule below; a row says which recordings it was judged f
 
 Any other difference makes the row Different; an explanation does not pass it. State updates (0x1C)
 are not judged by these tools.
+
+## The starbase's place and facing (0x02), fixed 2 January 2027 before the runs
+
+Each host draws them anew for every round, so they are compared as two samples, not run by run.
+
+- Runs: scene `starbaserounds`, three pairs, flown after this was committed. Runs read before do not count.
+- One sample per round and server: the 0x02 for the starbase as the first player got it.
+- Seven numbers: distance from the middle; the three parts of the unit direction from the middle; and the three
+  parts of the direction the station's +Y points to after its rotation.
+- For each number a two-sided two-sample Kolmogorov-Smirnov test, original against ours. With seven tests the
+  level for each is 0.01 / 7. Any p below that, or any rotation that is not of length 1 within 0.001, is a difference.
+- At least 18 samples a side; fewer and the row stays open.
+- The other fields of the message are compared one by one as before; the object number may differ.
