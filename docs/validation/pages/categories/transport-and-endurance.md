@@ -20,5 +20,5 @@
 | [NET-05](../checks/NET-05.md) | In progress | Recorded notes, no paired runs | Two deaths and a join while one player stands still end alike on both. Flown undrawn only, and the queue's peak was not measured. |
 | [NET-08](../checks/NET-08.md) | In progress | Measured in paired games, not complete | Dropped after 45 s on both. A client whose game stood still 60 s is told 'timed out' by both; ours left it standing 15 s first, now mended. |
 | [NET-09](../checks/NET-09.md) | In progress | Measured in paired games, not complete | A player whose port changes mid-match plays on, as on the original; screens drawn are still to show it. |
-| [NET-10](../checks/NET-10.md) | In progress | Measured: the messages of both servers compared | When the server stops, every player's game leaves at once on both. Not yet all flown with pictures. |
+| [NET-10](../checks/NET-10.md) | In progress | Measured in paired games, not complete | When the server stops, every player's game leaves at once on both. Not yet all flown with pictures. |
 | [NET-07](../checks/NET-07.md) | Open | Not looked at | Soak multiple rounds through wrap, long empty interval, mass reconnect and shutdown |
