@@ -83,6 +83,10 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `producer.start` | server, bot | once, when a process begins telling | binary, tags, ring size |
 | `player.connect` | server | somebody got a seat | from |
 | `player.leave` | server | a player went | timed_out, score, kills, deaths |
+| `player.move_asked` | server | another port at a player's address sent their number | from |
+| `player.move_refused` | server | that port did not show it is the player | from, why |
+| `player.moved` | server | a player's seat went to their new port | from, to |
+| `player.moved_back` | server | the old port spoke again just after a move | to |
 | `player.refused` | server | somebody was not let in | why |
 | `process` | server | once a second | memory, processor time, counters |
 | `rcon.order` | server | an order with the right secret | done, from |
