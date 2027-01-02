@@ -172,6 +172,7 @@ static bool runs_into_others(const bc_script_ship_t *s)
     return (s->state == HERE || s->state == BURNING) && s->slot >= BC_BASE_SLOT && !s->player && !s->passes &&
            p->ship.object_id == s->id && (p->has_ship ? p->ship.alive : p->ship.dying_time > 0.0f);
 }
+/* Also with collisions off: on the original that is about players' ships only. */
 void bc_script_ships_collide(f32 dt)
 {
     static bool touching[BC_SCRIPT_SHIPS][BC_SCRIPT_SHIPS];

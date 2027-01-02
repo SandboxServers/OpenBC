@@ -2060,6 +2060,12 @@ TEST(ships_of_a_script_that_meet_are_hurt)
     ASSERT(runs("Fly", "Unhurt") && meet(20.0f, 8.0f, lost, &fastest));
     ASSERT(lost[0] == 0.0f && lost[1] > 500.0f && fastest < 0.0f);
 
+    /* The server's setting is about players' ships */
+    g_collision_dmg = false;
+    const bool met = meet(20.0f, 8.0f, lost, &fastest);
+    g_collision_dmg = true;
+    ASSERT(met && lost[1] > 500.0f);
+
     /* A player's ship in the way: that player's game tells of it, not this */
     bc_script_ship_t *second = bc_script_ship_named("Raider 2");
     second->player = 2;
