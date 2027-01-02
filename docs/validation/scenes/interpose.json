@@ -1,7 +1,7 @@
 [
     {
-        "version": 5,
-        "about": "ORD-07: torpedoes and phasers fired at a ship with a third one in the line: half way, a little off it, close to the shooter and close to the target. What is hit, and what passes? Rule, set 1 January before the drawn-or-undrawn pairs: 3 runs a side; at every step the same ships lose shield or hull as in the original's runs, the same shield faces, and each amount lies within the original's range widened by the tolerance below. Changed 1 January after the first pairs, the rule unchanged: each torpedo volley is a tap of 0.1 s of game time, one torpedo, as a held trigger let out a different number from run to run. Changed 1 January before the fourth pairs, after the third showed a tap of 0.1 s launching none or one: the press is 0.3 s, and an amount is compared only between runs that had launched the same number of torpedoes by that step (the shooter's own count); a number only one server had is reported and not judged. Every step that launches must be launched by at least two runs a side.",
+        "version": 6,
+        "about": "ORD-07: torpedoes and phasers fired at a ship with a third one in the line: half way, a little off it, close to the shooter and close to the target. What is hit, and what passes? Rule, set 1 January before the drawn-or-undrawn pairs: 3 runs a side; at every step the same ships lose shield or hull as in the original's runs, the same shield faces, and each amount lies within the original's range widened by the tolerance below. Changed 1 January after the first pairs, the rule unchanged: each torpedo volley is a tap of 0.1 s of game time, one torpedo, as a held trigger let out a different number from run to run. Changed 1 January before the fourth pairs, after the third showed a tap of 0.1 s launching none or one: the press is 0.3 s, and an amount is compared only between runs that had launched the same number of torpedoes by that step (the shooter's own count); a number only one server had is reported and not judged. Every step that launches must be launched by at least two runs a side. Version 6, set before its pairs: the friend's repair system is destroyed, so that no repair moves its hull. The rule is the same; if every reading then lies inside, ORD-07's friend is Matched and the 9 readings outside of version 5 were repair's timing.",
         "setup": {
             "mission": "Mission1",
             "map": 3,
@@ -58,6 +58,13 @@
             {
                 "do": "alert 2",
                 "watch": 5,
+                "answer": "done",
+                "look": "",
+                "events": []
+            },
+            {
+                "do": "host condition Gamma 0 Repair_System",
+                "watch": 2,
                 "answer": "done",
                 "look": "",
                 "events": []
