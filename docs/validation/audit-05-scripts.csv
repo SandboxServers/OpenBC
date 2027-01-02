@@ -1,0 +1,504 @@
+file:line,kind,reachable,row or reason
+AI/Preprocessors.py:2349,handler,no,"client only: SENSE-07; UseShipTarget is built only by AI/Player/Defense.py (player tactical order); starbase AI (Mission5/StarbaseAI, AI/Compound/StarbaseAttack) does not use it"
+Camera.py:542,handler,no,"client only: local player's camera; only ET_SET_PLAYER, player's set or player's target raise it and a dedicated server has no player ship (engine calls Camera.MakePlayerCamera, Game.cpp, but nothing follows); no row: camera follows own ship"
+Camera.py:547,handler,no,"client only: local player's camera; only ET_SET_PLAYER, player's set or player's target raise it and a dedicated server has no player ship (engine calls Camera.MakePlayerCamera, Game.cpp, but nothing follows); no row: camera follows own ship"
+Camera.py:649,handler,no,"client only: local player's camera; only ET_SET_PLAYER, player's set or player's target raise it and a dedicated server has no player ship (engine calls Camera.MakePlayerCamera, Game.cpp, but nothing follows); no row: camera follows own ship"
+Camera.py:719,handler,no,"client only: local player's camera; only ET_SET_PLAYER, player's set or player's target raise it and a dedicated server has no player ship (engine calls Camera.MakePlayerCamera, Game.cpp, but nothing follows); no row: camera follows own ship"
+Camera.py:721,handler,no,"client only: local player's camera; only ET_SET_PLAYER, player's set or player's target raise it and a dedicated server has no player ship (engine calls Camera.MakePlayerCamera, Game.cpp, but nothing follows); no row: camera follows own ship"
+DynamicMusic.py:108,handler,no,"local to the server machine: its own music (orchestrator, 2 January)"
+DynamicMusic.py:282,handler,no,"local to the server machine: its own music (orchestrator, 2 January)"
+DynamicMusic.py:285,handler,no,client only: ET_SET_PLAYER is posted only when a player ship is set (Game.cpp); no row: music follows own ship
+DynamicMusic.py:293,handler,no,"client only: its conditions depend on the player's set and ship, so status never changes without a player (Conditions/FriendliesInPlayerSetStronger returns early); no row: combat music state"
+LoadBridge.py:224,handler,no,"CreateAndPopulateBridgeSet runs only from LoadBridge.Load, called by campaign and tutorial missions; multiplayer calls only CreateCharacterMenus (searched all scripts and engine C++)"
+LoadBridge.py:298,timer,no,"NewBeep is called only from BridgeBeep, whose first start is commented out and whose handler is never set up in multiplayer (searched all scripts and engine C++)"
+MissionLib.py:107,handler,yes,"END-14, END-09 (CreateTimer used by MissionShared.CreateTimeLeftTimer for the round clock)"
+MissionLib.py:113,timer,yes,"END-14, END-09 (CreateTimer used by MissionShared.CreateTimeLeftTimer for the round clock)"
+MissionLib.py:227,handler,no,MissionLib.ProximityCheck has no caller in any script (searched all scripts and engine C++)
+MissionLib.py:840,timer,no,"FadeOut/FadeIn are called by campaign, tutorial and Starbase12 docking scripts only; no Starbase12 set in multiplayer (SpeciesToSystem, Systems/Multi*, Albirea, Poseidon)"
+MissionLib.py:873,timer,no,"FadeOut/FadeIn are called by campaign, tutorial and Starbase12 docking scripts only; no Starbase12 set in multiplayer (SpeciesToSystem, Systems/Multi*, Albirea, Poseidon)"
+MissionLib.py:2022,handler,no,ExitGame game-over screen: campaign and tutorial sequences only; multiplayer never calls it
+MissionLib.py:2023,handler,no,ExitGame game-over screen: campaign and tutorial sequences only; multiplayer never calls it
+MissionLib.py:2024,handler,no,ExitGame game-over screen: campaign and tutorial sequences only; multiplayer never calls it
+MissionLib.py:2147,timer,no,"the timer needs bWaitForSweep, passed only by campaign E1M1; LookForward also needs a bridge set"
+MissionLib.py:2485,handler,no,client only: SENSE-07; reached in multiplayer only through HelmMenuHandlers.SetPlayer with a player ship (orbit announcement); the other callers are campaign
+MissionLib.py:2488,handler,no,client only: SENSE-07; reached in multiplayer only through HelmMenuHandlers.SetPlayer with a player ship (orbit announcement); the other callers are campaign
+MissionLib.py:3107,handler,no,"ShowLoadingText: QuickBattle, or engine STWarpButton when warping to another mission or episode; multiplayer has neither"
+MissionLib.py:3439,handler,no,SetupWeaponHitHandlers is called only by campaign missions E3M2 and E4M5
+MissionLib.py:3442,handler,no,SetupWeaponHitHandlers is called only by campaign missions E3M2 and E4M5
+MissionLib.py:3581,handler,no,SetupFriendlyFire is called only by campaign missions; multiplayer uses SetupFriendlyFireNoGameOver
+MissionLib.py:3582,handler,no,SetupFriendlyFire is called only by campaign missions; multiplayer uses SetupFriendlyFireNoGameOver
+MissionLib.py:3583,handler,no,SetupFriendlyFire is called only by campaign missions; multiplayer uses SetupFriendlyFireNoGameOver
+MissionLib.py:3584,handler,no,SetupFriendlyFire is called only by campaign missions; multiplayer uses SetupFriendlyFireNoGameOver
+MissionLib.py:3585,handler,no,SetupFriendlyFire is called only by campaign missions; multiplayer uses SetupFriendlyFireNoGameOver
+MissionLib.py:3587,handler,no,SetupFriendlyFire is called only by campaign missions; multiplayer uses SetupFriendlyFireNoGameOver
+MissionLib.py:3588,handler,no,SetupFriendlyFire is called only by campaign missions; multiplayer uses SetupFriendlyFireNoGameOver
+MissionLib.py:3590,handler,no,SetupFriendlyFire is called only by campaign missions; multiplayer uses SetupFriendlyFireNoGameOver
+MissionLib.py:3613,handler,no,client only: END-05 (friendly fire warning); registered on the host by MissionShared.Initialize but FriendlyFireHandler returns without a player ship
+MissionLib.py:3614,handler,no,client only: END-05 (friendly fire warning); registered on the host by MissionShared.Initialize but FriendlyFireHandler returns without a player ship
+MissionLib.py:3658,handler,no,ShutdownFriendlyFire is called only by campaign missions and SetupFriendlyFire; multiplayer uses ShutdownFriendlyFireNoGameOver
+MissionLib.py:3932,timer,no,FriendlyFireCollisionHandler is registered only by SetupFriendlyFire (campaign)
+MissionLib.py:3952,role check,no,"client only: END-05; the warning report is posted only for the local player's hits (banner), a dedicated server has no player"
+MissionLib.py:3996,role check,no,tractor warning handler is registered only by SetupFriendlyFire (campaign)
+MissionLib.py:4030,role check,no,ObjectStartedExploding is registered only by SetupFriendlyFire and ShutdownFriendlyFire (campaign)
+MissionLib.py:4084,role check,no,game-over handler is registered only by SetupFriendlyFire and campaign missions; in multiplayer nothing handles the event
+MissionLib.py:4240,handler,no,"SetupInfoBoxFromParagraph help boxes: campaign missions E1M1, E1M2, E2M0 only"
+MissionLib.py:4249,handler,no,"SetupInfoBoxFromParagraph help boxes: campaign missions E1M1, E1M2, E2M0 only"
+MissionLib.py:4252,handler,no,"SetupInfoBoxFromParagraph help boxes: campaign missions E1M1, E1M2, E2M0 only"
+MissionLib.py:4253,handler,no,"SetupInfoBoxFromParagraph help boxes: campaign missions E1M1, E1M2, E2M0 only"
+Multiplayer/Episode/Mission1/Mission1.py:168,role check,yes,"MODE-02, HOST-01 (host builds the mission menus)"
+Multiplayer/Episode/Mission1/Mission1.py:175,role check,no,"listen host only: a dedicated server is host and not client, so the branch is never taken (it adds the host's own score row, HOST-06 covers the dedicated entry)"
+Multiplayer/Episode/Mission1/Mission1.py:193,role check,yes,END-04; END-13; MODE-02 Line is the IsHost-only guard (the IsHost and IsClient guard is line 175): the server registers scoring
+Multiplayer/Episode/Mission1/Mission1.py:195,handler,yes,"END-02, END-04, END-07"
+Multiplayer/Episode/Mission1/Mission1.py:196,handler,yes,"END-04; END-13 DamageEventHandler registered under IsHost, true on the server"
+Multiplayer/Episode/Mission1/Mission1.py:198,handler,yes,"JOIN-10, MODE-08"
+Multiplayer/Episode/Mission1/Mission1.py:199,handler,yes,"JOIN-11, MODE-11"
+Multiplayer/Episode/Mission1/Mission1.py:200,handler,yes,"JOIN-10, MODE-02"
+Multiplayer/Episode/Mission1/Mission1.py:201,handler,yes,"JOIN-04, JOIN-17 (engine posts the name change on the host too, TGNetwork.cpp)"
+Multiplayer/Episode/Mission1/Mission1.py:204,handler,yes,"END-16, TX-0x39"
+Multiplayer/Episode/Mission1/Mission1.py:206,handler,yes,"END-16, END-11, OPS-04"
+Multiplayer/Episode/Mission1/Mission1Menus.py:94,handler,yes,HOST-01 (operator presses Start on the server's menu)
+Multiplayer/Episode/Mission1/Mission1Menus.py:95,handler,no,client only: SPAWN-01; ship list is disabled under glass on a dedicated server
+Multiplayer/Episode/Mission1/Mission1Menus.py:96,handler,yes,"MODE-01, MAP-Multi1 (operator picks the region)"
+Multiplayer/Episode/Mission1/Mission1Menus.py:97,handler,yes,HOST-12 (operator boots a player)
+Multiplayer/Episode/Mission1/Mission1Menus.py:98,handler,yes,"HOST-12, JOIN-13 (operator bans a player)"
+Multiplayer/Episode/Mission1/Mission1Menus.py:99,handler,yes,HOST-12 (operator selects a player in the list)
+Multiplayer/Episode/Mission1/Mission1Menus.py:115,role check,yes,HOST-12 (only the host enables boot and ban)
+Multiplayer/Episode/Mission1/Mission1Menus.py:658,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission1/Mission1Menus.py:732,role check,yes,HOST-01 (dedicated Start button enables once a region is chosen)
+Multiplayer/Episode/Mission1/Mission1Menus.py:754,role check,yes,"HOST-01, MAP-Multi1 (host creates the system)"
+Multiplayer/Episode/Mission1/Mission1Menus.py:838,handler,no,"client only: SPAWN-09; registered only when a player ship was created, which a dedicated server never does"
+Multiplayer/Episode/Mission1/Mission1Menus.py:844,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission1/Mission1Menus.py:850,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission1/Mission1Menus.py:858,role check,no,client only: MODE-02 (forces the tactical view)
+Multiplayer/Episode/Mission1/Mission1Menus.py:863,role check,yes,"HOST-09, JOIN-09, END-14 (ready for new players, starts the round clock)"
+Multiplayer/Episode/Mission1/Mission1Menus.py:1050,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission1/Mission1Menus.py:1052,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission1/Mission1Menus.py:1105,handler,no,pane cosmetics only: mouse events on a menu pane's glass; no server behaviour
+Multiplayer/Episode/Mission2/Mission2.py:187,role check,yes,"MODE-03, HOST-01 (host builds the mission menus)"
+Multiplayer/Episode/Mission2/Mission2.py:193,role check,no,"listen host only: a dedicated server is host and not client, so the branch is never taken (it adds the host's own score row, HOST-06 covers the dedicated entry)"
+Multiplayer/Episode/Mission2/Mission2.py:218,role check,yes,"END-04, MODE-03 (only the host registers scoring)"
+Multiplayer/Episode/Mission2/Mission2.py:220,handler,yes,"END-02, END-04, END-07"
+Multiplayer/Episode/Mission2/Mission2.py:221,handler,yes,"END-04, END-13"
+Multiplayer/Episode/Mission2/Mission2.py:223,handler,yes,"JOIN-10, MODE-08"
+Multiplayer/Episode/Mission2/Mission2.py:224,handler,yes,"JOIN-11, MODE-11"
+Multiplayer/Episode/Mission2/Mission2.py:225,handler,yes,"JOIN-10, MODE-03"
+Multiplayer/Episode/Mission2/Mission2.py:226,handler,yes,"JOIN-04, JOIN-17 (engine posts the name change on the host too, TGNetwork.cpp)"
+Multiplayer/Episode/Mission2/Mission2.py:229,handler,yes,"MODE-03, TX-0x41, END-16"
+Multiplayer/Episode/Mission2/Mission2.py:231,handler,yes,"END-16, END-11, OPS-04"
+Multiplayer/Episode/Mission2/Mission2.py:413,role check,yes,"MODE-03, TX-0x41 (host forwards the team choice)"
+Multiplayer/Episode/Mission2/Mission2Menus.py:146,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission2/Mission2Menus.py:161,handler,yes,HOST-01 (operator presses Start on the server's menu)
+Multiplayer/Episode/Mission2/Mission2Menus.py:162,handler,no,client only: SPAWN-01; ship list is disabled under glass on a dedicated server
+Multiplayer/Episode/Mission2/Mission2Menus.py:163,handler,yes,"MODE-01, MAP-Multi1 (operator picks the region)"
+Multiplayer/Episode/Mission2/Mission2Menus.py:164,handler,no,client only: MODE-03; the team button is hidden on a dedicated server
+Multiplayer/Episode/Mission2/Mission2Menus.py:165,handler,yes,HOST-12 (operator boots a player)
+Multiplayer/Episode/Mission2/Mission2Menus.py:166,handler,yes,"HOST-12, JOIN-13 (operator bans a player)"
+Multiplayer/Episode/Mission2/Mission2Menus.py:167,handler,yes,HOST-12 (operator selects a player in the list)
+Multiplayer/Episode/Mission2/Mission2Menus.py:187,role check,yes,HOST-12 (only the host enables boot and ban)
+Multiplayer/Episode/Mission2/Mission2Menus.py:864,role check,no,"client only: MODE-03, TX-0x41 (client sends its team to the host)"
+Multiplayer/Episode/Mission2/Mission2Menus.py:898,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission2/Mission2Menus.py:975,role check,yes,HOST-01 (dedicated Start button enables once a region is chosen)
+Multiplayer/Episode/Mission2/Mission2Menus.py:998,role check,yes,"HOST-01, MAP-Multi1 (host creates the system)"
+Multiplayer/Episode/Mission2/Mission2Menus.py:1083,handler,no,"client only: SPAWN-09; registered only when a player ship was created, which a dedicated server never does"
+Multiplayer/Episode/Mission2/Mission2Menus.py:1089,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission2/Mission2Menus.py:1096,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission2/Mission2Menus.py:1105,role check,no,client only: MODE-03 (forces the tactical view)
+Multiplayer/Episode/Mission2/Mission2Menus.py:1110,role check,yes,"HOST-09, JOIN-09, END-14 (ready for new players, starts the round clock)"
+Multiplayer/Episode/Mission2/Mission2Menus.py:1327,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission2/Mission2Menus.py:1329,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission2/Mission2Menus.py:1382,handler,no,pane cosmetics only: mouse events on a menu pane's glass; no server behaviour
+Multiplayer/Episode/Mission3/Mission3.py:190,role check,yes,"MODE-04, HOST-01 (host builds the mission menus)"
+Multiplayer/Episode/Mission3/Mission3.py:196,role check,no,"listen host only: a dedicated server is host and not client, so the branch is never taken (it adds the host's own score row, HOST-06 covers the dedicated entry)"
+Multiplayer/Episode/Mission3/Mission3.py:221,role check,yes,"END-04, MODE-04 (only the host registers scoring)"
+Multiplayer/Episode/Mission3/Mission3.py:223,handler,yes,"END-02, END-04, END-07"
+Multiplayer/Episode/Mission3/Mission3.py:224,handler,yes,"END-04, END-13"
+Multiplayer/Episode/Mission3/Mission3.py:226,handler,yes,"JOIN-10, MODE-08"
+Multiplayer/Episode/Mission3/Mission3.py:227,handler,yes,"JOIN-11, MODE-11"
+Multiplayer/Episode/Mission3/Mission3.py:228,handler,yes,"JOIN-10, MODE-04"
+Multiplayer/Episode/Mission3/Mission3.py:229,handler,yes,"JOIN-04, JOIN-17 (engine posts the name change on the host too, TGNetwork.cpp)"
+Multiplayer/Episode/Mission3/Mission3.py:232,handler,yes,"MODE-04, TX-0x41, END-16"
+Multiplayer/Episode/Mission3/Mission3.py:234,handler,yes,"END-16, END-11, OPS-04"
+Multiplayer/Episode/Mission3/Mission3.py:415,role check,yes,"MODE-04, TX-0x41 (host forwards the team choice)"
+Multiplayer/Episode/Mission3/Mission3Menus.py:157,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission3/Mission3Menus.py:175,handler,yes,HOST-01 (operator presses Start on the server's menu)
+Multiplayer/Episode/Mission3/Mission3Menus.py:176,handler,no,client only: SPAWN-01; ship list is disabled under glass on a dedicated server
+Multiplayer/Episode/Mission3/Mission3Menus.py:177,handler,yes,"MODE-01, MAP-Multi1 (operator picks the region)"
+Multiplayer/Episode/Mission3/Mission3Menus.py:178,handler,no,client only: MODE-04; the team button is hidden on a dedicated server
+Multiplayer/Episode/Mission3/Mission3Menus.py:179,handler,yes,HOST-12 (operator boots a player)
+Multiplayer/Episode/Mission3/Mission3Menus.py:180,handler,yes,"HOST-12, JOIN-13 (operator bans a player)"
+Multiplayer/Episode/Mission3/Mission3Menus.py:181,handler,yes,HOST-12 (operator selects a player in the list)
+Multiplayer/Episode/Mission3/Mission3Menus.py:270,role check,yes,HOST-12 (only the host enables boot and ban)
+Multiplayer/Episode/Mission3/Mission3Menus.py:988,role check,no,"client only: MODE-04, TX-0x41 (client sends its team to the host)"
+Multiplayer/Episode/Mission3/Mission3Menus.py:1021,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission3/Mission3Menus.py:1098,role check,yes,HOST-01 (dedicated Start button enables once a region is chosen)
+Multiplayer/Episode/Mission3/Mission3Menus.py:1127,role check,yes,"HOST-01, MAP-Multi1 (host creates the system)"
+Multiplayer/Episode/Mission3/Mission3Menus.py:1213,handler,no,"client only: SPAWN-09; registered only when a player ship was created, which a dedicated server never does"
+Multiplayer/Episode/Mission3/Mission3Menus.py:1218,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission3/Mission3Menus.py:1225,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission3/Mission3Menus.py:1233,role check,no,client only: MODE-04 (forces the tactical view)
+Multiplayer/Episode/Mission3/Mission3Menus.py:1238,role check,yes,"HOST-09, JOIN-09, END-14 (ready for new players, starts the round clock)"
+Multiplayer/Episode/Mission3/Mission3Menus.py:1481,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission3/Mission3Menus.py:1483,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission3/Mission3Menus.py:1536,handler,no,pane cosmetics only: mouse events on a menu pane's glass; no server behaviour
+Multiplayer/Episode/Mission5/Mission5.py:170,role check,yes,"MODE-06, HOST-01 (host builds the mission menus)"
+Multiplayer/Episode/Mission5/Mission5.py:176,role check,no,"listen host only: a dedicated server is host and not client, so the branch is never taken (it adds the host's own score row, HOST-06 covers the dedicated entry)"
+Multiplayer/Episode/Mission5/Mission5.py:205,role check,yes,"END-04, MODE-06 (only the host registers scoring)"
+Multiplayer/Episode/Mission5/Mission5.py:207,handler,yes,"END-02, END-04, END-07"
+Multiplayer/Episode/Mission5/Mission5.py:208,handler,yes,"END-04, END-13"
+Multiplayer/Episode/Mission5/Mission5.py:210,handler,no,Else arm of IsHost: StarbaseKilledHandler is registered on clients only
+Multiplayer/Episode/Mission5/Mission5.py:212,handler,yes,"MODE-07, MODE-06 (starbase destroyed)"
+Multiplayer/Episode/Mission5/Mission5.py:214,handler,yes,"JOIN-10, MODE-08"
+Multiplayer/Episode/Mission5/Mission5.py:215,handler,yes,"JOIN-11, MODE-11"
+Multiplayer/Episode/Mission5/Mission5.py:216,handler,yes,"JOIN-10, MODE-06"
+Multiplayer/Episode/Mission5/Mission5.py:217,handler,yes,"JOIN-04, JOIN-17 (engine posts the name change on the host too, TGNetwork.cpp)"
+Multiplayer/Episode/Mission5/Mission5.py:220,handler,yes,"MODE-03, TX-0x41, END-16"
+Multiplayer/Episode/Mission5/Mission5.py:222,handler,yes,"END-16, END-11, OPS-04"
+Multiplayer/Episode/Mission5/Mission5.py:417,role check,yes,"MODE-06, TX-0x41 (host forwards the team choice)"
+Multiplayer/Episode/Mission5/Mission5.py:1323,role check,yes,"END-11, MODE-07 (restart rebuilds the starbase)"
+Multiplayer/Episode/Mission5/Mission5.py:1428,role check,yes,MODE-06 (only the host creates the starbase and its AI; clients are held back)
+Multiplayer/Episode/Mission5/Mission5.py:1548,role check,yes,"END-11, MODE-07 (restart deletes the starbase)"
+Multiplayer/Episode/Mission5/Mission5Menus.py:158,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission5/Mission5Menus.py:173,handler,yes,HOST-01 (operator presses Start on the server's menu)
+Multiplayer/Episode/Mission5/Mission5Menus.py:174,handler,no,client only: SPAWN-01; ship list is disabled under glass on a dedicated server
+Multiplayer/Episode/Mission5/Mission5Menus.py:175,handler,yes,"MODE-01, MAP-Multi1 (operator picks the region)"
+Multiplayer/Episode/Mission5/Mission5Menus.py:176,handler,no,client only: MODE-06; the team button is hidden on a dedicated server
+Multiplayer/Episode/Mission5/Mission5Menus.py:177,handler,yes,HOST-12 (operator boots a player)
+Multiplayer/Episode/Mission5/Mission5Menus.py:178,handler,yes,"HOST-12, JOIN-13 (operator bans a player)"
+Multiplayer/Episode/Mission5/Mission5Menus.py:179,handler,yes,HOST-12 (operator selects a player in the list)
+Multiplayer/Episode/Mission5/Mission5Menus.py:199,role check,yes,HOST-12 (only the host enables boot and ban)
+Multiplayer/Episode/Mission5/Mission5Menus.py:863,role check,no,"client only: MODE-06, TX-0x41 (client sends its team to the host)"
+Multiplayer/Episode/Mission5/Mission5Menus.py:896,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission5/Mission5Menus.py:973,role check,yes,HOST-01 (dedicated Start button enables once a region is chosen)
+Multiplayer/Episode/Mission5/Mission5Menus.py:1001,role check,yes,"HOST-01, MAP-Multi1 (host creates the system)"
+Multiplayer/Episode/Mission5/Mission5Menus.py:1090,handler,no,"client only: SPAWN-09; registered only when a player ship was created, which a dedicated server never does"
+Multiplayer/Episode/Mission5/Mission5Menus.py:1095,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission5/Mission5Menus.py:1102,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission5/Mission5Menus.py:1110,role check,no,client only: MODE-06 (forces the tactical view)
+Multiplayer/Episode/Mission5/Mission5Menus.py:1115,role check,yes,"HOST-09, JOIN-09, END-14 (ready for new players, starts the round clock)"
+Multiplayer/Episode/Mission5/Mission5Menus.py:1336,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission5/Mission5Menus.py:1338,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/Episode/Mission5/Mission5Menus.py:1384,handler,no,pane cosmetics only: mouse events on a menu pane's glass; no server behaviour
+Multiplayer/MissionMenusShared.py:522,handler,no,pane cosmetics only: mouse events on a menu pane's glass; no server behaviour
+Multiplayer/MissionMenusShared.py:529,handler,no,pane cosmetics only: mouse events on a menu pane's glass; no server behaviour
+Multiplayer/MissionMenusShared.py:603,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/MissionMenusShared.py:605,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/MissionMenusShared.py:756,role check,yes,"OPS-01, MODE-06 (host forces a 20 minute limit where no-limit is not allowed, Mission5)"
+Multiplayer/MissionMenusShared.py:779,role check,no,client only: LAB-06 (joining client's time limit button is disabled; the host's stays usable)
+Multiplayer/MissionMenusShared.py:811,role check,no,client only: LAB-06 (joining client's frag limit button is disabled; the host's stays usable)
+Multiplayer/MissionMenusShared.py:846,role check,no,client only: LAB-06 (joining client's player limit button is disabled; the host's stays usable)
+Multiplayer/MissionMenusShared.py:854,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/MissionMenusShared.py:855,role check,no,"listen host or client only: nested under IsClient, which a dedicated server is not"
+Multiplayer/MissionMenusShared.py:883,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/MissionMenusShared.py:887,handler,no,pane cosmetics only: mouse events on a menu pane's glass; no server behaviour
+Multiplayer/MissionMenusShared.py:895,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/MissionMenusShared.py:900,role check,yes,"MODE-01, LAB-06 (host gets the region list)"
+Multiplayer/MissionMenusShared.py:922,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/MissionMenusShared.py:943,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/MissionMenusShared.py:951,handler,yes,"END-14, HOST-08, OPS-01 (operator cycles the time limit)"
+Multiplayer/MissionMenusShared.py:952,handler,yes,"END-07, HOST-08, OPS-01 (operator cycles the frag or score limit)"
+Multiplayer/MissionMenusShared.py:953,handler,yes,"JOIN-01, HOST-07, OPS-01 (operator cycles the player limit)"
+Multiplayer/MissionMenusShared.py:954,handler,no,pane cosmetics only: MouseHandler just marks mouse events handled
+Multiplayer/MissionMenusShared.py:1325,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/MissionMenusShared.py:1511,role check,yes,END-16 (host gets the Restart button)
+Multiplayer/MissionMenusShared.py:1524,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/MissionMenusShared.py:1554,role check,no,"Operator screen only (label, pane, button state or layout); nothing reaches players: local to the server machine (ruling 06:20, DIFF-14)"
+Multiplayer/MissionShared.py:189,handler,yes,"END-16, TX-0x38, TX-0x39 (end and restart messages)"
+Multiplayer/MissionShared.py:190,handler,no,client only: SENSE-03; ET_SCAN comes from the science menu
+Multiplayer/MissionShared.py:191,handler,no,client only: SENSE-03; end of the scan voice line
+Multiplayer/MissionShared.py:194,handler,no,client only: MOTION-09; warp button press on a player's helm
+Multiplayer/MissionShared.py:282,timer,yes,"END-14, END-09 (round clock)"
+Multiplayer/MissionShared.py:299,role check,yes,"END-14, END-08, END-15 (host ends the game when time is up)"
+Multiplayer/MultiplayerMenus.py:515,handler,yes,"HOST-03, HOST-04 (operator chooses LAN or internet)"
+Multiplayer/MultiplayerMenus.py:520,handler,no,MultiplayerMenus defines no HandleCancel and only modal dialogs post ET_CANCEL (searched scripts and engine C++); nothing to run
+Multiplayer/MultiplayerMenus.py:521,handler,no,"client only: JOIN-20, JOIN-09 (cancel a connection; posted by the connect cancel button and NetFile file receipt)"
+Multiplayer/MultiplayerMenus.py:522,handler,yes,"NET-10 (operator presses Okay on the end window and leaves, stopping the server)"
+Multiplayer/MultiplayerMenus.py:523,handler,yes,MODE-01 (engine posts the mission names when the menu is built)
+Multiplayer/MultiplayerMenus.py:524,handler,no,client only: HOST-03 (server browser progress)
+Multiplayer/MultiplayerMenus.py:525,handler,no,client only: HOST-03 (server browser state)
+Multiplayer/MultiplayerMenus.py:526,handler,no,"client only: HOST-03, HOST-07 (server browser entry)"
+Multiplayer/MultiplayerMenus.py:527,handler,no,"client only: HOST-05, HOST-06 (server browser player list)"
+Multiplayer/MultiplayerMenus.py:528,handler,no,client only: HOST-03 (browser refresh done)
+Multiplayer/MultiplayerMenus.py:529,handler,no,client only: MODE-09 (Enter sends the typed chat line)
+Multiplayer/MultiplayerMenus.py:530,handler,no,client only: HOST-03 (direct join toggle)
+Multiplayer/MultiplayerMenus.py:531,handler,no,client only: LAB-06 (shows the join screen)
+Multiplayer/MultiplayerMenus.py:532,handler,yes,"HOST-01; OPS-01; LAB-06 Host Game button: the only way to the host screen whose name, password, Dedicated choice and Start reach players"
+Multiplayer/MultiplayerMenus.py:533,handler,yes,"NET-10 (operator exits multiplayer, stopping the server)"
+Multiplayer/MultiplayerMenus.py:534,handler,no,"Main Menu button only switches the operator pane and saves the config; it does not terminate a game (Exit Multiplayer, line 533, does)"
+Multiplayer/MultiplayerMenus.py:535,handler,yes,"OPS-01, LAB-06 (operator toggles Dedicated Server)"
+Multiplayer/MultiplayerMenus.py:536,handler,no,client only: HOST-03 (client Start button)
+Multiplayer/MultiplayerMenus.py:537,handler,yes,"HOST-01, HOST-02 (host Start button)"
+Multiplayer/MultiplayerMenus.py:538,handler,yes,"HOST-01 (engine posts ET_START, also from a command-line host start, UtopiaApp.cpp)"
+Multiplayer/MultiplayerMenus.py:712,handler,no,pane cosmetics only: mouse focus of a text entry box
+Multiplayer/MultiplayerMenus.py:772,handler,yes,"MODE-09, MODE-10 (host receives and forwards chat)"
+Multiplayer/MultiplayerMenus.py:773,handler,no,"screen resolution change, a local display action; no server behaviour"
+Multiplayer/MultiplayerMenus.py:871,handler,no,pane cosmetics only: mouse events on a menu pane's glass; no server behaviour
+Multiplayer/MultiplayerMenus.py:875,role check,no,"rebuild branch needs a game already running when the pre-game menus are built, which on a server happens only through a screen resolution change (local display action; mainmenu.py)"
+Multiplayer/MultiplayerMenus.py:902,handler,no,client only: SPAWN-09; inside the resolution-change rebuild and needs a player ship
+Multiplayer/MultiplayerMenus.py:910,role check,no,"rebuild branch needs a game already running when the pre-game menus are built, which on a server happens only through a screen resolution change (local display action; mainmenu.py)"
+Multiplayer/MultiplayerMenus.py:957,handler,no,pane cosmetics only: keyboard navigation of the top buttons
+Multiplayer/MultiplayerMenus.py:1155,handler,no,pane cosmetics only: mouse events on a menu pane's glass; no server behaviour
+Multiplayer/MultiplayerMenus.py:1375,handler,no,pane cosmetics only: mouse events on a menu pane's glass; no server behaviour
+Multiplayer/MultiplayerMenus.py:1382,handler,no,pane cosmetics only: mouse events on a menu pane's glass; no server behaviour
+Multiplayer/MultiplayerMenus.py:2276,role check,yes,"MODE-09, TX-0x2C (host forwards chat)"
+Multiplayer/MultiplayerMenus.py:2334,role check,yes,"MODE-10, TX-0x2D (host forwards team chat)"
+Multiplayer/MultiplayerMenus.py:2421,role check,no,on leaving the pre-game screen the host branch only picks a menu object and does nothing with it
+Multiplayer/MultiplayerMenus.py:2423,role check,no,client only: LAB-06 (picks host menu inside IsHost; a dedicated server is not a client)
+Multiplayer/MultiplayerMenus.py:3051,role check,yes,NET-08 (45 s connection timeout set at start)
+Systems/Starbase12/Starbase12_S.py:73,handler,no,"Starbase12 set is never created in multiplayer (SpeciesToSystem lists Multi1-7, Albirea, Poseidon; their scripts do not load it)"
+Systems/Starbase12/Starbase12_S.py:76,handler,no,"Starbase12 set is never created in multiplayer (SpeciesToSystem lists Multi1-7, Albirea, Poseidon; their scripts do not load it)"
+Systems/Utils.py:91,role check,no,client only: MOTION-09 (set-course system menu cannot be opened in multiplayer); runs on the host too but only a player's helm pane uses it
+TacticalInterfaceHandlers.py:105,handler,no,"client only: SENSE-04, FIRE-01, MOTION-01 (local key and mouse input handlers)"
+TacticalInterfaceHandlers.py:1040,role check,no,client only: LAB-06 (cinematic key is blocked in multiplayer unless the cinematic window is interactive)
+TGNetwork.cpp:363,role flag read,yes,"HOST-01, HOST-02 (host is connected at once)"
+TGNetwork.cpp:536,role flag read,yes,NET-11; NET-08 if !isHost / else: the else arm sends the host keepalives to each player
+TGNetwork.cpp:565,role flag read,yes,"NET-08, NET-14, JOIN-12 (host drops silent players)"
+TGNetwork.cpp:1517,role flag read,yes,"JOIN-17, JOIN-04 (host passes the name on)"
+TGNetwork.cpp:1567,role flag read,yes,"JOIN-01, JOIN-03, JOIN-17"
+TGNetwork.cpp:1670,role flag read,yes,"JOIN-11, JOIN-16 (host passes the disconnect on)"
+TGNetwork.cpp:1937,role flag read,no,WriteProfile returns unless profiling; set false at l.306 and only script wrapper can set it; no script calls EnableProfiling on TGNetwork
+TGNetwork.cpp:2055,role flag read,no,"Host returns 0, so only the operator screen bad-connection text is held back (MultiplayerGame.cpp 400); local to server machine"
+UtopiaModule.cpp:3700,role flag read,yes,HOST-02 (host listens with no address on its port)
+Bridge/BridgeUtils.py:678,handler,no,single player only: SetupCommunicateHandlers is called only by Maelstrom E3M1/E3M2/E3M4/E3M5 and Episode4
+Bridge/BridgeUtils.py:686,handler,no,single player only: SetupCommunicateHandlers is called only by Maelstrom E3M1/E3M2/E3M4/E3M5 and Episode4
+Bridge/BridgeUtils.py:694,handler,no,single player only: SetupCommunicateHandlers is called only by Maelstrom E3M1/E3M2/E3M4/E3M5 and Episode4
+Bridge/BridgeUtils.py:702,handler,no,single player only: SetupCommunicateHandlers is called only by Maelstrom E3M1/E3M2/E3M4/E3M5 and Episode4
+Bridge/BridgeUtils.py:710,handler,no,single player only: SetupCommunicateHandlers is called only by Maelstrom E3M1/E3M2/E3M4/E3M5 and Episode4
+Bridge/BridgeUtils.py:779,handler,no,"never called: the only calls of SetMenuModal are commented out (E3M1.py:973,999); searched all scripts and rebuilt C++"
+Bridge/BridgeUtils.py:782,handler,no,"never called: the only calls of SetMenuModal are commented out (E3M1.py:973,999); searched all scripts and rebuilt C++"
+Bridge/Characters/Graff.py:102,handler,no,"single player only: Graff is set up by Systems/Starbase12/Starbase12_S.SetupGraffSet; no multiplayer map or Multiplayer/ script loads Starbase 12, and no bridge set exists in multiplayer"
+Bridge/Characters/Graff.py:104,handler,no,"single player only: Graff is set up by Systems/Starbase12/Starbase12_S.SetupGraffSet; no multiplayer map or Multiplayer/ script loads Starbase 12, and no bridge set exists in multiplayer"
+Bridge/Characters/Graff.py:160,handler,no,"single player only: Graff is set up by Systems/Starbase12/Starbase12_S.SetupGraffSet; no multiplayer map or Multiplayer/ script loads Starbase 12, and no bridge set exists in multiplayer"
+Bridge/EngineerCharacterHandlers.py:66,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:67,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:70,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:71,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:74,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:75,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:76,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:77,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:78,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:79,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:82,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:83,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:86,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:87,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:90,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerCharacterHandlers.py:91,handler,no,"never attached in multiplayer: AttachMenuToEngineer runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/EngineerMenuHandlers.py:58,handler,no,client only: mouse pass-through on the local power window; POWER-04
+Bridge/EngineerMenuHandlers.py:77,handler,no,client only: menu button clicks in the local Engineering menu; LAB-06
+Bridge/EngineerMenuHandlers.py:88,role check,no,client only: greys out the Engineering Communicate button on a player screen (the server builds the menu but nobody sees it); LAB-06
+Bridge/EngineerMenuHandlers.py:142,handler,no,"nothing raises it in multiplayer: XO Damage Report is disabled (XOMenuHandlers.py:94-95), no key binding, and the menu has no report button"
+Bridge/EngineerMenuHandlers.py:143,handler,no,Communicate button is disabled in multiplayer (EngineerMenuHandlers.py:88-89)
+Bridge/EngineerMenuHandlers.py:145,handler,no,"client only: Alt+1..8 power keys on the own ship, returns without a player; POWER-04, POWER-06"
+Bridge/EngineerMenuHandlers.py:147,handler,no,"handler is switched off: it only passes the event on and returns (EngineerMenuHandlers.py:175-176, 239-240)"
+Bridge/EngineerMenuHandlers.py:148,handler,no,"handler is switched off: it only passes the event on and returns (EngineerMenuHandlers.py:175-176, 239-240)"
+Bridge/HelmCharacterHandlers.py:57,handler,no,"never attached in multiplayer: AttachMenuToHelm runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/HelmCharacterHandlers.py:58,handler,no,"never attached in multiplayer: AttachMenuToHelm runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/HelmCharacterHandlers.py:59,handler,no,"never attached in multiplayer: AttachMenuToHelm runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/HelmCharacterHandlers.py:60,handler,no,"never attached in multiplayer: AttachMenuToHelm runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/HelmCharacterHandlers.py:61,handler,no,"never attached in multiplayer: AttachMenuToHelm runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/HelmCharacterHandlers.py:66,handler,no,"never attached in multiplayer: AttachMenuToHelm runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/HelmMenuHandlers.py:177,handler,no,"client only: menu button clicks in the local Helm menu; SENSE-07, LAB-06"
+Bridge/HelmMenuHandlers.py:189,handler,no,"client only: ""Entering <system>"" banner for the own ship (hail list upkeep is hidden); returns without a player; no checklist row"
+Bridge/HelmMenuHandlers.py:190,handler,no,"only keeps the Hail list, which is disabled in multiplayer (HelmMenuHandlers.py:235-237); local menu, dedicated server has no player"
+Bridge/HelmMenuHandlers.py:191,handler,no,"only keeps the Hail list, which is disabled in multiplayer (HelmMenuHandlers.py:235-237); local menu, dedicated server has no player"
+Bridge/HelmMenuHandlers.py:192,handler,no,"only keeps the Hail list, which is disabled in multiplayer (HelmMenuHandlers.py:235-237); local menu, dedicated server has no player"
+Bridge/HelmMenuHandlers.py:193,handler,no,"only keeps the Hail list, which is disabled in multiplayer (HelmMenuHandlers.py:235-237); local menu, dedicated server has no player"
+Bridge/HelmMenuHandlers.py:194,handler,no,"only keeps the Hail list, which is disabled in multiplayer (HelmMenuHandlers.py:235-237); local menu, dedicated server has no player"
+Bridge/HelmMenuHandlers.py:235,role check,no,client only: greys out Communicate and Hail on a player screen; LAB-06
+Bridge/HelmMenuHandlers.py:253,handler,no,"client only: Intercept order for the own ship; SENSE-07, MOTION-08"
+Bridge/HelmMenuHandlers.py:254,handler,no,single player only: Dock button is disabled and enabled only by the Starbase 12 system; TRACT-06
+Bridge/HelmMenuHandlers.py:255,handler,no,Hail menu is disabled in multiplayer (HelmMenuHandlers.py:235-237)
+Bridge/HelmMenuHandlers.py:256,handler,no,client only: All Stop order for the own ship; SENSE-07
+Bridge/HelmMenuHandlers.py:257,handler,no,Communicate button is disabled in multiplayer (HelmMenuHandlers.py:235-236)
+Bridge/HelmMenuHandlers.py:261,handler,no,"client only: player pressing the Warp button, returns without a player ship; MOTION-09"
+Bridge/HelmMenuHandlers.py:271,handler,no,client only: rebinds the helm menu to the new own ship (server never sets a player); SPAWN-09
+Bridge/HelmMenuHandlers.py:280,handler,no,"client only: enables Intercept when the own target changes; SENSE-04, SENSE-07"
+Bridge/HelmMenuHandlers.py:281,handler,no,"client only: enables Intercept when the own target changes; SENSE-04, SENSE-07"
+Bridge/HelmMenuHandlers.py:282,handler,no,returns without a bridge set and helm officer (HelmMenuHandlers.py:2661-2669); multiplayer builds neither
+Bridge/HelmMenuHandlers.py:965,handler,no,"client only: rebuilds the Orbit Planet menu for the new own ship; SENSE-07, SPAWN-09"
+Bridge/HelmMenuHandlers.py:975,handler,no,"client only: Orbit Planet order for the own ship; SENSE-07, CONTACT-05"
+Bridge/HelmMenuHandlers.py:977,handler,no,"Nav Points menu stays empty: no multiplayer map makes a nav point (Systems/Multi1-7, Albirea, Poseidon only use SetNavPoint(0); nothing in Multiplayer/)"
+Bridge/HelmMenuHandlers.py:978,handler,no,"only refills the Nav Points menu, empty on every multiplayer map (Systems/Multi1-7, Albirea, Poseidon, Multiplayer/ searched); returns without a player"
+Bridge/HelmMenuHandlers.py:1002,handler,no,"client only: refills orbit and nav menus when the own ship changes set, registered only with a player; SENSE-07"
+Bridge/HelmMenuHandlers.py:1823,handler,no,only feeds the fleet command (Hail) menu: disabled in multiplayer and no commandable ships outside the campaign (AddCommandableShip callers)
+Bridge/HelmMenuHandlers.py:1832,handler,no,only feeds the fleet command (Hail) menu: disabled in multiplayer and no commandable ships outside the campaign (AddCommandableShip callers)
+Bridge/HelmMenuHandlers.py:1835,handler,no,only feeds the fleet command (Hail) menu: disabled in multiplayer and no commandable ships outside the campaign (AddCommandableShip callers)
+Bridge/HelmMenuHandlers.py:1853,handler,no,single player only: fleet command buttons exist only for ships added with AddCommandableShip (Maelstrom missions)
+Bridge/HelmMenuHandlers.py:1999,handler,no,"single player only: fleet command button set-up runs only for commandable ships (AddCommandableShip, Maelstrom missions only)"
+Bridge/HelmMenuHandlers.py:2017,handler,no,"single player only: fleet command button set-up runs only for commandable ships (AddCommandableShip, Maelstrom missions only)"
+Bridge/HelmMenuHandlers.py:2072,handler,no,"single player only: fleet command button set-up runs only for commandable ships (AddCommandableShip, Maelstrom missions only)"
+Bridge/HelmMenuHandlers.py:2090,handler,no,"single player only: fleet command button set-up runs only for commandable ships (AddCommandableShip, Maelstrom missions only)"
+Bridge/HelmMenuHandlers.py:2148,handler,no,"single player only: fleet command button set-up runs only for commandable ships (AddCommandableShip, Maelstrom missions only)"
+Bridge/HelmMenuHandlers.py:2166,handler,no,"single player only: fleet command button set-up runs only for commandable ships (AddCommandableShip, Maelstrom missions only)"
+Bridge/PowerDisplay.py:324,handler,no,client only: rebuilds the power display for the new own ship (server never sets a player); POWER-01
+Bridge/PowerDisplay.py:325,handler,no,only removes the local power display handlers when the pane is deleted; nothing on the server depends on it
+Bridge/PowerDisplay.py:337,handler,no,"client only: ""Tractor: On/Off"" on the own power display, registered only with a player; POWER-01, TRACT-02"
+Bridge/PowerDisplay.py:338,handler,no,"client only: ""Tractor: On/Off"" on the own power display, registered only with a player; POWER-01, TRACT-02"
+Bridge/PowerDisplay.py:340,handler,no,"client only: ""Cloak: On/Off"" on the own power display, registered only with a player; POWER-01, CLOAK-01"
+Bridge/PowerDisplay.py:341,handler,no,"client only: ""Cloak: On/Off"" on the own power display, registered only with a player; POWER-01, CLOAK-01"
+Bridge/ScienceCharacterHandlers.py:59,handler,no,"never attached in multiplayer: AttachMenuToScience runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/ScienceCharacterHandlers.py:60,handler,no,"never attached in multiplayer: AttachMenuToScience runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/ScienceCharacterHandlers.py:61,handler,no,"never attached in multiplayer: AttachMenuToScience runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/ScienceCharacterHandlers.py:68,handler,no,"never attached in multiplayer: AttachMenuToScience runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/ScienceCharacterHandlers.py:71,handler,no,"never attached in multiplayer: AttachMenuToScience runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/ScienceCharacterHandlers.py:72,handler,no,"never attached in multiplayer: AttachMenuToScience runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/ScienceCharacterHandlers.py:73,handler,no,"never attached in multiplayer: AttachMenuToScience runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/ScienceCharacterHandlers.py:74,handler,no,"never attached in multiplayer: AttachMenuToScience runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/ScienceCharacterHandlers.py:75,handler,no,"never attached in multiplayer: AttachMenuToScience runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/ScienceCharacterHandlers.py:76,handler,no,"never attached in multiplayer: AttachMenuToScience runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/ScienceCharacterHandlers.py:79,handler,no,"never attached in multiplayer: AttachMenuToScience runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/ScienceCharacterHandlers.py:80,handler,no,"never attached in multiplayer: AttachMenuToScience runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/ScienceCharacterHandlers.py:86,handler,no,"never attached in multiplayer: AttachMenuToScience runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/ScienceCharacterHandlers.py:109,handler,no,never called in multiplayer: DetachMenuFromScience runs only from AttachMenuToScience (no bridge crew) and MissionLib campaign set-up
+Bridge/ScienceCharacterHandlers.py:110,handler,no,never called in multiplayer: DetachMenuFromScience runs only from AttachMenuToScience (no bridge crew) and MissionLib campaign set-up
+Bridge/ScienceMenuHandlers.py:71,handler,no,"client only: menu button clicks in the local Science menu; SENSE-03, LAB-06"
+Bridge/ScienceMenuHandlers.py:91,handler,no,client only: keeps the local Scan Object list (a server would only edit its unseen menu); SENSE-03
+Bridge/ScienceMenuHandlers.py:92,handler,no,client only: keeps the local Scan Object list (a server would only edit its unseen menu); SENSE-03
+Bridge/ScienceMenuHandlers.py:93,handler,no,client only: keeps the local Scan Object list (a server would only edit its unseen menu); SENSE-03
+Bridge/ScienceMenuHandlers.py:94,handler,no,client only: keeps the local Scan Object list (a server would only edit its unseen menu); SENSE-03
+Bridge/ScienceMenuHandlers.py:95,handler,no,"whole body is behind ""not multiplayer"" (ScienceMenuHandlers.py:521), also for computer ships"
+Bridge/ScienceMenuHandlers.py:96,handler,no,client only: keeps the local Scan Object list (a server would only edit its unseen menu); SENSE-03
+Bridge/ScienceMenuHandlers.py:97,handler,no,client only: keeps the local Scan Object list (a server would only edit its unseen menu); SENSE-03
+Bridge/ScienceMenuHandlers.py:104,role check,no,"client only: greys out Communicate and Launch Probe on a player screen; SENSE-03, LAB-06"
+Bridge/ScienceMenuHandlers.py:122,handler,no,client only: scan orders from the own Science menu; SENSE-03
+Bridge/ScienceMenuHandlers.py:123,handler,no,Launch Probe button is disabled in multiplayer (ScienceMenuHandlers.py:104-106)
+Bridge/ScienceMenuHandlers.py:124,handler,no,Communicate button is disabled in multiplayer (ScienceMenuHandlers.py:104-105)
+Bridge/ScienceMenuHandlers.py:126,handler,no,"client only: rebinds the science menu to the new own ship; SENSE-03, SPAWN-09"
+Bridge/ScienceMenuHandlers.py:133,handler,no,"client only: enables Scan Target when the own target changes; SENSE-03, SENSE-04"
+Bridge/ScienceMenuHandlers.py:134,handler,no,"client only: enables Scan Target when the own target changes; SENSE-03, SENSE-04"
+Bridge/ScienceMenuHandlers.py:521,role check,no,branch is never taken in multiplayer (only re-enables probes when not multiplayer)
+Bridge/TacticalCharacterHandlers.py:53,handler,no,"never attached in multiplayer: AttachMenuToTactical runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/TacticalCharacterHandlers.py:57,handler,no,"never attached in multiplayer: AttachMenuToTactical runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/TacticalCharacterHandlers.py:58,handler,no,"never attached in multiplayer: AttachMenuToTactical runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/TacticalCharacterHandlers.py:59,handler,no,"never attached in multiplayer: AttachMenuToTactical runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/TacticalMenuHandlers.py:278,role check,no,client only: hides the tactical orders pane on a player screen; SENSE-07
+Bridge/TacticalMenuHandlers.py:354,handler,no,client only: menu button clicks in the local Tactical menu; LAB-06
+Bridge/TacticalMenuHandlers.py:385,role check,no,"client only: greys out Communicate, Phasers Only, Manual Aim and Target At Will; LAB-06, SENSE-07"
+Bridge/TacticalMenuHandlers.py:397,handler,no,client only: tactical order events for the own ship (Ctrl+1..4 keys; orders pane hidden); SENSE-07
+Bridge/TacticalMenuHandlers.py:398,handler,no,Manual Aim button is disabled in multiplayer (TacticalMenuHandlers.py:385-389) and only it raises this event
+Bridge/TacticalMenuHandlers.py:399,handler,no,Phasers Only button is disabled in multiplayer (TacticalMenuHandlers.py:385-387)
+Bridge/TacticalMenuHandlers.py:400,handler,no,Target At Will button is disabled in multiplayer (TacticalMenuHandlers.py:385-389)
+Bridge/TacticalMenuHandlers.py:401,handler,no,Communicate button is disabled in multiplayer (TacticalMenuHandlers.py:385-386)
+Bridge/TacticalMenuHandlers.py:404,handler,no,"client only: reacts to the own ship changing target, returns for computer ships and without a player (TacticalMenuHandlers.py:902); SENSE-04"
+Bridge/TacticalMenuHandlers.py:407,handler,no,client only: counts a restored persistent target from the local target list; SENSE-04
+Bridge/TacticalMenuHandlers.py:410,handler,no,client only: rebinds the tactical menu to the new own ship; SPAWN-09
+Bridge/TacticalMenuHandlers.py:422,handler,no,client only: empty/not-loaded torpedo warning sound for the own ship; ORD-03
+Bridge/TacticalMenuHandlers.py:423,handler,no,handler has no effect besides passing the event on (TacticalMenuHandlers.py:2031-2050)
+Bridge/TacticalMenuHandlers.py:600,handler,no,"keyboard navigation of the orders pane, which is hidden in multiplayer (TacticalMenuHandlers.py:278-280)"
+Bridge/TacticalMenuHandlers.py:601,handler,no,"keyboard navigation of the orders pane, which is hidden in multiplayer (TacticalMenuHandlers.py:278-280)"
+Bridge/XOCharacterHandlers.py:52,handler,no,"never attached in multiplayer: AttachMenuToXO runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/XOCharacterHandlers.py:53,handler,no,"never attached in multiplayer: AttachMenuToXO runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/XOCharacterHandlers.py:54,handler,no,"never attached in multiplayer: AttachMenuToXO runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/XOCharacterHandlers.py:55,handler,no,"never attached in multiplayer: AttachMenuToXO runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/XOCharacterHandlers.py:61,handler,no,"never attached in multiplayer: AttachMenuToXO runs from Bridge/Characters/*.py when LoadBridge.Load builds the crew (QuickBattle, tutorials, campaign); nothing in Multiplayer/ or the engine calls it"
+Bridge/XOMenuHandlers.py:60,handler,no,client only: menu button clicks in the local Commander menu; LAB-06
+Bridge/XOMenuHandlers.py:94,role check,no,"client only: greys out Report, Communicate, Objectives, Mission Log and both Contact buttons; LAB-06"
+Bridge/XOMenuHandlers.py:118,handler,no,"client only: alert level chosen for the own ship, returns without a player; SENSE-06"
+Bridge/XOMenuHandlers.py:119,handler,no,Objectives menu is disabled in multiplayer (XOMenuHandlers.py:94-97)
+Bridge/XOMenuHandlers.py:120,handler,no,"Contact Engineering is disabled (XOMenuHandlers.py:90, 100)"
+Bridge/XOMenuHandlers.py:121,handler,no,Communicate button is disabled in multiplayer (XOMenuHandlers.py:94-96)
+Bridge/XOMenuHandlers.py:122,handler,no,"Show Mission Log button is disabled in multiplayer (XOMenuHandlers.py:94, 98) and has no key binding"
+BridgeHandlers.py:77,handler,no,"input handlers of the bridge window, which never gets input in multiplayer: the view cannot be switched to the bridge (TopWindow.cpp ToggleBridgeAndTacticalHandler) and no bridge is built"
+BridgeHandlers.py:79,handler,no,saved games are not part of multiplayer (ET_GAME_SAVED banner)
+BridgeHandlers.py:87,handler,no,"nothing raises ET_INPUT_TOGGLE_CURSOR: searched all scripts, key bindings and rebuilt C++"
+BridgeHandlers.py:250,role check,no,saved games are not part of multiplayer; the guard only blocks quick save/load there
+BridgeHandlers.py:270,role check,no,saved games are not part of multiplayer; the guard only blocks quick save/load there
+MainMenu/KeyboardConfig.py:97,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:98,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:99,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:100,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:101,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:103,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:105,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:106,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:107,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:108,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:110,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:112,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:113,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:114,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:121,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:124,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:534,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/KeyboardConfig.py:537,handler,no,"client only: key configuration pane of the local options menu, needs a person at that screen; no checklist row"
+MainMenu/mainmenu.py:307,handler,no,single player only: CreateTextEntry is used only for the captain name in the New Game pane (mainmenu.py:2311)
+MainMenu/mainmenu.py:619,handler,yes,CONTACT-01; TX-0x16 Registers ToggleCollisions; button is disabled only for non-hosts (l.3091) and the engine host arm changes the rule and tells players (ProximityManager.cpp 1325)
+MainMenu/mainmenu.py:622,handler,no,single player only: starts campaign E1M1
+MainMenu/mainmenu.py:627,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:628,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:630,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:631,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:632,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:633,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:634,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:636,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:637,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:638,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:639,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:641,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:642,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:643,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:644,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:645,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:647,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:648,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:649,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:650,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:652,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:653,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:654,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:655,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:656,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:658,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:659,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:660,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:661,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:662,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:663,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:665,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:666,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:668,handler,no,single player only: test-menu launch of campaign and custom missions (GetTestMenuState >= 2)
+MainMenu/mainmenu.py:670,handler,no,"client only: random decoration text on the open menu; a dedicated server closes the options window at start (MultiplayerWindow.cpp:497-499), which kills the timer; no checklist row"
+MainMenu/mainmenu.py:672,handler,no,client only: rebuilds the local interface after a resolution change; no checklist row
+MainMenu/mainmenu.py:674,handler,no,client only: rebuilds the local interface after a resolution change; no checklist row
+MainMenu/mainmenu.py:678,handler,no,saved games are not part of multiplayer
+MainMenu/mainmenu.py:782,handler,no,"opening movies at program start, before any multiplayer game"
+MainMenu/mainmenu.py:1643,handler,no,client only: keyboard navigation of the local main menu buttons; no checklist row
+MainMenu/mainmenu.py:2291,handler,no,single player only: captain name in the New Game pane
+MainMenu/mainmenu.py:2672,handler,no,"client only: local settings pane (reached through Main Menu from the multiplayer screen), needs a person at that screen; LAB-06"
+MainMenu/mainmenu.py:2673,handler,no,"client only: local settings pane (reached through Main Menu from the multiplayer screen), needs a person at that screen; LAB-06"
+MainMenu/mainmenu.py:2674,handler,no,"client only: local settings pane (reached through Main Menu from the multiplayer screen), needs a person at that screen; LAB-06"
+MainMenu/mainmenu.py:2675,handler,no,"client only: local settings pane (reached through Main Menu from the multiplayer screen), needs a person at that screen; LAB-06"
+MainMenu/mainmenu.py:2676,handler,no,"client only: local settings pane (reached through Main Menu from the multiplayer screen), needs a person at that screen; LAB-06"
+MainMenu/mainmenu.py:2683,handler,no,"client only: local settings pane (reached through Main Menu from the multiplayer screen), needs a person at that screen; LAB-06"
+MainMenu/mainmenu.py:3091,role check,no,"client only: greys out the Collisions setting for joining clients (not taken on the host); CONTACT-01, TX-0x16"
+MainMenu/mainmenu.py:4741,handler,no,client only: keyboard handling of the local credits screen; no checklist row
+MainMenu/mainmenu.py:6208,timer,no,client only: timer for menu decoration text; a dedicated server closes the options window at start (MultiplayerWindow.cpp:497-499) and the timer is killed (mainmenu.py:4431); no checklist row
+MainMenu/mainmenu.py:6221,role check,no,"client only: in multiplayer Quick Battle starts without the ""quit game?"" question, leaving the match; JOIN-11 (departure only)"
+MainMenu/mainmenu.py:6250,role check,no,"client only: in multiplayer Start New Game goes ahead without the ""quit game?"" question, leaving the match; JOIN-11 (departure only)"
+QuickBattle/QuickBattle.py:772,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1051,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1052,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1053,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1146,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1147,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1148,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1149,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1150,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1151,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1152,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1153,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1154,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1155,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1156,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1157,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1158,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1159,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1160,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1161,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1162,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1163,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1164,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:1165,handler,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"
+QuickBattle/QuickBattle.py:3309,timer,no,"single player only: Quick Battle, started only from mainmenu.py:6219-6244; no Multiplayer/ script imports it"

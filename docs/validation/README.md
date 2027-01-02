@@ -149,9 +149,11 @@ The text says what was wrong in the past tense once it is fixed, and what is sti
 
 ## The reference pilot
 
-**2 January 2027:** nine closed checks wait for a pilot's proof (their text says which pilot); forensics is proving
-`347f5f79d2a5`, `2422efa5d481` and `734562615f8c`; CLOAK-08, END-16 and POWER-02 are flown anew. The proofs are in
+**2 January 2027:** three closed checks wait (their text says which pilot): CLOAK-08, END-16 and POWER-02 flew pilots
+with no proof and are flown anew. The proofs are in
 [pilot-proofs.md](pilot-proofs.md). A second reading of a closure also names the pilot's digest and where its proof is.
+
+**Lost lines:** a run whose record has a gap in its line numbers inside a judged step does not count (2 January 2027).
 
 The pilot and clock helper that originals are flown with change only after a proof against
 the originals on disk. 29 Dec: pilot `2c7f5ce82c46` with helper `e14a807ebcf1`, 3 originals

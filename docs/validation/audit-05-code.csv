@@ -1,0 +1,1009 @@
+file:line,kind,reachable,row or reason
+AsteroidField.cpp:311,broadcast handler,yes,"CONTACT-07, MAP-Multi7 (Multi7 places asteroid fields)"
+AsteroidField.cpp:312,broadcast handler,yes,"CONTACT-07, MAP-Multi7 (Multi7 places asteroid fields)"
+AsteroidField.cpp:403,handler table,yes,"CONTACT-07, MAP-Multi7 (Multi7 places asteroid fields)"
+AsteroidField.cpp:404,handler table,yes,"CONTACT-07, MAP-Multi7 (Multi7 places asteroid fields)"
+AsteroidField.cpp:405,handler table,yes,"CONTACT-07, MAP-Multi7 (Multi7 places asteroid fields)"
+AsteroidField.cpp:406,handler table,yes,"CONTACT-07, MAP-Multi7 (Multi7 places asteroid fields)"
+AsteroidField.cpp:407,handler table,yes,"CONTACT-07, MAP-Multi7 (Multi7 places asteroid fields)"
+ChatObjectClass.cpp:222,broadcast handler,no,No ChatObjectClass is ever made: only App.py and the SWIG wrapper name Create (all scripts and Systems maps searched); the class factory serves saved games; MODE-10 chat is script messages 0x2C/0x2D
+ChatObjectClass.cpp:223,broadcast handler,no,No ChatObjectClass is ever made: only App.py and the SWIG wrapper name Create (all scripts and Systems maps searched); the class factory serves saved games; MODE-10 chat is script messages 0x2C/0x2D
+ChatObjectClass.cpp:224,broadcast handler,no,No ChatObjectClass is ever made: only App.py and the SWIG wrapper name Create (all scripts and Systems maps searched); the class factory serves saved games; MODE-10 chat is script messages 0x2C/0x2D
+ChatObjectClass.cpp:339,handler table,no,No ChatObjectClass is ever made: only App.py and the SWIG wrapper name Create (all scripts and Systems maps searched); the class factory serves saved games; MODE-10 chat is script messages 0x2C/0x2D
+ChatObjectClass.cpp:340,handler table,no,No ChatObjectClass is ever made: only App.py and the SWIG wrapper name Create (all scripts and Systems maps searched); the class factory serves saved games; MODE-10 chat is script messages 0x2C/0x2D
+ChatObjectClass.cpp:341,handler table,no,No ChatObjectClass is ever made: only App.py and the SWIG wrapper name Create (all scripts and Systems maps searched); the class factory serves saved games; MODE-10 chat is script messages 0x2C/0x2D
+ChatObjectClass.cpp:411,role guard,no,No ChatObjectClass is ever made: only App.py and the SWIG wrapper name Create (all scripts and Systems maps searched); the class factory serves saved games; MODE-10 chat is script messages 0x2C/0x2D
+CloakingSubsystem.cpp:254,role guard,yes,CLOAK-06
+CloakingSubsystem.cpp:331,handler table,yes,"RX-START_CLOAKING, RX-STOP_CLOAKING"
+CloakingSubsystem.cpp:332,handler table,yes,"RX-START_CLOAKING, RX-STOP_CLOAKING"
+CloakingSubsystem.cpp:892,timer,yes,CLOAK-03 (shields come back after a delay)
+CloakingSubsystem.cpp:895,timer,yes,CLOAK-03 (shields come back after a delay)
+DamageableObject.cpp:374,handler table,yes,"END-02, END-03 (the removal check is called from here directly)"
+DamageableObject.cpp:375,handler table,yes,CONTACT-03
+DamageableObject.cpp:376,handler table,no,"In multiplayer DeadObjectRemovalCheck keeps nothing and sets delete-me, so the stand-in, its timer and the hulk event are never made (the direct call of the check is the behaviour, not these bindings or timers)"
+DamageableObject.cpp:377,handler table,no,"In multiplayer DeadObjectRemovalCheck keeps nothing and sets delete-me, so the stand-in, its timer and the hulk event are never made (the direct call of the check is the behaviour, not these bindings or timers)"
+DamageableObject.cpp:451,role guard,yes,SPAWN-02 (property set kept per object in multiplayer)
+DamageableObject.cpp:555,timer,no,"In multiplayer DeadObjectRemovalCheck keeps nothing and sets delete-me, so the stand-in, its timer and the hulk event are never made (the direct call of the check is the behaviour, not these bindings or timers)"
+DamageableObject.cpp:734,role guard,yes,DAMAGE-05 (no pieces break off in multiplayer)
+DamageableObject.cpp:911,role guard,no,single player only: pieces break off only outside multiplayer
+DamageableObject.cpp:1079,timer,no,"In multiplayer DeadObjectRemovalCheck keeps nothing and sets delete-me, so the stand-in, its timer and the hulk event are never made (the direct call of the check is the behaviour, not these bindings or timers)"
+DamageableObject.cpp:1085,timer,no,"In multiplayer DeadObjectRemovalCheck keeps nothing and sets delete-me, so the stand-in, its timer and the hulk event are never made (the direct call of the check is the behaviour, not these bindings or timers)"
+DamageableObject.cpp:1110,role guard,no,single player only: the branch a multiplayer game never takes
+DamageableObject.cpp:1431,role guard,no,single player only: staged redraw of damage
+DamageableObject.cpp:1871,role guard,yes,"END-02, END-04 (the host names the firing player)"
+Game.cpp:515,role guard,no,"single player only: branch a multiplayer game never takes (cursor, loading film)"
+Game.cpp:788,role guard,no,single player only: difficulty is set only outside multiplayer
+Game.cpp:802,role guard,no,single player only: difficulty is set only outside multiplayer
+Game.cpp:973,handler table,no,"follows the own ship, which a dedicated server does not have"
+Game.cpp:974,handler table,no,"follows the own ship, which a dedicated server does not have"
+Game.cpp:975,handler table,yes,double: registers handler names only; each behaviour is judged at its own registration
+Game.cpp:976,handler table,yes,double: registers handler names only; each behaviour is judged at its own registration
+Game.cpp:977,handler table,yes,double: registers handler names only; each behaviour is judged at its own registration
+Game.cpp:978,handler table,no,registers only handlers for the own ship and single player (Mission.cpp:385-388)
+Game.cpp:994,handler table,yes,double: registers handler names only
+Game.cpp:995,handler table,no,registers only handlers for the own ship and single player
+Game.cpp:1021,broadcast handler,no,local: set up only for the ship of the player at that machine; a dedicated server has none
+Game.cpp:1311,role guard,no,single player only: puts the player on the bridge
+GameSpy.cpp:221,broadcast handler,yes,HOST-05
+GameSpy.cpp:397,handler table,no,nothing posts ET_SET_GAME_MODE; the mode is set by a direct call
+GameSpy.cpp:398,handler table,yes,HOST-05
+GameSpy.cpp:570,role guard,no,listen server only (host that is also a client)
+GameSpy.cpp:601,role guard,yes,HOST-06
+Mission.cpp:385,handler table,no,single player only: see Mission.cpp:806
+Mission.cpp:386,handler table,no,local: set up only for the ship of the player at that machine; a dedicated server has none
+Mission.cpp:387,handler table,no,local: sound regions of the own ship
+Mission.cpp:388,handler table,no,local: sound regions of the own ship
+Mission.cpp:422,role guard,no,single player only
+Mission.cpp:435,broadcast handler,no,local: set up only for the ship of the player at that machine; a dedicated server has none
+Mission.cpp:446,role guard,no,single player only
+Mission.cpp:741,broadcast handler,no,local: sound regions of the own ship
+Mission.cpp:742,broadcast handler,no,local: sound regions of the own ship
+Mission.cpp:805,role guard,no,single player only
+Mission.cpp:806,broadcast handler,no,single player only
+MultiplayerWindow.cpp:392,broadcast handler,yes,"JOIN-01, JOIN-12"
+MultiplayerWindow.cpp:393,broadcast handler,yes,"JOIN-01, TX-0x01"
+MultiplayerWindow.cpp:394,broadcast handler,no,The host network only disconnects when the operator ends or replaces it (the timeout arm of TGNetwork::Update is the client one); the handler is then a local dialog or status line
+MultiplayerWindow.cpp:404,handler table,yes,HOST-01
+MultiplayerWindow.cpp:405,handler table,yes,"JOIN-01, JOIN-12"
+MultiplayerWindow.cpp:406,handler table,yes,"JOIN-01, TX-0x01"
+MultiplayerWindow.cpp:407,handler table,no,The host network only disconnects when the operator ends or replaces it (the timeout arm of TGNetwork::Update is the client one); the handler is then a local dialog or status line
+MultiplayerWindow.cpp:408,handler table,yes,MODE-01
+MultiplayerWindow.cpp:409,handler table,no,client side: the server list on a joining player's screen
+MultiplayerWindow.cpp:410,handler table,no,client side: the server list on a joining player's screen
+MultiplayerWindow.cpp:411,handler table,no,client side: the server list on a joining player's screen
+MultiplayerWindow.cpp:412,handler table,yes,"JOIN-16, HOST-12"
+MultiplayerWindow.cpp:481,role guard,no,client only (not the host): remembers the chosen server
+MultiplayerWindow.cpp:513,role guard,yes,HOST-06 (a dedicated host plays under a fixed name)
+MultiplayerWindow.cpp:515,role guard,yes,HOST-06 (a dedicated host plays under a fixed name)
+MultiplayerWindow.cpp:682,role guard,yes,"JOIN-01, JOIN-15, HOST-07"
+MultiplayerWindow.cpp:716,role guard,yes,"JOIN-01, TX-0x01"
+MultiplayerWindow.cpp:1173,role guard,yes,"JOIN-16, HOST-12, TX-0x04"
+Nebula.cpp:850,role guard,yes,CONTACT-06 The guard lets the host through: the dedicated server does all nebula damage and clients do none
+PhaserBank.cpp:1195,role guard,yes,"BEAM-04 (a bank recharges 1.25 times faster on a machine whose player is not on that ship, a dedicated host for every ship; ours: BC_RECHARGE_FACTOR)"
+PhaserSystem.cpp:289,handler table,yes,"RX-START_FIRING, RX-STOP_FIRING"
+PhaserSystem.cpp:290,handler table,yes,"RX-START_FIRING, RX-STOP_FIRING"
+PhaserSystem.cpp:291,handler table,yes,RX-STOP_FIRING_AT_TARGET
+PhaserSystem.cpp:292,handler table,yes,"BEAM-01, RX-SET_PHASER_LEVEL"
+PhaserSystem.cpp:293,handler table,yes,double: registers the banks' handler names
+PhaserSystem.cpp:309,handler table,yes,double: registers the banks' handler names
+PhaserSystem.cpp:323,role guard,yes,TX-0x07
+PhaserSystem.cpp:343,role guard,yes,TX-0x08
+PhaserSystem.cpp:395,role guard,yes,TX-0x09
+PhysicsObjectClass.cpp:444,role guard,yes,"SPAWN-02, TX-0x02"
+PhysicsObjectClass.cpp:460,role guard,yes,"SPAWN-02, TX-0x02"
+PhysicsObjectClass.cpp:976,handler table,yes,END-03
+PhysicsObjectClass.cpp:977,handler table,yes,END-02
+PhysicsObjectClass.cpp:978,handler table,yes,MODE-05 (the AI of a computer ship or starbase)
+PhysicsObjectClass.cpp:1350,role guard,yes,"VIEW-01, VIEW-02, VIEW-03"
+PhysicsObjectClass.cpp:1352,role guard,yes,"VIEW-01, VIEW-02, VIEW-03"
+PhysicsObjectClass.cpp:1404,role guard,yes,"VIEW-01, VIEW-02, VIEW-03"
+PhysicsObjectClass.cpp:1475,role guard,no,the branch for a machine that is not the host
+Planet.cpp:311,handler table,yes,CONTACT-05
+PowerSubsystem.cpp:410,role guard,yes,POWER-01 The guard lets the host through: only the host adds battery power in multiplayer
+PowerSubsystem.cpp:464,role guard,yes,"POWER-01, POWER-02"
+PowerSubsystem.cpp:466,role guard,yes,"POWER-01, POWER-02"
+PowerSubsystem.cpp:528,role guard,yes,"POWER-01, POWER-02"
+PowerSubsystem.cpp:530,role guard,yes,"POWER-01, POWER-02"
+PowerSubsystem.cpp:581,role guard,yes,"POWER-01, POWER-02"
+PowerSubsystem.cpp:583,role guard,yes,"POWER-01, POWER-02"
+PowerSubsystem.cpp:813,role guard,yes,POWER-03
+PoweredSubsystem.cpp:421,role guard,yes,"TX-0x0A, POWER-05"
+PoweredSubsystem.cpp:449,role guard,yes,"TX-0x0A, POWER-05"
+PoweredSubsystem.cpp:465,handler table,yes,RX-SUBSYSTEM_STATE_CHANGED
+ProximityManager.cpp:854,role guard,yes,CONTACT-01
+ProximityManager.cpp:1327,role guard,yes,"CONTACT-01, TX-0x16"
+PulseWeapon.cpp:561,role guard,yes,TX-0x1A
+PulseWeapon.cpp:607,role guard,yes,TX-0x1A
+PulseWeapon.cpp:763,role guard,yes,END-04 (the shot carries its firing player)
+PulseWeapon.cpp:824,role guard,yes,END-04 (the shot carries its firing player)
+PulseWeapon.cpp:903,role guard,yes,TX-0x1A
+RepairSubsystem.cpp:301,broadcast handler,yes,"REPAIR-01, REPAIR-02, REPAIR-05"
+RepairSubsystem.cpp:302,broadcast handler,yes,"REPAIR-01, REPAIR-02, REPAIR-05"
+RepairSubsystem.cpp:303,broadcast handler,no,"HandleSubsystemRebuilt acts only when there is a current player, which a dedicated server never has"
+RepairSubsystem.cpp:304,broadcast handler,yes,"REPAIR-01, REPAIR-02, REPAIR-05"
+RepairSubsystem.cpp:324,role guard,yes,REPAIR-01 (only the host repairs)
+RepairSubsystem.cpp:487,role guard,yes,"TX-0x0B, RX-ADD_TO_REPAIR_LIST"
+RepairSubsystem.cpp:572,role guard,no,client only (not the host): adds the reported system to its own list (TX-0x0B on the receiving client)
+RepairSubsystem.cpp:647,handler table,yes,REPAIR-01
+RepairSubsystem.cpp:648,handler table,yes,REPAIR-02
+RepairSubsystem.cpp:649,handler table,no,"HandleSubsystemRebuilt acts only when there is a current player, which a dedicated server never has"
+RepairSubsystem.cpp:650,handler table,yes,REPAIR-05
+RepairSubsystem.cpp:651,handler table,yes,REPAIR-03
+RepairSubsystem.cpp:652,handler table,no,HandleAddToRepairList acts only when the machine is not the host
+RepairSubsystem.cpp:653,handler table,no,local: the repair pane of the own ship
+RepairSubsystem.cpp:668,broadcast handler,no,local: the repair pane of the own ship
+SensorSubsystem.cpp:305,timer,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:318,handler table,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:319,handler table,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:320,handler table,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:321,handler table,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:322,handler table,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:323,handler table,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:336,broadcast handler,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:776,broadcast handler,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:777,broadcast handler,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:778,broadcast handler,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:779,broadcast handler,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:786,timer,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:790,timer,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:891,timer,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:895,timer,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:1189,timer,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:1198,timer,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:1247,timer,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:1267,timer,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SensorSubsystem.cpp:1340,timer,no,"local: sensor contacts and identification run for the ship of the player at that machine (client side: SENSE-01, SENSE-02)"
+SetManager.cpp:398,role guard,no,single player only: the branch a multiplayer game never takes
+ShieldClass.cpp:300,handler table,yes,SHIELD-05
+ShipClass.cpp:574,handler table,yes,"END-02, SHIELD-01"
+ShipClass.cpp:575,handler table,no,"ET_SET_ALERT_LEVEL is posted only by bridge menus, key bindings and campaign or QuickBattle scripts, and is not forwarded; no multiplayer script posts it"
+ShipClass.cpp:576,handler table,yes,MODE-05 (a computer ship or starbase whose AI ends or sleeps)
+ShipClass.cpp:577,handler table,yes,TRACT-08
+ShipClass.cpp:578,handler table,yes,TRACT-08
+ShipClass.cpp:579,handler table,no,Nothing in the C++ or scripts posts ET_SET_TARGET; scripts only add instance handlers for it
+ShipClass.cpp:580,handler table,yes,"CONTACT-03, RX-CLIENT_COLLISION"
+ShipClass.cpp:581,handler table,yes,"CONTACT-03, RX-CLIENT_COLLISION"
+ShipClass.cpp:582,handler table,yes,"CONTACT-05 (planets in Multi2, Multi4, Multi7)"
+ShipClass.cpp:583,handler table,yes,"MOTION-09, RX-START_WARP"
+ShipClass.cpp:584,handler table,yes,"CONTACT-05, CONTACT-06"
+ShipClass.cpp:585,handler table,yes,"END-02, TX-0x14"
+ShipClass.cpp:587,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:588,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:589,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:590,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:591,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:592,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:593,handler table,no,"Registers only SensorSubsystem bindings, all of which need a local player (both readers say no at each of those lines)"
+ShipClass.cpp:594,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:623,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:624,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:625,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:626,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:627,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:628,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:629,handler table,no,"Registers only SensorSubsystem bindings, all of which need a local player (both readers say no at each of those lines)"
+ShipClass.cpp:630,handler table,yes,double: registers the subsystems' handler names; judged at each class
+ShipClass.cpp:631,role guard,no,client only: registers client handlers
+ShipClass.cpp:1691,role guard,yes,"MOTION-09 C++ calls it too: WarpEngineSubsystem::TransitionToState makes a warping ship invincible, and the host runs the warp of a captain (ShipClass::StartWarpHandler); the guard lets the host through"
+ShipClass.cpp:1709,role guard,no,SetHurtable has no C++ caller and no multiplayer script calls it; only Maelstrom campaign scripts do
+ShipClass.cpp:1748,role guard,yes,END-05
+ShipClass.cpp:2223,role guard,yes,"SHIELD-02, END-02 (only the host applies a hit's damage)"
+ShipClass.cpp:2230,role guard,yes,"SHIELD-02, END-02 (only the host applies a hit's damage)"
+ShipClass.cpp:2501,role guard,no,"only for the own ship, which a dedicated server does not have"
+ShipClass.cpp:2536,role guard,yes,CONTACT-03 RX-CLIENT_COLLISION The guard sends multiplayer to the player-ship collision logic the host runs
+ShipClass.cpp:2556,role guard,yes,"CONTACT-03, RX-CLIENT_COLLISION"
+ShipClass.cpp:2589,role guard,yes,CONTACT-02 The guard lets the host through: only the host applies collision damage
+ShipClass.cpp:2603,role guard,no,single player only
+ShipClass.cpp:2606,role guard,no,single player only
+ShipClass.cpp:2635,role guard,yes,CONTACT-05
+ShipClass.cpp:2708,role guard,yes,"END-02, END-04 (who is credited)"
+ShipClass.cpp:2709,role guard,yes,"END-02, END-04 (who is credited)"
+ShipClass.cpp:2725,role guard,yes,"END-02, END-04 (who is credited)"
+ShipClass.cpp:3470,role guard,no,the branch for a machine that is not the host
+ShipClass.cpp:3473,role guard,yes,TX-0x1C
+ShipClass.cpp:3563,role guard,yes,TX-0x1C
+ShipClass.cpp:3712,role guard,yes,JOIN-14 (the host boots a ship whose subsystem sum differs)
+ShipClass.cpp:3893,role guard,no,"the atmosphere picture, on a client or in single player only"
+ShipClass.cpp:3914,role guard,yes,"CONTACT-05, CONTACT-06"
+ShipSubsystem.cpp:301,role guard,yes,"SPAWN-02, TX-0x02"
+TGNetworkModule.cpp:193,handler table,yes,double: module set-up registers handler names; each behaviour has its own site
+TGNetworkModule.cpp:205,handler table,yes,double: module set-up registers handler names; each behaviour has its own site
+TGNetworkModule.cpp:276,handler table,yes,double: module set-up registers handler names; each behaviour has its own site
+TGWinsockNetwork.cpp:206,role guard,yes,"HOST-02, NET-01"
+TGWinsockNetwork.cpp:457,role guard,yes,"HOST-02, NET-01"
+Torpedo.cpp:343,handler table,yes,"ORD-04, ORD-05"
+Torpedo.cpp:385,timer,yes,"ORD-04, ORD-05"
+Torpedo.cpp:388,timer,yes,"ORD-04, ORD-05"
+Torpedo.cpp:1090,timer,yes,SPAWN-04 (homing restored on a joiner's copy)
+Torpedo.cpp:1093,timer,yes,SPAWN-04 (homing restored on a joiner's copy)
+TorpedoSystem.cpp:301,handler table,yes,double: registers the tubes' handler names
+TorpedoSystem.cpp:302,handler table,yes,"ORD-01, RX-TORPEDO_TYPE_CHANGED"
+TorpedoSystem.cpp:312,handler table,yes,double: registers the tubes' handlers
+TorpedoSystem.cpp:392,role guard,no,"needs an own ship (Game::GetCurrentPlayer), which a dedicated server does not have"
+TorpedoSystem.cpp:393,role guard,no,"needs an own ship (Game::GetCurrentPlayer), which a dedicated server does not have"
+TorpedoTube.cpp:505,role guard,yes,TX-0x19
+TorpedoTube.cpp:553,role guard,yes,TX-0x19
+TorpedoTube.cpp:610,role guard,yes,TX-0x19
+TorpedoTube.cpp:641,role guard,no,single player only: difficulty multiplier
+TorpedoTube.cpp:661,role guard,yes,"MODE-06 END-02 Computer ships (Mission5 starbase) fire through CreateTorpedo on the host; in multiplayer the guard withholds the object-ID owner, so their torpedo gets no player ID"
+TractorBeamSystem.cpp:296,handler table,yes,"RX-START_FIRING, RX-STOP_FIRING"
+TractorBeamSystem.cpp:297,handler table,yes,"RX-START_FIRING, RX-STOP_FIRING"
+TractorBeamSystem.cpp:298,handler table,yes,RX-STOP_FIRING_AT_TARGET
+TractorBeamSystem.cpp:436,role guard,yes,TX-0x07
+TractorBeamSystem.cpp:457,role guard,yes,TX-0x08
+TractorBeamSystem.cpp:480,role guard,yes,TX-0x09
+WarpEngineSubsystem.cpp:347,role guard,yes,MOTION-09
+WarpEngineSubsystem.cpp:366,role guard,yes,MOTION-09
+WarpEngineSubsystem.cpp:567,role guard,yes,MOTION-09
+WarpEngineSubsystem.cpp:603,handler table,yes,MOTION-08
+WeaponSystem.cpp:296,broadcast handler,yes,"ORD-06, FIRE-05 (target leaves the set)"
+WeaponSystem.cpp:371,handler table,yes,"ORD-06, FIRE-05 (target leaves the set)"
+WeaponSystem.cpp:372,handler table,yes,double: registers phaser and tractor handler names
+WeaponSystem.cpp:373,handler table,yes,double: registers phaser and tractor handler names
+WeaponSystem.cpp:386,handler table,yes,double: registers phaser and tractor handler names
+WeaponSystem.cpp:387,handler table,yes,double: registers phaser and tractor handler names
+MultiplayerGame.cpp:291,broadcast handler,yes,"RX-CLIENT_READY, RX-SHIP_UPDATE, RX-CREATE_PLAYER_OBJECT"
+MultiplayerGame.cpp:292,broadcast handler,no,DisconnectHandler and ExitedWarpHandler have empty bodies
+MultiplayerGame.cpp:293,broadcast handler,yes,"JOIN-01, JOIN-02, JOIN-09"
+MultiplayerGame.cpp:294,broadcast handler,yes,"JOIN-11, JOIN-12, END-06"
+MultiplayerGame.cpp:295,broadcast handler,yes,"SPAWN-08, SPAWN-02"
+MultiplayerGame.cpp:297,role guard,yes,"COLLIDE rows (collision setting taken over), NET groups ""NoMe""/""Forward"" (relay rows), host-only event handlers"
+MultiplayerGame.cpp:308,broadcast handler,yes,"TX-0x06, REPAIR-05"
+MultiplayerGame.cpp:309,broadcast handler,yes,"TX-0x06, REPAIR-05"
+MultiplayerGame.cpp:310,broadcast handler,yes,"TX-0x06, REPAIR-05"
+MultiplayerGame.cpp:311,broadcast handler,yes,JOIN-05
+MultiplayerGame.cpp:312,broadcast handler,yes,JOIN-06
+MultiplayerGame.cpp:313,broadcast handler,yes,"JOIN-04, JOIN-07, TX-0x00, TX-0x01"
+MultiplayerGame.cpp:314,broadcast handler,yes,"TX-0x1D, TX-0x1F, SPAWN-06"
+MultiplayerGame.cpp:315,broadcast handler,no,DisconnectHandler and ExitedWarpHandler have empty bodies
+MultiplayerGame.cpp:318,broadcast handler,yes,"END-02, TX-0x06"
+MultiplayerGame.cpp:319,broadcast handler,yes,"JOIN-10, TX-0x17"
+MultiplayerGame.cpp:320,broadcast handler,yes,"RX-START_FIRING, TX-0x07"
+MultiplayerGame.cpp:321,broadcast handler,yes,"RX-STOP_FIRING, TX-0x08"
+MultiplayerGame.cpp:322,broadcast handler,yes,"RX-STOP_FIRING_AT_TARGET, TX-0x09"
+MultiplayerGame.cpp:323,broadcast handler,yes,"RX-SUBSYSTEM_STATE_CHANGED, TX-0x0A"
+MultiplayerGame.cpp:324,broadcast handler,no,"attached, but acts only on the local player ship, which a dedicated server has none of"
+MultiplayerGame.cpp:325,broadcast handler,no,"attached, but acts only on the local player ship, which a dedicated server has none of"
+MultiplayerGame.cpp:326,broadcast handler,no,"ET_START/STOP_CLOAKING_NOTIFY is posted nowhere (C++, scripts and maps searched)"
+MultiplayerGame.cpp:327,broadcast handler,no,"ET_START/STOP_CLOAKING_NOTIFY is posted nowhere (C++, scripts and maps searched)"
+MultiplayerGame.cpp:328,broadcast handler,yes,SPAWN-10 (kept with WarpSequence.cpp:640/643)
+MultiplayerGame.cpp:329,broadcast handler,no,TorpedoSystem posts the notify only when there is a current player (player != NULL)
+MultiplayerGame.cpp:330,role guard,no,client only: the branch needs a machine that is not the host
+MultiplayerGame.cpp:331,broadcast handler,no,attached only where the machine is not the host
+MultiplayerGame.cpp:336,role guard,no,needs a host that also plays
+MultiplayerGame.cpp:354,role guard,yes,"local: tells the window whether the host is on a modem; a window setting, nothing sent"
+MultiplayerGame.cpp:367,role guard,yes,local: removes the two net groups when the game object is destroyed
+MultiplayerGame.cpp:421,role guard,yes,"VIEW-01, VIEW-02"
+MultiplayerGame.cpp:490,handler table,yes,"RX-CLIENT_READY, RX-SHIP_UPDATE, RX-CREATE_PLAYER_OBJECT"
+MultiplayerGame.cpp:491,handler table,no,DisconnectHandler and ExitedWarpHandler have empty bodies
+MultiplayerGame.cpp:492,handler table,yes,"JOIN-01, JOIN-02, JOIN-09"
+MultiplayerGame.cpp:493,handler table,yes,JOIN-05
+MultiplayerGame.cpp:494,handler table,yes,JOIN-06
+MultiplayerGame.cpp:495,handler table,yes,"JOIN-11, JOIN-12, END-06"
+MultiplayerGame.cpp:496,handler table,yes,"SPAWN-08, SPAWN-02"
+MultiplayerGame.cpp:497,handler table,yes,"TX-0x06, REPAIR-05"
+MultiplayerGame.cpp:498,handler table,yes,"RX-START_FIRING, TX-0x07"
+MultiplayerGame.cpp:499,handler table,yes,"RX-STOP_FIRING, TX-0x08"
+MultiplayerGame.cpp:500,handler table,yes,"RX-STOP_FIRING_AT_TARGET, TX-0x09"
+MultiplayerGame.cpp:501,handler table,yes,"RX-SUBSYSTEM_STATE_CHANGED, TX-0x0A"
+MultiplayerGame.cpp:502,handler table,no,"name registered, never attached to an event or object (no Add... call in C++, none in the scripts)"
+MultiplayerGame.cpp:503,handler table,no,"name registered, never attached to an event or object (no Add... call in C++, none in the scripts)"
+MultiplayerGame.cpp:504,handler table,no,"attached, but acts only on the local player ship, which a dedicated server has none of"
+MultiplayerGame.cpp:505,handler table,no,"name registered, never attached to an event or object (no Add... call in C++, none in the scripts)"
+MultiplayerGame.cpp:506,handler table,no,attached only where the machine is not the host
+MultiplayerGame.cpp:507,handler table,no,"ET_START/STOP_CLOAKING_NOTIFY is posted nowhere (C++, scripts and maps searched)"
+MultiplayerGame.cpp:508,handler table,no,"ET_START/STOP_CLOAKING_NOTIFY is posted nowhere (C++, scripts and maps searched)"
+MultiplayerGame.cpp:509,handler table,yes,"JOIN-04, JOIN-07, TX-0x00, TX-0x01"
+MultiplayerGame.cpp:510,handler table,no,"attached to the class, but nothing in C++ or the scripts posts ET_KILL_GAME"
+MultiplayerGame.cpp:511,handler table,yes,SPAWN-10 (kept with WarpSequence.cpp:640/643)
+MultiplayerGame.cpp:512,handler table,no,"attached, but acts only on the local player ship, which a dedicated server has none of"
+MultiplayerGame.cpp:513,handler table,yes,"JOIN-10, TX-0x17"
+MultiplayerGame.cpp:514,handler table,yes,"END-02, TX-0x06"
+MultiplayerGame.cpp:515,handler table,yes,"TX-0x1D, TX-0x1F, SPAWN-06"
+MultiplayerGame.cpp:516,handler table,no,DisconnectHandler and ExitedWarpHandler have empty bodies
+MultiplayerGame.cpp:517,handler table,no,TorpedoSystem posts the notify only when there is a current player (player != NULL)
+MultiplayerGame.cpp:518,handler table,yes,JOIN-09
+MultiplayerGame.cpp:681,role guard,yes,"RX-CREATE_OBJECT, RX-CREATE_PLAYER_OBJECT, SPAWN-02"
+MultiplayerGame.cpp:696,role guard,yes,SPAWN-02 (the else arm: the host gives the ship the network AI); the IsClient arm needs a host that plays
+MultiplayerGame.cpp:760,role guard,yes,"RX-CREATE_TORP, SPAWN-04"
+MultiplayerGame.cpp:828,role guard,yes,"RX-CREATE_PULSE, ORD-08"
+MultiplayerGame.cpp:880,role guard,yes,event relay rows RX-START_FIRING ... RX-SET_PHASER_LEVEL
+MultiplayerGame.cpp:984,role guard,yes,"END-01, RX-SELF_DESTRUCT_REQUEST"
+MultiplayerGame.cpp:1160,role guard,yes,"TX-0x1D, TX-0x1F, SPAWN-06"
+MultiplayerGame.cpp:1235,role guard,yes,"JOIN-01, JOIN-02, JOIN-09"
+MultiplayerGame.cpp:1243,timer,yes,JOIN-09 (retry timer)
+MultiplayerGame.cpp:1246,timer,yes,JOIN-09 (retry timer)
+MultiplayerGame.cpp:1325,role guard,yes,"JOIN-11, JOIN-12, END-06"
+MultiplayerGame.cpp:1398,role guard,no,client only arm
+MultiplayerGame.cpp:1414,role guard,yes,"SPAWN-08, SPAWN-02"
+MultiplayerGame.cpp:1458,role guard,yes,"END-02, TX-0x06"
+MultiplayerGame.cpp:1552,role guard,yes,"JOIN-10, TX-0x17"
+MultiplayerGame.cpp:1640,role guard,yes,"event send rows RX-START_FIRING, RX-STOP_FIRING, RX-SUBSYSTEM_STATE_CHANGED"
+MultiplayerGame.cpp:1809,role guard,no,client only
+MultiplayerGame.cpp:1859,role guard,yes,"JOIN-04, JOIN-07"
+MultiplayerGame.cpp:1931,role guard,yes,"JOIN-08, SPAWN-03, SPAWN-04, SPAWN-05, MODE-08"
+MultiplayerGame.cpp:2168,role guard,yes,"TX-0x14, RX-DELETE_OBJECT_FROM_GAME"
+MultiplayerGame.cpp:2233,timer,yes,JOIN-09 (retry; after the last one the player is booted as timed out)
+MultiplayerGame.cpp:2236,timer,yes,JOIN-09 (retry timer)
+UtopiaModule.cpp:624,handler table,yes,calls the classes' registration functions; each binding is judged in its own file
+UtopiaModule.cpp:729,handler table,yes,calls the classes' registration functions; each binding is judged in its own file
+UtopiaModule.cpp:764,timer,yes,NET-07 (runs the game and real-time timers each frame)
+UtopiaModule.cpp:765,timer,yes,NET-07 (runs the game and real-time timers each frame)
+UtopiaModule.cpp:845,role guard,no,single player only (!IsMultiplayer)
+UtopiaModule.cpp:893,role guard,yes,HOST-14 local: pause does not stop a multiplayer game; check with NET-07
+UtopiaModule.cpp:2558,handler table,no,"registers CharacterSpeakingQueue handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+UtopiaModule.cpp:2559,handler table,no,"registers CharacterClass handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+UtopiaModule.cpp:2560,handler table,no,"registers ViewScreenObject handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+UtopiaModule.cpp:2561,handler table,no,"registers CameraObjectClass handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+UtopiaModule.cpp:2562,handler table,no,"registers BridgeObjectClass handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+UtopiaModule.cpp:2563,handler table,no,ObjectClass::EnteredSetHandler is never added as a handler
+UtopiaModule.cpp:2564,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2565,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2566,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2567,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2568,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2569,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2570,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2571,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2572,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2573,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2574,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2575,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2576,handler table,no,Nothing posts ET_SET_FLOAT_VAR (C++ and scripts searched)
+UtopiaModule.cpp:2577,handler table,no,Registers ChatObjectClass names; no ChatObjectClass is ever made (scripts and maps searched)
+UtopiaModule.cpp:2578,handler table,no,"registers ReticleManagerWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+UtopiaModule.cpp:2579,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2591,handler table,no,"registers CharacterSpeakingQueue handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+UtopiaModule.cpp:2592,handler table,no,"registers CharacterClass handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+UtopiaModule.cpp:2593,handler table,no,"registers ViewScreenObject handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+UtopiaModule.cpp:2594,handler table,no,"registers CameraObjectClass handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+UtopiaModule.cpp:2595,handler table,no,"registers BridgeObjectClass handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+UtopiaModule.cpp:2596,handler table,no,The called RegisterHandlers function is empty
+UtopiaModule.cpp:2597,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2598,handler table,no,The called RegisterHandlers function is empty
+UtopiaModule.cpp:2599,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2600,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2601,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2602,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2603,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2604,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2605,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2606,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+UtopiaModule.cpp:2607,handler table,no,The called RegisterHandlers function is empty
+UtopiaModule.cpp:2608,handler table,no,Nothing posts ET_SET_FLOAT_VAR (C++ and scripts searched)
+UtopiaModule.cpp:2609,handler table,no,The called RegisterHandlers function is empty
+UtopiaModule.cpp:2691,role guard,no,saving and loading a single-player game
+UtopiaModule.cpp:2698,instance handler,no,saving and loading a single-player game
+UtopiaModule.cpp:2703,instance handler,no,saving and loading a single-player game
+UtopiaModule.cpp:2931,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:2933,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:2934,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:3209,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:3210,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:3211,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:3212,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:3252,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:3260,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:3264,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:3429,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:3433,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:3436,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:3440,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:3452,timer,no,saving and loading a single-player game
+UtopiaModule.cpp:3505,timer,no,saving and loading a single-player game
+AsteroidTile.cpp:443,handler table,yes,local bookkeeping of asteroids; nothing sent from this file
+AsteroidTile.cpp:444,handler table,yes,local bookkeeping of asteroids; nothing sent from this file
+AsteroidTile.cpp:528,role guard,no,single player arm (!IsMultiplayer)
+BackgroundEditor.cpp:208,broadcast handler,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+BackgroundEditor.cpp:213,broadcast handler,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+BackgroundEditor.cpp:262,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+BackgroundEditor.cpp:263,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+BackgroundEditor.cpp:264,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+BridgeObjectClass.cpp:460,handler table,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+BridgeObjectClass.cpp:461,handler table,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+BridgeObjectClass.cpp:462,handler table,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+BridgeObjectClass.cpp:491,broadcast handler,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+BridgeObjectClass.cpp:492,broadcast handler,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+BridgeObjectClass.cpp:553,broadcast handler,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+BridgeObjectClass.cpp:639,broadcast handler,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+BridgeObjectClass.cpp:692,broadcast handler,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+BridgeObjectClass.cpp:693,broadcast handler,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+CDCheckWindow.cpp:391,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+CDCheckWindow.cpp:392,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+CDCheckWindow.cpp:393,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+CameraMode.cpp:891,broadcast handler,no,"ET_OBJECT_CONVERTED_TO_HULK is posted only in the stand-in branch, which multiplayer never takes, so the Mission5 cutscene camera never hears of a hulk"
+CameraMode.cpp:942,handler table,no,"ET_OBJECT_CONVERTED_TO_HULK is posted only in the stand-in branch, which multiplayer never takes, so the Mission5 cutscene camera never hears of a hulk"
+CameraMode.cpp:943,handler table,no,"registers TorpCameraMode handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+CameraMode.cpp:955,handler table,no,"registers TorpCameraMode handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+CameraMode.cpp:3610,broadcast handler,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+CameraMode.cpp:3740,handler table,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+CameraObjectClass.cpp:1463,handler table,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+CameraObjectClass.cpp:1465,handler table,no,Registers only the CameraMode names; the hulk event never happens in multiplayer and the torpedo camera is local
+CameraObjectClass.cpp:1477,handler table,no,"registers CameraMode handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+CharacterAction.cpp:451,timer,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+CharacterAction.cpp:454,timer,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+CharacterClass.cpp:3049,handler table,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+CharacterClass.cpp:3050,handler table,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+CharacterSpeakingQueue.cpp:371,handler table,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+DamageDisplay.cpp:289,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:292,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:303,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:304,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:440,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:443,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:452,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:457,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:475,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:477,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:494,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:496,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:633,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:634,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:635,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:636,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:638,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:649,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:663,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:713,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+DamageDisplay.cpp:714,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+Editor.cpp:394,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+Editor.cpp:395,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+Editor.cpp:396,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+Editor.cpp:397,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+Editor.cpp:398,handler table,no,"registers PlacementEditor handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+Editor.cpp:399,handler table,no,"registers BackgroundEditor handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+Editor.cpp:400,handler table,no,"registers Waypoint handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+Editor.cpp:413,handler table,no,"registers PlacementEditor handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+Editor.cpp:414,handler table,no,"registers BackgroundEditor handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+Editor.cpp:415,handler table,no,"registers Waypoint handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+Editor.cpp:863,broadcast handler,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+EngPowerCtrl.cpp:253,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngPowerCtrl.cpp:263,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngPowerCtrl.cpp:266,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngPowerCtrl.cpp:282,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngPowerCtrl.cpp:293,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngPowerCtrl.cpp:294,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngPowerCtrl.cpp:295,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngPowerCtrl.cpp:296,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngPowerCtrl.cpp:297,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngPowerCtrl.cpp:464,instance handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngPowerCtrl.cpp:616,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngPowerCtrl.cpp:619,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngRepairPane.cpp:292,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngRepairPane.cpp:337,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngRepairPane.cpp:338,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+EngRepairPane.cpp:339,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+Episode.cpp:420,role guard,no,"client only: sends ""client ready"" (RX-CLIENT_READY, JOIN-08)"
+Episode.cpp:466,handler table,yes,"mission loading, which a dedicated host does too (MODE rows; a client then sends client-ready, JOIN-08)"
+Episode.cpp:467,handler table,no,local: mission goal information for the player at that machine (campaign)
+GraphicsMenu.cpp:526,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+GraphicsMenu.cpp:527,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+GraphicsMenu.cpp:528,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+InterfaceModule.cpp:286,handler table,no,"The names registered here are all panes and operator windows; MultiplayerWindow names come from UtopiaModule.cpp:2579, not from this call"
+InterfaceModule.cpp:304,handler table,yes,"HOST-01 JOIN-16 The call chain reaches TopWindow::RegisterHandlers and so MultiplayerWindow::RegisterHandlers (start game, boot player), which the host raises"
+InterfaceModule.cpp:307,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+InterfaceModule.cpp:308,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+InterfaceModule.cpp:309,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+InterfaceModule.cpp:1566,handler table,no,"registers STToggle handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1567,handler table,no,"registers STSubPane handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1568,handler table,no,"registers STTargetMenuSubPane handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1569,handler table,no,"registers STMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1570,handler table,no,"registers STRepairButton handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1571,handler table,no,"registers STTopLevelMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1572,handler table,no,"registers STCharacterMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1573,handler table,no,"registers STTargetMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1574,handler table,no,"registers STSubsystemMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1575,handler table,no,"registers STComponentMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1576,handler table,no,"registers STFileMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1577,handler table,no,"registers STFileDialog handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1578,handler table,no,"registers STLoadDialog handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1579,handler table,no,"registers STSaveDialog handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1580,handler table,no,"registers STNumericBar handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1581,handler table,no,"registers SortedRegionMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1582,handler table,no,"registers STWarpButton handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1583,handler table,no,"registers STStylizedWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1584,handler table,no,"registers STMissionLog handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1585,handler table,no,"registers ShipDisplay handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1586,handler table,no,"registers ShieldsDisplay handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1587,handler table,no,"registers DamageDisplay handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1588,handler table,no,"registers DamageIcon handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1589,handler table,no,"registers WeaponsDisplay handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1590,handler table,no,"registers RadarDisplay handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1591,handler table,no,"registers RadarScope handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1592,handler table,no,"registers TacWeaponsCtrl handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1593,handler table,no,"registers EngPowerCtrl handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1594,handler table,no,"registers EngPowerDisplay handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1595,handler table,no,"registers EngRepairPane handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1596,handler table,no,"The names registered here are all panes and operator windows; MultiplayerWindow names come from UtopiaModule.cpp:2579, not from this call"
+InterfaceModule.cpp:1597,handler table,no,"registers TacticalControlWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1598,handler table,no,"registers Editor handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1599,handler table,no,"registers GraphicsMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1600,handler table,no,"registers ReticleWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1601,handler table,no,"registers NamedReticleWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1602,handler table,no,"registers PlayerReticleWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1603,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+InterfaceModule.cpp:1604,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+InterfaceModule.cpp:1605,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+InterfaceModule.cpp:1606,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+InterfaceModule.cpp:1607,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+InterfaceModule.cpp:1608,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+InterfaceModule.cpp:1621,handler table,no,"registers STToggle handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1622,handler table,no,"registers STSubPane handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1623,handler table,no,"registers STTargetMenuSubPane handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1624,handler table,no,"registers STMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1625,handler table,no,"registers STRepairButton handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1626,handler table,no,"registers STTopLevelMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1627,handler table,no,"registers STCharacterMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1628,handler table,no,"registers STTargetMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1629,handler table,no,"registers STSubsystemMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1630,handler table,no,"registers STComponentMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1631,handler table,no,"registers STFileMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1632,handler table,no,"registers STFileDialog handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1633,handler table,no,"registers STLoadDialog handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1634,handler table,no,"registers STSaveDialog handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1635,handler table,no,"registers STNumericBar handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1636,handler table,no,"registers STWarpButton handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1637,handler table,no,"registers STStylizedWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1638,handler table,no,"registers STMissionLog handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1639,handler table,no,"registers ShipDisplay handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1640,handler table,no,"registers ShieldsDisplay handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1641,handler table,no,"registers DamageDisplay handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1642,handler table,no,"registers DamageIcon handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1643,handler table,no,"registers RadarDisplay handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1644,handler table,no,"registers RadarScope handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1645,handler table,no,"registers WeaponsDisplay handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1646,handler table,no,"registers TacWeaponsCtrl handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1647,handler table,no,"registers EngPowerCtrl handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1648,handler table,no,"registers EngPowerDisplay handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1649,handler table,no,"registers EngRepairPane handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1650,handler table,yes,"HOST-01 JOIN-16 The call chain reaches TopWindow::RegisterHandlers and so MultiplayerWindow::RegisterHandlers (start game, boot player), which the host raises"
+InterfaceModule.cpp:1651,handler table,no,"registers TacticalControlWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1652,handler table,no,"registers Editor handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1653,handler table,no,"registers GraphicsMenu handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1654,handler table,no,"registers ReticleManagerWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1655,handler table,no,"registers ReticleWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1656,handler table,no,"registers NamedReticleWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+InterfaceModule.cpp:1657,handler table,no,"registers PlayerReticleWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+MapWindow.cpp:269,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+MapWindow.cpp:270,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+MapWindow.cpp:271,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+MapWindow.cpp:272,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+MapWindow.cpp:337,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+MapWindow.cpp:342,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+MapWindow.cpp:373,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+MapWindow.cpp:434,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+MapWindow.cpp:435,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+MapWindow.cpp:436,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+MapWindow.cpp:437,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+MapWindow.cpp:438,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+ModalDialogWindow.cpp:446,role guard,no,single player only (!IsMultiplayer)
+ModalDialogWindow.cpp:529,handler table,no,"Dialog buttons, keys and mouse of the local screen; nothing on a dedicated server raises them (NET-10 is the wire side of a stop)"
+ModalDialogWindow.cpp:530,handler table,no,"Dialog buttons, keys and mouse of the local screen; nothing on a dedicated server raises them (NET-10 is the wire side of a stop)"
+ModalDialogWindow.cpp:531,handler table,no,local: a dialog on screen
+ModalDialogWindow.cpp:532,handler table,no,"Dialog buttons, keys and mouse of the local screen; nothing on a dedicated server raises them (NET-10 is the wire side of a stop)"
+ModalDialogWindow.cpp:533,handler table,no,"Dialog buttons, keys and mouse of the local screen; nothing on a dedicated server raises them (NET-10 is the wire side of a stop)"
+ModalDialogWindow.cpp:534,handler table,no,"Dialog buttons, keys and mouse of the local screen; nothing on a dedicated server raises them (NET-10 is the wire side of a stop)"
+ModalDialogWindow.cpp:535,handler table,no,local: a dialog on screen
+NamedReticleWindow.cpp:253,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+NamedReticleWindow.cpp:254,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+NamedReticleWindow.cpp:255,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+NamedReticleWindow.cpp:315,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+NamedReticleWindow.cpp:316,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+NamedReticleWindow.cpp:317,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+NetFile.cpp:223,broadcast handler,yes,"receives the network messages of the file check and transfer: JOIN-04, JOIN-07, TX-0x20 to TX-0x27. NetFile has no functions in source-index.csv (proposed: add them)"
+NetFile.cpp:264,handler table,yes,"receives the network messages of the file check and transfer: JOIN-04, JOIN-07, TX-0x20 to TX-0x27. NetFile has no functions in source-index.csv (proposed: add them)"
+NetFile.cpp:308,role guard,yes,"host only guard of the file check and file sending: JOIN-04, JOIN-07 and the file-transfer rows"
+NetFile.cpp:357,role guard,yes,"host only guard of the file check and file sending: JOIN-04, JOIN-07 and the file-transfer rows"
+NetFile.cpp:833,role guard,no,client only arm (a failed file check); JOIN-07 is the server side
+ObjectClass.cpp:461,handler table,no,EnteredSetHandler is registered by name only and never added as a handler
+ObjectGroup.cpp:228,broadcast handler,yes,"local bookkeeping of objects and variables; no network call or role guard in the file, so nothing leaves the machine from here"
+ObjectGroup.cpp:229,broadcast handler,yes,"local bookkeeping of objects and variables; no network call or role guard in the file, so nothing leaves the machine from here"
+ObjectGroup.cpp:257,broadcast handler,yes,"local bookkeeping of objects and variables; no network call or role guard in the file, so nothing leaves the machine from here"
+ObjectGroup.cpp:539,handler table,yes,"local bookkeeping of objects and variables; no network call or role guard in the file, so nothing leaves the machine from here"
+ObjectGroup.cpp:540,handler table,yes,"local bookkeeping of objects and variables; no network call or role guard in the file, so nothing leaves the machine from here"
+ObjectGroup.cpp:541,handler table,yes,"local bookkeeping of objects and variables; no network call or role guard in the file, so nothing leaves the machine from here"
+ObjectGroup.cpp:542,handler table,yes,"local bookkeeping of objects and variables; no network call or role guard in the file, so nothing leaves the machine from here"
+ObjectGroup.cpp:691,broadcast handler,yes,"local bookkeeping of objects and variables; no network call or role guard in the file, so nothing leaves the machine from here"
+OptimizedSelectTarget.cpp:249,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedSelectTarget.cpp:250,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedSelectTarget.cpp:251,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedSelectTarget.cpp:252,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedSelectTarget.cpp:253,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedSelectTarget.cpp:254,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedSelectTarget.cpp:557,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedSelectTarget.cpp:559,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedSelectTarget.cpp:560,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedSelectTarget.cpp:561,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedSelectTarget.cpp:562,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedSelectTarget.cpp:656,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedSelectTarget.cpp:657,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedSelectTarget.cpp:658,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedTorpsReady.cpp:281,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedTorpsReady.cpp:282,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedTorpsReady.cpp:283,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedTorpsReady.cpp:284,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedTorpsReady.cpp:442,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedTorpsReady.cpp:443,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedTorpsReady.cpp:450,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+OptimizedTorpsReady.cpp:451,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+PlacementEditor.cpp:239,broadcast handler,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+PlacementEditor.cpp:343,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+PlacementEditor.cpp:344,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+PlacementEditor.cpp:345,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+PlacementEditor.cpp:347,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+PlacementEditor.cpp:348,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+PlacementEditor.cpp:350,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+PlacementEditor.cpp:351,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+PlacementEditor.cpp:353,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+PlacementEditor.cpp:976,broadcast handler,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+PlacementEditor.cpp:1153,broadcast handler,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+PlacementEditor.cpp:1182,broadcast handler,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+RadarDisplay.cpp:231,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:457,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:458,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:459,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:460,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:461,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:462,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:490,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:491,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:492,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:493,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:494,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:655,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:682,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:695,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:698,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+RadarScope.cpp:953,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+ReticleManagerWindow.cpp:220,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+ReticleManagerWindow.cpp:234,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STCharacterMenu.cpp:220,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STFileMenu.cpp:255,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STLoadDialog.cpp:224,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STLoadDialog.cpp:225,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STLoadDialog.cpp:226,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STLoadDialog.cpp:227,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STMenu.cpp:332,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STMenu.cpp:333,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STMenu.cpp:334,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STMissionLog.cpp:376,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STMissionLog.cpp:377,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STMissionLog.cpp:378,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STNumericBar.cpp:358,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STNumericBar.cpp:359,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STNumericBar.cpp:360,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STNumericBar.cpp:361,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STRepairButton.cpp:266,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STRepairButton.cpp:298,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STRepairButton.cpp:299,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STRepairButton.cpp:300,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSaveDialog.cpp:232,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSaveDialog.cpp:233,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSaveDialog.cpp:234,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSaveDialog.cpp:235,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSaveDialog.cpp:303,instance handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STStylizedWindow.cpp:857,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STStylizedWindow.cpp:860,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STStylizedWindow.cpp:902,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STStylizedWindow.cpp:903,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STStylizedWindow.cpp:904,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STStylizedWindow.cpp:905,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSubPane.cpp:256,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSubPane.cpp:257,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSubsystemMenu.cpp:309,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSubsystemMenu.cpp:310,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSubsystemMenu.cpp:311,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSubsystemMenu.cpp:450,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSubsystemMenu.cpp:451,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSubsystemMenu.cpp:452,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSubsystemMenu.cpp:453,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSubsystemMenu.cpp:454,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSubsystemMenu.cpp:930,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STSubsystemMenu.cpp:931,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:247,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:248,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:249,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:250,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:251,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:252,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:253,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:254,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:255,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:309,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:310,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:311,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:312,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:313,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:314,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:315,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:316,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:317,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTargetMenu.cpp:318,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STToggle.cpp:405,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTopLevelMenu.cpp:531,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTopLevelMenu.cpp:532,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STTopLevelMenu.cpp:533,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STWarpButton.cpp:544,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+STWarpButton.cpp:545,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+ShieldsDisplay.cpp:247,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+ShieldsDisplay.cpp:248,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+ShieldsDisplay.cpp:323,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+ShieldsDisplay.cpp:324,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+ShipDisplay.cpp:288,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+ShipDisplay.cpp:289,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+ShipDisplay.cpp:303,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+ShipDisplay.cpp:313,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+ShipDisplay.cpp:314,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+ShipDisplay.cpp:315,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+SortedRegionMenu.cpp:268,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+SortedRegionMenu.cpp:303,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+SortedRegionMenu.cpp:754,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+SortedRegionMenu.cpp:755,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+SortedRegionMenu.cpp:773,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGAction.cpp:742,handler table,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGAction.cpp:743,handler table,no,"ActionSkipHandler: the only poster is MissionLib.QueueActionToPlay (line 4863), called from bridge and campaign scripts; so ""nothing posts it"" was wrong but the verdict holds"
+TGAction.cpp:744,handler table,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGAction.cpp:745,handler table,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGAction.cpp:825,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGAction.cpp:833,timer,no,"Real-time timer only; real time is set by MainMenu and TGCreditAction, whose multiplayer use (MissionLib.TextBanner friendly-fire banner) needs a player"
+TGAction.cpp:837,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGActionModule.cpp:203,handler table,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGActionModule.cpp:379,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+TGActionModule.cpp:391,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+TGActionModule.cpp:403,handler table,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGBroadcastHandlerTable.cpp:334,instance handler,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGButtonBase.cpp:225,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGButtonBase.cpp:226,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGConditionHandler.cpp:75,instance handler,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGConsole.cpp:319,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+TGConsole.cpp:320,handler table,no,"editor, console or disc check: not part of a multiplayer game. No network call or role guard in the file"
+TGDialogWindow.cpp:264,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGDialogWindow.cpp:265,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGEventHandlerObject.cpp:382,instance handler,no,AddFuncHandlerForClass is used only for paragraph and styled-window events (InterfaceModule.cpp:1658-1659)
+TGEventHandlerObject.cpp:392,instance handler,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGEventHandlerObject.cpp:402,instance handler,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGEventHandlerObject.cpp:412,instance handler,no,No caller in C++ or scripts
+TGEventHandlerObject.cpp:457,instance handler,no,"Callers are EngPowerCtrl, STSaveDialog and TacWeaponsCtrl panes only"
+TGEventHandlerObject.cpp:470,instance handler,no,No caller in C++ or scripts
+TGEventHandlerObject.cpp:483,instance handler,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGEventHandlerObject.cpp:496,instance handler,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGEventHandlerObject.cpp:534,handler table,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGEventHandlerObject.cpp:535,handler table,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGEventModule.cpp:216,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+TGEventModule.cpp:330,timer,no,"Class-factory creator of a timer, used when a stream is loaded (saved games); timers are not sent over the network"
+TGEventModule.cpp:352,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+TGEventModule.cpp:353,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGEventModule.cpp:354,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGEventModule.cpp:380,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGEventModule.cpp:381,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGEventModule.cpp:398,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGEventModule.cpp:399,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGEventModule.cpp:406,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGInputModule.cpp:193,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGInputModule.cpp:207,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGMusic.cpp:358,timer,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGMusic.cpp:371,timer,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGMusic.cpp:403,timer,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGMusic.cpp:415,timer,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGMusic.cpp:474,timer,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGMusic.cpp:486,timer,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGMusic.cpp:489,timer,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGMusic.cpp:502,timer,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGMusic.cpp:617,handler table,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGMusic.cpp:618,handler table,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGPane.cpp:427,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGPane.cpp:428,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGPane.cpp:429,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGPane.cpp:430,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGParagraph.cpp:944,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGParagraph.cpp:968,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGParagraph.cpp:981,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGParagraph.cpp:982,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGParagraph.cpp:983,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGParagraph.cpp:1385,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGParagraph.cpp:1405,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGParagraph.cpp:1517,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGParagraph.cpp:1543,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGParagraph.cpp:1626,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGRootPane.cpp:629,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGRootPane.cpp:630,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGRootPane.cpp:631,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGSequence.cpp:282,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGSequence.cpp:283,timer,no,Real-time timer manager only; no dedicated multiplayer path makes a real-time action (283 is also a no-op fallback)
+TGSequence.cpp:410,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGSequence.cpp:418,timer,no,Real-time timer manager only; no dedicated multiplayer path makes a real-time action (283 is also a no-op fallback)
+TGSequence.cpp:422,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGSoundManager.cpp:466,handler table,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGSoundModule.cpp:212,handler table,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGSoundModule.cpp:245,handler table,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGSoundModule.cpp:293,handler table,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGSoundModule.cpp:294,handler table,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGSoundModule.cpp:306,handler table,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGSoundModule.cpp:307,handler table,no,"local to the server machine: its own music and sound, which nobody in a game can see or hear (orchestrator, 2 January)"
+TGStringDialog.cpp:258,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGTimedAction.cpp:202,timer,no,Real-time branch only; no dedicated multiplayer path makes a real-time action
+TGTimedAction.cpp:204,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimedAction.cpp:228,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimedAction.cpp:237,timer,no,Real-time branch only; no dedicated multiplayer path makes a real-time action
+TGTimedAction.cpp:239,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimedAction.cpp:259,timer,no,Restart is reached only through RestartLoadedActions in UtopiaModule::ProcessInternalLoad (saved games)
+TGTimedAction.cpp:268,timer,no,Restart is reached only through RestartLoadedActions in UtopiaModule::ProcessInternalLoad (saved games)
+TGTimedAction.cpp:270,timer,no,Restart is reached only through RestartLoadedActions in UtopiaModule::ProcessInternalLoad (saved games)
+TGTimedAction.cpp:285,timer,no,Real-time branch only; no dedicated multiplayer path makes a real-time action
+TGTimedAction.cpp:287,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimedAction.cpp:303,timer,no,Real-time branch only; no dedicated multiplayer path makes a real-time action
+TGTimedAction.cpp:305,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:170,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:173,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:184,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:193,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:204,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:214,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:227,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:228,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:237,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:247,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:257,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:271,timer,no,saved games only (called when a game is saved or loaded)
+TGTimer.cpp:287,timer,no,saved games only (called when a game is saved or loaded)
+TGTimer.cpp:307,timer,no,saved games only (called when a game is saved or loaded)
+TGTimer.cpp:313,timer,no,saved games only (called when a game is saved or loaded)
+TGTimer.cpp:325,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:341,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:358,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:376,timer,no,saved games only (called when a game is saved or loaded)
+TGTimer.cpp:394,timer,no,saved games only (called when a game is saved or loaded)
+TGTimer.cpp:399,timer,no,saved games only (called when a game is saved or loaded)
+TGTimer.cpp:411,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:412,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:441,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:459,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimer.cpp:474,timer,no,Static RemoveAllTimers/DeleteAllTimers are called only from UtopiaModule::ProcessInternalLoad (saved games)
+TGTimer.cpp:487,timer,no,saved games only (called when a game is saved or loaded)
+TGTimer.cpp:493,timer,no,saved games only (called when a game is saved or loaded)
+TGTimer.cpp:515,timer,no,saved games only (called when a game is saved or loaded)
+TGTimer.cpp:532,timer,no,Static RemoveAllTimers/DeleteAllTimers are called only from UtopiaModule::ProcessInternalLoad (saved games)
+TGTimer.cpp:536,timer,no,Static RemoveAllTimers/DeleteAllTimers are called only from UtopiaModule::ProcessInternalLoad (saved games)
+TGTimerList.cpp:206,timer,no,saved games only (called when a game is saved or loaded)
+TGTimerList.cpp:211,timer,no,saved games only (called when a game is saved or loaded)
+TGTimerList.cpp:212,timer,no,saved games only (called when a game is saved or loaded)
+TGTimerList.cpp:235,timer,no,saved games only (called when a game is saved or loaded)
+TGTimerList.cpp:236,timer,no,saved games only (called when a game is saved or loaded)
+TGTimerList.cpp:266,timer,no,saved games only (called when a game is saved or loaded)
+TGTimerList.cpp:267,timer,no,saved games only (called when a game is saved or loaded)
+TGTimerList.cpp:292,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimerList.cpp:309,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimerList.cpp:310,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimerList.cpp:349,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimerList.cpp:350,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimerList.cpp:368,timer,no,"DeleteHead, ClearSource, IsTimerInList and IsValid have no caller"
+TGTimerList.cpp:384,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimerList.cpp:385,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimerList.cpp:416,timer,no,Removal by timer pointer comes only from the text cursor and damage display panes
+TGTimerList.cpp:433,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimerList.cpp:450,timer,no,Removal by timer pointer comes only from the text cursor and damage display panes
+TGTimerList.cpp:467,timer,no,DeleteTimersForDestination is called only by WeaponsDisplay
+TGTimerList.cpp:468,timer,no,DeleteTimersForDestination is called only by WeaponsDisplay
+TGTimerList.cpp:490,timer,no,"DeleteHead, ClearSource, IsTimerInList and IsValid have no caller"
+TGTimerList.cpp:508,timer,no,"DeleteHead, ClearSource, IsTimerInList and IsValid have no caller"
+TGTimerList.cpp:509,timer,no,"DeleteHead, ClearSource, IsTimerInList and IsValid have no caller"
+TGTimerList.cpp:529,timer,no,"DeleteHead, ClearSource, IsTimerInList and IsValid have no caller"
+TGTimerManager.cpp:265,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimerManager.cpp:276,timer,no,By-pointer removal is used only by the text cursor and damage display panes
+TGTimerManager.cpp:302,timer,no,By-pointer removal is used only by the text cursor and damage display panes
+TGTimerManager.cpp:338,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimerManager.cpp:356,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGTimerManager.cpp:375,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+TGUIModule.cpp:208,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGUIModule.cpp:220,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGUIModule.cpp:499,handler table,no,"registers TGUIObject handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:500,handler table,no,"registers TGPane handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:501,handler table,no,"registers TGRootPane handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:502,handler table,no,"registers TGParagraph handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:503,handler table,no,"registers TGConsole handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:504,handler table,no,"registers TGButtonBase handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:505,handler table,no,"registers TGDialogWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:506,handler table,no,"registers TGStringDialog handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:518,handler table,no,"registers TGUIObject handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:519,handler table,no,"registers TGPane handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:520,handler table,no,"registers TGWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:521,handler table,no,"registers TGDialogWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:522,handler table,no,"registers TGStringDialog handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:523,handler table,no,"registers TGRootPane handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:524,handler table,no,"registers TGParagraph handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:525,handler table,no,"registers TGConsole handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIModule.cpp:526,handler table,no,"registers TGButtonBase handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TGUIObject.cpp:1042,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TGUIObject.cpp:1043,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:265,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:266,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:267,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:268,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:269,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:274,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:278,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:296,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:326,instance handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:333,instance handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:342,instance handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:362,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:363,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:738,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:739,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:740,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:741,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:742,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:743,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:744,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:745,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:746,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:747,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:748,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:749,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:750,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:751,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:1068,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacWeaponsCtrl.cpp:1072,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacticalControlWindow.cpp:268,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacticalControlWindow.cpp:269,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacticalControlWindow.cpp:270,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacticalControlWindow.cpp:271,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TacticalControlWindow.cpp:393,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+TopWindow.cpp:398,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:399,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:400,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:401,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:402,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:403,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:404,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:405,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:406,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:407,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:408,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:409,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:410,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:411,handler table,no,Options-window new multiplayer game and quit: operator input at the local window
+TopWindow.cpp:412,handler table,no,Options-window new multiplayer game and quit: operator input at the local window
+TopWindow.cpp:413,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:414,handler table,no,local: key and window handlers of the screen
+TopWindow.cpp:415,handler table,no,"registers BridgeWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TopWindow.cpp:416,handler table,no,"registers TacticalWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TopWindow.cpp:417,handler table,no,"registers MapWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TopWindow.cpp:418,handler table,no,"registers CinematicWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TopWindow.cpp:419,handler table,no,"registers CDCheckWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TopWindow.cpp:420,handler table,no,"Registers only ModalDialogWindow handlers, all local dialog input"
+TopWindow.cpp:469,handler table,no,"registers BridgeWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TopWindow.cpp:470,handler table,no,"registers TacticalWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TopWindow.cpp:471,handler table,no,"registers MapWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TopWindow.cpp:472,handler table,no,"registers CinematicWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TopWindow.cpp:473,handler table,yes,start-up call that registers another class's handlers; each binding is judged at its own lines
+TopWindow.cpp:474,handler table,no,"registers CDCheckWindow handlers, which only a local player's window, pane, camera, bridge, sound or an editor raises"
+TopWindow.cpp:475,handler table,no,"Registers only ModalDialogWindow handlers, all local dialog input"
+TopWindow.cpp:602,role guard,no,Raised only by the self-destruct key of the machine; the host arm does nothing without a player ship (a client request is handled in MultiplayerGame)
+TopWindow.cpp:603,role guard,no,Raised only by the self-destruct key of the machine; the host arm does nothing without a player ship (a client request is handled in MultiplayerGame)
+TopWindow.cpp:732,role guard,no,single player only (!IsMultiplayer)
+UtopiaApp.cpp:241,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+UtopiaApp.cpp:527,timer,yes,"engine machinery for timers, events and actions; what it carries is judged where the timer or handler is made. No network call or role guard in the file"
+VarManagerClass.cpp:223,handler table,no,Nothing posts ET_SET_FLOAT_VAR (C++ and scripts searched)
+ViewScreenObject.cpp:443,handler table,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+ViewScreenObject.cpp:444,handler table,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+ViewScreenObject.cpp:530,broadcast handler,no,"local: sound, camera, viewscreen or bridge crew. No network call or role guard in the file"
+WarpSequence.cpp:640,role guard,yes,"on the host the sequence also announces the warp of a ship that is no player's ship (START_WARP); RX-START_WARP covers players, computer ships have no row of their own (proposed: one under SPAWN/WARP)"
+WarpSequence.cpp:643,role guard,yes,"on the host the sequence also announces the warp of a ship that is no player's ship (START_WARP); RX-START_WARP covers players, computer ships have no row of their own (proposed: one under SPAWN/WARP)"
+Waypoint.cpp:514,handler table,no,editor handler of waypoints
+WeaponsDisplay.cpp:291,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:301,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:302,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:303,handler table,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:340,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:344,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:404,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:405,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:408,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:409,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:410,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:411,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:412,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:413,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:414,broadcast handler,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
+WeaponsDisplay.cpp:516,timer,no,"local: a pane, menu or display for the player at that machine; a dedicated server has no player ship and no input. No network call or role guard in the file; what a press causes goes out through MultiplayerGame event handlers (RX rows)"
