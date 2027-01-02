@@ -1229,7 +1229,7 @@ def run(a):
                 answer = "taken"
             elif words == ["server", "stop"]:    # it is told to quit, players and all
                 if a.server == "ours":
-                    programs[0].send_signal(signal.CTRL_BREAK_EVENT)
+                    end(programs[0])          # its owner's shutdown command
                 else:
                     dedi.act("quit", 2)
                 stopped_on_purpose = True
