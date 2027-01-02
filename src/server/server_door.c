@@ -491,9 +491,16 @@ bool bc_goodbye_step(u32 now_ms)
         alby_cipher_decrypt(buf, (size_t)len);
         if (!bc_transport_parse(buf, len, &pkt)) continue;
         bc_log_packet_trace(&pkt, slot, "RECV");
-        if (take_in(&pkt, &g_peers.peers[slot].system_out, &g_peers.peers[slot].outbox))
-            g_answered[slot] = true;
+        bool left = take_in(&pkt, &g_peers.peers[slot].system_out, &g_peers.peers[slot].outbox) &&
+                    !g_answered[slot];
+        if (left) g_answered[slot] = true;
         bc_flush_peer(slot);
+        /* Those still here hear that this one has gone, as from the original. */
+        for (int i = 1; left && i < BC_MAX_PLAYERS; i++) {
+            if (i == slot || g_peers.peers[i].state == PEER_EMPTY || g_answered[i]) continue;
+            bc_tell_gone(i, slot);
+            bc_flush_peer(i);
+        }
     }
 
     bool done = true;
