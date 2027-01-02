@@ -526,16 +526,20 @@ FN(game_ship)
     }
     return bc_script_a_ship(vm, found);
 }
-FN(game_delete)
+void bc_script_mission_delete(bc_script_ship_t *s)
 {
-    IDLE;
-    bc_script_ship_t *s = n ? bc_script_ship_of(vm, arg[0]) : NULL;
-    if (!s) return n ? nothing() : py_raise(vm, "TypeError", "which ship");
     /* An old wreck's seat may be another ship's by now. */
     if (g_m.begun && s->slot >= BC_BASE_SLOT && g_peers.peers[s->slot].ship.object_id == s->id)
         bc_server_ships_drop(s->slot);
     bc_script_orders_ship_goes(s->id);
     s->state = g_m.begun ? LEAVING : FREE;          /* and see after_a_call() */
+}
+FN(game_delete)
+{
+    IDLE;
+    bc_script_ship_t *s = n ? bc_script_ship_of(vm, arg[0]) : NULL;
+    if (!s) return n ? nothing() : py_raise(vm, "TypeError", "which ship");
+    bc_script_mission_delete(s);
     return py_none();
 }
 FN(game_mission) { IDLE; return py_host_obj(vm, &MISSION, 0, 0); }

@@ -864,11 +864,40 @@ FN(region_is_empty)
     const int place = place_of_region(g_regions[py_host_id(self) % MANY_REGIONS]);
     return place < 0 ? py_int(1) : bc_script_place_is_free(vm, arg, n, place);
 }
+/* Of what a set holds only a computer's ship is the server's to take out: characters,
+ * markers and grids are on the captain's screen, and a player's ship is theirs. */
+void bc_script_story_delete_named(const char *name, int place)
+{
+    bc_script_ship_t *s = bc_script_ship_named(name);
+    if (s && s->player <= 0 && g_peers.peers[s->slot].ship.place == place) bc_script_mission_delete(s);
+}
+FN(region_delete)
+{
+    IDLE;
+    if (n) bc_script_story_delete_named(py_text(arg[0]),
+                                        place_of_region(g_regions[py_host_id(self) % MANY_REGIONS]));
+    return py_none();
+}
+FN(delete_me)
+{
+    IDLE;
+    bc_script_ship_t *s = bc_script_ship_of(vm, self);
+    if (!s) return nothing();
+    if (s->player <= 0 && n && py_true(vm, arg[0])) bc_script_mission_delete(s);
+    return py_none();
+}
+FN(player_warping)
+{
+    IDLE;
+    const bc_script_ship_t *lead = players_ship();
+    return py_int(lead && g_peers.peers[lead->slot].ship.place == BC_PLACE_WARPING);
+}
 /* the orders of a ship in any region ask for it */
 FN(region_space) { IDLE; return bc_script_space(vm); }
 static py_val region_attr(py_vm *vm, py_val self, const char *name)
 {
-    static const entry LIST[] = { { "GetName", region_name }, { "GetProximityManager", region_space } };
+    static const entry LIST[] = { { "GetName", region_name }, { "GetProximityManager", region_space },
+                                  { "DeleteObjectFromSet", region_delete } };
     const char *region = g_regions[py_host_id(self) % MANY_REGIONS];
     const py_val own = FIND(LIST);
     py_val v;
@@ -1181,7 +1210,9 @@ py_val bc_script_story_mission_lib(py_vm *vm, const char *name)
         { "DeleteQueuedActions", delete_queued }, { "ShutdownFriendlyFire", friendly_fire },
         { "ViewscreenWatchObject", watch_on_viewscreen }, { "GetPlayerSet", players_set },
         { "MakeEnginesInvincible", protect_engines }, { "DamageShip", bc_script_damage_ship },
-        { "SetConditionPercentage", bc_script_set_share },
+        { "SetConditionPercentage", bc_script_set_share }, { "IsPlayerWarping", player_warping },
+        /* no set here holds ships on their way: there is nothing to clear out of one */
+        { "DeleteShipsFromWarpSetExceptForMe", nothing_to_do },
         { "ReplaceBridgeTexture", nothing_to_do },
     };
     py_val self = py_none();
@@ -1253,15 +1284,14 @@ void bc_script_story_left_out(int what)
     g_s.left_out |= 1u << what;
 }
 
-py_val bc_script_story_ship(py_vm *vm, const char *name)
+py_val bc_script_story_ship(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "SetInvincible", protect }, { "SetSplashDamage", splash },
                                   { "ReplaceTexture", nothing_to_do },
                                   /* a station that stays put does so here without being told; scars are seen only */
                                   { "SetStatic", nothing_to_do }, { "AddObjectDamageVolume", nothing_to_do },
                                   { "DamageRefresh", nothing_to_do },
-                                  { "SetHailable", no_orders } };
-    py_val self = py_none();
+                                  { "SetHailable", no_orders }, { "SetDeleteMe", delete_me } };
     if (!g_s.on) return nothing();
     return FIND(LIST);
 }
