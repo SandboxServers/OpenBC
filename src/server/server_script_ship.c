@@ -2,6 +2,7 @@
 #include "server_script_inside.h"
 #include "server_ships.h"
 
+#include "openbc/log.h"
 #include "openbc/movement.h"
 #include "openbc/server_state.h"
 
@@ -118,7 +119,12 @@ FN(ship_set_player)
 FN(ship_is_players) { WITH_SHIP; return py_int(s->player != 0); }
 FN(ship_radius) { WITH_SHIP; return py_float(s->radius); }
 FN(ship_dying) { WITH_SHIP; return py_int(s->state == BURNING); }
-FN(ship_set) { IDLE; return bc_script_the_set(vm); }
+FN(ship_set)
+{
+    WITH_SHIP;
+    return bc_script_story_on() ? bc_script_story_set_of(vm, g_peers.peers[s->slot].ship.place)
+                                : bc_script_the_set(vm);
+}
 FN(ship_is_a) { IDLE; return py_int(whole(arg, n, 0) == 1); }       /* CT_SHIP */
 FN(ship_put)
 {
@@ -155,8 +161,12 @@ static const py_type SHIP = { "ShipClass", ship_attr };
 
 /* --- the set --- */
 
-/* What is near is asked of ships only: no map has a body where the script puts one. A ship
- * the script is still moving stands where it was made, and is in its own way there. */
+/* A ship the script is still moving stands where it was made, and is in its own way there.
+ * A planet, a sun with its glow and an asteroid count as on the original, a nebula never does.
+ * A mod's script can look for ever where a sun covers all it would take (the original hangs in
+ * that); the limit on its steps ends it here, and the log says what came of it. */
+enum { MANY_TRIES = 1000 };
+static int g_taken;
 FN(set_is_empty)
 {
     IDLE;
@@ -169,7 +179,12 @@ FN(set_is_empty)
         if (bc_vec3_len(bc_vec3_sub(g_peers.peers[s->slot].ship.pos, *to)) <= need + s->radius)
             return py_int(0);
     }
-    return py_int(1);
+    const bool is_free = bc_world_is_free(&g_world, 0, *to, need);
+    g_taken = is_free ? 0 : g_taken + 1;
+    if (g_taken == MANY_TRIES)
+        LOG_WARN("script", "%d places in a row for a ship lie in a planet or sun of %s: the script finds none, and the "
+                 "ship stays where it was made, in it perhaps. This mission doesn't suit the map", MANY_TRIES, g_world.name);
+    return py_int(is_free);
 }
 FN(set_space) { IDLE; return bc_script_space(vm); }
 /* A campaign mission knows the set by the name it gave the players' region */
@@ -179,6 +194,9 @@ FN(set_object)
 {
     IDLE;
     const bc_script_ship_t *s = n ? bc_script_ship_named(py_text(arg[0])) : NULL;
+    /* a story's players' set: not one that has left for another region */
+    if (s && bc_script_story_on() && !bc_script_story_in_players(g_peers.peers[s->slot].ship.place))
+        return py_none();
     return s ? bc_script_a_ship(vm, s) : py_none();
 }
 static py_val set_attr(py_vm *vm, py_val self, const char *name)

@@ -19,7 +19,7 @@ Sends a message to all members of a named network group.
 
 | Group Name | Members | Used For |
 |------------|---------|----------|
-| `"NoMe"` | All connected peers EXCEPT the sender | Chat relay (host receives chat, forwards to "NoMe") |
+| `"NoMe"` | Every player except the host | Chat relay (host receives chat, forwards to "NoMe") |
 | `"Forward"` | Same membership as "NoMe" | Engine event forwarding (weapon fire, cloak, etc.) |
 
 Both groups contain the same peers. The naming convention distinguishes script-level relay ("NoMe") from engine-level event forwarding ("Forward").
