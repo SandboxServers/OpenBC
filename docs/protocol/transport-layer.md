@@ -32,7 +32,7 @@ Seven message types are registered in the factory table:
 
 | Type | Name | Purpose |
 |------|------|---------|
-| 0x00 | DataMessage | Small control data (keepalive, peer info). 14-bit length, NO fragment support |
+| 0x00 | DataMessage | Small control data (who a peer is). 14-bit length, NO fragment support |
 | 0x01 | HeaderMessage (ACK) | Acknowledgment for reliable delivery |
 | 0x02 | DoNothingMessage | Sent when nothing else was for 5 s. **This one byte only: no length, no flags** |
 | 0x03 | ConnectMessage | Connection request and the reply with the slot assignment |

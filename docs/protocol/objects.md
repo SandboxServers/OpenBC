@@ -41,7 +41,7 @@ A client's create is dropped unless all of these hold:
 - The systems block matches that ship.
 - The second byte is the sender's `seat - 1`.
 
-The third byte is set to the sender's player number, whatever was sent: a wrong value hangs a stock client.
+The third byte is set to the sender's player number, whatever was sent: a wrong value isn't valid to a stock client.
 
 ## Telling everyone
 

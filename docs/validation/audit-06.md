@@ -1,10 +1,21 @@
 # AUDIT-06: names and directions found wrong, and what was done
 
-AUDIT-02's own list of 27 December was never in the repository; it was found again in the project's working records on
-1 January. The rows below come from the documentation work's comparison of the RX-* and TX-* rows of
-[checks.csv](checks.csv) and of every protocol page with the code, the recordings and the original's rebuilt source, then
-held against that list. What the list says about documents is mended; what it says about how our server behaves is not
-part of this audit and was not checked again here.
+AUDIT-02's own list of 27 December was never in the repository; it was found again on 1 January in the project's working
+records (`audit-02/`: its messages, events, suspects and proposed checks). The rows below come from the documentation
+work's comparison of the RX-* and TX-* rows of [checks.csv](checks.csv) and of every protocol page with the code, the
+recordings and the original's rebuilt source, then held against that list.
+
+## The two lists
+
+| | Holds |
+|---|---|
+| Both | The third byte of `0x02`/`0x03` is a player number; `0x17` is never for a leaver; `0x04` game message and `0x04` boot are different things; the transport types; who sends `0x06`, `0x13`, `0x16`, `0x2A`, `0x41`; the ship-data checksum runs in multiplayer |
+| Only this one | Field sizes and encodings (state update, systems block, checksum and GameSpy answers, cipher, vectors, script streams), timing, which events travel in `0x06`, torpedo and event fields, `0x28` |
+| Only AUDIT-02's | How our server then behaved otherwise than the original (its suspects), and ten proposed checks. That is behaviour, not names or documents: not part of this audit, and not checked again here |
+
+What AUDIT-02's list says about documents: the opcode table's rows for `0x04`, `0x06`, `0x13`, `0x16`, `0x2A` and
+`0x41`, the transport types on two pages, the leaver and refusal pages, and the last byte of `0x17`. All are mended,
+here or by earlier changes.
 
 ## Found and mended
 
