@@ -173,7 +173,8 @@ static bool play(int system)
                  "whatever is on it", system);
     }
     g_system_index = system;
-    snprintf(g_info.system, sizeof(g_info.system), "%s", map->key);
+    snprintf(g_info.system, sizeof(g_info.system), "%s",
+             bc_rotation_listed_system(map->key, map->name));
     TEL("map.play", -1, TEL_N("system", system), TEL_N("ok", 1),
         TEL_N("data", g_world.name[0] != 0), TEL_DATA("name", map->key));
     return true;
@@ -215,7 +216,7 @@ bool bc_rotation_advance(void)
     g_queued = 0;
     if (!system || system == g_system_index || !play(system)) return false;
     g_moved = true;
-    LOG_INFO("game", "Next map: %d, %s", system, g_info.system);
+    LOG_INFO("game", "Next map: %d, %s", system, g_system_table[system].key);
     return true;
 }
 

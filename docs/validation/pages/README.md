@@ -28,9 +28,9 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 |---|---|---|---|---|---|---|---|---|
 | [Evidence and instrumentation](categories/evidence-and-instrumentation.md) |  | 7 | 2 |  |  | 2 |  | 11 |
 | [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 6 |  |  | 7 |  | 13 |
-| [Admission and identity](categories/admission-and-identity.md) |  |  | 15 | 2 |  | 6 |  | 23 |
+| [Admission and identity](categories/admission-and-identity.md) |  |  | 14 | 2 |  | 7 |  | 23 |
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  |  |  | 1 | 10 |  | 11 |
-| [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  | 1 |  |  | 8 |  | 9 |
+| [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  | 2 |  |  | 7 |  | 9 |
 | [Helm and host simulation](categories/helm-and-host-simulation.md) |  |  | 2 |  |  | 7 |  | 9 |
 | [What each observer receives](categories/what-each-observer-receives.md) |  |  | 1 |  |  | 6 |  | 7 |
 | [Sensors, tactical selection and automation](categories/sensors-tactical-selection-and-automation.md) |  |  |  |  |  | 7 |  | 7 |

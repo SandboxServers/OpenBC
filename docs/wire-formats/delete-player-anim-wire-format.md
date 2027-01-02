@@ -4,9 +4,9 @@
 
 ## Overview
 
-Opcode 0x18 is a **player notification animation** message sent by the server to all remaining clients when a player joins or disconnects. It instructs the client to display a floating text notification using a localized string template loaded from a TGL resource file.
+Opcode 0x18 is a **player notification animation** message sent by the server to all remaining clients when a player leaves. It instructs the client to display a floating text notification using a localized string template loaded from a TGL resource file.
 
-Two variants exist based on the TGL lookup key:
+Two notices exist, by the TGL lookup key, but only the second comes with this message (see [join context](#join-context-event-driven-not-from-0x18-opcode)):
 - **"New Player"** — displayed when a player joins the game
 - **"Delete Player"** — displayed when a player leaves the game
 
@@ -56,16 +56,9 @@ The client **requires** the file `data/TGL/Multiplayer.tgl` to be present and va
 
 ### Disconnect Context (Server → Remaining Clients)
 
-Sent as part of the disconnect cleanup sequence, after DestroyObject (0x14) and DeletePlayerUI (0x17):
-
-```
-Disconnect cleanup order:
-  1. 0x14 DestroyObject     — removes the player's ship from the game world
-  2. 0x17 DeletePlayerUI    — removes the player from the scoreboard
-  3. 0x18 DeletePlayerAnim  — displays "Player X has left" notification
-```
-
-All three messages use reliable delivery and require ACK from each remaining client.
+Sent when a player has left, after the player's ship, if it was alive, has been destroyed. No 0x17 is sent for a leaver:
+0x17 is the [new-player event](delete-player-ui-wire-format.md), and this message does the announcing
+([departure](../protocol/departure.md)).
 
 ### Join Context (Event-Driven, NOT from 0x18 Opcode)
 
@@ -77,9 +70,8 @@ This means the TGL crash vulnerability affects **both** the join path (via the e
 
 ## Trace Evidence
 
-- **0 instances** of opcode 0x18 observed across all available traces (34-minute combat session + 91-second loopback session)
-- This is consistent with no player disconnects occurring during the traced sessions
-- The disconnect cleanup sequence (0x14 + 0x17 + 0x18) has not yet been captured on the wire
+The traces this page was first written from held none, as nobody left in them. Later recordings do: both servers announce
+a leaver the same way ([RX-DELETE_PLAYER_FROM_GAME](../validation/pages/checks/RX-DELETE_PLAYER_FROM_GAME.md)).
 
 ---
 
