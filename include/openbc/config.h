@@ -77,6 +77,7 @@ typedef struct {
     int  time_limit;          /* Minutes; -1 = no limit */
     int  restart_after;       /* Seconds from a round to the next; 0 = never */
     int  frag_limit;          /* Tens of thousands of points; -1 = no limit */
+    int  chat_limit;          /* Chat lines a second per player; 0 = no limit */
     bool collision_damage;
     bool clear_wrecks;          /* see --keep-wrecks */
     bool mend_first_switch;     /* see --mend-first-switch */

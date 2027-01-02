@@ -192,6 +192,8 @@ static void usage(const char *prog)
         "                     the server's ships\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
         "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"
+        "  --chat-limit <n>   Chat lines a second per player, like the weapon-fire limit\n"
+        "                     (default: 8, 0 = off)\n"
         "  --score-limit      Count points for --frag-limit, as stock does (default)\n"
         "  --kill-limit       Count kills for --frag-limit instead\n"
         "  --collision        Enable collision damage (default)\n"
@@ -318,6 +320,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--stations", false },
     { "--no-all-maps", false },
     { "--frag-limit", true },
+    { "--chat-limit", true },
     { "--score-limit", false },
     { "--kill-limit", false },
     { "--data", true },
@@ -602,6 +605,7 @@ int main(int argc, char **argv)
     g_time_limit  = g_server_cfg.time_limit;
     g_restart_after = g_server_cfg.restart_after;
     g_frag_limit  = g_server_cfg.frag_limit;
+    g_chat_limit  = g_server_cfg.chat_limit;
     g_collision_dmg  = g_server_cfg.collision_damage;
     g_friendly_fire  = g_server_cfg.friendly_fire;
     g_clear_wrecks   = g_server_cfg.clear_wrecks;
@@ -734,6 +738,15 @@ int main(int argc, char **argv)
             g_all_maps = false;
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
             if (!limit_arg("--frag-limit", argv[++i], &g_frag_limit)) return 1;
+        } else if (strcmp(argv[i], "--chat-limit") == 0 && i + 1 < argc) {
+            char *end;
+            const long n = strtol(argv[++i], &end, 10);
+            if (end == argv[i] || *end != '\0' || n < 0 || n > OBC_ROUND_LIMIT_MAX) {
+                fprintf(stderr, "--chat-limit wants 0 to %d (0 = off), not %s\n",
+                        OBC_ROUND_LIMIT_MAX, argv[i]);
+                return 1;
+            }
+            g_chat_limit = (int)n;
         } else if (strcmp(argv[i], "--score-limit") == 0) {
             g_use_score_limit = true;
             score_limit_asked = true;

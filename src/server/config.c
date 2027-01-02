@@ -228,6 +228,8 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
              &cfg->restart_after);
     take_int(cfg, game, "game", "frag_limit", 1, OBC_ROUND_LIMIT_MAX, true,
              &cfg->frag_limit);
+    take_int(cfg, game, "game", "chat_limit", 0, OBC_ROUND_LIMIT_MAX, false,
+             &cfg->chat_limit);
 
     value = toml_table_bool(game, "collision_damage");
     if (value.ok) cfg->collision_damage = value.u.b;
@@ -764,6 +766,7 @@ void obc_config_defaults(obc_server_cfg_t *cfg)
     cfg->time_limit       = -1;
     cfg->restart_after    = 30;
     cfg->frag_limit       = -1;
+    cfg->chat_limit       = 8;
     cfg->collision_damage = true;
     cfg->clear_wrecks     = true;
     cfg->mend_first_switch = false;
